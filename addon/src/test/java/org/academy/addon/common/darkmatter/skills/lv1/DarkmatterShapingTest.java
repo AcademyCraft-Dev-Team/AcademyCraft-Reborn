@@ -8,6 +8,7 @@ import org.academy.addon.common.darkmatter.DarkmatterShapingRegistries;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,9 +22,14 @@ class DarkmatterShapingTest {
 
     @Test
     void shapingNeverBypassesIntegrityRepairContract() {
-        assertFalse(DarkmatterShaping.Server.repairsOnEnchant(0));
-        assertFalse(DarkmatterShaping.Server.repairsOnEnchant(3));
-        assertFalse(DarkmatterShaping.Server.unlocksAutoRepair(3));
+        for (var milestone : new int[]{0, 3}) {
+            for (var modifier : List.of("mending", "auto_repair")) {
+                var validation = DarkmatterShaping.Server.validateModifiers(
+                        DarkmatterShape.TOOL, Map.of(modifier, 1), 5, milestone);
+                assertFalse(validation.valid());
+                assertTrue(validation.modifiers().isEmpty());
+            }
+        }
     }
 
     @Test

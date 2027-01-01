@@ -45,7 +45,6 @@
     "client.MixinBlockEntityRenderDispatcher",
     "client.MixinClientLevelMentalPerception",
     "client.MixinFluidRenderer",
-    "client.MixinHud",
     "client.MixinModelBlockRenderer",
     "client.MixinSixWingVisibility",
     "client.MixinThrownTridentRenderer"

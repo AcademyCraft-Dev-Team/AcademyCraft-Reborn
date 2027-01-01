@@ -13,6 +13,8 @@ import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.*;
 
@@ -194,8 +196,9 @@ class PrecisionProgramExecutionBridgeTest {
         );
     }
 
-    @Test
-    void replaysDataDependenciesAndSelectedFlowThroughSharedVm() {
+    @ParameterizedTest
+    @ValueSource(longs = {0L, 100L, 2147483648L})
+    void replaysDataDependenciesAndSelectedFlowThroughSharedVm(long gameTime) {
         var compiled = assertCompiled(PROGRAM_RUNTIME.compile(branchGraph()));
         var transaction = new ProgramActionTransaction();
         var staged = new ArrayList<Integer>();
@@ -207,7 +210,7 @@ class PrecisionProgramExecutionBridgeTest {
                 compiled,
                 Map.of(3, true),
                 List.of(2, 3),
-                100L,
+                gameTime,
                 view,
                 transaction,
                 (nodeId, _) -> {
@@ -391,8 +394,9 @@ class PrecisionProgramExecutionBridgeTest {
         assertEquals(1, transaction.size());
     }
 
-    @Test
-    void nativelyExecutesMixedGraphWithoutLegacyValuesOrFlowTrace() {
+    @ParameterizedTest
+    @ValueSource(longs = {0L, 100L, 2147483648L})
+    void nativelyExecutesMixedGraphWithoutLegacyValuesOrFlowTrace(long gameTime) {
         var caster = new Object();
         var graph = new ProgramGraph(
                 List.of(
@@ -421,11 +425,12 @@ class PrecisionProgramExecutionBridgeTest {
 
         var result = PrecisionProgramExecutionBridge.executeNative(
                 compiled,
-                100L,
+                gameTime,
                 new FakeView(caster),
                 new FakeTargetResolver(caster),
                 transaction,
                 (context, kind, _, _) -> {
+                    assertEquals(gameTime, context.gameTime());
                     assertEquals(PrecisionGraph.NodeKind.END_INTRUSION, kind);
                     visited.add(context.nodeId());
                     context.attachment(Frame.class).orElseThrow().stage(

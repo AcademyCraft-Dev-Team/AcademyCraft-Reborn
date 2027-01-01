@@ -111,7 +111,7 @@ interface PrecisionProgramRuntimeView {
             }
             var level = player.level();
             var origin = player.position();
-            var localRadius = Math.min(range, Math.max(128.0, area.maximumRadius()));
+            var localRadius = range <= 128.0 ? range : Math.clamp(area.maximumRadius(), 128.0, range);
             var localSq = localRadius * localRadius;
             var results = new ArrayList<Entity>(level.getEntitiesOfClass(type,
                     new AABB(origin, origin).inflate(localRadius),

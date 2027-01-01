@@ -157,15 +157,7 @@ public final class TargetMisidentification extends Skill {
             )) return;
             var player = received.player();
             var skill = AddonSkills.TARGET_MISIDENTIFICATION.get();
-            if (!skill.isEnabled(player)) {
-                feedback(player, "message.academy.mentalout.skill_unavailable");
-                return;
-            }
-            var context = MentaloutControlContext.get(player);
-            if (context == null || !context.hasEntries()) {
-                feedback(player, "message.academy.mentalout.roster_empty");
-                return;
-            }
+            if (MentaloutControlContext.requireRoster(player, skill) == null) return;
             var target = MentaloutTargeting.findLookedAtLivingExtended(player,
                     skill.hasProficiencyMilestone(player, 2) ? 80.0 : 64.0);
             if (target != null && COMBAT.preventsPvp(player, target)) return;
@@ -204,19 +196,10 @@ public final class TargetMisidentification extends Skill {
         }
     }
 
-    public static final class UsePacket implements Serverbound {
+    public record UsePacket(long requestSequence) implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
                 UsePacket::new,
-                UsePacket::getRequestSequence
+                UsePacket::requestSequence
         );
-        private final long requestSequence;
-
-        public UsePacket(long requestSequence) {
-            this.requestSequence = requestSequence;
-        }
-
-        public long getRequestSequence() {
-            return requestSequence;
-        }
     }
 }

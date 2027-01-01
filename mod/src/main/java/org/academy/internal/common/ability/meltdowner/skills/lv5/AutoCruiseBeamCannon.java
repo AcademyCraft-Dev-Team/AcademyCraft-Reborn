@@ -36,6 +36,7 @@ import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamDamage;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntensify;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.ScatterBomb;
+import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.HostileTargets;
@@ -219,14 +220,16 @@ public final class AutoCruiseBeamCannon extends Skill {
             var source = SkillDamageSource.of(owner, Skills.AUTO_CRUISE_BEAM_CANNON.get());
             if (target.isInvulnerableTo(level, source)) return;
             var eye = owner.getEyePosition().add(0, -0.3, 0);
-            var center = target.getBoundingBox().getCenter();
-            var delta = center.subtract(eye);
+            var aim = LivingErosion.aimPoint(target);
+            var delta = aim.subtract(eye);
             var direction = delta.normalize();
             var axis = direction.scale(Math.max(target.getBbWidth(), target.getBbHeight()) + 1);
-            if (!BeamMeltEffects.contacts(target, center.subtract(axis), center.add(axis), 2f / 16)
+            var start = aim.subtract(axis);
+            var end = aim.add(axis);
+            if (!LivingErosion.allowsBeamDamage(target, start, end, 2f / 16)
                     || !DamageComposition.hurt(target, level, source, damage, maxHealthPart)) return;
             var origin = eye.add(direction.scale(Math.min(1, delta.length() * 0.5)));
-            SkillVfxRuntime.emitBeamFlash(level, origin, center);
+            SkillVfxRuntime.emitBeamFlash(level, origin, aim);
             level.playSound(null, owner.blockPosition(), SkillSounds.AUTO_CRUISE_BEAM_CANNON_FIRE.event(),
                     SoundSource.PLAYERS, 0.28f, 1.35f);
             var state = STATES.get(owner);
@@ -238,7 +241,7 @@ public final class AutoCruiseBeamCannon extends Skill {
             if (Skills.RADIATION_INTENSIFY.get().isEnabled(owner)) {
                 RadiationIntensify.mark(owner, target, now);
             }
-            BeamMeltEffects.meltHit(level, target, center.subtract(axis), center.add(axis), 2f / 16);
+            BeamMeltEffects.meltHit(level, target, start, end, 2f / 16);
         }
 
         private static void lockTarget(ServerPlayer owner, LivingEntity target, float playerMultiplier,

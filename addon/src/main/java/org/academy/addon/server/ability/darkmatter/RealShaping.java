@@ -1,5 +1,6 @@
 package org.academy.addon.server.ability.darkmatter;
 
+import com.google.gson.annotations.SerializedName;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -37,6 +38,7 @@ public final class RealShaping {
             "repeating_command_block", "spawner", "structure_block", "structure_void", "suspicious_gravel",
             "suspicious_sand", "test_block", "test_instance_block", "trial_spawner", "vault");
 
+    @SuppressWarnings("unused")
     private RealShaping() {
     }
 
@@ -71,8 +73,9 @@ public final class RealShaping {
 
     private static boolean place(ServerLevel level, ServerPlayer player, InteractionHand hand,
                                  BlockHitResult hit, DarkmatterBlockProfile profile, BooleanSupplier settle) {
-        if (!allowed(player, profile) || !player.mayBuild() || player.isSpectator() || !player.isAlive()
-                || COMBAT.deniesBlockDestruction(level)) return false;
+        boolean canPlace = allowed(player, profile) && player.mayBuild() && !player.isSpectator() && player.isAlive()
+                && !COMBAT.deniesBlockDestruction(level);
+        if (!canPlace) return false;
         var block = BuiltInRegistries.BLOCK.getOptional(profile.behavior().template().orElseThrow()).orElseThrow();
         var prototype = new ItemStack(block);
         var context = new UseOnContext(level, player, hand, prototype, hit);
@@ -142,6 +145,7 @@ public final class RealShaping {
 
     public static final class RealShapingSettings {
         public final Set<String> modBlockAllowlist = new TreeSet<>();
+        @SerializedName("allowVanillaSurvivalBlocks")
         public boolean allowVanillaSurvivalBlocks = true;
     }
 }

@@ -191,19 +191,10 @@ public final class MentalIntervention extends Skill {
         }
     }
 
-    public static final class UsePacket implements Serverbound {
+    public record UsePacket(long requestSequence) implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
                 UsePacket::new,
-                UsePacket::getRequestSequence
+                UsePacket::requestSequence
         );
-        private final long requestSequence;
-
-        public UsePacket(long requestSequence) {
-            this.requestSequence = requestSequence;
-        }
-
-        public long getRequestSequence() {
-            return requestSequence;
-        }
     }
 }

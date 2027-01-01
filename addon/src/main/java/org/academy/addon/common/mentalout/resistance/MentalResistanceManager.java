@@ -84,7 +84,7 @@ public final class MentalResistanceManager {
     }
 
     private static boolean hasResistanceTag(LivingEntity subject) {
-        return subject.getType().builtInRegistryHolder().is(MentalControlTags.RESISTANCE);
+        return subject.getType().getTags().anyMatch(MentalControlTags.RESISTANCE::equals);
     }
 
     public static void tick(MinecraftServer server) {
@@ -306,7 +306,7 @@ public final class MentalResistanceManager {
         }
     }
 
-    public static final class InputPacket implements Serverbound {
+    public record InputPacket(long sequence, int edgeMask) implements Serverbound {
         public static final StreamCodec<ByteBuf, InputPacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
                     buffer.writeLong(packet.sequence);
@@ -314,24 +314,19 @@ public final class MentalResistanceManager {
                 },
                 buffer -> new InputPacket(buffer.readLong(), buffer.readUnsignedByte())
         );
-        private final long sequence;
-        private final int edgeMask;
 
-        public InputPacket(long sequence, int edgeMask) {
-            this.sequence = sequence;
-            this.edgeMask = edgeMask & INPUT_MASK;
-        }
-
-        public long sequence() {
-            return sequence;
-        }
-
-        public int edgeMask() {
-            return edgeMask;
+        public InputPacket {
+            edgeMask &= INPUT_MASK;
         }
     }
 
-    public static final class StatePacket implements Clientbound {
+    public record StatePacket(
+            boolean active,
+            int points,
+            int threshold,
+            int controllerLevel,
+            boolean takeover
+    ) implements Clientbound {
         public static final StreamCodec<ByteBuf, StatePacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
                     buffer.writeBoolean(packet.active);
@@ -348,38 +343,11 @@ public final class MentalResistanceManager {
                         buffer.readBoolean()
                 )
         );
-        private final boolean active;
-        private final int points;
-        private final int threshold;
-        private final int controllerLevel;
-        private final boolean takeover;
 
-        public StatePacket(boolean active, int points, int threshold, int controllerLevel, boolean takeover) {
-            this.active = active;
-            this.points = Math.max(0, points);
-            this.threshold = Math.max(1, threshold);
-            this.controllerLevel = normalizedAbilityLevel(controllerLevel);
-            this.takeover = takeover;
-        }
-
-        public boolean active() {
-            return active;
-        }
-
-        public int points() {
-            return points;
-        }
-
-        public int threshold() {
-            return threshold;
-        }
-
-        public int controllerLevel() {
-            return controllerLevel;
-        }
-
-        public boolean takeover() {
-            return takeover;
+        public StatePacket {
+            points = Math.max(0, points);
+            threshold = Math.max(1, threshold);
+            controllerLevel = normalizedAbilityLevel(controllerLevel);
         }
     }
 

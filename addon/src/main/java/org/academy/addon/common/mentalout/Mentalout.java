@@ -50,6 +50,11 @@ public final class Mentalout extends AbilityCategory {
         private Client() {
         }
 
+        public static void init() {
+            MentaloutVfxClient.init();
+            MentalTargetStarVfx.register();
+        }
+
         @EventBusSubscriber(Dist.CLIENT)
         public static final class MentaloutVfxClient {
             private static final int MAX_ACTIVE = 48;
@@ -80,22 +85,22 @@ public final class Mentalout extends AbilityCategory {
                 }
                 var level = mc.level;
                 if (level != trackedLevel) reset(level);
-                if (level == null || !packet.active || !level.dimension().identifier().equals(packet.dimension)) return;
+                if (level == null || !packet.active() || !level.dimension().identifier().equals(packet.dimension())) return;
 
-                var graphId = switch (packet.kind) {
+                var graphId = switch (packet.kind()) {
                     case REMOTE_PULSE -> GRAPH_REMOTE_PULSE;
                     case COMMAND_PING -> GRAPH_COMMAND_PING;
                     case PAIN_BLOCK -> GRAPH_PAIN_SUPPRESSION;
                     case MIND_DESTRUCTION, STAR_SHATTER -> GRAPH_MIND_DESTRUCTION;
                 };
 
-                var pos = new Vector3f((float) packet.position.x, (float) packet.position.y, (float) packet.position.z);
-                int followId = switch (packet.kind) {
-                    case PAIN_BLOCK -> packet.actorEntityId;
-                    case MIND_DESTRUCTION, STAR_SHATTER -> packet.targetEntityId;
+                var pos = new Vector3f((float) packet.position().x, (float) packet.position().y, (float) packet.position().z);
+                int followId = switch (packet.kind()) {
+                    case PAIN_BLOCK -> packet.actorEntityId();
+                    case MIND_DESTRUCTION, STAR_SHATTER -> packet.targetEntityId();
                     default -> -1;
                 };
-                float yOffset = packet.kind == MentaloutVisualPacket.Kind.STAR_SHATTER ? 0.38f : 0.0f;
+                float yOffset = packet.kind() == MentaloutVisualPacket.Kind.STAR_SHATTER ? 0.38f : 0.0f;
 
                 ACTIVE.removeIf(ActiveEffect::isStopped);
                 long now = level.getGameTime();
@@ -106,17 +111,16 @@ public final class Mentalout extends AbilityCategory {
                 if (spawnsThisTick >= MAX_SPAWNS_PER_TICK) return;
                 spawnsThisTick++;
                 if (ACTIVE.size() >= MAX_ACTIVE) {
-                    var evicted = ACTIVE.pollFirst();
-                    if (evicted != null) evicted.stop();
+                    ACTIVE.removeFirst().stop();
                 }
                 var effect = VfxGraphManager.INSTANCE.spawn(graphId, pos);
-                effect.bindReplaySubject(level.getEntity(followId >= 0 ? followId : packet.actorEntityId));
-                effect.setGameTimeLifetimeSeconds(Math.max(0.35f, packet.durationTicks / 20.0f));
+                effect.bindReplaySubject(level.getEntity(followId >= 0 ? followId : packet.actorEntityId()));
+                effect.setGameTimeLifetimeSeconds(Math.max(0.35f, packet.durationTicks() / 20.0f));
                 effect.setRenderDistance(96);
                 effect.setCullingSphere(pos, 4.0f);
                 if (followId >= 0) {
                     final var boundLevel = level;
-                    effect.bindFrame((active, camera, partialTick) -> {
+                    effect.bindFrame((active, _, partialTick) -> {
                         if (Minecraft.getInstance().level != boundLevel) return false;
                         var entity = boundLevel.getEntity(followId);
                         if (entity instanceof LivingEntity living && !living.isRemoved()) {
@@ -192,7 +196,7 @@ public final class Mentalout extends AbilityCategory {
                 var client = Minecraft.getInstance();
                 var level = client.level;
                 if (level == null) return false;
-                var buffer = effect.effect().buffer();
+                var buffer = effect.buffer();
                 int count = 0;
                 for (var entry : MentaloutRosterClientState.snapshot().entries()) {
                     if (!(level.getEntity(entry.entityId()) instanceof LivingEntity living)

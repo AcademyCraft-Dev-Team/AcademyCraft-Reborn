@@ -12,8 +12,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -27,6 +25,7 @@ import org.academy.addon.client.AddonResources;
 import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
 import org.academy.addon.common.darkmatter.damage.DarkmatterSlashDamageSource;
+import org.academy.addon.common.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterDisassemble;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
@@ -96,7 +95,7 @@ public final class DarkmatterCut extends Skill {
                 Client.KEY_NAME_CAST,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R,
                         InputConstants.RELEASE, 0)
-        ), context -> Client.cast());
+        ), _ -> Client.cast());
     }
 
     @Override
@@ -188,7 +187,7 @@ public final class DarkmatterCut extends Skill {
         }
 
         public static float nextSlashRollRadians(UUID actorId, RandomSource random) {
-            var next = SLASH_ROLLS.compute(actorId, (id, previous) -> {
+            var next = SLASH_ROLLS.compute(actorId, (_, previous) -> {
                 boolean positive = previous == null ? random.nextBoolean() : previous.nextPositive();
 
                 if ((previous == null || !previous.shallow()) && random.nextFloat() < 3.0f / 17.0f) {
@@ -285,8 +284,8 @@ public final class DarkmatterCut extends Skill {
             var applied = new boolean[1];
             var executed = skill.executeActive(
                     player,
-                    context -> 0.0f,
-                    (context, actualCost) -> {
+                    _ -> 0.0f,
+                    (context, _) -> {
                         var currentCost = matterCost(requestedBaseCost, context.milestone());
                         if (currentCost > 1.0e-5f && !manager.consume(
                                 player, currentCost, skill,
@@ -358,22 +357,8 @@ public final class DarkmatterCut extends Skill {
                 float damage,
                 float beta
         ) {
-            var armor = target.getAttribute(Attributes.ARMOR);
-            if (armor == null || beta <= 0.0f) {
-                return DarkmatterTargeting.hurt(level, target, source, damage);
-            }
-            var existing = armor.getModifier(PENETRATION_ID);
-            if (existing != null) armor.removeModifier(PENETRATION_ID);
-            armor.addTransientModifier(new AttributeModifier(
-                    PENETRATION_ID,
-                    -penetration(beta),
-                    AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
-            try {
-                return DarkmatterTargeting.hurt(level, target, source, damage);
-            } finally {
-                armor.removeModifier(PENETRATION_ID);
-                if (existing != null) armor.addTransientModifier(existing);
-            }
+            return DarkmatterModifierRuntime.hurtWithPenetration(level, target, source, damage,
+                    PENETRATION_ID, penetration(beta));
         }
 
         static Vec3 horizontalLook(Vec3 look, float yaw) {

@@ -21,6 +21,7 @@ import org.academy.api.client.hud.HudLayers
 import org.academy.api.client.hud.HudPlacement
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.function.Consumer
 
 internal class AddonHudSmoke {
     private enum class Step { LOAD, DEFAULT, INSERTED, REBUILD, REBUILT, UNREGISTER, REMOVED, DRAIN }
@@ -70,6 +71,9 @@ internal class AddonHudSmoke {
     private var step = Step.LOAD
     private var frames = 0
 
+    private val frameStart = Consumer<RenderFrameEvent.Pre> { beforeRender() }
+    private val frameEnd = Consumer<RenderFrameEvent.Post> { afterRender() }
+
     fun start(mc: Minecraft) {
         check(mc.level == null && Path.of("").toAbsolutePath().endsWith("build/ui-smoke/screen"))
         mc.options.pauseOnLostFocus = false
@@ -77,6 +81,8 @@ internal class AddonHudSmoke {
         mc.options.simulationDistance().set(5)
         val world = Files.createTempDirectory(Files.createDirectories(Path.of("saves")), "hud-").fileName.toString()
         NeoForge.EVENT_BUS.register(this)
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre::class.java, frameStart)
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post::class.java, frameEnd)
         mc.createWorldOpenFlows().createFreshLevel(
             world, MinecraftServer.DEMO_SETTINGS, WorldOptions.DEMO_OPTIONS, WorldPresets::createTestWorldDimensions,
             checkNotNull(mc.gui.screen())
@@ -98,8 +104,7 @@ internal class AddonHudSmoke {
         }
     }
 
-    @SubscribeEvent
-    fun beforeRender(@Suppress("unused") event: RenderFrameEvent.Pre) {
+    private fun beforeRender() {
         when (step) {
             Step.REBUILD -> {
                 Minecraft.getInstance().resizeGui()
@@ -111,8 +116,7 @@ internal class AddonHudSmoke {
         }
     }
 
-    @SubscribeEvent
-    fun afterRender(@Suppress("unused") event: RenderFrameEvent.Post) {
+    private fun afterRender() {
         val mc = Minecraft.getInstance()
         check(++frames < 6000) { "Addon HUD timeout at $step, pixels=$pixels" }
         if (step == Step.LOAD) {
@@ -136,6 +140,8 @@ internal class AddonHudSmoke {
             AcademyCraft.getLogger()
                 .info("ADDON_HUD_SMOKE_PASSED pixels={} removed={}", pixels, front.removals + back.removals)
             NeoForge.EVENT_BUS.unregister(this)
+            NeoForge.EVENT_BUS.unregister(frameStart)
+            NeoForge.EVENT_BUS.unregister(frameEnd)
             mc.stop()
             return
         } else {

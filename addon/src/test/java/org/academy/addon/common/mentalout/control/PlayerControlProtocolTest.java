@@ -1,7 +1,7 @@
 package org.academy.addon.common.mentalout.control;
 
 import io.netty.buffer.Unpooled;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import org.academy.api.common.entitycontrol.*;
@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,6 +40,8 @@ class PlayerControlProtocolTest {
 
     @Test
     void finalIntrusionMilestoneExtendsPlayerDurationByHalf() {
+        assertEquals(1, MentalIntrusionManager.scalePlayerIntrusionDuration(0, 2));
+        assertEquals(2, MentalIntrusionManager.scalePlayerIntrusionDuration(1, 3));
         assertEquals(120, MentalIntrusionManager.scalePlayerIntrusionDuration(120, 2));
         assertEquals(180, MentalIntrusionManager.scalePlayerIntrusionDuration(120, 3));
     }
@@ -183,7 +184,7 @@ class PlayerControlProtocolTest {
 
     @Test
     void targetViewCodecRoundTripsHotbarAndCombatState() {
-        var registries = HolderLookup.Provider.create(Stream.empty());
+        var registries = RegistryAccess.EMPTY;
         var hotbar = new ArrayList<ItemStack>();
         for (var slot = 0; slot < 9; slot++) hotbar.add(ItemStack.EMPTY);
         var state = new PlayerControlSessionManager.TargetViewState(

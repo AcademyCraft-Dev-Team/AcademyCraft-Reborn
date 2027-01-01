@@ -80,7 +80,7 @@ final class PrecisionProgramExecutionBridge {
 
     static ReplayResult replay(
             CompiledProgram program,
-            Map<Integer, Object> values,
+            Map<Integer, @Nullable Object> values,
             List<Integer> flowTrace,
             long gameTime,
             PrecisionProgramRuntimeView runtimeView,
@@ -101,7 +101,7 @@ final class PrecisionProgramExecutionBridge {
 
     static ReplayResult replay(
             CompiledProgram program,
-            Map<Integer, Object> values,
+            Map<Integer, @Nullable Object> values,
             List<Integer> flowTrace,
             long gameTime,
             PrecisionProgramRuntimeView runtimeView,
@@ -136,7 +136,7 @@ final class PrecisionProgramExecutionBridge {
     private static Map<Identifier, NodeHandler<?>> createPrecisionExecutors() {
         var result = new HashMap<Identifier, NodeHandler<?>>();
         result.put(PrecisionProgramNodeIds.FILTER_MENTAL_IMMUNITY,
-                (context, _, inputs) -> ProgramImmunityFilter.execute(inputs,
+                (_, _, inputs) -> ProgramImmunityFilter.execute(inputs,
                         target -> target instanceof LivingEntity living && MentalControlApi.hasMentalProtection(living)));
         result.put(PrecisionProgramNodeIds.COORDINATED_EMPOWER, (context, _, inputs) -> {
             var frame = context.attachment(Frame.class).orElseThrow();
@@ -159,14 +159,15 @@ final class PrecisionProgramExecutionBridge {
         return Map.copyOf(result);
     }
 
-    private static ProgramValueType valueType(PrecisionGraph.PortType type) {
-        return switch (type) {
-            case ENTITY -> ProgramValueTypes.ENTITY_REFERENCE;
-            case ENTITY_SET -> ProgramValueTypes.ENTITY_SET;
-            case DESTINATION -> ProgramValueTypes.CONTROL_DESTINATION;
-            case FLOW -> ProgramValueTypes.FLOW;
-            case DIRECTION -> ProgramValueTypes.DIRECTION;
-        };
+    static ProgramNodeStep dataOutput(
+            PrecisionGraph.NodeKind kind,
+            Object value
+    ) {
+        var output = kind.outputDefinitions().getFirst();
+        return ProgramNodeStep.data(Map.of(
+                output.key(),
+                new ProgramValue<>(PrecisionProgramNodeCatalog.valueType(output.type()), value)
+        ));
     }
 
     private enum UnavailableTargetResolver implements ProgramTargetResolver {
@@ -444,17 +445,6 @@ final class PrecisionProgramExecutionBridge {
             return value == null ? ProgramNodeStep.data(Map.of()) : dataOutput(kind, value);
         }
 
-        private static ProgramNodeStep dataOutput(
-                PrecisionGraph.NodeKind kind,
-                Object value
-        ) {
-            var output = kind.outputDefinitions().getFirst();
-            return ProgramNodeStep.data(Map.of(
-                    output.key(),
-                    new ProgramValue<>(valueType(output.type()), value)
-            ));
-        }
-
         @Override
         public ProgramNodeStep execute(
                 NodeContext context,
@@ -463,47 +453,21 @@ final class PrecisionProgramExecutionBridge {
         ) {
             var frame = context.attachment(Frame.class).orElseThrow();
             var nativeEnvironment = frame.environment(NativeEnvironment.class).orElse(null);
-            if (nativeEnvironment != null) {
-                if (kind == PrecisionGraph.NodeKind.CASTER) {
-                    return dataOutput(kind, nativeEnvironment.runtimeView.caster());
-                }
-                if (isNativeCollection(kind)) {
-                    return executeNativeCollection(kind, configuration, inputs);
-                }
-                if (isNativeWorldData(kind)) {
-                    return executeNativeWorldData(
-                            kind, configuration, inputs, nativeEnvironment.runtimeView);
-                }
-                if (kind.isConditionalBranch()) {
-                    var selected = executeNativeBranch(
-                            kind, configuration, inputs, nativeEnvironment.runtimeView);
-                    return ProgramNodeStep.next(Boolean.toString(selected));
-                }
-                return nativeEnvironment.nodeHandler.execute(
-                        context, kind, configuration, inputs);
-            }
-            var trace = frame.environment(Trace.class).orElseThrow();
+            var trace = nativeEnvironment == null ? frame.environment(Trace.class).orElseThrow() : null;
+            var view = nativeEnvironment != null ? nativeEnvironment.runtimeView : trace.runtimeView;
+            if (kind == PrecisionGraph.NodeKind.CASTER) return dataOutput(kind, view.caster());
+            if (isNativeCollection(kind)) return executeNativeCollection(kind, configuration, inputs);
+            if (isNativeWorldData(kind)) return executeNativeWorldData(kind, configuration, inputs, view);
             var nodeId = context.nodeId();
-            if (kind == PrecisionGraph.NodeKind.CASTER) {
-                return dataOutput(kind, trace.runtimeView.caster());
+            if (trace != null && kind.isAction()) trace.visit(nodeId);
+            if (kind.isConditionalBranch()) {
+                var selected = executeNativeBranch(kind, configuration, inputs, view);
+                return ProgramNodeStep.next(Boolean.toString(selected));
             }
-            if (isNativeCollection(kind)) {
-                return executeNativeCollection(kind, configuration, inputs);
-            }
-            if (isNativeWorldData(kind)) {
-                return executeNativeWorldData(kind, configuration, inputs, trace.runtimeView);
+            if (nativeEnvironment != null) {
+                return nativeEnvironment.nodeHandler.execute(context, kind, configuration, inputs);
             }
             if (kind.isAction()) {
-                trace.visit(nodeId);
-                if (kind.isConditionalBranch()) {
-                    var selected = executeNativeBranch(
-                            kind,
-                            configuration,
-                            inputs,
-                            trace.runtimeView
-                    );
-                    return ProgramNodeStep.next(Boolean.toString(selected));
-                }
                 if (!trace.values.containsKey(nodeId)) {
                     throw new IllegalStateException("Missing action trace for node " + nodeId);
                 }
@@ -514,13 +478,7 @@ final class PrecisionProgramExecutionBridge {
             if (kind.outputDefinitions().size() != 1 || !trace.values.containsKey(nodeId)) {
                 throw new IllegalStateException("Missing data trace for node " + nodeId);
             }
-            var value = trace.values.get(nodeId);
-            if (value == null) return ProgramNodeStep.data(Map.of());
-            var output = kind.outputDefinitions().getFirst();
-            return ProgramNodeStep.data(Map.of(
-                    output.key(),
-                    new ProgramValue<>(valueType(output.type()), value)
-            ));
+            return selectedOutput(kind, trace.values.get(nodeId));
         }
     }
 
@@ -577,14 +535,14 @@ final class PrecisionProgramExecutionBridge {
     }
 
     private static final class Trace implements ForwardingProgramTargetResolver {
-        private final Map<Integer, Object> values;
+        private final Map<Integer, @Nullable Object> values;
         private final List<Integer> flowTrace;
         private final PrecisionProgramRuntimeView runtimeView;
         private final ProgramTargetResolver targetResolver;
         private final ActionFactory actionFactory;
         private int flowIndex;
         private Trace(
-                Map<Integer, Object> values,
+                Map<Integer, @Nullable Object> values,
                 List<Integer> flowTrace,
                 PrecisionProgramRuntimeView runtimeView,
                 ProgramTargetResolver targetResolver,

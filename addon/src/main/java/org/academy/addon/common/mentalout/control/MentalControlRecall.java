@@ -19,11 +19,6 @@ public final class MentalControlRecall {
     private MentalControlRecall() {
     }
 
-    public static void suppressUntilExit(@Nullable ServerPlayer controller, @Nullable Mob subject) {
-        if (controller == null || subject == null) return;
-        suppressUntilExit(controller.getUUID(), subject.getUUID());
-    }
-
     static void suppressUntilExit(@Nullable UUID controllerId, @Nullable UUID subjectId) {
         if (controllerId == null || subjectId == null) return;
         SUPPRESSED_UNTIL_EXIT.computeIfAbsent(controllerId, _ -> new HashSet<>()).add(subjectId);

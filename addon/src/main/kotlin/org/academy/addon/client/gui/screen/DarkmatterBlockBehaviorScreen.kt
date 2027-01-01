@@ -14,6 +14,7 @@ import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.widget.*
 import java.util.*
 import java.util.function.BiConsumer
+import kotlin.jvm.optionals.getOrNull
 
 internal class DarkmatterBlockBehaviorScreen(
     private val parent: DarkmatterShapingScreen,
@@ -151,14 +152,14 @@ internal class DarkmatterBlockBehaviorScreen(
         label("template", pad, rows.template + 3, labelW)
 
         val template = field(
-            "template", current.template().map(Identifier::toString).orElse(""),
+            "template", current.template().getOrNull()?.toString().orEmpty(),
             ctrlX, rows.template, ctrlW, 96, "minecraft:oak_fence"
         )
 
         label("package", pad, rows.packageName + 3, labelW)
 
         val packageName = field(
-            "package", current.packageName().orElse(""), ctrlX, rows.packageName, ctrlW, 64,
+            "package", current.packageName().getOrNull().orEmpty(), ctrlX, rows.packageName, ctrlW, 64,
             Component.translatable(KEY + "optional").string
         )
 
@@ -242,7 +243,7 @@ internal class DarkmatterBlockBehaviorScreen(
             val templateId = if (rawTemplate.isEmpty()) null else Identifier.tryParse(rawTemplate)
             if (rawTemplate.isNotEmpty() && (templateId == null || BuiltInRegistries.BLOCK.getOptional(templateId)
                     .filter { block -> block !is DarkmatterConfigurableBlock && !block.defaultBlockState().isAir }
-                    .isEmpty())
+                    .isEmpty)
             ) {
                 status.text = Component.translatable(KEY + "invalid_template").string
                 return
@@ -278,7 +279,7 @@ internal class DarkmatterBlockBehaviorScreen(
                     form.range.text.trim().toInt(), if (name.isEmpty()) Optional.empty() else Optional.of(name),
                     triggers, form.delay.text.trim().toInt(), effect,
                     parseRule(form.passage.text, passageDeny), parseRule(form.visibility.text, visibilityDeny), funding,
-                    glint, jadeDisguise
+                    glint, jadeDisguise, false
                 ),
                 gravity
             )
@@ -302,25 +303,25 @@ internal class DarkmatterBlockBehaviorScreen(
         fun computeLayout(screenW: Int, screenH: Int): BehaviorLayout {
             val marginX = if (screenW < 300) 6 else 12
             val marginY = if (screenH < 200) 6 else 12
-            val availW = Math.max(120, screenW - marginX * 2)
-            val availH = Math.max(96, screenH - marginY * 2)
-            val frameWidth = Math.min(MAX_CONTENT_WIDTH + 8, availW)
-            val scrollWidth = Math.max(100, frameWidth - 8)
+            val availW = maxOf(120, screenW - marginX * 2)
+            val availH = maxOf(96, screenH - marginY * 2)
+            val frameWidth = minOf(MAX_CONTENT_WIDTH + 8, availW)
+            val scrollWidth = maxOf(100, frameWidth - 8)
             val twoColumns = scrollWidth >= 252
             val pad = if (twoColumns) 10 else 8
             val colGap = 8
             val colWidth = if (twoColumns) (scrollWidth - pad * 2 - colGap) / 2 else (scrollWidth - pad * 2)
             val col2X = if (twoColumns) pad + colWidth + colGap else pad
             val labelWidth =
-                if (twoColumns) Math.min(104, scrollWidth * 38 / 100) else Math.max(52, scrollWidth * 36 / 100)
+                if (twoColumns) minOf(104, scrollWidth * 38 / 100) else maxOf(52, scrollWidth * 36 / 100)
             val controlX = pad + labelWidth + 4
-            val controlWidth = Math.max(48, scrollWidth - pad - controlX)
+            val controlWidth = maxOf(48, scrollWidth - pad - controlX)
             val toggleRightX = scrollWidth - pad - TOGGLE_WIDTH
             val glintToggleX = if (twoColumns) pad + colWidth - TOGGLE_WIDTH else toggleRightX
             val jadeToggleX = if (twoColumns) col2X + colWidth - TOGGLE_WIDTH else toggleRightX
             val contentHeight = FormRows(twoColumns).jade + 24
-            val visibleHeight = Math.min(contentHeight + FOOTER_HEIGHT, availH)
-            val formHeight = Math.max(40, visibleHeight - FOOTER_HEIGHT)
+            val visibleHeight = minOf(contentHeight + FOOTER_HEIGHT, availH)
+            val formHeight = maxOf(40, visibleHeight - FOOTER_HEIGHT)
             return BehaviorLayout(
                 frameWidth, visibleHeight, scrollWidth, formHeight, contentHeight,
                 twoColumns, pad, pad, col2X, colWidth, labelWidth,

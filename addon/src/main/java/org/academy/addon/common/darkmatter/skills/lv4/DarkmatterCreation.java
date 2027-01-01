@@ -64,10 +64,6 @@ import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 public final class DarkmatterCreation extends Skill {
     public static final int MAX_CREATURES = 16;
 
-    public static final int MAX_BEETLES = MAX_CREATURES;
-    public static final float MIN_INVESTMENT = 5.0f;
-    public static final float MATTER_COST_PER_BEETLE = MIN_INVESTMENT;
-
     public static final float RESERVED_CP_PER_BEETLE = 40.0f;
     private static final double MAX_PROGRAM_RANGE = AbilityProgramSpatialRanges.forCategory(AcademyCraft.academy("darkmatter")).actionRange();
     private static final long SLOW_CLEANUP_WARNING_NANOS = 50_000_000L;
@@ -107,11 +103,13 @@ public final class DarkmatterCreation extends Skill {
         return Math.clamp(milestone, 0, 3) >= 3 ? 80 : 100;
     }
 
-    public static float swarmDamageMultiplier(int milestone, int attackers) {
+    @SuppressWarnings("SameReturnValue")
+    public static float swarmDamageMultiplier(int ignoredMilestone, int ignoredAttackers) {
         return 1.0f;
     }
 
-    public static boolean unlocksSwarmCommand(int sixWingsMilestone) {
+    @SuppressWarnings("SameReturnValue")
+    public static boolean unlocksSwarmCommand(int ignoredSixWingsMilestone) {
         return false;
     }
 
@@ -243,6 +241,7 @@ public final class DarkmatterCreation extends Skill {
         public static final String KEY_NAME_EDITOR = AddonSkillNames.DARKMATTER_CREATION + "_editor";
         public static Config CONFIG = new Config();
 
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -260,11 +259,8 @@ public final class DarkmatterCreation extends Skill {
         }
 
         public static class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
                 public Config getDefault() {
@@ -280,6 +276,7 @@ public final class DarkmatterCreation extends Skill {
     }
 
     public static final class ClientPackets {
+        @SuppressWarnings("unused")
         private ClientPackets() {
         }
 
@@ -306,6 +303,7 @@ public final class DarkmatterCreation extends Skill {
     }
 
     public static final class Server {
+        @SuppressWarnings("unused")
         private Server() {
         }
 
@@ -338,10 +336,8 @@ public final class DarkmatterCreation extends Skill {
         public static void handle(SummonPacket packet, ServerReceiveContext received) {
             var player = received.player();
             var result = prepareAndSummon(player, packet.slot, packet.blueprint);
-            if (player != null) {
-                sendSnapshot(player);
-                MisakaNetworkServer.send(player, new SummonResultPacket(result));
-            }
+            sendSnapshot(player);
+            MisakaNetworkServer.send(player, new SummonResultPacket(result));
         }
 
         @SubscribePacket
@@ -603,7 +599,7 @@ public final class DarkmatterCreation extends Skill {
 
         private static boolean discardOne(ServerPlayer player, UUID uuid) {
             var server = player.level().getServer();
-            if (server != null) for (var level : server.getAllLevels()) {
+            for (var level : server.getAllLevels()) {
                 if (level.getEntity(uuid) instanceof DarkmatterBeetle creature
                         && creature.isOwnedBy(player)) {
                     creature.discard();
@@ -657,7 +653,6 @@ public final class DarkmatterCreation extends Skill {
                 return;
             }
             var server = player.level().getServer();
-            if (server == null) return;
             for (var record : records)
                 record.uuid().ifPresent(uuid -> {
                     DarkmatterBeetle loaded = null;
@@ -769,6 +764,7 @@ public final class DarkmatterCreation extends Skill {
 
     @EventBusSubscriber
     public static final class Events {
+        @SuppressWarnings("unused")
         private Events() {
         }
 
@@ -809,23 +805,21 @@ public final class DarkmatterCreation extends Skill {
         }
     }
 
-    public static final class SaveBlueprintPacket implements Serverbound {
+    public record SaveBlueprintPacket(int slot, DarkmatterCreatureBlueprint blueprint) implements Serverbound {
         public static final StreamCodec<ByteBuf, SaveBlueprintPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.slot);
                     encodeBlueprint(buf, packet.blueprint);
                 },
                 buf -> new SaveBlueprintPacket(ByteBufCodecs.VAR_INT.decode(buf), decodeBlueprint(buf)));
-        public final int slot;
-        public final DarkmatterCreatureBlueprint blueprint;
 
-        public SaveBlueprintPacket(int slot, DarkmatterCreatureBlueprint blueprint) {
-            this.slot = Math.clamp(slot, 0, 3);
-            this.blueprint = blueprint.copy();
+        public SaveBlueprintPacket {
+            slot = Math.clamp(slot, 0, 3);
+            blueprint = blueprint.copy();
         }
     }
 
-    public static final class SummonPacket implements Serverbound {
+    public record SummonPacket(int slot, @Nullable DarkmatterCreatureBlueprint blueprint) implements Serverbound {
         public static final StreamCodec<ByteBuf, SummonPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.slot);
@@ -834,20 +828,18 @@ public final class DarkmatterCreation extends Skill {
                 },
                 buf -> new SummonPacket(ByteBufCodecs.VAR_INT.decode(buf),
                         buf.readBoolean() ? decodeBlueprint(buf) : null));
-        public final int slot;
-        public final @Nullable DarkmatterCreatureBlueprint blueprint;
 
         public SummonPacket(int slot) {
             this(slot, null);
         }
 
-        public SummonPacket(int slot, @Nullable DarkmatterCreatureBlueprint blueprint) {
-            this.slot = Math.clamp(slot, 0, 3);
-            this.blueprint = blueprint == null ? null : blueprint.copy();
+        public SummonPacket {
+            slot = Math.clamp(slot, 0, 3);
+            if (blueprint != null) blueprint = blueprint.copy();
         }
     }
 
-    public static final class DismantlePacket implements Serverbound {
+    public record DismantlePacket(boolean all, @Nullable UUID uuid) implements Serverbound {
         public static final StreamCodec<ByteBuf, DismantlePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeBoolean(packet.all);
@@ -855,16 +847,10 @@ public final class DarkmatterCreation extends Skill {
                     if (packet.uuid != null) encodeUuid(buf, packet.uuid);
                 },
                 buf -> new DismantlePacket(buf.readBoolean(), buf.readBoolean() ? decodeUuid(buf) : null));
-        public final boolean all;
-        public final @Nullable UUID uuid;
-
-        public DismantlePacket(boolean all, @Nullable UUID uuid) {
-            this.all = all;
-            this.uuid = uuid;
-        }
     }
 
-    public static final class EditorSnapshotPacket implements Clientbound {
+    public record EditorSnapshotPacket(long revision, int abilityLevel, int selectedSlot,
+                                       List<DarkmatterCreatureBlueprint> blueprints, List<RosterEntry> roster) implements Clientbound {
         public static final StreamCodec<ByteBuf, EditorSnapshotPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeLong(packet.revision);
@@ -887,24 +873,17 @@ public final class DarkmatterCreation extends Skill {
                     for (var i = 0; i < rosterCount; i++) roster.add(decodeRosterEntry(buf));
                     return new EditorSnapshotPacket(revision, level, selected, blueprints, roster);
                 });
-        public final long revision;
-        public final int abilityLevel;
-        public final int selectedSlot;
-        public final List<DarkmatterCreatureBlueprint> blueprints;
-        public final List<RosterEntry> roster;
 
-        public EditorSnapshotPacket(long revision, int abilityLevel, int selectedSlot,
-                                    List<DarkmatterCreatureBlueprint> blueprints,
-                                    List<RosterEntry> roster) {
-            this.revision = Math.max(0, revision);
-            this.abilityLevel = Math.clamp(abilityLevel, 1, 5);
-            this.selectedSlot = Math.clamp(selectedSlot, 0, 3);
-            this.blueprints = blueprints.stream().limit(4).map(DarkmatterCreatureBlueprint::copy).toList();
-            this.roster = roster.stream().limit(MAX_CREATURES).toList();
+        public EditorSnapshotPacket {
+            revision = Math.max(0, revision);
+            abilityLevel = Math.clamp(abilityLevel, 1, 5);
+            selectedSlot = Math.clamp(selectedSlot, 0, 3);
+            blueprints = blueprints.stream().limit(4).map(DarkmatterCreatureBlueprint::copy).toList();
+            roster = roster.stream().limit(MAX_CREATURES).toList();
         }
     }
 
-    public static final class RosterDeltaPacket implements Clientbound {
+    public record RosterDeltaPacket(long baseRevision, long revision, List<RosterEntry> roster) implements Clientbound {
         public static final StreamCodec<ByteBuf, RosterDeltaPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeLong(packet.baseRevision);
@@ -921,18 +900,15 @@ public final class DarkmatterCreation extends Skill {
                     for (var i = 0; i < count; i++) roster.add(decodeRosterEntry(buf));
                     return new RosterDeltaPacket(baseRevision, revision, roster);
                 });
-        public final long baseRevision;
-        public final long revision;
-        public final List<RosterEntry> roster;
 
-        public RosterDeltaPacket(long baseRevision, long revision, List<RosterEntry> roster) {
-            this.baseRevision = Math.max(0L, baseRevision);
-            this.revision = Math.max(this.baseRevision, revision);
-            this.roster = roster.stream().limit(MAX_CREATURES).toList();
+        public RosterDeltaPacket {
+            baseRevision = Math.max(0L, baseRevision);
+            revision = Math.max(baseRevision, revision);
+            roster = roster.stream().limit(MAX_CREATURES).toList();
         }
     }
 
-    public static final class SummonResultPacket implements Clientbound {
+    public record SummonResultPacket(SummonResult result) implements Clientbound {
         public static final StreamCodec<ByteBuf, SummonResultPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> ByteBufCodecs.VAR_INT.encode(buf, packet.result.ordinal()),
                 buf -> {
@@ -942,7 +918,6 @@ public final class DarkmatterCreation extends Skill {
                     }
                     return new SummonResultPacket(SummonResult.values()[ordinal]);
                 });
-        public final SummonResult result;
 
         public SummonResultPacket(@Nullable SummonResult result) {
             this.result = result == null ? SummonResult.SPAWN_FAILED : result;

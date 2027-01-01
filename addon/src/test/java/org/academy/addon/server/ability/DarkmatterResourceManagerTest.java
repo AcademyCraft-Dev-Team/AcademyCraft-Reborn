@@ -19,6 +19,8 @@ class DarkmatterResourceManagerTest {
     @Test
     void invalidOrInsufficientBudgetsCannotPreserveMatter() {
         assertEquals(0.0f, DarkmatterResourceManager.affordableUnits(
+                6.0f, 10.0f, -1.0f, RESOURCE));
+        assertEquals(0.0f, DarkmatterResourceManager.affordableUnits(
                 Float.NaN, 10.0f, 12.0f, RESOURCE));
         assertEquals(0.95f, DarkmatterResourceManager.affordableUnits(
                 1.9f, 0.0f, 12.0f, RESOURCE));
@@ -56,6 +58,8 @@ class DarkmatterResourceManagerTest {
 
     @Test
     void naturalMatterRecoversBesideCreatedMatter() {
+        assertEquals(70.5f, DarkmatterResourceManager.recoverNaturalTotal(
+                70.0f, 20.0f, 50.5f));
         assertEquals(71.0f, DarkmatterResourceManager.recoverNaturalTotal(
                 70.0f, 20.0f, 108.0f));
         assertEquals(118.0f, DarkmatterResourceManager.recoverNaturalTotal(

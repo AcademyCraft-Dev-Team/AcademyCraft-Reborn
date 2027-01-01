@@ -39,6 +39,16 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         return types;
     }
 
+    public static ProgramValueType valueType(PrecisionGraph.PortType type) {
+        return switch (type) {
+            case ENTITY -> ProgramValueTypes.ENTITY_REFERENCE;
+            case ENTITY_SET -> ProgramValueTypes.ENTITY_SET;
+            case DESTINATION -> ProgramValueTypes.CONTROL_DESTINATION;
+            case FLOW -> ProgramValueTypes.FLOW;
+            case DIRECTION -> ProgramValueTypes.DIRECTION;
+        };
+    }
+
     private enum EmptyConfiguration {
         INSTANCE
     }
@@ -85,17 +95,15 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
-    private static final class EmpowerActionNodeType implements ProgramNodeType<EmptyConfiguration> {
-        private final ProgramNodeSchema schema;
-
+    private record EmpowerActionNodeType(ProgramNodeSchema schema) implements ProgramNodeType<EmptyConfiguration> {
         private EmpowerActionNodeType(ProgramPortDefinition targetInput) {
-            this.schema = new ProgramNodeSchema(
+            this(new ProgramNodeSchema(
                     List.of(
                             ProgramPortDefinition.optionalInput("flow", ProgramValueTypes.FLOW),
                             targetInput
                     ),
                     List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))
-            );
+            ));
         }
 
         @Override
@@ -155,16 +163,6 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
                 ports.add(ProgramPortDefinition.optionalInput("guard_spacing", ProgramValueTypes.FLOAT));
             }
             return List.copyOf(ports);
-        }
-
-        private static ProgramValueType valueType(PrecisionGraph.PortType type) {
-            return switch (type) {
-                case ENTITY -> ProgramValueTypes.ENTITY_REFERENCE;
-                case ENTITY_SET -> ProgramValueTypes.ENTITY_SET;
-                case DESTINATION -> ProgramValueTypes.CONTROL_DESTINATION;
-                case FLOW -> ProgramValueTypes.FLOW;
-                case DIRECTION -> ProgramValueTypes.DIRECTION;
-            };
         }
 
         @Override

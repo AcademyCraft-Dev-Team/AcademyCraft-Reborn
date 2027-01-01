@@ -7,6 +7,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -246,7 +247,7 @@ public final class DarkmatterPhaseTuning extends Skill {
             if (packet.percent < 0 || packet.percent > 100
                     || !AddonSkills.DARKMATTER_PHASE_TUNING.get().isEnabled(player)) return;
             var now = player.level().getGameTime();
-            TUNING.put(player.getUUID(), new TuningState(null, player.level(), now, now + 240, packet.percent));
+            TUNING.put(player.getUUID(), new TuningState(null, player.level(), now, 240, packet.percent));
         }
 
         public static boolean beginTuning(ServerPlayer player, Direction direction) {
@@ -254,12 +255,11 @@ public final class DarkmatterPhaseTuning extends Skill {
             TUNING.compute(player.getUUID(), (_, existing) -> {
                 var now = player.level().getGameTime();
                 if (existing != null && existing.direction == direction
-                        && existing.level == player.level()) {
-                    existing.leaseExpiresAt = now + TuningState.LEASE_TICKS;
+                        && existing.channel.renewIn(player.level(), now)) {
                     return existing;
                 }
                 return new TuningState(direction, player.level(), now,
-                        now + TuningState.LEASE_TICKS, -1);
+                        TuningState.LEASE_TICKS, -1);
             });
             return true;
         }
@@ -281,24 +281,13 @@ public final class DarkmatterPhaseTuning extends Skill {
             var state = TUNING.get(player.getUUID());
             var skill = AddonSkills.DARKMATTER_PHASE_TUNING.get();
             if (state == null) return;
-            if (!player.isAlive() || player.hasDisconnected() || state.level != player.level()
-                    || !skill.isEnabled(player)) {
-                clear(player);
-                return;
-            }
             var now = player.level().getGameTime();
-            if (now > state.leaseExpiresAt) {
-                clear(player);
-                return;
-            }
-            var elapsedTicks = now - state.lastProcessedAt;
+            var elapsedTicks = state.channel.advance(player, skill, now, Server::clear);
             if (elapsedTicks <= 0) return;
-            state.lastProcessedAt = now;
+            var milestone = skill.getEffectiveProficiencyMilestone(player);
             var resource = Darkmatter.resourceService();
             var phase = resource.getPhaseSnapshot(player);
-            var delta = phasePointDelta(
-                    phase.totalPoints(),
-                    skill.getEffectiveProficiencyMilestone(player), elapsedTicks);
+            var delta = phasePointDelta(phase.totalPoints(), milestone, elapsedTicks);
             if (state.direction == null) {
                 var goal = Math.round(phase.totalPoints() * state.targetPercent / 100.0f);
                 var remaining = goal - phase.alphaPoints();
@@ -360,18 +349,14 @@ public final class DarkmatterPhaseTuning extends Skill {
             private static final long LEASE_TICKS = 60;
             private final @Nullable Direction direction;
             private final int targetPercent;
-            private final Object level;
-            private long lastProcessedAt;
-            private long leaseExpiresAt;
+            private final Darkmatter.Channel channel;
             private boolean visualActive;
             private long lastVisualTick;
 
-            private TuningState(@Nullable Direction direction, Object level, long lastProcessedAt,
-                                long leaseExpiresAt, int targetPercent) {
+            private TuningState(@Nullable Direction direction, ServerLevel level, long now,
+                                long duration, int targetPercent) {
                 this.direction = direction;
-                this.level = level;
-                this.lastProcessedAt = lastProcessedAt;
-                this.leaseExpiresAt = leaseExpiresAt;
+                channel = new Darkmatter.Channel(level, now, duration);
                 this.targetPercent = targetPercent;
             }
         }
@@ -408,7 +393,7 @@ public final class DarkmatterPhaseTuning extends Skill {
         }
     }
 
-    public static final class ControlPacket implements Serverbound {
+    public record ControlPacket(Direction direction, boolean pressed) implements Serverbound {
         public static final StreamCodec<ByteBuf, ControlPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT.map(
                         value -> Direction.values()[Math.clamp(value, 0, Direction.values().length - 1)],
@@ -417,20 +402,5 @@ public final class DarkmatterPhaseTuning extends Skill {
                 ByteBufCodecs.BOOL, ControlPacket::pressed,
                 ControlPacket::new
         );
-        private final Direction direction;
-        private final boolean pressed;
-
-        public ControlPacket(Direction direction, boolean pressed) {
-            this.direction = direction;
-            this.pressed = pressed;
-        }
-
-        public Direction direction() {
-            return direction;
-        }
-
-        public boolean pressed() {
-            return pressed;
-        }
     }
 }

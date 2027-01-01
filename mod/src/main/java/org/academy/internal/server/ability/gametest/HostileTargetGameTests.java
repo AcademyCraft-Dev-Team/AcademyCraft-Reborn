@@ -84,6 +84,7 @@ import org.academy.internal.common.erosion.BeamErosion;
 import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.internal.common.erosion.ErosionFragment;
 import org.academy.internal.common.erosion.LivingErosion;
+import org.academy.internal.common.erosion.ZombieErosion;
 import org.academy.internal.common.network.SkillVfxPacket;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
@@ -113,7 +114,7 @@ public final class HostileTargetGameTests {
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : List.of(
                 "routes", "selectors", "precision", "end_precision", "terrain", "automatic", "expiry", "protection",
-                "erosion_fragments", "erosion_pulse", "erosion_cruise", "erosion_rejected", "erosion_removed",
+                "erosion_fragments", "erosion_pulse", "erosion_cruise", "erosion_aim", "erosion_rejected", "erosion_removed",
                 "cta_friendly_fire", "cleanup", "cruise", "zero_dimension", "beam_reload", "beam_burst",
                 "cut_manual_open", "cut_manual_reflection", "cut_manual_deviation",
                 "cut_program_open", "cut_program_reflection", "cut_program_deviation", "cuts_burst", "cuts_staggered"
@@ -527,15 +528,21 @@ public final class HostileTargetGameTests {
         var path = new LinearSegment(center.add(-4, 0, 0), center.add(3, 0, 0));
         var debris = fragment(helper, center.add(-2, -.5, -.5));
         var pulse = new MeltdownerBeamActions.Pulse(skill, 4, 0, 1, 1, false, false, false, false, 0, null);
+        check(helper, !LivingErosion.contacts(rider, path.start(), path.end(), .125f),
+                "Empty rider grid registered a material contact");
         MeltdownerBeamActions.firePulse(level, owner, path, pulse);
         check(helper, rider.getHealth() < 90 && horse.getHealth() == health, "Fragment, erosion or mount stole rider hit");
         var after = rider.getHealth();
         rider.setInvulnerableTime(0);
         rider.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.box(0, 0, 0, 16, 2, 16));
         center = rider.getBoundingBox().getCenter();
+        MeltdownerBeamActions.firePulse(level, owner, new LinearSegment(center.add(-4, 0, 0), center.add(3, 0, 0)), pulse);
+        check(helper, rider.getHealth() == after, "Narrow beam damaged a rider through missing material");
         MeltdownerBeamActions.damageAlong(level, owner, Skills.PARTICLE_WAVE_CANNON.get(),
                 center.add(-4, 0, 0), center.add(3, 0, 0), .125f, 4, 0, 1, 1, false);
         check(helper, rider.getHealth() < after, "Carved material blocked cannon damage");
+        check(helper, rider.getData(AttachmentTypes.LIVING_EROSION).count() == 16 * 2 * 16,
+                "Cannon melted material outside its core");
         rider.setPermanentlyInvulnerable(true);
         MeltdownerBeamActions.firePulse(level, owner, path, pulse);
         check(helper, horse.getHealth() < health, "Rejected damage consumed first hit");
@@ -547,6 +554,39 @@ public final class HostileTargetGameTests {
         debris.discard();
         rider.discard();
         horse.discard();
+    }
+
+    private static void erosionAim(GameTestHelper helper, ServerPlayer owner, Runnable finish) {
+        var target = helper.spawn(EntityTypes.ZOMBIE, 8, 3, 7);
+        target.setBaby(false);
+        target.setNoAi(true);
+        target.setNoGravity(true);
+        target.setHealth(18);
+        helper.getLevel().setBlockAndUpdate(target.blockPosition().above(3), Blocks.STONE.defaultBlockState());
+        enableMeltdowner(owner, Skills.AUTO_CRUISE_BEAM_CANNON.get());
+        owner.doTick();
+        check(helper, flashes(owner).isEmpty(), "Cruise flash emitted at lock");
+        var parts = new EnumMap<ZombieErosion.Part, MaterialGrid>(ZombieErosion.Part.class);
+        for (var part : ZombieErosion.PARTS) parts.put(part, MaterialGrid.EMPTY);
+        parts.put(ZombieErosion.Part.BODY, MaterialGrid.box(0, 0, 0, 16, 2, 16));
+        target.setData(AttachmentTypes.ZOMBIE_EROSION, Map.copyOf(parts));
+        var delay = Math.max(1, SingleHighSpeedElectronBeam.getConfiguredAttackDelayTicks(owner));
+        for (int i = 1; i < delay; i++) helper.runAfterDelay(i, owner::doTick);
+        helper.runAfterDelay(delay, () -> {
+            var aim = LivingErosion.aimPoint(target);
+            check(helper, aim.distanceTo(target.getBoundingBox().getCenter()) > .25, "Aim fixture still covers center");
+            owner.doTick();
+            var beams = flashes(owner);
+            check(helper, target.getHealth() < 18 && beams.size() == 1, "Cruise missed the remaining torso");
+            var beam = beams.getFirst();
+            var end = beam.position().add(Vec3.directionFromRotation(beam.xRot(), beam.yRot()).scale(beam.length()));
+            check(helper, end.distanceTo(aim) < .01, "Cruise flash missed the material selected at impact");
+            check(helper, target.getData(AttachmentTypes.ZOMBIE_EROSION).get(ZombieErosion.Part.BODY).count() < 16 * 2 * 16,
+                    "Cruise beam did not melt the selected material");
+            target.discard();
+            finish.run();
+            helper.succeed();
+        });
     }
 
     private static List<SkillVfxState.Beam> flashes(ServerPlayer player) {
@@ -905,6 +945,10 @@ public final class HostileTargetGameTests {
                 }
                 case "erosion_fragments" -> {
                     erosionFragments(helper, finish);
+                    return;
+                }
+                case "erosion_aim" -> {
+                    erosionAim(helper, attacker, finish);
                     return;
                 }
                 case "erosion_cruise", "erosion_rejected", "erosion_removed" -> {

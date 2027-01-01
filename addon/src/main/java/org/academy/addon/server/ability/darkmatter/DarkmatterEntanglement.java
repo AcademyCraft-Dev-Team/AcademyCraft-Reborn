@@ -28,6 +28,7 @@ import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 public final class DarkmatterEntanglement {
     public static final int PRODUCTION_INTERVAL_TICKS = 20;
 
+    @SuppressWarnings("unused")
     private DarkmatterEntanglement() {
     }
 
@@ -137,7 +138,7 @@ public final class DarkmatterEntanglement {
 
     private static boolean enabled(ServerPlayer owner) {
         var category = ABILITIES.system(owner).getPlayerAbilityCategory(owner.getUUID());
-        return owner.isAlive() && !owner.isSpectator() && category != null
+        return owner.isAlive() && !owner.isSpectator()
                 && category.getKey().equals(AcademyCraft.academy(AddonAbilityProfiles.DARKMATTER));
     }
 

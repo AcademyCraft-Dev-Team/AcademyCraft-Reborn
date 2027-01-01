@@ -101,9 +101,9 @@ public final class DarkmatterEquipmentEvents {
         @SubscribeEvent
         public static void onAttackEntity(AttackEntityEvent event) {
             if (!(event.getEntity() instanceof ServerPlayer player)
-                    || !(player.level() instanceof ServerLevel level)
                     || !(event.getTarget() instanceof LivingEntity target)
                     || target == player || COMBAT.areAllied(player, target)) return;
+            var level = player.level();
             var held = player.getMainHandItem();
             var nativeEffects = DarkmatterItemUtil.hasNativeItemEffects(held);
             var coating = DarkmatterItemUtil.hasCoating(held);
@@ -173,8 +173,7 @@ public final class DarkmatterEquipmentEvents {
                     player, requested, AddonSkills.DARKMATTER_GENERATION.get(),
                     AddonSkills.DARKMATTER_GENERATION.get().getIterationTicks(player));
             if (absorbed > 0.0f) {
-                event.setAmount(Float.isInfinite(rawDamage)
-                        ? rawDamage : Math.max(0.0f, rawDamage - absorbed));
+                event.setAmount(damageAfterMatterConversion(rawDamage, level, absorbed));
             }
         }
 

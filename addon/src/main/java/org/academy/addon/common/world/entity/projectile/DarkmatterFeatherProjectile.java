@@ -79,7 +79,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     public void configure(
             ServerPlayer owner,
             @Nullable LivingEntity target,
-            Vec3 direction,
+            @Nullable Vec3 direction,
             float damage,
             float exposureBurstDamage
     ) {
@@ -89,7 +89,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     public void configure(
             ServerPlayer owner,
             @Nullable LivingEntity target,
-            Vec3 direction,
+            @Nullable Vec3 direction,
             float damage,
             float exposureBurstDamage,
             boolean outputAdjustmentBypassed
@@ -100,7 +100,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     public void configure(
             LivingEntity owner,
             @Nullable LivingEntity target,
-            Vec3 direction,
+            @Nullable Vec3 direction,
             float damage,
             float exposureBurstDamage,
             boolean outputAdjustmentBypassed

@@ -24,6 +24,7 @@ import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
 import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
+import org.academy.addon.common.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterPhaseTuning;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
@@ -430,13 +431,7 @@ public final class DarkmatterRadiation extends Skill {
                 }
                 if (hit) {
                     if (inAlpha) alphaTargets.add(target);
-                    var detonation = DarkmatterLawMark.detonate(player, target);
-                    if (detonation > 0.0f) {
-                        target.damageCooldownTime = 0;
-                        DarkmatterLawMark.damageDetonation(target, darkmatterSource, detonation);
-                        target.damageCooldownTime = 0;
-                        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
-                    }
+                    DarkmatterModifierRuntime.detonateAndWeaken(player, target, darkmatterSource);
                 }
                 var betaContact = inBeta && phase.beta() > 0.0f && target.isAlive()
                         && !target.isInvulnerableTo(level, lawSource)

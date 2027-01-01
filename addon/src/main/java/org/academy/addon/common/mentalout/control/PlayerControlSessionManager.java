@@ -19,6 +19,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -53,6 +54,7 @@ import org.slf4j.Logger;
 
 import java.util.*;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.COMBAT;
@@ -137,37 +139,7 @@ public final class PlayerControlSessionManager {
             return StartResult.CONTROL_CYCLE;
         }
         if (subjectSession != null) stop(subjectSession, EndReason.LIFECYCLE, true, false);
-        var system = ABILITIES.system(controller);
-        if (!system.replacePermanentOccupation(
-                controller.getUUID(), skill.adjustProficiencyCost(
-                        controller, SkillProficiencyProfile.CostKind.MAINTENANCE,
-                        MentaloutConfig.mentalTakeoverOccupation(controller)), skill)) {
-            return StartResult.INSUFFICIENT_CP;
-        }
-
-        var handle = acquireDirectControl(controller, subject);
-        if (handle == null) {
-            system.releaseMaintenanceOccupation(controller.getUUID(), skill.getKeyString());
-            if (MentalControlRuntime.isProtectedTarget(subject)) {
-                return StartResult.PROTECTED;
-            }
-            return StartResult.INVALID_TARGET;
-        }
-
-        var now = controller.level().getGameTime();
-        var revision = nextSessionRevision(controller.getUUID(), subject.getUUID());
-        var session = new Session(
-                UUID.randomUUID(), revision, Kind.DIRECT, controller, subject, handle,
-                now + READY_TIMEOUT_TICKS, now,
-                new Anchor(controller.position(), controller.getYRot(), controller.getXRot()),
-                subject.position()
-        );
-        BY_CONTROLLER.put(controller.getUUID(), session);
-        BY_SUBJECT.put(subject.getUUID(), session);
-        sendBegin(session, controller, Role.CONTROLLER);
-        sendBegin(session, subject, Role.SUBJECT);
-        playTakeoverSound(controller);
-        return StartResult.STARTED;
+        return startDirect(controller, subject);
     }
 
     private static StartResult startMob(
@@ -185,6 +157,10 @@ public final class PlayerControlSessionManager {
             return StartResult.PROTECTED;
         }
         if (MOB_BY_SUBJECT.containsKey(subject.getUUID())) return StartResult.CONTROL_CYCLE;
+        return startDirect(controller, subject);
+    }
+
+    private static StartResult startDirect(ServerPlayer controller, LivingEntity subject) {
         var skill = AddonSkills.MENTAL_TAKEOVER.get();
         var system = ABILITIES.system(controller);
         if (!system.replacePermanentOccupation(
@@ -193,12 +169,53 @@ public final class PlayerControlSessionManager {
                         MentaloutConfig.mentalTakeoverOccupation(controller)), skill)) {
             return StartResult.INSUFFICIENT_CP;
         }
+
         var handle = acquireDirectControl(controller, subject);
         if (handle == null) {
             system.releaseMaintenanceOccupation(controller.getUUID(), skill.getKeyString());
-            if (MentalControlRuntime.isProtectedTarget(subject)) return StartResult.PROTECTED;
+            if (MentalControlRuntime.isProtectedTarget(subject)) {
+                return StartResult.PROTECTED;
+            }
             return StartResult.INVALID_TARGET;
         }
+
+        try {
+            if (subject instanceof ServerPlayer player) {
+                beginPlayerControl(controller, player, handle);
+            } else {
+                beginMobControl(controller, (Mob) subject, handle);
+            }
+        } catch (RuntimeException failure) {
+            handle.close();
+            system.releaseMaintenanceOccupation(controller.getUUID(), skill.getKeyString());
+            throw failure;
+        }
+        playTakeoverSound(controller);
+        return StartResult.STARTED;
+    }
+
+    private static void beginPlayerControl(ServerPlayer controller, ServerPlayer subject, DirectControlLease handle) {
+        var now = controller.level().getGameTime();
+        var revision = nextSessionRevision(controller.getUUID(), subject.getUUID());
+        var session = new Session(
+                UUID.randomUUID(), revision, Kind.DIRECT, controller, subject, handle,
+                now + READY_TIMEOUT_TICKS, now,
+                new Anchor(controller.position(), controller.getYRot(), controller.getXRot()),
+                subject.position()
+        );
+        BY_CONTROLLER.put(controller.getUUID(), session);
+        BY_SUBJECT.put(subject.getUUID(), session);
+        try {
+            sendBegin(session, controller, Role.CONTROLLER);
+            sendBegin(session, subject, Role.SUBJECT);
+        } catch (RuntimeException failure) {
+            BY_CONTROLLER.remove(controller.getUUID(), session);
+            BY_SUBJECT.remove(subject.getUUID(), session);
+            throw failure;
+        }
+    }
+
+    private static void beginMobControl(ServerPlayer controller, Mob subject, DirectControlLease handle) {
         var now = controller.level().getGameTime();
         var session = new MobSession(
                 UUID.randomUUID(),
@@ -212,9 +229,13 @@ public final class PlayerControlSessionManager {
         );
         MOB_BY_CONTROLLER.put(controller.getUUID(), session);
         MOB_BY_SUBJECT.put(subject.getUUID(), session);
-        sendBegin(session, controller);
-        playTakeoverSound(controller);
-        return StartResult.STARTED;
+        try {
+            sendBegin(session, controller);
+        } catch (RuntimeException failure) {
+            MOB_BY_CONTROLLER.remove(controller.getUUID(), session);
+            MOB_BY_SUBJECT.remove(subject.getUUID(), session);
+            throw failure;
+        }
     }
 
     private static @Nullable DirectControlLease acquireDirectControl(ServerPlayer controller, LivingEntity subject) {
@@ -257,6 +278,15 @@ public final class PlayerControlSessionManager {
         return new PathSessionToken(session.id, session.revision, subject.getUUID());
     }
 
+    public static PlayerMovementMode movementMode(Player player) {
+        if (player.isPassenger()) return PlayerMovementMode.MOUNT;
+        if (player.isFallFlying()) return PlayerMovementMode.GLIDE;
+        if (player.getAbilities().flying) return PlayerMovementMode.FLY;
+        if (player.isInWater()) return PlayerMovementMode.SWIM;
+        if (player.onClimbable()) return PlayerMovementMode.CLIMB;
+        return PlayerMovementMode.WALK;
+    }
+
     public static boolean isPathActive(PathSessionToken token) {
         var session = pathSession(token);
         return session != null && session.state == State.ACTIVE;
@@ -282,7 +312,7 @@ public final class PlayerControlSessionManager {
         authorize(session, normalizePathFrame(requested), ++session.authorizedSequence);
     }
 
-    public static void closePath(PathSessionToken token, boolean applyResistance) {
+    public static void closePath(@Nullable PathSessionToken token, boolean applyResistance) {
         var session = pathSession(token);
         if (session != null) stop(session, EndReason.LIFECYCLE, true, applyResistance);
         if (token != null) CLOSED_PATH_REASONS.remove(token.sessionId);
@@ -304,18 +334,8 @@ public final class PlayerControlSessionManager {
                 stop(session, EndReason.LIFECYCLE, true, false);
                 continue;
             }
-            if (!isRetained(session)) {
-                if (MentalControlRuntime.isProtectedTarget(session.subject)) {
-                    MentalControlRuntime.notifyProtectionBlocked(session.controller, session.subject);
-                }
-                stop(session, MentalControlRuntime.isProtectedTarget(session.subject)
-                        ? EndReason.PROTECTED : EndReason.LIFECYCLE, true);
-                continue;
-            }
-            if (session.state == State.HANDSHAKE) {
-                if (now >= session.readyDeadline) stop(session, EndReason.CLIENT_TIMEOUT, true);
-                continue;
-            }
+            if (skipSessionTick(session.controller, session.subject, isRetained(session),
+                    session.state, session.readyDeadline, now, reason -> stop(session, reason, true))) continue;
             if (session.kind == Kind.DIRECT) {
                 AddonSkills.MENTAL_TAKEOVER.get().reportActivity(session.controller, true);
                 if (now - session.lastIntentTick >= NEUTRAL_AFTER_TICKS
@@ -332,18 +352,8 @@ public final class PlayerControlSessionManager {
             }
         }
         for (var session : List.copyOf(MOB_BY_SUBJECT.values())) {
-            if (!isRetained(session)) {
-                if (MentalControlRuntime.isProtectedTarget(session.subject)) {
-                    MentalControlRuntime.notifyProtectionBlocked(session.controller, session.subject);
-                }
-                stop(session, MentalControlRuntime.isProtectedTarget(session.subject)
-                        ? EndReason.PROTECTED : EndReason.LIFECYCLE, true);
-                continue;
-            }
-            if (session.state == State.HANDSHAKE) {
-                if (now >= session.readyDeadline) stop(session, EndReason.CLIENT_TIMEOUT, true);
-                continue;
-            }
+            if (skipSessionTick(session.controller, session.subject, isRetained(session),
+                    session.state, session.readyDeadline, now, reason -> stop(session, reason, true))) continue;
             AddonSkills.MENTAL_TAKEOVER.get().reportActivity(session.controller, true);
             if (now - session.lastIntentTick >= NEUTRAL_AFTER_TICKS) {
                 session.frame = PlayerControlFrame.NEUTRAL;
@@ -533,12 +543,25 @@ public final class PlayerControlSessionManager {
         player.syncVelocity = true;
     }
 
+    private static boolean skipSessionTick(
+            ServerPlayer controller, LivingEntity subject, boolean retained, State state, long deadline, long now,
+            Consumer<EndReason> stopSession
+    ) {
+        if (!retained) {
+            var protectedTarget = MentalControlRuntime.isProtectedTarget(subject);
+            if (protectedTarget) MentalControlRuntime.notifyProtectionBlocked(controller, subject);
+            stopSession.accept(protectedTarget ? EndReason.PROTECTED : EndReason.LIFECYCLE);
+            return true;
+        }
+        if (state != State.HANDSHAKE) return false;
+        if (now >= deadline) stopSession.accept(EndReason.CLIENT_TIMEOUT);
+        return true;
+    }
+
     private static boolean isRetained(Session session) {
         var controller = session.controller;
         var subject = session.subject;
-        var maxDistance = AddonSkills.MENTAL_INTRUSION.get().hasProficiencyMilestone(controller, 2)
-                ? Math.max(128.0, MentaloutConfig.intrusionMaximumDistance(controller))
-                : MentaloutConfig.intrusionMaximumDistance(controller);
+        var maxDistance = MentalIntrusionManager.maximumDistance(controller);
         return controller.isAlive() && !controller.hasDisconnected()
                 && subject.isAlive() && !subject.hasDisconnected() && !subject.isSpectator()
                 && controller.level() == subject.level()
@@ -552,9 +575,7 @@ public final class PlayerControlSessionManager {
     private static boolean isRetained(MobSession session) {
         var controller = session.controller;
         var subject = session.subject;
-        var maxDistance = AddonSkills.MENTAL_INTRUSION.get().hasProficiencyMilestone(controller, 2)
-                ? Math.max(128.0, MentaloutConfig.intrusionMaximumDistance(controller))
-                : MentaloutConfig.intrusionMaximumDistance(controller);
+        var maxDistance = MentalIntrusionManager.maximumDistance(controller);
         return controller.isAlive() && !controller.hasDisconnected()
                 && subject.isAlive() && !subject.isRemoved()
                 && controller.level() == subject.level()
@@ -770,47 +791,53 @@ public final class PlayerControlSessionManager {
         );
     }
 
+    static Vec3 movePlayer(
+            ServerPlayer controller, ServerPlayer subject, PlayerControlFrame frame, boolean sneak, double verticalInput
+    ) {
+        var oldPosition = subject.position();
+        var oldYaw = subject.getYRot();
+        var oldPitch = subject.getXRot();
+        subject.setYRot(frame.yaw());
+        subject.setXRot(frame.pitch());
+        subject.setYHeadRot(frame.yaw());
+        subject.setYBodyRot(frame.yaw());
+        subject.setShiftKeyDown(sneak);
+        subject.setSprinting(frame.sprint()
+                && (Math.abs(frame.forward()) > 0.01f || Math.abs(frame.strafe()) > 0.01f));
+
+        COMBAT.runWithMotionSource(controller, () -> {
+            if (frame.jump() && subject.onGround()
+                    && frame.mode() != PlayerMovementMode.SWIM
+                    && frame.mode() != PlayerMovementMode.FLY) {
+                var velocity = subject.getDeltaMovement();
+                subject.setDeltaMovement(velocity.x, Math.max(0.42, velocity.y), velocity.z);
+            }
+            subject.travel(new Vec3(frame.strafe(), verticalInput, frame.forward()));
+        });
+        var position = subject.position();
+        subject.syncVelocity = true;
+
+        if (oldPosition.distanceToSqr(subject.position()) > 1.0e-8
+                || Math.abs(Mth.wrapDegrees(oldYaw - frame.yaw())) > 0.01f
+                || Math.abs(oldPitch - frame.pitch()) > 0.01f) {
+            COMBAT.runInternalCorrection(subject, () -> subject.connection.teleport(
+                    position.x, position.y, position.z, frame.yaw(), frame.pitch()
+            ));
+        }
+        return position;
+    }
+
     private static void applyServerFallback(Session session, long now) {
         if (!shouldUseServerFallback(session.subjectReady, now, session.lastAppliedTick)) return;
         notifyServerFallback(session);
         var subject = session.subject;
         var frame = session.authorizedFrame;
-        var oldPosition = subject.position();
-        var oldYaw = subject.getYRot();
-        var oldPitch = subject.getXRot();
         try {
-            subject.setYRot(frame.yaw());
-            subject.setXRot(frame.pitch());
-            subject.setYHeadRot(frame.yaw());
-            subject.setYBodyRot(frame.yaw());
-            subject.setShiftKeyDown(frame.sneak());
-            subject.setSprinting(frame.sprint()
-                    && (Math.abs(frame.forward()) > 0.01f || Math.abs(frame.strafe()) > 0.01f));
-
             var verticalInput = switch (frame.mode()) {
                 case CLIMB, SWIM, FLY -> frame.jump() ? 1.0 : frame.sneak() ? -1.0 : 0.0;
                 default -> 0.0;
             };
-            COMBAT.runWithMotionSource(session.controller, () -> {
-                if (frame.jump() && subject.onGround()
-                        && frame.mode() != PlayerMovementMode.SWIM
-                        && frame.mode() != PlayerMovementMode.FLY) {
-                    var velocity = subject.getDeltaMovement();
-                    subject.setDeltaMovement(velocity.x, Math.max(0.42, velocity.y), velocity.z);
-                }
-                subject.travel(new Vec3(frame.strafe(), verticalInput, frame.forward()));
-            });
-            session.lastGoodPosition = subject.position();
-            subject.syncVelocity = true;
-
-            if (oldPosition.distanceToSqr(subject.position()) > 1.0e-8
-                    || Math.abs(Mth.wrapDegrees(oldYaw - frame.yaw())) > 0.01f
-                    || Math.abs(oldPitch - frame.pitch()) > 0.01f) {
-                var position = subject.position();
-                COMBAT.runInternalCorrection(subject, () -> subject.connection.teleport(
-                        position.x, position.y, position.z, frame.yaw(), frame.pitch()
-                ));
-            }
+            session.lastGoodPosition = movePlayer(session.controller, subject, frame, frame.sneak(), verticalInput);
         } catch (RuntimeException exception) {
             LOGGER.error(
                     "Failed to apply server-side controlled-player frame to {}",
@@ -901,8 +928,8 @@ public final class PlayerControlSessionManager {
         if (subject.containerMenu != subject.inventoryMenu) subject.closeContainer();
     }
 
-    private static @Nullable LivingEntity raycastEntity(
-            ServerPlayer subject,
+    static @Nullable LivingEntity raycastEntity(
+            LivingEntity subject,
             double range,
             float yaw,
             float pitch
@@ -1434,7 +1461,12 @@ public final class PlayerControlSessionManager {
         }
     }
 
-    public static final class IntentPacket implements Serverbound {
+    public record IntentPacket(
+            UUID sessionId,
+            long revision,
+            long sequence,
+            PlayerControlFrame frame
+    ) implements Serverbound {
         public static final StreamCodec<ByteBuf, IntentPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1443,36 +1475,15 @@ public final class PlayerControlSessionManager {
                     writeFrame(buf, packet.frame);
                 },
                 buf -> new IntentPacket(readUuid(buf), buf.readLong(), buf.readLong(), readFrame(buf)));
-        private final UUID sessionId;
-        private final long revision;
-        private final long sequence;
-        private final PlayerControlFrame frame;
-
-        public IntentPacket(UUID sessionId, long revision, long sequence, PlayerControlFrame frame) {
-            this.sessionId = sessionId;
-            this.revision = revision;
-            this.sequence = sequence;
-            this.frame = frame;
-        }
-
-        public UUID sessionId() {
-            return sessionId;
-        }
-
-        public long revision() {
-            return revision;
-        }
-
-        public long sequence() {
-            return sequence;
-        }
-
-        public PlayerControlFrame frame() {
-            return frame;
-        }
     }
 
-    public static final class InventoryActionPacket implements Serverbound {
+    public record InventoryActionPacket(
+            UUID sessionId,
+            long revision,
+            long sequence,
+            InventoryAction action,
+            int value
+    ) implements Serverbound {
         public static final StreamCodec<ByteBuf, InventoryActionPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1489,48 +1500,15 @@ public final class PlayerControlSessionManager {
                                 buf.readUnsignedByte(), 0, InventoryAction.values().length - 1)],
                         buf.readByte()
                 ));
-        private final UUID sessionId;
-        private final long revision;
-        private final long sequence;
-        private final InventoryAction action;
-        private final int value;
-
-        public InventoryActionPacket(
-                UUID sessionId,
-                long revision,
-                long sequence,
-                InventoryAction action,
-                int value
-        ) {
-            this.sessionId = sessionId;
-            this.revision = revision;
-            this.sequence = sequence;
-            this.action = action;
-            this.value = value;
-        }
-
-        public UUID sessionId() {
-            return sessionId;
-        }
-
-        public long revision() {
-            return revision;
-        }
-
-        public long sequence() {
-            return sequence;
-        }
-
-        public InventoryAction action() {
-            return action;
-        }
-
-        public int value() {
-            return value;
-        }
     }
 
-    public static final class StrugglePacket implements Serverbound {
+    public record StrugglePacket(
+            UUID sessionId,
+            long revision,
+            long sequence,
+            int directionMask,
+            int edgeMask
+    ) implements Serverbound {
         public static final StreamCodec<ByteBuf, StrugglePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1541,30 +1519,9 @@ public final class PlayerControlSessionManager {
                 },
                 buf -> new StrugglePacket(readUuid(buf), buf.readLong(), buf.readLong(),
                         buf.readUnsignedByte(), buf.readUnsignedByte()));
-        private final UUID sessionId;
-        private final long revision;
-        private final long sequence;
-        private final int directionMask;
-        private final int edgeMask;
-
-        public StrugglePacket(UUID sessionId, long revision, long sequence, int directionMask, int edgeMask) {
-            this.sessionId = sessionId;
-            this.revision = revision;
-            this.sequence = sequence;
-            this.directionMask = directionMask;
-            this.edgeMask = edgeMask;
-        }
-
-        public int directionMask() {
-            return directionMask;
-        }
-
-        public int edgeMask() {
-            return edgeMask;
-        }
     }
 
-    public static final class AppliedFramePacket implements Serverbound {
+    public record AppliedFramePacket(UUID sessionId, long revision, long sequence) implements Serverbound {
         public static final StreamCodec<ByteBuf, AppliedFramePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1572,27 +1529,6 @@ public final class PlayerControlSessionManager {
                     buf.writeLong(packet.sequence);
                 },
                 buf -> new AppliedFramePacket(readUuid(buf), buf.readLong(), buf.readLong()));
-        private final UUID sessionId;
-        private final long revision;
-        private final long sequence;
-
-        public AppliedFramePacket(UUID sessionId, long revision, long sequence) {
-            this.sessionId = sessionId;
-            this.revision = revision;
-            this.sequence = sequence;
-        }
-
-        public UUID sessionId() {
-            return sessionId;
-        }
-
-        public long revision() {
-            return revision;
-        }
-
-        public long sequence() {
-            return sequence;
-        }
     }
 
     public static final class StopRequestPacket implements Serverbound {

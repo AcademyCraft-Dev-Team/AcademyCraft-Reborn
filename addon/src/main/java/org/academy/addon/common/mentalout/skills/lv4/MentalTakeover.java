@@ -86,6 +86,7 @@ public final class MentalTakeover extends Skill {
         public static final String KEY_NAME_USE = AddonSkillNames.MENTAL_TAKEOVER + "_use";
         public static Config CONFIG = new Config();
 
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -98,11 +99,8 @@ public final class MentalTakeover extends Skill {
         }
 
         public static final class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
                 public Config getDefault() {

@@ -20,6 +20,7 @@ import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.shared.linear.*;
+import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
@@ -95,7 +96,7 @@ public final class MeltdownerBeamActions {
                         RadiationIntensify.mark(owner, living, level.getGameTime());
                     }
                 })
-                .segmentContact((target, segment) -> contacts(skill, target, segment))
+                .segmentContact((target, segment) -> allowsDamage(skill, target, segment))
                 .onSegmentHurt((target, segment) -> {
                     if (hasMeltingSurface(skill))
                         BeamMeltEffects.meltHit(level, target, segment.start(), segment.end(), coreRadius(skill));
@@ -151,8 +152,10 @@ public final class MeltdownerBeamActions {
                 miningLevel, false, true, true, false, breaker).getRight());
     }
 
-    private static boolean contacts(Skill skill, Entity target, LinearSegment segment) {
-        return !hasMeltingSurface(skill) || BeamMeltEffects.contacts(target, segment.start(), segment.end(), coreRadius(skill));
+    private static boolean allowsDamage(Skill skill, Entity target, LinearSegment segment) {
+        return skill == Skills.PARTICLE_WAVE_CANNON.get() || !hasMeltingSurface(skill)
+                || !(target instanceof LivingEntity living)
+                || LivingErosion.allowsBeamDamage(living, segment.start(), segment.end(), coreRadius(skill));
     }
 
     private static float coreRadius(Skill skill) {
@@ -242,7 +245,7 @@ public final class MeltdownerBeamActions {
                 .maximumHealthDamage(target -> target instanceof LivingEntity living
                         ? living.getMaxHealth() * Math.max(0.0f, maxHealthRatio) : 0.0f)
                 .targetFilter(targetFilter)
-                .segmentContact((target, segment) -> contacts(skill, target, segment))
+                .segmentContact((target, segment) -> allowsDamage(skill, target, segment))
                 .onSegmentHurt((target, segment) -> {
                     if (hasMeltingSurface(skill))
                         BeamMeltEffects.meltHit(level, target, segment.start(), segment.end(), coreRadius(skill));

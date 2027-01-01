@@ -304,7 +304,7 @@ public final class PlayerControlClientState {
         player.setYRot(frame.yaw());
         player.setXRot(frame.pitch());
         player.setYHeadRot(frame.yaw());
-        if (authorizedSequence < 0L || player.level() == null) return;
+        if (authorizedSequence < 0L) return;
         var gameTick = player.level().getGameTime();
         if (gameTick == lastAppliedSentGameTick) return;
         lastAppliedSentGameTick = gameTick;
@@ -351,7 +351,7 @@ public final class PlayerControlClientState {
         var frame = new PlayerControlFrame(
                 forward, strafe, virtualYaw, virtualPitch,
                 jump || pendingJump, sneak || pendingSneak, sprint, pendingAttack, pendingUse,
-                movementMode(player)
+                PlayerControlSessionManager.movementMode(player)
         );
         if (gameTick == lastSentGameTick) return;
         lastSentGameTick = gameTick;
@@ -431,26 +431,17 @@ public final class PlayerControlClientState {
         previousUse = use;
     }
 
-    private static PlayerMovementMode movementMode(LocalPlayer player) {
-        if (player.isPassenger()) return PlayerMovementMode.MOUNT;
-        if (player.isFallFlying()) return PlayerMovementMode.GLIDE;
-        if (player.getAbilities().flying) return PlayerMovementMode.FLY;
-        if (player.isInWater()) return PlayerMovementMode.SWIM;
-        if (player.onClimbable()) return PlayerMovementMode.CLIMB;
-        return PlayerMovementMode.WALK;
-    }
-
     private static PlayerControlFrame neutralFrame(LocalPlayer player) {
         return new PlayerControlFrame(
                 0.0f, 0.0f, player.getYRot(), player.getXRot(),
-                false, false, false, false, false, movementMode(player)
+                false, false, false, false, false, PlayerControlSessionManager.movementMode(player)
         );
     }
 
     private static void clearSessionKeys() {
         var minecraft = Minecraft.getInstance();
         var player = minecraft.player;
-        if (player == null || player.input == null) return;
+        if (player == null) return;
         player.input.keyPresses = Input.EMPTY;
         player.input.moveVector = Vec2.ZERO;
     }

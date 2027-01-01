@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -176,6 +177,7 @@ public final class DarkmatterGeneration extends Skill {
         public static Config CONFIG = new Config();
         private static @Nullable Mode activeMode;
 
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -196,11 +198,8 @@ public final class DarkmatterGeneration extends Skill {
         }
 
         public static class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
                 public Config getDefault() {
@@ -218,6 +217,7 @@ public final class DarkmatterGeneration extends Skill {
     public static final class Server {
         private static final Map<UUID, HoldState> HOLDING = new ConcurrentHashMap<>();
 
+        @SuppressWarnings("unused")
         private Server() {
         }
 
@@ -234,8 +234,8 @@ public final class DarkmatterGeneration extends Skill {
                 return false;
             HOLDING.compute(player.getUUID(), (_, existing) -> {
                 var now = player.level().getGameTime();
-                if (existing != null && existing.mode == mode && existing.level == player.level()) {
-                    existing.leaseExpiresAt = now + HoldState.LEASE_TICKS;
+                if (existing != null && existing.mode == mode
+                        && existing.channel.renewIn(player.level(), now)) {
                     return existing;
                 }
                 if (existing != null) DarkmatterGraphEffects.stopGeneration(player, existing.mode == Mode.ERASE);
@@ -267,20 +267,9 @@ public final class DarkmatterGeneration extends Skill {
             var state = HOLDING.get(player.getUUID());
             if (state == null) return;
             var skill = AddonSkills.DARKMATTER_GENERATION.get();
-            if (!player.isAlive() || player.hasDisconnected() || state.level != player.level()
-                    || !skill.isEnabled(player)) {
-                clear(player);
-                return;
-            }
-
             var now = player.level().getGameTime();
-            if (now > state.leaseExpiresAt) {
-                clear(player);
-                return;
-            }
-            var elapsedTicks = now - state.lastProcessedAt;
+            var elapsedTicks = state.channel.advance(player, skill, now, Server::clear);
             if (elapsedTicks <= 0) return;
-            state.lastProcessedAt = now;
             var resource = Darkmatter.resourceService();
             var snapshot = resource.getPhaseSnapshot(player);
             var milestone = skill.getEffectiveProficiencyMilestone(player);
@@ -330,24 +319,21 @@ public final class DarkmatterGeneration extends Skill {
         private static final class HoldState {
             private static final long LEASE_TICKS = 60;
             private final Mode mode;
-            private final Object level;
-            private long lastProcessedAt;
-            private long leaseExpiresAt;
+            private final Darkmatter.Channel channel;
             private boolean triggered;
             private boolean visualActive;
             private long lastVisualTick;
 
-            private HoldState(Mode mode, long lastProcessedAt, Object level) {
+            private HoldState(Mode mode, long now, ServerLevel level) {
                 this.mode = mode;
-                this.lastProcessedAt = lastProcessedAt;
-                this.level = level;
-                leaseExpiresAt = lastProcessedAt + LEASE_TICKS;
+                channel = new Darkmatter.Channel(level, now, LEASE_TICKS);
             }
         }
     }
 
     @EventBusSubscriber
     public static final class Events {
+        @SuppressWarnings("unused")
         private Events() {
         }
 
@@ -367,7 +353,7 @@ public final class DarkmatterGeneration extends Skill {
         }
     }
 
-    public static final class ControlPacket implements Serverbound {
+    public record ControlPacket(Mode mode, boolean pressed) implements Serverbound {
         public static final StreamCodec<ByteBuf, ControlPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT.map(
                         value -> Mode.values()[Math.clamp(value, 0, Mode.values().length - 1)],
@@ -376,20 +362,5 @@ public final class DarkmatterGeneration extends Skill {
                 ByteBufCodecs.BOOL, ControlPacket::pressed,
                 ControlPacket::new
         );
-        private final Mode mode;
-        private final boolean pressed;
-
-        public ControlPacket(Mode mode, boolean pressed) {
-            this.mode = mode;
-            this.pressed = pressed;
-        }
-
-        public Mode mode() {
-            return mode;
-        }
-
-        public boolean pressed() {
-            return pressed;
-        }
     }
 }

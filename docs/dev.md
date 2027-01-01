@@ -102,3 +102,20 @@ Gradle 构建。
 
 Linux 可运行 `./dev io 10` 只读采样 10 秒，查看整机磁盘和交换分区的写入量。与开发活动对照时也观察其它项目和后台程序。分区属于对应磁盘，不能相加。zram
 是内存压缩设备，不能计入 SSD 写入。遇到持续换页先减少同时驻留的构建副本、客户端和重型会话，保留增量缓存。
+
+## IDEA 离线检查副本
+
+直接使用 IDEA 中的 Gradle 工程时，修改依赖后重新同步即可。若要把 IDEA 的 Gradle 缓存转换成临时 JPS 工程供
+`inspect.sh` 使用，先从已同步的 `external_build_system` 导出模型。以下命令的第二个参数是尚不存在的输出目录。
+
+```sh
+python3 scripts/idea-inspection-model "$IDEA_EXTERNAL_BUILD_SYSTEM" "$WORK/inspection-model"
+```
+
+转换器从输出目录的 `project/` 和 `modules/` 读取 XML。导出时仅将名称和全部有序 `CLASSES` 根都相同的模块库引用改为已有的项目库引用，
+保留依赖顺序、作用域和导出标记。不同路径或版本仍分别保留。原缓存和工程的 `.iml` 不变。
+
+JPS 副本丢失 Gradle 模块标识后，同一 JAR 的模块库和项目库可能引发成批 `ClassOverriddenAtRuntime`。先核对 Gradle
+实际编译和运行路径，包括测试源集额外追加的主源集路径，以及 NeoForge 内嵌的 JAR。仅凭类名或版本号不能判定字节码一致。
+每次用新路径创建源码副本，先预热，再核对检查日志中的文件清单、新增和删除文件以及诊断行对应的源码。复用原路径时即使预热成功，
+IDEA 仍可能沿用旧索引。出现大批无法解析的类时，先复核模型、依赖文件和索引，不能把该轮警告数当作修复结果。

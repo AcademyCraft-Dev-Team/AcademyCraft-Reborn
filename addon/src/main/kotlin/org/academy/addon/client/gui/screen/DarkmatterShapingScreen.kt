@@ -19,6 +19,7 @@ import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.widget.*
 import java.util.*
+import kotlin.math.roundToInt
 
 class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.darkmatter_shaping.title")) {
     @JvmRecord
@@ -248,7 +249,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
 
             setOnSeekBarChangeListener(object : SeekBarWidget.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBarWidget, progress: Float, fromUser: Boolean) {
-                    alphaPercent = Math.round(progress)
+                    alphaPercent = progress.roundToInt()
                     refreshSummary()
                 }
 
@@ -499,13 +500,13 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
         }
         selectedShape = shape
         modifiers.entries.removeIf { entry ->
-            DarkmatterShapingRegistries.modifier(entry.key).map { type -> !type.supports(shape) }.orElse(true)
+            DarkmatterShapingRegistries.modifier(entry.key).filter { it.supports(shape) }.isEmpty
         }
         refreshAll()
     }
 
     private fun refreshAll() {
-        shapeButtons.forEach { shape, button ->
+        shapeButtons.forEach { (shape, button) ->
             val unlocked = shape.isUnlockedAt(currentAbilityLevel())
             button.isSelected = unlocked && shape == selectedShape
             button.isEnabled = unlocked
@@ -614,8 +615,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
         mouseX: Int,
         mouseY: Int
     ) {
-        val type = modifierAt(mouseX.toDouble(), mouseY.toDouble())
-        if (type == null) return
+        val type = modifierAt(mouseX.toDouble(), mouseY.toDouble()) ?: return
         val level = modifiers.getOrDefault(type.id(), 0)
         val maxWidth = modifierTooltipTextWidth(width)
         val lines = ArrayList<Component>()
@@ -722,7 +722,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
     private fun updateModifierHover(mouseX: Double, mouseY: Double) {
         val selected = modifierAt(mouseX, mouseY)
         val selectedRow = rowFor(selected)
-        modifierRows.forEach { row, _ ->
+        modifierRows.keys.forEach { row ->
             modifierRowFills.getValue(row).setColor(
                 if (row === selectedRow) 0x507680DE else 0x28000000
             )
@@ -731,16 +731,16 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
 
     private fun modifierAt(mouseX: Double, mouseY: Double): DarkmatterModifierType? {
         if (modifierScroll?.isMouseOver(mouseX, mouseY) != true) return null
-        for (entry in modifierRows.entries) {
-            if (entry.key.isMouseOver(mouseX, mouseY)) return entry.value
+        for ((row, modifier) in modifierRows) {
+            if (row.isMouseOver(mouseX, mouseY)) return modifier
         }
         return null
     }
 
     private fun rowFor(type: DarkmatterModifierType?): FrameLayoutWidget? {
         if (type == null) return null
-        for (entry in modifierRows.entries) {
-            if (entry.value === type) return entry.key
+        for ((row, modifier) in modifierRows) {
+            if (modifier === type) return row
         }
         return null
     }
@@ -755,9 +755,9 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
         if (next > 0) {
             for (conflict in type.conflicts()) modifiers.remove(conflict)
             val candidate = LinkedHashMap(modifiers)
-            candidate.put(type.id(), next)
+            candidate[type.id()] = next
             if (!clientValidation(candidate).valid()) return
-            modifiers.put(type.id(), next)
+            modifiers[type.id()] = next
         } else {
             modifiers.remove(type.id())
         }
@@ -818,7 +818,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
         val batches = batchSelector.batches()
         val validBatches = batchSelector.valid()
         val cost = if (validBatches) DarkmatterShaping.Server.batchCost(
-            if (liquid != null) liquid.baseMatterCost() else selectedShape.baseMatterCost(),
+            liquid?.baseMatterCost() ?: selectedShape.baseMatterCost(),
             if (liquidMode) 0 else validation.usedPoints(), milestone(), batches
         ) else 0f
         costLabel.text = if (validBatches) Component.translatable(
@@ -826,7 +826,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
         ).string else ""
         val key = "screen.academy.darkmatter_shaping.block_behavior."
         val template = blockBehavior.template().flatMap(BuiltInRegistries.BLOCK::getOptional)
-            .map { block -> block.getName().string }
+            .map { block -> block.name.string }
             .orElseGet { Component.translatable(key + "default_template").string }
         updateBlockSummary(blockTemplateLabel, Component.translatable(key + "template_summary", template))
         updateBlockSummary(
@@ -859,17 +859,17 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
             else statusLabel().text = Component.translatable(
                 "screen.academy.darkmatter_shaping.output",
                 if (liquid != null) ItemStack(liquid.bucket()).hoverName else Component.translatable(selectedShape.translationKey()),
-                if (selectedShape.isArmor()) batches else batches * selectedShape.outputCount()
+                if (selectedShape.isArmor) batches else batches * selectedShape.outputCount()
             ).string
         }
     }
 
     private fun updateBlockSummary(label: TextWidget, component: Component) {
         val message = component.string
-        val maxW = Math.max(24, layout.rightColW - 2)
+        val maxW = maxOf(24, layout.rightColW - 2)
         label.text = if (font.width(message) <= maxW) message else font.plainSubstrByWidth(
             message,
-            Math.max(8, maxW - font.width("…"))
+            maxOf(8, maxW - font.width("…"))
         ) + "…"
         label.tooltipText = message
     }
@@ -877,7 +877,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
     private fun previewProfile(): DarkmatterShapingProfile {
         val level = DarkmatterClientState.level().coerceIn(1, 5)
         val total = level * 50
-        val alpha = Math.round(total * alphaPercent / 100.0f)
+        val alpha = (total * alphaPercent / 100.0f).roundToInt()
         return DarkmatterShapingProfile(level, alpha, total - alpha, modifiers)
     }
 
@@ -980,9 +980,9 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
         if (!selectedShape.isUnlockedAt(currentAbilityLevel())) {
             return selectedShape.requiredAbilityLevel()
         }
-        for (entry in modifiers.entries) {
-            if (entry.value <= 0) continue
-            val type = DarkmatterShapingRegistries.modifier(entry.key).orElse(null)
+        for ((id, level) in modifiers) {
+            if (level <= 0) continue
+            val type = DarkmatterShapingRegistries.modifier(id).orElse(null)
             if (type != null && !type.isUnlockedAt(currentAbilityLevel())) {
                 return type.requiredAbilityLevel()
             }
@@ -1093,7 +1093,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
     companion object {
         private const val MODIFIER_TOOLTIP_MAX_WIDTH = 180
         private const val MODIFIER_TOOLTIP_SCREEN_MARGIN = 24
-        private val ACCENT = AddonResources.ACCENT_DARKMATTER
+        private const val ACCENT = AddonResources.ACCENT_DARKMATTER
 
         @JvmStatic
         fun computeLayout(screenW: Int, screenH: Int): LayoutMetrics {
@@ -1102,34 +1102,34 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
             val panelH = bounds.height
             val pad = if (panelW < 300) 6 else 10
             val sepGap = if (panelW < 300) 7 else 14
-            val usableW = Math.max(96, panelW - pad * 2 - sepGap * 2)
+            val usableW = maxOf(96, panelW - pad * 2 - sepGap * 2)
             val minLeft = (usableW / 4).coerceIn(36, 54)
             val preferredLeftWidth = usableW * 23 / 100
-            val leftColW = preferredLeftWidth.coerceIn(minLeft, Math.min(96, usableW - 60))
-            val remW = Math.max(40, usableW - leftColW)
-            val midColW = Math.max(20, remW * 51 / 100)
-            val rightColW = Math.max(20, remW - midColW)
+            val leftColW = preferredLeftWidth.coerceIn(minLeft, minOf(96, usableW - 60))
+            val remW = maxOf(40, usableW - leftColW)
+            val midColW = maxOf(20, remW * 51 / 100)
+            val rightColW = maxOf(20, remW - midColW)
             val leftSepX = pad + leftColW + sepGap / 2
             val midColX = pad + leftColW + sepGap
             val rightSepX = midColX + midColW + sepGap / 2
             val rightColX = midColX + midColW + sepGap
 
-            val footerTop = Math.max(90, panelH - 28)
+            val footerTop = maxOf(90, panelH - 28)
             val bodyTop = 29
             val listTop = 41
-            val bodyBottom = Math.max(listTop + 24, footerTop - 3)
-            val listHeight = Math.max(24, bodyBottom - listTop)
-            val shapeBtnW = Math.max(24, leftColW - 6)
-            val modRowW = Math.max(40, rightColW - 6)
+            val bodyBottom = maxOf(listTop + 24, footerTop - 3)
+            val listHeight = maxOf(24, bodyBottom - listTop)
+            val shapeBtnW = maxOf(24, leftColW - 6)
+            val modRowW = maxOf(40, rightColW - 6)
 
             val paramsY = listTop + 61
-            val paramsHeight = Math.max(10, bodyBottom - paramsY)
+            val paramsHeight = maxOf(10, bodyBottom - paramsY)
             val blockHardnessY = listTop + 15
             val blockResistanceY = listTop + 41
-            val blockCostY = Math.min(bodyBottom - 10, listTop + 67)
+            val blockCostY = minOf(bodyBottom - 10, listTop + 67)
             val liquidCostY = listTop + 18
             val liquidParamsY = listTop + 32
-            val liquidParamsHeight = Math.max(10, bodyBottom - liquidParamsY)
+            val liquidParamsHeight = maxOf(10, bodyBottom - liquidParamsY)
             return LayoutMetrics(
                 panelW, panelH, pad, leftColW, leftSepX, midColX, midColW,
                 rightSepX, rightColX, rightColW, bodyTop, listTop, bodyBottom,

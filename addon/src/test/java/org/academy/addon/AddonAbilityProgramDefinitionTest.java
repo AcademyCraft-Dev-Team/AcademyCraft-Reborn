@@ -13,6 +13,7 @@ import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -33,6 +34,30 @@ class AddonAbilityProgramDefinitionTest {
     @BeforeAll
     static void registerPrograms() {
         AddonPrograms.setup();
+    }
+
+    @Test
+    void packagedBindingsResolveToRegisteredNodesAndCategoryColors() throws IOException {
+        var bindings = new Properties();
+        try (var stream = getClass().getResourceAsStream("/META-INF/academy/program-bindings.properties")) {
+            assertNotNull(stream);
+            bindings.load(stream);
+        }
+        assertEquals(Set.of(
+                "category.control", "category.construction", "accent.mentalout", "accent.darkmatter", "form.translation",
+                "node.nearby", "node.filter", "node.link", "node.construct", "node.thrust", "node.tune", "node.collect",
+                "node.settle", "node.phase", "node.strike", "node.field", "node.dismantle", "node.summon"
+        ), bindings.stringPropertyNames());
+        assertEquals(0xFFFFB83D, ProgramBindings.accent(ProgramBindings.CONTROL, 0));
+        assertEquals(0xFFF4F6F7, ProgramBindings.accent(ProgramBindings.CONSTRUCTION, 0));
+        for (var key : bindings.stringPropertyNames()) {
+            if (!key.startsWith("node.")) continue;
+            var name = key.substring("node.".length());
+            assertEquals(bindings.getProperty(key), ProgramBindings.node(name));
+            var id = AcademyCraft.academy(ProgramBindings.path(name));
+            assertTrue(PROGRAM_CATALOGS.all().stream().anyMatch(definition -> definition.nodeLookup().find(id) != null),
+                    () -> key + " does not resolve to a registered node: " + id);
+        }
     }
 
     @Test

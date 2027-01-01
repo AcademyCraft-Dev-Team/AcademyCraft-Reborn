@@ -11,6 +11,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.attachment.AttachmentTypes;
+import org.academy.internal.common.erosion.LivingErosion.BeamContact;
 import org.joml.Quaternionf;
 
 import java.util.*;
@@ -95,14 +96,27 @@ public final class ZombieErosion {
         return false;
     }
 
-    static boolean touchesBeam(Zombie zombie, Vec3 start, Vec3 end, float radius) {
+    static Vec3 aimPoint(Zombie zombie) {
         var wounds = zombie.getData(AttachmentTypes.ZOMBIE_EROSION);
         for (var part : PARTS) {
-            var pose = pose(zombie, part);
-            if (wounds.getOrDefault(part, MaterialGrid.FULL).touchesBeam(pose.local(start), pose.local(end),
-                    radius, new AABB(Vec3.ZERO, pose.size))) return true;
+            var grid = wounds.getOrDefault(part, MaterialGrid.FULL);
+            if (grid.count() > 0) return pose(zombie, part).world(LivingErosion.nearestSolid(grid));
         }
-        return false;
+        return zombie.getBoundingBox().getCenter();
+    }
+
+    static BeamContact beamContact(Zombie zombie, Vec3 start, Vec3 end, float radius) {
+        var wounds = zombie.getData(AttachmentTypes.ZOMBIE_EROSION);
+        var contact = BeamContact.EMPTY;
+        for (var part : PARTS) {
+            var grid = wounds.getOrDefault(part, MaterialGrid.FULL);
+            if (grid.count() == 0) continue;
+            contact = BeamContact.GAP;
+            var pose = pose(zombie, part);
+            if (grid.touchesBeam(pose.local(start), pose.local(end), radius, new AABB(Vec3.ZERO, pose.size)))
+                return BeamContact.SOLID;
+        }
+        return contact;
     }
 
     public static Optional<Vec3> trace(Zombie zombie, Vec3 from, Vec3 to, double radius) {
@@ -118,7 +132,7 @@ public final class ZombieErosion {
                 return Optional.of(from);
             var result = grid.sweptShape(ProjectileClearance.normalized(radius, pose.size)).clip(a, pose.unit(to), BlockPos.ZERO);
             if (result == null) continue;
-            var p = pose.origin.add(new Vec3(pose.rotation.transform(result.getLocation().multiply(pose.size).toVector3f())));
+            var p = pose.world(result.getLocation());
             double distance = from.distanceToSqr(p);
             if (distance < nearest) {
                 nearest = distance;
@@ -142,6 +156,10 @@ public final class ZombieErosion {
     }
 
     private record Pose(Vec3 origin, Quaternionf rotation, Vec3 size) {
+        Vec3 world(Vec3 unit) {
+            return origin.add(new Vec3(rotation.transform(unit.multiply(size).toVector3f())));
+        }
+
         Vec3 local(Vec3 world) {
             return new Vec3(rotation.transformInverse(world.subtract(origin).toVector3f()));
         }

@@ -82,13 +82,17 @@ public final class MentaloutTargeting {
         return isValidTarget(player, target, range, PROFICIENCY_MAX_SIGHT_RANGE);
     }
 
+    private static double sightRange(double requested, double maximum) {
+        return Math.clamp(Double.isFinite(requested) ? requested : maximum, 1.0, maximum);
+    }
+
     private static @Nullable LivingEntity findLookedAtLiving(
             ServerPlayer player,
             double range,
             double maximumRange,
             boolean skipPvpProtectedPlayers
     ) {
-        range = Math.clamp(Double.isFinite(range) ? range : maximumRange, 1.0, maximumRange);
+        range = sightRange(range, maximumRange);
         var level = player.level();
         var eye = player.getEyePosition();
         var look = player.getLookAngle();
@@ -136,7 +140,7 @@ public final class MentaloutTargeting {
         var projected = pvpActor != null && ProgramSpacePolicy.canProject(pvpActor);
         var maximum = pvpActor == null ? PROFICIENCY_MAX_SIGHT_RANGE
                 : projected ? PROJECTED_SIGHT_RANGE : PROGRAM_RUNTIME.query(pvpActor).resolve().maximumRadius();
-        range = Math.clamp(Double.isFinite(range) ? range : maximum, 1.0, maximum);
+        range = sightRange(range, maximum);
         var level = observer.level();
         var eye = observer.getEyePosition();
         var look = observer.getLookAngle();
@@ -228,7 +232,7 @@ public final class MentaloutTargeting {
             double range,
             double maximumRange
     ) {
-        range = Math.clamp(Double.isFinite(range) ? range : maximumRange, 1.0, maximumRange);
+        range = sightRange(range, maximumRange);
         return target != player
                 && target.isAlive()
                 && !target.isRemoved()

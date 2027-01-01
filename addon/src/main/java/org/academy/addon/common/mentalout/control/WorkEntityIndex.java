@@ -60,7 +60,7 @@ public final class WorkEntityIndex {
 
     @SubscribeEvent
     public static void unloaded(LevelEvent.Unload event) {
-        LEVELS.remove(event.getLevel());
+        if (event.getLevel() instanceof ServerLevel level) LEVELS.remove(level);
     }
 
     @SubscribeEvent

@@ -105,10 +105,6 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
         return DarkmatterBlocks.validProfile(profile) ? stateForProfile(profile, context.getLevel(), context.getClickedPos()) : null;
     }
 
-    public BlockState stateForProfile(DarkmatterBlockProfile profile) {
-        return stateForProfile(profile, EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
-    }
-
     public BlockState stateForProfile(DarkmatterBlockProfile profile, BlockGetter level, BlockPos pos) {
         var behavior = profile.behavior();
         var cover = !behavior.passage().equals(DarkmatterBlockBehavior.AccessRule.ALL)
@@ -170,7 +166,7 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
                                                                             BlockEntityType<T> type) {
         if (!(level instanceof ServerLevel server)) return null;
-        return (world, pos, current, entity) -> {
+        return (_, pos, _, entity) -> {
             if (!(entity instanceof DarkmatterBlockEntity block)) return;
             var gameTime = level.getGameTime();
             if (block.delayUntil() >= 0 && block.delayUntil() <= gameTime) {
@@ -318,9 +314,8 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     }
 
     @Override
-    @Deprecated
-    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state,
-                                          boolean includeData) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state,
+                                       boolean includeData, Player player) {
         return configuredStack(profile(level, pos));
     }
 

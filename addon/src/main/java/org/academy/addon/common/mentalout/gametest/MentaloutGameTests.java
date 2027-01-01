@@ -36,6 +36,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.NeoForgeMod;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
@@ -74,11 +75,7 @@ public final class MentaloutGameTests {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : Scenario.values()) {
-
-            var environment = event.registerEnvironment(
-                    AcademyCraft.academy("mentalout/" + scenario.serializedName),
-                    new TestEnvironmentDefinition.AllOf(List.of())
-            );
+            var environment = event.registerEnvironment(AcademyCraft.academy("mentalout/" + scenario.serializedName));
             var data = GameTestData.of(
                     environment,
                     Identifier.withDefaultNamespace("empty"),
@@ -245,6 +242,14 @@ public final class MentaloutGameTests {
                 helper.setBlock(x, 1, z, Blocks.STONE);
             }
         }
+    }
+
+    static void closeOnFinish(GameTestHelper helper, ControlHandle handle) {
+        onFinish(helper, handle::close);
+    }
+
+    static void closeOnFinish(GameTestHelper helper, MentalPerceptionRuntime.Handle handle) {
+        onFinish(helper, handle::close);
     }
 
     private static void onFinish(GameTestHelper helper, Runnable cleanup) {
@@ -660,6 +665,7 @@ public final class MentaloutGameTests {
                 cow.setNoAi(true);
                 var initialHealth = cow.getHealth();
                 var handle = forceTarget(controller, zombie, cow, 60L);
+                closeOnFinish(helper, handle);
 
                 helper.runAtTickTime(2L, () -> {
                     helper.assertTrue(
@@ -687,7 +693,9 @@ public final class MentaloutGameTests {
                 ));
                 subject.snapTo(subjectPosition.x, subjectPosition.y, subjectPosition.z, 0.0f, 0.0f);
                 var freeze = freeze(controller, subject);
+                closeOnFinish(helper, freeze);
                 var relation = impression(controller, subject);
+                closeOnFinish(helper, relation);
 
                 helper.runAtTickTime(3L, () -> {
                     helper.assertTrue(MentalControlRuntime.isFrozen(subject),
@@ -715,6 +723,7 @@ public final class MentaloutGameTests {
                 var allay = helper.spawn(EntityTypes.ALLAY, 3, 2, 1);
                 allay.setPersistenceRequired();
                 var relation = impression(controller, allay);
+                closeOnFinish(helper, relation);
                 var initialPosition = allay.position();
                 var result = ImpressionRidingManager.requestMount(controller, allay);
                 helper.assertValueEqual(
@@ -758,7 +767,7 @@ public final class MentaloutGameTests {
             void run(GameTestHelper helper) {
                 var controller = createController(helper, GameType.SURVIVAL);
                 var subject = createController(helper, GameType.SURVIVAL);
-                subject.getAbilities().mayfly = true;
+                Objects.requireNonNull(subject.getAttribute(NeoForgeMod.CREATIVE_FLIGHT)).setBaseValue(1.0);
                 var subjectPosition = helper.absoluteVec(Vec3.atBottomCenterOf(
                         new BlockPos(4, 2, 1)
                 ));
@@ -772,6 +781,7 @@ public final class MentaloutGameTests {
                 subject.getAbilities().flying = true;
                 subject.onUpdateAbilities();
                 var relation = impression(controller, subject);
+                closeOnFinish(helper, relation);
                 var initialPosition = subject.position();
                 var result = ImpressionRidingManager.requestMount(controller, subject);
                 helper.assertValueEqual(
@@ -833,6 +843,7 @@ public final class MentaloutGameTests {
                         new ControlDirective.MoveTo(new ControlDestination.Position(
                                 helper.getLevel().dimension().identifier(), destination))
                 ));
+                closeOnFinish(helper, handle);
                 helper.runAtTickTime(32L, () -> {
                     helper.assertTrue(handle.failureReason().isEmpty(),
                             "Server-authoritative player path failed without client Ready: "
@@ -855,6 +866,7 @@ public final class MentaloutGameTests {
                 cow.setPersistenceRequired();
                 cow.setPermanentlyInvulnerable(true);
                 var handle = forceTargetPermanently(controller, zombie, cow);
+                closeOnFinish(helper, handle);
 
                 helper.runAtTickTime(170L, () -> {
                     helper.assertFalse(handle.isClosed(), "Permanent target lease expired without explicit release");
@@ -935,6 +947,7 @@ public final class MentaloutGameTests {
                                 destination
                         ))
                 ));
+                closeOnFinish(helper, handle);
                 var closestDistanceSqr = new double[]{zombie.position().distanceToSqr(destination)};
                 helper.onEachTick(() -> closestDistanceSqr[0] = Math.min(
                         closestDistanceSqr[0], zombie.position().distanceToSqr(destination)));
@@ -982,6 +995,7 @@ public final class MentaloutGameTests {
                                 destination
                         ))
                 ));
+                closeOnFinish(helper, handle);
                 var minimumXWhileControlled = new double[]{zombie.getX()};
                 var closestDistanceSqr = new double[]{zombie.position().distanceToSqr(destination)};
                 helper.onEachTick(() -> {
@@ -1037,6 +1051,7 @@ public final class MentaloutGameTests {
                                 destination
                         ))
                 ));
+                closeOnFinish(helper, pathHandle);
                 var closestDistanceSqr = new double[]{attacker.position().distanceToSqr(destination)};
                 helper.onEachTick(() -> closestDistanceSqr[0] = Math.min(
                         closestDistanceSqr[0], attacker.position().distanceToSqr(destination)));
@@ -1060,6 +1075,7 @@ public final class MentaloutGameTests {
                                     + closestDistanceSqr[0]);
 
                     var targetHandle = forceTargetPermanently(controller, attacker, victim);
+                    closeOnFinish(helper, targetHandle);
                     victim.snapTo(
                             attacker.getX() + 0.25,
                             attacker.getY(),
@@ -1107,6 +1123,7 @@ public final class MentaloutGameTests {
                                 destination
                         ))
                 ));
+                closeOnFinish(helper, handle);
 
                 helper.runAtTickTime(3L, () ->
                         helper.assertFalse(handle.isClosed(), "Unreachable path failed before three attempts"));
@@ -1137,6 +1154,7 @@ public final class MentaloutGameTests {
                 threat.setPersistenceRequired();
                 threat.setPermanentlyInvulnerable(true);
                 var threatHandle = forceTarget(controller, threat, controller, 40L);
+                closeOnFinish(helper, threatHandle);
                 var handle = MentalControlApi.apply(ControlRequest.permanent(
                         controller,
                         guardian,
@@ -1144,6 +1162,7 @@ public final class MentaloutGameTests {
                         100,
                         new ControlDirective.Guard(new ControlDestination.Entity(controller.getUUID()))
                 ));
+                closeOnFinish(helper, handle);
 
                 helper.runAtTickTime(10L, () -> {
                     helper.assertFalse(handle.isClosed(), "Guard lease closed before threat selection");
@@ -1197,6 +1216,7 @@ public final class MentaloutGameTests {
                 villager.setPersistenceRequired();
                 villager.setNoAi(true);
                 var handle = freeze(controller, zombie);
+                closeOnFinish(helper, handle);
                 var recoveryStart = new double[2];
 
                 helper.runAtTickTime(3L, () -> {
@@ -1243,6 +1263,7 @@ public final class MentaloutGameTests {
                         100,
                         Long.MAX_VALUE
                 );
+                closeOnFinish(helper, first);
                 var second = MentalPerceptionRuntime.apply(
                         controller,
                         zombie,
@@ -1251,6 +1272,7 @@ public final class MentaloutGameTests {
                         100,
                         Long.MAX_VALUE
                 );
+                closeOnFinish(helper, second);
                 var forced = new ControlHandle[1];
 
                 helper.runAtTickTime(3L, () -> {
@@ -1267,7 +1289,9 @@ public final class MentaloutGameTests {
                             zombie.getTarget() == null,
                             "Perception mask retained the hidden natural target"
                     );
-                    forced[0] = forceTarget(controller, zombie, cow, 20L);
+                    var forcedHandle = forceTarget(controller, zombie, cow, 20L);
+                    closeOnFinish(helper, forcedHandle);
+                    forced[0] = forcedHandle;
                 });
                 helper.runAtTickTime(6L, () -> {
                     helper.assertValueEqual(
@@ -1302,8 +1326,11 @@ public final class MentaloutGameTests {
                 zombie.setPersistenceRequired();
                 skeleton.setPersistenceRequired();
                 var zombieRelation = impression(controller, zombie);
+                closeOnFinish(helper, zombieRelation);
                 var skeletonRelation = impression(controller, skeleton);
+                closeOnFinish(helper, skeletonRelation);
                 var forcedTarget = forceTarget(controller, zombie, skeleton, 30L);
+                closeOnFinish(helper, forcedTarget);
 
                 helper.runAtTickTime(3L, () -> {
                     helper.assertValueEqual(
@@ -1338,6 +1365,7 @@ public final class MentaloutGameTests {
                 guardian.setPersistenceRequired();
                 aggressor.setPersistenceRequired();
                 var relation = impression(controller, guardian);
+                closeOnFinish(helper, relation);
 
                 MentalControlRuntime.alertImpressionAllies(controller, aggressor);
                 helper.runAtTickTime(3L, () -> {
@@ -1387,6 +1415,7 @@ public final class MentaloutGameTests {
                 targetingAggressor.setNoAi(true);
 
                 var relation = impression(controller, guardian);
+                closeOnFinish(helper, relation);
                 var explicitTarget = new ControlHandle[1];
                 var controllerTarget = new ControlHandle[1];
                 var newerGuardTarget = new ControlHandle[1];
@@ -1445,12 +1474,14 @@ public final class MentaloutGameTests {
                                         "Controller damage did not trigger guardian hostility"
                                 ))
                         .thenExecute(() -> {
-                            controllerTarget[0] = forceTarget(
+                            var controllerTargetHandle = forceTarget(
                                     controller,
                                     targetingAggressor,
                                     controller,
                                     20L
                             );
+                            closeOnFinish(helper, controllerTargetHandle);
+                            controllerTarget[0] = controllerTargetHandle;
                             helper.assertTrue(
                                     targetingAggressor.getTarget() == controller,
                                     "Aggressor could not establish the controller as its final target"
@@ -1462,8 +1493,12 @@ public final class MentaloutGameTests {
                                 ))
                         .thenExecute(() -> {
                             controllerTarget[0].close();
-                            explicitTarget[0] = forceTarget(controller, guardian, villager, 40L);
-                            newerGuardTarget[0] = impressionGuardTarget(controller, guardian, controllerAggressor);
+                            var explicitTargetHandle = forceTarget(controller, guardian, villager, 40L);
+                            closeOnFinish(helper, explicitTargetHandle);
+                            explicitTarget[0] = explicitTargetHandle;
+                            var newerGuardTargetHandle = impressionGuardTarget(controller, guardian, controllerAggressor);
+                            closeOnFinish(helper, newerGuardTargetHandle);
+                            newerGuardTarget[0] = newerGuardTargetHandle;
                         }).thenWaitUntil(() -> {
                             helper.assertTrue(
                                     MentalControlRuntime.getForcedTarget(guardian) == villager,
@@ -1537,7 +1572,9 @@ public final class MentaloutGameTests {
                 aggressor.setNoAi(true);
 
                 var neutralRelation = impression(controller, neutral);
+                closeOnFinish(helper, neutralRelation);
                 var brainRelation = impression(controller, brainMob);
+                closeOnFinish(helper, brainRelation);
                 neutral.setPersistentAngerTarget(EntityReference.of(outsider));
                 neutral.setTimeToRemainAngry(200L);
                 brainMob.getBrain().setMemory(MemoryModuleType.ANGRY_AT, outsider.getUUID());
@@ -1609,7 +1646,9 @@ public final class MentaloutGameTests {
                 var handles = new ControlHandle[subjects.length];
                 var closestDistanceSqr = new double[subjects.length];
                 for (var i = 0; i < subjects.length; i++) {
-                    handles[i] = moveTo(controller, subjects[i], destinations[i]);
+                    var handlesHandle = moveTo(controller, subjects[i], destinations[i]);
+                    closeOnFinish(helper, handlesHandle);
+                    handles[i] = handlesHandle;
                     closestDistanceSqr[i] = subjects[i].position().distanceToSqr(destinations[i]);
                 }
                 helper.onEachTick(() -> {
@@ -1650,6 +1689,7 @@ public final class MentaloutGameTests {
                 wither.setInvulnerableTicks(0);
                 var destination = helper.absoluteVec(new Vec3(8.5, 10.0, 1.5));
                 var handle = moveTo(controller, wither, destination);
+                closeOnFinish(helper, handle);
                 var closestDistanceSqr = new double[]{wither.position().distanceToSqr(destination)};
                 helper.onEachTick(() -> closestDistanceSqr[0] = Math.min(
                         closestDistanceSqr[0], wither.position().distanceToSqr(destination)));
@@ -1678,6 +1718,7 @@ public final class MentaloutGameTests {
                 target.setNoAi(true);
                 var initialHealth = target.getHealth();
                 var handle = forceTarget(controller, warden, target, 80L);
+                closeOnFinish(helper, handle);
 
                 helper.runAtTickTime(2L, () -> {
                     helper.assertTrue(
@@ -1721,6 +1762,7 @@ public final class MentaloutGameTests {
                                 destination
                         ))
                 ));
+                closeOnFinish(helper, pathHandle);
                 var closestDistanceSqr = new double[]{warden.position().distanceToSqr(destination)};
                 helper.onEachTick(() -> closestDistanceSqr[0] = Math.min(
                         closestDistanceSqr[0], warden.position().distanceToSqr(destination)));
@@ -1736,6 +1778,7 @@ public final class MentaloutGameTests {
                     );
 
                     var relation = impression(controller, warden);
+                    closeOnFinish(helper, relation);
                     warden.increaseAngerAt(cow, 150, false);
                     var oldHealth = cow.getHealth();
                     var hurt = cow.hurtServer(
@@ -1774,6 +1817,7 @@ public final class MentaloutGameTests {
                 wither.setInvulnerableTicks(0);
                 cow.setPersistenceRequired();
                 var handle = forceTarget(controller, wither, cow, 35L);
+                closeOnFinish(helper, handle);
 
                 helper.runAtTickTime(5L, () -> {
                     for (var head = 0; head < 3; head++) {
@@ -1795,8 +1839,8 @@ public final class MentaloutGameTests {
                 var cow = helper.spawn(EntityTypes.COW, 3, 2, 1);
                 cow.setPersistenceRequired();
                 var handle = forceTarget(controller, dragon, cow, 35L);
+                closeOnFinish(helper, handle);
                 var destination = helper.absoluteVec(new Vec3(8.5, 20.0, 1.5));
-                var moveHandle = new ControlHandle[1];
                 var closestDistanceSqr = new double[]{dragon.position().distanceToSqr(destination)};
                 helper.onEachTick(() -> closestDistanceSqr[0] = Math.min(
                         closestDistanceSqr[0], dragon.position().distanceToSqr(destination)));
@@ -1808,40 +1852,41 @@ public final class MentaloutGameTests {
                             "Dragon forced-target phase"
                     );
                     handle.close();
-                    moveHandle[0] = moveTo(controller, dragon, destination);
-                });
-                helper.runAtTickTime(360L, () -> {
-                    helper.assertTrue(moveHandle[0] != null && moveHandle[0].isClosed(),
-                            "Dragon move-to lease remained active: closestDistanceSqr="
-                                    + closestDistanceSqr[0] + ", failure="
-                                    + (moveHandle[0] == null ? null
-                                    : moveHandle[0].failureReason().orElse(null))
-                                    + ", alive=" + dragon.isAlive()
-                                    + ", noAi=" + dragon.isNoAi()
-                                    + ", phase=" + dragon.getPhaseManager().getCurrentPhase().getPhase()
-                                    + ", movement=" + dragon.getDeltaMovement());
-                    helper.assertTrue(moveHandle[0].failureReason().isEmpty(),
-                            "Dragon movement failed: " + moveHandle[0].failureReason().orElse(null));
-                    helper.assertTrue(closestDistanceSqr[0] <= 1.0,
-                            "Dragon never entered the one-block arrival radius: closestDistanceSqr="
-                                    + closestDistanceSqr[0]);
-                    var viewHandle = MentalControlApi.apply(ControlRequest.permanent(
-                            controller,
-                            dragon,
-                            SOURCE,
-                            100,
-                            new ControlDirective.LookAt(cow.getUUID())
-                    ));
-                    helper.runAtTickTime(370L, () -> {
-                        var delta = cow.getEyePosition().subtract(dragon.getEyePosition());
-                        var expectedYaw = (float) (Mth.atan2(delta.z, delta.x) * 180.0 / Mth.PI) - 90.0F;
-                        helper.assertTrue(Mth.degreesDifferenceAbs(
-                                        dragon.getYRot(), expectedYaw) <= 5.0F,
-                                "Dragon view control was overwritten by its phase AI");
-                        viewHandle.close();
-                        moveHandle[0].close();
-                        helper.getLevel().getServer().getPlayerList().remove(controller);
-                        helper.succeed();
+                    var moveHandle = moveTo(controller, dragon, destination);
+                    closeOnFinish(helper, moveHandle);
+                    helper.runAtTickTime(360L, () -> {
+                        helper.assertTrue(moveHandle.isClosed(),
+                                "Dragon move-to lease remained active: closestDistanceSqr="
+                                        + closestDistanceSqr[0] + ", failure="
+                                        + moveHandle.failureReason().orElse(null)
+                                        + ", alive=" + dragon.isAlive()
+                                        + ", noAi=" + dragon.isNoAi()
+                                        + ", phase=" + dragon.getPhaseManager().getCurrentPhase().getPhase()
+                                        + ", movement=" + dragon.getDeltaMovement());
+                        helper.assertTrue(moveHandle.failureReason().isEmpty(),
+                                "Dragon movement failed: " + moveHandle.failureReason().orElse(null));
+                        helper.assertTrue(closestDistanceSqr[0] <= 1.0,
+                                "Dragon never entered the one-block arrival radius: closestDistanceSqr="
+                                        + closestDistanceSqr[0]);
+                        var viewHandle = MentalControlApi.apply(ControlRequest.permanent(
+                                controller,
+                                dragon,
+                                SOURCE,
+                                100,
+                                new ControlDirective.LookAt(cow.getUUID())
+                        ));
+                        closeOnFinish(helper, viewHandle);
+                        helper.runAtTickTime(370L, () -> {
+                            var delta = cow.getEyePosition().subtract(dragon.getEyePosition());
+                            var expectedYaw = (float) (Mth.atan2(delta.z, delta.x) * 180.0 / Mth.PI) - 90.0F;
+                            helper.assertTrue(Mth.degreesDifferenceAbs(
+                                            dragon.getYRot(), expectedYaw) <= 5.0F,
+                                    "Dragon view control was overwritten by its phase AI");
+                            viewHandle.close();
+                            moveHandle.close();
+                            helper.getLevel().getServer().getPlayerList().remove(controller);
+                            helper.succeed();
+                        });
                     });
                 });
             }
@@ -1869,12 +1914,11 @@ public final class MentaloutGameTests {
     }
 
     private static final class MentaloutTestInstance extends GameTestInstance {
-        private static final MapCodec<MentaloutTestInstance> CODEC = RecordCodecBuilder.mapCodec(instance ->
-                instance.group(
-                        Scenario.CODEC.fieldOf("scenario").forGetter(test -> test.scenario),
-                        TestData.CODEC.forGetter(MentaloutTestInstance::info)
-                ).apply(instance, MentaloutTestInstance::new)
-        );
+        private static final MapCodec<MentaloutTestInstance> CODEC = RecordCodecBuilder.mapCodec(instance -> {
+            var scenario = Scenario.CODEC.fieldOf("scenario").forGetter((MentaloutTestInstance test) -> test.scenario);
+            var data = TestData.CODEC.forGetter((MentaloutTestInstance test) -> test.info());
+            return instance.group(scenario, data).apply(instance, MentaloutTestInstance::new);
+        });
 
         private final Scenario scenario;
 

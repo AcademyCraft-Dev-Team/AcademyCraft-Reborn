@@ -38,7 +38,7 @@ public final class DarkmatterNativeItemSupport {
                 DarkmatterShapingProfile.DEFAULT);
     }
 
-    public static boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment,
+    public static boolean supportsEnchantment(ItemStack ignoredStack, Holder<Enchantment> enchantment,
                                               boolean vanillaResult) {
         return !enchantment.is(Enchantments.MENDING) && vanillaResult;
     }

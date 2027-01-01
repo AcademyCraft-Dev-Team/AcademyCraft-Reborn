@@ -68,8 +68,7 @@ class DarkmatterDisassembleTest {
 
     @Test
     void castRangeAndGammaFieldUseTheNewFixedContract() {
-        assertEquals(32.0, DarkmatterDisassemble.Server.maximumRange(0.0f, 0), 0.0001);
-        assertEquals(32.0, DarkmatterDisassemble.Server.maximumRange(5.0f, 3), 0.0001);
+        assertEquals(32.0, DarkmatterDisassemble.RANGE, 0.0001);
         assertEquals(2.0, DarkmatterDisassemble.Server.gammaRadius(1.0f, 1, 1), 0.0001);
         assertEquals(2.0, DarkmatterDisassemble.Server.gammaRadius(1.0f, 3, 1), 0.0001);
         assertEquals(2.0, DarkmatterDisassemble.Server.gammaRadius(1.0f, 3, 2), 0.0001);

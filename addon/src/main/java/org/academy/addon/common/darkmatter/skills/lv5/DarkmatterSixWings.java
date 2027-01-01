@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
@@ -110,7 +109,7 @@ public final class DarkmatterSixWings extends Skill {
                 Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R,
                         InputConstants.RELEASE, InputConstants.MOD_ALT)
-        ), context -> Client.toggle());
+        ), _ -> Client.toggle());
     }
 
     @Override
@@ -132,6 +131,7 @@ public final class DarkmatterSixWings extends Skill {
         public static final String KEY_NAME_TOGGLE = AddonSkillNames.DARKMATTER_SIX_WINGS + "_toggle";
         public static Config CONFIG = new Config();
 
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -142,11 +142,8 @@ public final class DarkmatterSixWings extends Skill {
         }
 
         public static class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
                 public Config getDefault() {
@@ -164,6 +161,7 @@ public final class DarkmatterSixWings extends Skill {
     public static final class Server {
         private static final Map<ServerPlayer, SixWingFlightState.Tracker> FLIGHT_TRACKERS = new WeakHashMap<>();
 
+        @SuppressWarnings("unused")
         private Server() {
         }
 
@@ -224,7 +222,7 @@ public final class DarkmatterSixWings extends Skill {
             return isActive(player) == active;
         }
 
-        public static float adjustedCategoryCost(float baseCost, float adjustedCost, int milestone) {
+        public static float adjustedCategoryCost(float baseCost, float adjustedCost, int ignoredMilestone) {
             if (!Float.isFinite(baseCost) || !Float.isFinite(adjustedCost)
                     || baseCost < 0.0f || adjustedCost < 0.0f) return Float.NaN;
             return adjustedCost;
@@ -317,6 +315,7 @@ public final class DarkmatterSixWings extends Skill {
 
     @EventBusSubscriber
     public static final class Events {
+        @SuppressWarnings("unused")
         private Events() {
         }
 
@@ -341,7 +340,6 @@ public final class DarkmatterSixWings extends Skill {
         @SubscribeEvent
         public static void onAttack(AttackEntityEvent event) {
             if (!(event.getEntity() instanceof ServerPlayer player)
-                    || !(player.level() instanceof ServerLevel level)
                     || !(event.getTarget() instanceof LivingEntity target)
                     || !DarkmatterTargeting.isAttackableBy(player, target)
                     || !Server.isActive(player)) return;
@@ -352,7 +350,7 @@ public final class DarkmatterSixWings extends Skill {
             var plane = CutPlane.fromForwardRotation(target.getBoundingBox().getCenter(), player.getLookAngle());
             var source = new DarkmatterSlashDamageSource(SkillDamageSource.of(player, AddonSkills.DARKMATTER_SIX_WINGS.get()));
             if (EntityCutEffects.apply(target, plane,
-                    () -> DarkmatterTargeting.hurt(level, target, source, 1.0f + alpha))) {
+                    () -> DarkmatterTargeting.hurt(player.level(), target, source, 1.0f + alpha))) {
                 DarkmatterGraphEffects.lightContact(target);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.WINGS_SPREAD, 6, 0.0f, false);
                 AddonSkillSounds.DARKMATTER_INTERFERENCE_EDGE.pulse(player, target.position(), 8);

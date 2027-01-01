@@ -10,7 +10,6 @@ import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.client.input.MouseButtonInfo
 import net.minecraft.network.chat.Component
 import net.neoforged.bus.api.EventPriority
-import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.client.event.RenderFrameEvent
 import net.neoforged.neoforge.common.NeoForge
 import org.academy.AcademyCraft
@@ -25,6 +24,7 @@ import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.vanilla.RenderLoopEvent
 import java.nio.file.Path
+import java.util.function.Consumer
 
 class AddonScreenSmoke {
     private class Page : Screen(Component.empty()), ScreenUiHost {
@@ -66,8 +66,17 @@ class AddonScreenSmoke {
     private val pixels = mutableListOf<Int>()
     private var step = 0
 
-    @SubscribeEvent
-    fun beforeSubmit(@Suppress("unused") event: RenderFrameEvent.Pre) {
+    private val frameStart = Consumer<RenderFrameEvent.Pre> { beforeSubmit() }
+    private val renderLoop = Consumer<RenderLoopEvent> { afterSubmit() }
+    private val frameEnd = Consumer<RenderFrameEvent.Post> { afterRender() }
+
+    fun start() {
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Pre::class.java, frameStart)
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, RenderLoopEvent::class.java, renderLoop)
+        NeoForge.EVENT_BUS.addListener(RenderFrameEvent.Post::class.java, frameEnd)
+    }
+
+    private fun beforeSubmit() {
         if (step != 2) return
         val old = page.marker
         check(old.isPressed)
@@ -75,8 +84,7 @@ class AddonScreenSmoke {
         check(!old.isAttached() && !old.isPressed && page.rootGeneration == 2L)
     }
 
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    fun afterSubmit(@Suppress("unused") event: RenderLoopEvent) {
+    private fun afterSubmit() {
         when (step) {
             5 -> {
                 page.resize(page.width, page.height)
@@ -87,8 +95,7 @@ class AddonScreenSmoke {
         }
     }
 
-    @SubscribeEvent
-    fun afterRender(@Suppress("unused") event: RenderFrameEvent.Post) {
+    private fun afterRender() {
         val mc = Minecraft.getInstance()
         when (step) {
             0 -> {
@@ -141,7 +148,9 @@ class AddonScreenSmoke {
                     ) { "Screen pixels: $pixels" }
                     AcademyCraft.getLogger()
                         .info("ADDON_SCREEN_SMOKE_PASSED pixels={} detached={}", pixels, page.detached)
-                    NeoForge.EVENT_BUS.unregister(this)
+                    NeoForge.EVENT_BUS.unregister(frameStart)
+                    NeoForge.EVENT_BUS.unregister(renderLoop)
+                    NeoForge.EVENT_BUS.unregister(frameEnd)
                     AddonHudSmoke().start(mc)
                 }
             }
@@ -206,7 +215,7 @@ class AddonScreenSmoke {
             root.layout(0f, 0f, w, h)
             val panel = root.children.getValue(key) as WidgetContainer
             check(panel.isAttached() && panel.width > 0 && panel.height > 0)
-            panel.verify()
+            verify(panel)
         } finally {
             removed()
         }

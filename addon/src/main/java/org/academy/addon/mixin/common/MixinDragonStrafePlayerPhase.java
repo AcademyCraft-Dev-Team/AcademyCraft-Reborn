@@ -20,12 +20,13 @@ public abstract class MixinDragonStrafePlayerPhase extends AbstractDragonPhaseIn
     @Shadow
     private @Nullable LivingEntity attackTarget;
 
+    @SuppressWarnings("unused")
     protected MixinDragonStrafePlayerPhase(EnderDragon dragon) {
         super(dragon);
     }
 
     @Inject(method = "doServerTick", at = @At("HEAD"), cancellable = true)
-    private void academy$stopMentalControlAllyStrafe(ServerLevel ignoredLevel, CallbackInfo ci) {
+    private void academy$stopMentalControlAllyStrafe(ServerLevel level, CallbackInfo ci) {
         if (attackTarget == null
                 || MentalControlRuntime.attackDecision(dragon, attackTarget) != AttackDecision.DENY) {
             return;

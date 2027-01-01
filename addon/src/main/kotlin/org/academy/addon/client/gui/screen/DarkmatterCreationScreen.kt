@@ -23,6 +23,7 @@ import org.academy.api.client.gui.widget.SeekBarWidget
 import org.academy.api.client.gui.widget.TextInputWidget
 import org.misaka.MisakaNetworkClient
 import java.util.function.Consumer
+import kotlin.math.roundToInt
 
 class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy.darkmatter_creation.title")) {
     private var snapshot = latest ?: DarkmatterCreation.EditorSnapshotPacket(
@@ -115,9 +116,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
                 AddonResources.ui.darkmatter_creation.slot_button_height.toInt(),
                 (slot + 1).toString(),
                 { selectSlot(slot) },
-                slot == selectedSlot,
-                false,
-                false
+                selected = slot == selectedSlot
             )
         }
 
@@ -132,7 +131,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
                     commitName()
                     tab = value
                     rebuild()
-                }, tab == value, false, false
+                }, selected = tab == value
             )
         }
     }
@@ -143,7 +142,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
             if (panelWidth < 360) 86 else AddonResources.ui.darkmatter_creation.summon_button_width.toInt()
         addButton(
             panelWidth - 10 - saveW - summonW - 6, panelHeight - 26, saveW, 19,
-            tr("screen.academy.darkmatter_creation.save"), this@DarkmatterCreationScreen::save, false, false, false
+            tr("screen.academy.darkmatter_creation.save"), this@DarkmatterCreationScreen::save
         )
 
         addButton(
@@ -153,9 +152,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
             19,
             tr("screen.academy.darkmatter_creation.summon"),
             this@DarkmatterCreationScreen::saveAndSummon,
-            false,
-            false,
-            true
+            primary = true
         )
     }
 
@@ -189,16 +186,16 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
 
     private fun extractModuleTooltip(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
         if (tab != Tab.MODULES) return
-        for (target in moduleHoverTargets) {
-            if (mouseX < panelX + target.x || mouseX >= panelX + target.x + target.width ||
-                mouseY < panelY + target.y || mouseY >= panelY + target.y + target.height
+        for ((x, y, width, height, module) in moduleHoverTargets) {
+            if (mouseX < panelX + x || mouseX >= panelX + x + width ||
+                mouseY < panelY + y || mouseY >= panelY + y + height
             ) {
                 continue
             }
             graphics.setComponentTooltipForNextFrame(
                 font, listOf(
-                    Component.literal(moduleName(target.module)),
-                    Component.literal(moduleDescription(target.module))
+                    Component.literal(moduleName(module)),
+                    Component.literal(moduleDescription(module))
                         .withColor(AddonResources.ui.darkmatter_creation.tooltip_description)
                 ), mouseX, mouseY
             )
@@ -208,7 +205,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
 
     private fun FrameLayoutWidget.buildBlueprintTab() {
         val marginX = if (compact) 14 else 26
-        val contentW = Math.max(120, if (compact) panelWidth - marginX * 2 else 238)
+        val contentW = maxOf(120, if (compact) panelWidth - marginX * 2 else 238)
         val bodyTop = 62
         val bodyBottom = panelHeight - 36
         val inputY = if (compact) bodyTop + 4 else 82
@@ -235,12 +232,12 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
         val invLabelX = marginX + stepBtnW + 6
         addButton(
             marginX, investmentY, stepBtnW, SkillGuiTokens.CONTROL_HEIGHT,
-            "− 5 MP", { changeInvestment(-5) }, false, false
+            "− 5 MP", { changeInvestment(-5) }
         )
 
         addButton(
             plusX, investmentY, stepBtnW, SkillGuiTokens.CONTROL_HEIGHT,
-            "+ 5 MP", { changeInvestment(5) }, false, false
+            "+ 5 MP", { changeInvestment(5) }
         )
 
         addLabel(
@@ -281,7 +278,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
                 ),
                 if (compact) contentW else 306
             ),
-            marginX, Math.min(bodyBottom - 12, statsY + lineStep * 2)
+            marginX, minOf(bodyBottom - 12, statsY + lineStep * 2)
         )
     }
 
@@ -354,14 +351,14 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
             tr(
                 "screen.academy.darkmatter_creation.phase_pool",
                 snapshot.abilityLevel * 50
-            ), startX, Math.min(panelHeight - 46, firstY + gap * 4)
+            ), startX, minOf(panelHeight - 46, firstY + gap * 4)
         )
     }
 
     private fun FrameLayoutWidget.buildModulesTab() {
         val marginX = if (compact) 14 else 24
         val columns = if (compact) 3 else 2
-        val columnWidth = Math.max(48, (panelWidth - marginX * 2 - (columns - 1) * 6) / columns)
+        val columnWidth = maxOf(48, (panelWidth - marginX * 2 - (columns - 1) * 6) / columns)
         val bodyBottom = panelHeight - 48
         val startY = if (compact) 64 else 73
         val rowGap = if (compact) ((bodyBottom - startY) / 3).coerceIn(19, 28) else 35
@@ -379,7 +376,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
                         moduleName(module), moduleCost(module)
                     ), columnWidth - 8
                 ),
-                { toggleModule(module) }, enabled, false
+                { toggleModule(module) }, selected = enabled
             )
             moduleHoverTargets.add(ModuleHoverTarget(x, y, columnWidth, btnH, module))
         }
@@ -398,8 +395,8 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
         val marginX = if (compact) 14 else 24
         val dismantleW = (panelWidth / 4).coerceIn(54, 82)
         val rowsPerPage = if (compact) ((panelHeight - 104) / 30).coerceIn(1, 4) else 6
-        val from = Math.min(roster.size, rosterPage * rowsPerPage)
-        val to = Math.min(roster.size, from + rowsPerPage)
+        val from = minOf(roster.size, rosterPage * rowsPerPage)
+        val to = minOf(roster.size, from + rowsPerPage)
         if (roster.isEmpty()) addLabel("screen.academy.darkmatter_creation.empty", marginX, 82, "")
         for (i in from until to) {
             val entry = roster[i]
@@ -415,11 +412,11 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
             )) else tr("screen.academy.darkmatter_creation.roster.unloaded", dimension)
             val rowText = tr(
                 "screen.academy.darkmatter_creation.roster.row",
-                entry.name(), Math.round(entry.health()), Math.round(entry.maxHealth()),
+                entry.name(), displayHealth(entry.health()), displayHealth(entry.maxHealth()),
                 position, entry.investment(), entry.slot() + 1
             )
             label(
-                font.plainSubstrByWidth(rowText, Math.max(32, panelWidth - marginX * 2 - dismantleW - 8)),
+                font.plainSubstrByWidth(rowText, maxOf(32, panelWidth - marginX * 2 - dismantleW - 8)),
                 marginX,
                 rowY + 6
             )
@@ -431,25 +428,25 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
                         DarkmatterCreation.DismantlePacket(false, entry.uuid())
                     )
                 },
-                false, true
+                danger = true
             )
         }
 
         val controlsY = panelHeight - 28
         addButton(marginX, controlsY, 26, 18, "<", {
-            rosterPage = Math.max(0, rosterPage - 1)
+            rosterPage = maxOf(0, rosterPage - 1)
             rebuild()
-        }, false, false)
+        })
         addButton(marginX + 30, controlsY, 26, 18, ">", {
             rosterPage = ((roster.size - 1) / rowsPerPage).coerceIn(0, rosterPage + 1)
             rebuild()
-        }, false, false)
+        })
         val dismantleAllW = (panelWidth - marginX * 2 - 64).coerceIn(76, 132)
         addButton(
             panelWidth - marginX - dismantleAllW, controlsY, dismantleAllW, 18,
             tr("screen.academy.darkmatter_creation.dismantle_all"),
             { MisakaNetworkClient.send(DarkmatterCreation.DismantlePacket(true, null)) },
-            false, true
+            danger = true
         )
     }
 
@@ -468,7 +465,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
                 setter.accept(values[(indexOf(values, current) + 1) % values.size])
                 dirty = true
                 rebuild()
-            }, false, false
+            }
         )
         if (!compact) {
             label(fit(partDescription(current), 292), x + 4, y + 25)
@@ -476,7 +473,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
     }
 
     private fun FrameLayoutWidget.addPhaseSlider(x: Int, y: Int, text: String, alpha: Int, part: Int) {
-        val total = Math.max(1, snapshot.abilityLevel * 50)
+        val total = maxOf(1, snapshot.abilityLevel * 50)
         val label = label(phaseLabel(text, alpha, total), x, y)
         val sliderWidth = if (compact) panelWidth - x * 2 else 300
 
@@ -493,7 +490,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
             setOnSeekBarChangeListener(object : SeekBarWidget.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBarWidget, progress: Float, fromUser: Boolean) {
                     if (!fromUser) return
-                    val points = Math.round(progress)
+                    val points = progress.roundToInt()
                     label.text = phaseLabel(text, points, total)
                     updatePartPhase(part, points)
                 }
@@ -537,8 +534,8 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
         height: Int,
         text: String,
         action: Runnable,
-        selected: Boolean,
-        danger: Boolean,
+        selected: Boolean = false,
+        danger: Boolean = false,
         primary: Boolean = false
     ) {
         button("button_" + widgetCounter++) {
@@ -585,14 +582,14 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
         label(tr(key) + suffix, x, y)
     }
 
-    private fun fit(value: String, width: Int): String = font.plainSubstrByWidth(value, Math.max(1, width))
+    private fun fit(value: String, width: Int): String = font.plainSubstrByWidth(value, maxOf(1, width))
 
     private fun validationError(error: String): String {
         if (error.startsWith("module_budget:")) {
             val values = error.substring("module_budget:".length).split("/", limit = 2)
             return tr(
                 "screen.academy.darkmatter_creation.error.module_budget",
-                if (values.size > 0) values[0] else "?", if (values.size > 1) values[1] else "?"
+                values.getOrNull(0) ?: "?", values.getOrNull(1) ?: "?"
             )
         }
         if (error.startsWith("module:")) {
@@ -601,7 +598,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
                 moduleName(error.substring("module:".length))
             )
         }
-        val key = "screen.academy.darkmatter_creation.error." + error
+        val key = "screen.academy.darkmatter_creation.error.$error"
         return localizedOrFallback(key, error)
     }
 
@@ -634,7 +631,8 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
 
     private fun changeInvestment(delta: Int) {
         commitName()
-        val value = (editing.investment() + delta).coerceIn(5, snapshot.abilityLevel * 25)
+        val value = (editing.investment() + delta)
+            .coerceIn(DarkmatterCreatureBlueprint.MIN_INVESTMENT, snapshot.abilityLevel * 25)
         editing = DarkmatterCreatureBlueprint(
             editing.name(), value, editing.head(),
             editing.torso(), editing.limbs(), editing.additional(), editing.headAlpha(),
@@ -708,7 +706,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
     }
 
     companion object {
-        private val PANEL_W = AddonResources.ui.darkmatter_creation.panel_width.toInt()
+        private const val PANEL_W = AddonResources.ui.darkmatter_creation.panel_width.toInt()
         private const val PANEL_H = 310
         private const val ACCENT = 0xFF8E99F3.toInt()
         private val HEADS = arrayOf(
@@ -794,8 +792,10 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
             }
         }
 
+        private fun displayHealth(value: Float): Int = if (value.isNaN()) 0 else value.roundToInt()
+
         private fun phaseLabel(label: String, alpha: Int, total: Int): String {
-            val alphaPercent = Math.round(alpha * 100.0f / total)
+            val alphaPercent = (alpha * 100.0f / total).roundToInt()
             return tr(
                 "screen.academy.darkmatter_creation.phase_value",
                 label, alphaPercent, 100 - alphaPercent
@@ -807,15 +807,13 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
         private fun tr(key: String, vararg arguments: Any): String = Component.translatable(key, *arguments).string
 
         private fun partName(raw: String): String {
-            val id = Identifier.tryParse(raw)
-            if (id == null) return shortId(raw)
+            val id = Identifier.tryParse(raw) ?: return shortId(raw)
             return DarkmatterCreatureRegistries.part(id)
                 .map { type -> localizedOrFallback(type.translationKey(), shortId(raw)) }.orElseGet { shortId(raw) }
         }
 
         private fun partDescription(raw: String): String {
-            val id = Identifier.tryParse(raw)
-            if (id == null) return tr("screen.academy.darkmatter_creation.missing_part", shortId(raw))
+            val id = Identifier.tryParse(raw) ?: return tr("screen.academy.darkmatter_creation.missing_part", shortId(raw))
             return DarkmatterCreatureRegistries.part(id).map { type ->
                 localizedOrFallback(
                     type.descriptionTranslationKey(),
@@ -825,15 +823,13 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
         }
 
         private fun moduleName(raw: String): String {
-            val id = Identifier.tryParse(raw)
-            if (id == null) return shortId(raw)
+            val id = Identifier.tryParse(raw) ?: return shortId(raw)
             return DarkmatterCreatureRegistries.module(id)
                 .map { type -> localizedOrFallback(type.translationKey(), shortId(raw)) }.orElseGet { shortId(raw) }
         }
 
         private fun moduleDescription(raw: String): String {
-            val id = Identifier.tryParse(raw)
-            if (id == null) return tr("screen.academy.darkmatter_creation.missing_part", shortId(raw))
+            val id = Identifier.tryParse(raw) ?: return tr("screen.academy.darkmatter_creation.missing_part", shortId(raw))
             return DarkmatterCreatureRegistries.module(id).map { type ->
                 localizedOrFallback(
                     type.descriptionTranslationKey(),
@@ -854,8 +850,7 @@ class DarkmatterCreationScreen : UiScreen(Component.translatable("screen.academy
         }
 
         private fun dimensionName(raw: String): String {
-            val id = Identifier.tryParse(raw)
-            if (id == null) return raw
+            val id = Identifier.tryParse(raw) ?: return raw
             return localizedOrFallback("dimension." + id.namespace + "." + id.path, raw)
         }
 

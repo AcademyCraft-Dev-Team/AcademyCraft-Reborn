@@ -2,6 +2,7 @@ package org.academy.addon.common.mentalout.control;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +20,7 @@ import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.server.ability.mentalout.MentaloutEffects;
+import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.ability.program.ProgramRuntime.Projection;
 import org.academy.api.common.entitycontrol.*;
@@ -150,17 +152,7 @@ public final class MentaloutControlContext extends ServerContext {
             existing.remove(target.getUUID());
             return ToggleResult.REMOVED;
         }
-        if (MentaloutTargetValidation.isInvalidRosterTarget(player, target)) {
-            return ToggleResult.INVALID;
-        }
-        if (isControlUnsupported(target)) return ToggleResult.UNSUPPORTED;
-
-        var context = existing == null ? new MentaloutControlContext(player) : existing;
-        var added = context.add(target);
-        if (added != ToggleResult.ADDED || existing != null) return added;
-
-        registerNewContext(player, context, target);
-        return ToggleResult.ADDED;
+        return addTarget(player, target, existing);
     }
 
     public static ToggleResult addTarget(ServerPlayer player, @Nullable LivingEntity target) {
@@ -168,7 +160,13 @@ public final class MentaloutControlContext extends ServerContext {
         if (existing != null && target != null && existing.entries.containsKey(target.getUUID())) {
             return ToggleResult.INVALID;
         }
-        if (MentaloutTargetValidation.isInvalidRosterTarget(player, target)) {
+        return addTarget(player, target, existing);
+    }
+
+    private static ToggleResult addTarget(
+            ServerPlayer player, @Nullable LivingEntity target, @Nullable MentaloutControlContext existing
+    ) {
+        if (isInvalidRosterTarget(player, target)) {
             return ToggleResult.INVALID;
         }
         if (isControlUnsupported(target)) return ToggleResult.UNSUPPORTED;
@@ -184,7 +182,7 @@ public final class MentaloutControlContext extends ServerContext {
         if (player == null || mob == null) return ToggleResult.INVALID;
         var existing = get(player);
         if (existing != null && existing.entries.containsKey(mob.getUUID())) return ToggleResult.INVALID;
-        if (MentaloutTargetValidation.isInvalidRosterTarget(player, mob)) return ToggleResult.INVALID;
+        if (isInvalidRosterTarget(player, mob)) return ToggleResult.INVALID;
         if (isControlUnsupported(mob)) return ToggleResult.UNSUPPORTED;
 
         var context = existing == null ? new MentaloutControlContext(player) : existing;
@@ -215,7 +213,7 @@ public final class MentaloutControlContext extends ServerContext {
         return context.entries.containsKey(otherUuid);
     }
 
-    public static void handleResync(ServerPlayer player, long clientRevision) {
+    public static void handleResync(ServerPlayer player, long ignoredClientRevision) {
         var context = get(player);
         if (context == null) {
             MentaloutRosterPackets.sendClear(player, currentRevision(player.getUUID()));
@@ -313,8 +311,17 @@ public final class MentaloutControlContext extends ServerContext {
         return assigned;
     }
 
-    public boolean hasEntries() {
-        return !entries.isEmpty();
+    public static @Nullable MentaloutControlContext requireRoster(ServerPlayer player, Skill skill) {
+        if (!skill.isEnabled(player)) {
+            player.sendOverlayMessage(Component.translatable("message.academy.mentalout.skill_unavailable"));
+            return null;
+        }
+        var context = get(player);
+        if (context == null || context.entries.isEmpty()) {
+            player.sendOverlayMessage(Component.translatable("message.academy.mentalout.roster_empty"));
+            return null;
+        }
+        return context;
     }
 
     public boolean contains(@Nullable UUID subjectId) {
@@ -353,7 +360,7 @@ public final class MentaloutControlContext extends ServerContext {
             @Nullable Set<UUID> subjectIds,
             boolean globalTarget
     ) {
-        if (ended || forcedTarget == null || !MentaloutTargetValidation.isValidForcedTarget(player, forcedTarget)) {
+        if (ended || forcedTarget == null || !isValidForcedTarget(player, forcedTarget)) {
             return BatchResult.NONE;
         }
         var requested = subjectIds == null ? Set.<UUID>of() : Set.copyOf(subjectIds);
@@ -433,283 +440,142 @@ public final class MentaloutControlContext extends ServerContext {
     }
 
     public BatchResult toggleStupor() {
-        if (ended || entries.isEmpty()) return BatchResult.NONE;
-        if (stuporEnabled) {
-            stuporEnabled = false;
-            for (var entry : entries.values()) {
-                close(entry.stupor);
-                entry.stupor = null;
-                entry.stuporStartedAt = Long.MAX_VALUE;
-                if (entry.subject instanceof ServerPlayer subject) {
-                    PlayerControlSessionManager.grantResistance(subject);
-                }
-            }
-            ABILITIES.system(player).releaseMaintenanceOccupation(
-                    player.getUUID(),
-                    AddonSkills.MENTAL_STUPOR.get().getKeyString()
-            );
-            sendFullUpdate();
-            return new BatchResult(0, 0, 0, false, false);
-        }
-
-        var candidates = entries.values().stream()
-                .filter(entry -> MentalControlApi.supports(entry.subject, ControlCapability.FREEZE_AI))
-                .toList();
-        if (candidates.isEmpty()) return new BatchResult(0, entries.size(), 0, false, false);
-        var expectedCost = candidates.stream().mapToDouble(this::stuporCost).sum();
-        var system = ABILITIES.system(player);
-        var skill = AddonSkills.MENTAL_STUPOR.get();
-        if (!system.canCastWithPermanentOccupations(
-                player,
-                skill,
-                0.0f,
-                Map.of(skill, (float) expectedCost)
-        )) {
-            return new BatchResult(0, entries.size() - candidates.size(), 0, false, true);
-        }
-
-        var applied = 0;
-        var failed = 0;
-        var activated = new ArrayList<Entry>();
-        for (var entry : candidates) {
-            try {
-                entry.stupor = applyPermanent(entry.subject, skill.getKey(),
-                        new ControlDirective.FreezeAi());
-                entry.stuporStartedAt = player.level().getGameTime();
-                activated.add(entry);
-                applied++;
-            } catch (RuntimeException exception) {
-                failed++;
-            }
-        }
-        if (applied > 0 && !system.replacePermanentOccupation(
-                player.getUUID(),
-                currentStuporCost(),
-                skill
-        )) {
-            for (var entry : activated) {
-                close(entry.stupor);
-                entry.stupor = null;
-                entry.stuporStartedAt = Long.MAX_VALUE;
-            }
-            sendFullUpdate();
-            return new BatchResult(
-                    0,
-                    entries.size() - candidates.size(),
-                    failed + applied,
-                    false,
-                    true
-            );
-        }
-        stuporEnabled = applied > 0;
-        sendFullUpdate();
-        return new BatchResult(applied, entries.size() - candidates.size(), failed, stuporEnabled, false);
+        return toggleAll(RosterEffect.STUPOR);
     }
 
     public BatchResult toggleStupor(Set<UUID> subjectIds) {
-        return changeStupor(subjectIds, true);
+        return changeSelection(RosterEffect.STUPOR, subjectIds, true);
     }
 
     public BatchResult enableStupor(Set<UUID> subjectIds) {
-        return changeStupor(subjectIds, false);
-    }
-
-    private BatchResult changeStupor(@Nullable Set<UUID> subjectIds, boolean toggle) {
-        if (ended || subjectIds == null || subjectIds.isEmpty()) return BatchResult.NONE;
-        var requested = Set.copyOf(subjectIds);
-        var candidates = entries.values().stream()
-                .filter(entry -> requested.contains(entry.subject.getUUID()))
-                .filter(entry -> MentalControlApi.supports(entry.subject, ControlCapability.FREEZE_AI))
-                .toList();
-        if (candidates.isEmpty()) return new BatchResult(0, requested.size(), 0, false, false);
-        var enable = candidates.stream().anyMatch(entry -> entry.stupor == null || entry.stupor.isClosed());
-        if (!enable) {
-            if (!toggle) return new BatchResult(0, requested.size() - candidates.size(), 0, true, false);
-            for (var entry : candidates) {
-                close(entry.stupor);
-                entry.stupor = null;
-                entry.stuporStartedAt = Long.MAX_VALUE;
-                if (entry.subject instanceof ServerPlayer subject) {
-                    PlayerControlSessionManager.grantResistance(subject);
-                }
-            }
-            replacePermanentOccupations();
-            sendFullUpdate();
-            return new BatchResult(0, requested.size() - candidates.size(), 0, false, false);
-        }
-        var missing = candidates.stream()
-                .filter(entry -> entry.stupor == null || entry.stupor.isClosed()).toList();
-        var futureCost = currentStuporCost()
-                + (float) missing.stream().mapToDouble(this::stuporCost).sum();
-        var skill = AddonSkills.MENTAL_STUPOR.get();
-        var system = ABILITIES.system(player);
-        if (!system.canCastWithPermanentOccupations(
-                player, skill, 0.0f, Map.of(skill, futureCost))) {
-            return new BatchResult(0, requested.size() - candidates.size(), 0, false, true);
-        }
-        var applied = 0;
-        var failed = 0;
-        var activated = new ArrayList<Entry>();
-        for (var entry : missing) {
-            try {
-                entry.stupor = applyPermanent(entry.subject, skill.getKey(), new ControlDirective.FreezeAi());
-                entry.stuporStartedAt = player.level().getGameTime();
-                activated.add(entry);
-                applied++;
-            } catch (RuntimeException exception) {
-                failed++;
-            }
-        }
-        if (applied > 0 && !system.replacePermanentOccupation(
-                player.getUUID(), currentStuporCost(), skill)) {
-            for (var entry : activated) {
-                close(entry.stupor);
-                entry.stupor = null;
-                entry.stuporStartedAt = Long.MAX_VALUE;
-            }
-            sendFullUpdate();
-            return new BatchResult(0, requested.size() - candidates.size(), failed + applied, false, true);
-        }
-        sendFullUpdate();
-        return new BatchResult(applied, requested.size() - candidates.size(), failed, true, false);
+        return changeSelection(RosterEffect.STUPOR, subjectIds, false);
     }
 
     public BatchResult toggleImpression() {
-        if (ended || entries.isEmpty()) return BatchResult.NONE;
-        if (impressionEnabled) {
-            impressionEnabled = false;
-            for (var entry : entries.values()) {
-                close(entry.impression);
-                entry.impression = null;
-                entry.removeImpressionBuff();
-            }
-            ABILITIES.system(player).releaseMaintenanceOccupation(
-                    player.getUUID(),
-                    AddonSkills.IMPRESSION_MANIPULATION.get().getKeyString()
-            );
-            sendFullUpdate();
-            return new BatchResult(0, 0, 0, false, false);
-        }
-
-        var candidates = entries.values().stream()
-                .filter(entry -> MentalControlApi.supports(entry.subject, ControlCapability.RELATION_CONTROL))
-                .toList();
-        if (candidates.isEmpty()) return new BatchResult(0, entries.size(), 0, false, false);
-        var expectedCost = candidates.stream().mapToDouble(this::impressionCost).sum();
-        var system = ABILITIES.system(player);
-        var skill = AddonSkills.IMPRESSION_MANIPULATION.get();
-        if (!system.canCastWithPermanentOccupations(
-                player,
-                skill,
-                0.0f,
-                Map.of(skill, (float) expectedCost)
-        )) {
-            return new BatchResult(0, entries.size() - candidates.size(), 0, false, true);
-        }
-
-        var applied = 0;
-        var failed = 0;
-        var activated = new ArrayList<Entry>();
-        for (var entry : candidates) {
-            try {
-                entry.impression = applyPermanent(
-                        entry.subject,
-                        skill.getKey(),
-                        new ControlDirective.ImpressionAlliance()
-                );
-                activated.add(entry);
-                applied++;
-            } catch (RuntimeException exception) {
-                failed++;
-            }
-        }
-        if (applied > 0 && !system.replacePermanentOccupation(
-                player.getUUID(),
-                currentImpressionCost(),
-                skill
-        )) {
-            for (var entry : activated) {
-                close(entry.impression);
-                entry.impression = null;
-                entry.removeImpressionBuff();
-            }
-            sendFullUpdate();
-            return new BatchResult(
-                    0,
-                    entries.size() - candidates.size(),
-                    failed + applied,
-                    false,
-                    true
-            );
-        }
-        impressionEnabled = applied > 0;
-        sendFullUpdate();
-        return new BatchResult(applied, entries.size() - candidates.size(), failed, impressionEnabled, false);
+        return toggleAll(RosterEffect.IMPRESSION);
     }
 
     public BatchResult toggleImpression(Set<UUID> subjectIds) {
-        return changeImpression(subjectIds, true);
+        return changeSelection(RosterEffect.IMPRESSION, subjectIds, true);
     }
 
     public BatchResult enableImpression(Set<UUID> subjectIds) {
-        return changeImpression(subjectIds, false);
+        return changeSelection(RosterEffect.IMPRESSION, subjectIds, false);
     }
 
-    private BatchResult changeImpression(@Nullable Set<UUID> subjectIds, boolean toggle) {
+    private enum RosterEffect {
+        STUPOR(ControlCapability.FREEZE_AI),
+        IMPRESSION(ControlCapability.RELATION_CONTROL);
+
+        private final ControlCapability capability;
+
+        RosterEffect(ControlCapability capability) {
+            this.capability = capability;
+        }
+
+        private Skill skill() {
+            return this == STUPOR ? AddonSkills.MENTAL_STUPOR.get() : AddonSkills.IMPRESSION_MANIPULATION.get();
+        }
+
+        private boolean supports(Entry entry) {
+            return MentalControlApi.supports(entry.subject, capability);
+        }
+
+        private boolean missing(Entry entry) {
+            var handle = this == STUPOR ? entry.stupor : entry.impression;
+            return handle == null || handle.isClosed();
+        }
+
+        private void clear(Entry entry, boolean grantResistance) {
+            if (this == STUPOR) {
+                close(entry.stupor);
+                entry.stupor = null;
+                entry.stuporStartedAt = Long.MAX_VALUE;
+                if (grantResistance && entry.subject instanceof ServerPlayer subject) {
+                    PlayerControlSessionManager.grantResistance(subject);
+                }
+            } else {
+                close(entry.impression);
+                entry.impression = null;
+                entry.removeImpressionBuff();
+            }
+        }
+    }
+
+    private BatchResult toggleAll(RosterEffect effect) {
+        if (ended || entries.isEmpty()) return BatchResult.NONE;
+        if (effect == RosterEffect.STUPOR ? stuporEnabled : impressionEnabled) {
+            setEnabled(effect, false);
+            for (var entry : entries.values()) effect.clear(entry, true);
+            ABILITIES.system(player).releaseMaintenanceOccupation(player.getUUID(), effect.skill().getKeyString());
+            sendFullUpdate();
+            return BatchResult.NONE;
+        }
+        var candidates = entries.values().stream().filter(effect::supports).toList();
+        if (candidates.isEmpty()) return new BatchResult(0, entries.size(), 0, false, false);
+        return activate(effect, candidates, entries.size() - candidates.size(), true);
+    }
+
+    private BatchResult changeSelection(RosterEffect effect, @Nullable Set<UUID> subjectIds, boolean toggle) {
         if (ended || subjectIds == null || subjectIds.isEmpty()) return BatchResult.NONE;
         var requested = Set.copyOf(subjectIds);
         var candidates = entries.values().stream()
                 .filter(entry -> requested.contains(entry.subject.getUUID()))
-                .filter(entry -> MentalControlApi.supports(entry.subject, ControlCapability.RELATION_CONTROL))
+                .filter(effect::supports)
                 .toList();
-        if (candidates.isEmpty()) return new BatchResult(0, requested.size(), 0, false, false);
-        var enable = candidates.stream().anyMatch(entry -> entry.impression == null || entry.impression.isClosed());
-        if (!enable) {
-            if (!toggle) return new BatchResult(0, requested.size() - candidates.size(), 0, true, false);
-            for (var entry : candidates) {
-                close(entry.impression);
-                entry.impression = null;
-                entry.removeImpressionBuff();
-            }
-            replacePermanentOccupations();
-            sendFullUpdate();
-            return new BatchResult(0, requested.size() - candidates.size(), 0, false, false);
-        }
-        var missing = candidates.stream()
-                .filter(entry -> entry.impression == null || entry.impression.isClosed()).toList();
-        var futureCost = currentImpressionCost()
-                + (float) missing.stream().mapToDouble(this::impressionCost).sum();
-        var skill = AddonSkills.IMPRESSION_MANIPULATION.get();
-        var system = ABILITIES.system(player);
-        if (!system.canCastWithPermanentOccupations(
-                player, skill, 0.0f, Map.of(skill, futureCost))) {
-            return new BatchResult(0, requested.size() - candidates.size(), 0, false, true);
-        }
-        var applied = 0;
-        var failed = 0;
-        var activated = new ArrayList<Entry>();
-        for (var entry : missing) {
-            try {
-                entry.impression = applyPermanent(
-                        entry.subject, skill.getKey(), new ControlDirective.ImpressionAlliance());
-                activated.add(entry);
-                applied++;
-            } catch (RuntimeException exception) {
-                failed++;
-            }
-        }
-        if (applied > 0 && !system.replacePermanentOccupation(
-                player.getUUID(), currentImpressionCost(), skill)) {
-            for (var entry : activated) {
-                close(entry.impression);
-                entry.impression = null;
-                entry.removeImpressionBuff();
-            }
-            sendFullUpdate();
-            return new BatchResult(0, requested.size() - candidates.size(), failed + applied, false, true);
-        }
+        int skipped = requested.size() - candidates.size();
+        if (candidates.isEmpty()) return new BatchResult(0, skipped, 0, false, false);
+        var missing = candidates.stream().filter(effect::missing).toList();
+        if (!missing.isEmpty()) return activate(effect, missing, skipped, false);
+        if (!toggle) return new BatchResult(0, skipped, 0, true, false);
+        for (var entry : candidates) effect.clear(entry, true);
+        replacePermanentOccupations();
         sendFullUpdate();
-        return new BatchResult(applied, requested.size() - candidates.size(), failed, true, false);
+        return new BatchResult(0, skipped, 0, false, false);
+    }
+
+    private void setEnabled(RosterEffect effect, boolean enabled) {
+        if (effect == RosterEffect.STUPOR) stuporEnabled = enabled;
+        else impressionEnabled = enabled;
+    }
+
+    private float currentCost(RosterEffect effect) {
+        return effect == RosterEffect.STUPOR ? currentStuporCost() : currentImpressionCost();
+    }
+
+    private BatchResult activate(RosterEffect effect, List<Entry> candidates, int skipped, boolean all) {
+        var skill = effect.skill();
+        var system = ABILITIES.system(player);
+        var expectedCost = (all ? 0.0f : currentCost(effect)) + (float) candidates.stream()
+                .mapToDouble(entry -> effect == RosterEffect.STUPOR ? stuporCost(entry) : impressionCost(entry))
+                .sum();
+        if (!system.canCastWithPermanentOccupations(player, skill, 0.0f, Map.of(skill, expectedCost))) {
+            return new BatchResult(0, skipped, 0, false, true);
+        }
+
+        var activated = new ArrayList<Entry>();
+        for (var entry : candidates) {
+            try {
+                if (effect == RosterEffect.STUPOR) {
+                    entry.stupor = applyPermanent(entry.subject, skill.getKey(), new ControlDirective.FreezeAi());
+                    entry.stuporStartedAt = player.level().getGameTime();
+                } else {
+                    entry.impression = applyPermanent(entry.subject, skill.getKey(), new ControlDirective.ImpressionAlliance());
+                }
+                activated.add(entry);
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.debug("Failed to apply {} to {}", effect, entry.subject.getUUID(), failure);
+            }
+        }
+        int applied = activated.size();
+        if (applied > 0 && !system.replacePermanentOccupation(player.getUUID(), currentCost(effect), skill)) {
+            for (var entry : activated) effect.clear(entry, false);
+            sendFullUpdate();
+            return new BatchResult(0, skipped, candidates.size(), false, true);
+        }
+        if (all) setEnabled(effect, applied > 0);
+        sendFullUpdate();
+        return new BatchResult(applied, skipped, candidates.size() - applied, !all || applied > 0, false);
     }
 
     @SubscribeEvent
@@ -742,7 +608,7 @@ public final class MentaloutControlContext extends ServerContext {
         var occupationsChanged = clearStupor || clearImpression;
         var changedEntries = new ArrayList<Entry>();
         for (var entry : List.copyOf(entries.values())) {
-            if (!MentaloutTargetValidation.isRetained(player, entry.subject, entry.projection)) {
+            if (!isRetained(player, entry.subject, entry.projection)) {
                 remove(entry.subject.getUUID());
                 continue;
             }
@@ -1276,41 +1142,36 @@ public final class MentaloutControlContext extends ServerContext {
         }
     }
 
-    private static final class MentaloutTargetValidation {
-        private MentaloutTargetValidation() {
-        }
-
-        private static boolean isInvalidRosterTarget(@Nullable ServerPlayer player, @Nullable LivingEntity subject) {
-            if (player == null || subject == null || subject == player) return true;
-            if (subject instanceof ServerPlayer targetPlayer) {
-                if (!MentaloutConfig.allowPlayerRoster(player)
-                        || targetPlayer.isSpectator()
-                        || COMBAT.preventsFriendlyFire(player, targetPlayer)) {
-                    return true;
-                }
+    private static boolean isInvalidRosterTarget(@Nullable ServerPlayer player, @Nullable LivingEntity subject) {
+        if (player == null || subject == null || subject == player) return true;
+        if (subject instanceof ServerPlayer targetPlayer) {
+            if (!MentaloutConfig.allowPlayerRoster(player)
+                    || targetPlayer.isSpectator()
+                    || COMBAT.preventsFriendlyFire(player, targetPlayer)) {
+                return true;
             }
-            return !subject.isAlive()
-                    || subject.isRemoved()
-                    || (subject.level() != player.level()
-                    && (!MentaloutEffects.inProgram(player)
-                    || !(subject.level() instanceof ServerLevel level)
-                    || PROGRAM_RUNTIME.target(player, level, subject.position(), subject) == null));
         }
+        return !subject.isAlive()
+                || subject.isRemoved()
+                || (subject.level() != player.level()
+                && (!MentaloutEffects.inProgram(player)
+                || !(subject.level() instanceof ServerLevel level)
+                || PROGRAM_RUNTIME.target(player, level, subject.position(), subject) == null));
+    }
 
-        private static boolean isValidForcedTarget(ServerPlayer player, LivingEntity target) {
-            return MentaloutTargeting.isValidExtendedTarget(
-                    player, target, MentaloutTargeting.PROFICIENCY_MAX_SIGHT_RANGE);
-        }
+    private static boolean isValidForcedTarget(ServerPlayer player, LivingEntity target) {
+        return MentaloutTargeting.isValidExtendedTarget(
+                player, target, MentaloutTargeting.PROFICIENCY_MAX_SIGHT_RANGE);
+    }
 
-        private static boolean isRetained(ServerPlayer player, LivingEntity subject,
-                                          @Nullable Projection projection) {
-            return subject.isAlive()
-                    && !subject.isRemoved()
-                    && (projection == null ? subject.level() == player.level() : projection.permits(player, subject, true))
-                    && (!(subject instanceof ServerPlayer targetPlayer)
-                    || MentaloutConfig.allowPlayerRoster(player) && !targetPlayer.isSpectator()
-                    && !COMBAT.preventsPvp(player, targetPlayer));
-        }
+    private static boolean isRetained(ServerPlayer player, LivingEntity subject,
+                                      @Nullable Projection projection) {
+        return subject.isAlive()
+                && !subject.isRemoved()
+                && (projection == null ? subject.level() == player.level() : projection.permits(player, subject, true))
+                && (!(subject instanceof ServerPlayer targetPlayer)
+                || MentaloutConfig.allowPlayerRoster(player) && !targetPlayer.isSpectator()
+                && !COMBAT.preventsPvp(player, targetPlayer));
     }
 
 }

@@ -6,6 +6,8 @@ import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.damagesource.DamageType;
@@ -34,7 +36,6 @@ import org.academy.addon.common.world.entity.skill.DarkmatterCutSlash;
 import org.academy.addon.registry.AddonAbilityProfiles;
 import org.academy.addon.server.ability.DarkmatterResourceManager;
 import org.academy.api.client.ability.AbilityPresentation;
-import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.post.DirectionalFieldRenderer;
 import org.academy.api.client.render.post.DirectionalFieldStyle;
 import org.academy.api.client.render.post.WorldSurfaceMasks;
@@ -47,6 +48,7 @@ import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.AbilityResourceSpec;
+import org.academy.api.common.ability.Skill;
 import org.academy.api.common.util.DirectionalArea;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.joml.Matrix4f;
@@ -55,6 +57,7 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Consumer;
 
 import static org.academy.AcademyPresentation.PRESENTATION;
 import static org.academy.AcademyServices.ABILITIES;
@@ -103,6 +106,37 @@ public final class Darkmatter extends AbilityCategory {
         resourceService = ledger;
     }
 
+    public static final class Channel {
+        private final ServerLevel level;
+        private final long duration;
+        private long lastProcessedAt;
+        private long expiresAt;
+
+        public Channel(ServerLevel level, long now, long duration) {
+            this.level = level;
+            this.duration = duration;
+            lastProcessedAt = now;
+            expiresAt = now + duration;
+        }
+
+        public boolean renewIn(ServerLevel current, long now) {
+            if (level != current) return false;
+            expiresAt = now + duration;
+            return true;
+        }
+
+        public long advance(ServerPlayer player, Skill skill, long now, Consumer<ServerPlayer> clear) {
+            if (!player.isAlive() || player.hasDisconnected() || level != player.level()
+                    || !skill.isEnabled(player) || now > expiresAt) {
+                clear.accept(player);
+                return 0;
+            }
+            long elapsed = now - lastProcessedAt;
+            if (elapsed > 0) lastProcessedAt = now;
+            return elapsed;
+        }
+    }
+
     public static final class Client {
         private Client() {
         }
@@ -121,14 +155,17 @@ public final class Darkmatter extends AbilityCategory {
                 effect.setRotation(new Quaternionf().rotateY((float) Math.toRadians(-state.yRot())).rotateX((float) Math.toRadians(state.xRot())));
                 effect.setRenderDistance(96);
                 effect.setCullingSphere(state.position().toVector3f(), state.scale() * 5 + 1);
-                effect.bindFrame((active, camera, partialTick) -> {
+                var params = new EffectParameterCache();
+                effect.bindFrame((active, camera, _) -> {
                     if (level == null || Minecraft.getInstance().level != level) return false;
-                    active.effect().setLiveParam("time", Value.of(active.gameAgeSeconds()));
-                    active.effect().setLiveParam("radius", Value.of(state.scale() * 4.4f));
-                    active.effect().setLiveParam("width", Value.of(state.scale() * 1.936f));
-                    active.effect().setLiveParam("height", Value.of(0f));
-                    active.effect().setLiveParam("reverse", Value.of(state.direction() < 0 ? 1f : 0));
-                    active.effect().setLiveParam("camera", Value.of(new Vector3f(camera.position()).sub(state.position().toVector3f())));
+                    if (params.begin(active.effect())) {
+                        params.putFloat("radius", state.scale() * 4.4f);
+                        params.putFloat("width", state.scale() * 1.936f);
+                        params.putFloat("height", 0f);
+                        params.putFloat("reverse", state.direction() < 0 ? 1f : 0);
+                    }
+                    params.putFloat("time", active.gameAgeSeconds());
+                    params.putVec3("camera", new Vector3f(camera.position()).sub(state.position().toVector3f()));
                     return true;
                 });
                 return effect;
@@ -435,9 +472,9 @@ public final class Darkmatter extends AbilityCategory {
                     if (state.kind == Kind.REPAIR) for (int i = 0; i < repairProgress.length; i++)
                         params.putFloat(REPAIR_PROGRESS_KEYS[i], repairProgress[i]);
                     if (state.kind == Kind.REPAIR || state.kind == Kind.DISASSEMBLE) {
-                        float featureLength = Math.max(.05f, Math.min(state.width * .64f, state.height * .30f));
+                        float featureLength = Math.min(state.width * .64f, state.height * .30f);
                         float completeRadius = Math.max(state.width, state.height) + .4f;
-                        int detail = reconstructionDetail.update(featureLength, completeRadius,
+                        int detail = reconstructionDetail.update(Math.max(.05f, featureLength), completeRadius,
                                 viewPosition.length(), camera.projection());
                         params.putInt("surface_detail", detail);
                         params.putFloat("lod", switch (detail) {
@@ -719,6 +756,7 @@ public final class Darkmatter extends AbilityCategory {
                         || feather.isRemoved() || BLADES.containsKey(feather)) return;
                 var effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/darkmatter_feather"), feather.position().toVector3f());
                 effect.setRenderDistance(96);
+                var params = new EffectParameterCache();
                 effect.bindFrame((active, camera, partialTick) -> {
                     if (feather.isRemoved() || feather.level() != Minecraft.getInstance().level) return false;
                     var position = feather.getPosition(partialTick).toVector3f();
@@ -728,9 +766,10 @@ public final class Darkmatter extends AbilityCategory {
                     active.setPosition(position);
                     active.setRotation(rotation);
                     active.setCullingSphere(position, 1.2f);
-                    active.effect().setLiveParam("time", Value.of(active.gameAgeSeconds()));
-                    active.effect().setLiveParam("camera", Value.of(new Quaternionf(rotation).conjugate()
-                            .transform(new Vector3f(camera.position()).sub(position))));
+                    params.begin(active.effect());
+                    params.putFloat("time", active.gameAgeSeconds());
+                    params.putVec3("camera", new Quaternionf(rotation).conjugate()
+                            .transform(new Vector3f(camera.position()).sub(position)));
                     return true;
                 });
                 BLADES.put(feather, effect);

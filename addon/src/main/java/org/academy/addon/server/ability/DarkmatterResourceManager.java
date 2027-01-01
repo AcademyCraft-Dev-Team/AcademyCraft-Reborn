@@ -114,9 +114,9 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         return Math.clamp(currentUnits, 0.0f, budget / resource.occupiedCpPerUnit());
     }
 
-    private static float unitsForOccupation(float occupiedCp, @Nullable AbilityResourceSpec resource) {
-        if (!Float.isFinite(occupiedCp) || occupiedCp <= 0.0f || resource == null) return 0.0f;
-        return occupiedCp / resource.occupiedCpPerUnit();
+    private static float unitsForOccupation(float occupiedCp) {
+        if (!Float.isFinite(occupiedCp) || occupiedCp <= 0.0f) return 0.0f;
+        return occupiedCp / RESOURCE.occupiedCpPerUnit();
     }
 
     private static float normalizeUnits(float value) {
@@ -224,16 +224,16 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         return tuneAlphaPoints(player, -delta * total * 0.5f);
     }
 
-    public boolean create(ServerPlayer player, float requestedUnits) {
-        return create(player, requestedUnits, RESOURCE.occupiedCpPerUnit());
+    private @Nullable AbilityPlayerData prepareMatterChange(ServerPlayer player, float units) {
+        if (units <= 0.0f || lacksMatterAccess(player)) return null;
+        reconcile(player);
+        return playerDataManager.getData(player.getUUID());
     }
 
     public boolean create(ServerPlayer player, float requestedUnits, float cpPerUnit) {
         var units = normalizeUnits(requestedUnits);
         var unitCost = creationUnitCost(cpPerUnit, playerCPManager.getAbilityPowerMultiplier(player.getUUID()));
-        if (units <= 0.0f || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, units);
         if (data == null) return false;
         var state = DarkmatterStateStore.get(data);
         var creatable = Math.min(units,
@@ -253,9 +253,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
 
     public boolean consume(ServerPlayer player, float requestedUnits, Skill consumer, int iterationTicks) {
         var units = normalizeUnits(requestedUnits);
-        if (units <= 0.0f || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, units);
         if (data == null) return false;
         var state = DarkmatterStateStore.get(data);
         var plan = planConsumption(state.getNaturalMatter(), state.getCreatedMatter(),
@@ -284,9 +282,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     @Override
     public boolean creditEarnedMatter(ServerPlayer player, float units) {
         var amount = normalizeUnits(units);
-        if (amount <= 0.0f || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, amount);
         if (data == null) return false;
         var state = DarkmatterStateStore.get(data);
         var next = state.getNaturalMatter() + amount;
@@ -298,9 +294,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
 
     public boolean reserve(ServerPlayer player, float units, Skill consumer, int iterationTicks) {
         var amount = normalizeUnits(units);
-        if (amount <= 0.0f || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, amount);
         if (data == null) return false;
         var state = DarkmatterStateStore.get(data);
         if (state.getReservedMatter() + amount > getBaseCapacity(player) + EPSILON) return false;
@@ -411,7 +405,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         if (state.isResourceInitialized()) return false;
         var current = data.getCpData().getCurrMP();
         var debt = matterOccupation(data);
-        var created = Math.min(current, unitsForOccupation(debt, RESOURCE));
+        var created = Math.min(current, unitsForOccupation(debt));
         state.initializeResource(Math.max(0.0f, current - created), created, debt);
         if (current > EPSILON || debt > EPSILON) {
             AcademyCraft.LOGGER.info(

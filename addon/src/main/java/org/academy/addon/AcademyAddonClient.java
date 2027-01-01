@@ -31,8 +31,7 @@ import org.academy.addon.common.darkmatter.Darkmatter.Client.DarkmatterSlashVfx;
 import org.academy.addon.common.darkmatter.Darkmatter.Client.InterferenceFieldClient;
 import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterPhaseTuning;
 import org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation;
-import org.academy.addon.common.mentalout.Mentalout.Client.MentalTargetStarVfx;
-import org.academy.addon.common.mentalout.Mentalout.Client.MentaloutVfxClient;
+import org.academy.addon.common.mentalout.Mentalout;
 import org.academy.addon.common.network.DarkmatterVisualPacket;
 import org.academy.addon.registry.*;
 import org.academy.api.client.ability.AbilitySystemClient;
@@ -110,9 +109,8 @@ public final class AcademyAddonClient {
 
     private static void init() {
         DarkmatterVisualPacket.initClient();
-        MentaloutVfxClient.init();
+        Mentalout.Client.init();
         PRESENTATION.registerSlash(DarkmatterSlashVfx::spawn);
-        MentalTargetStarVfx.register();
         PRESENTATION.registerToggle(
                 AddonSkills.DARKMATTER_SHAPING.get(), "auto_repair",
                 "app.academy.skill_settings.advanced.darkmatter_auto_repair",

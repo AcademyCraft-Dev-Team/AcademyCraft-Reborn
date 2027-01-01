@@ -8,8 +8,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +21,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
+import org.academy.addon.common.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
 import org.academy.addon.registry.AddonItems;
@@ -77,20 +76,8 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
     private static boolean hurtWithPenetration(ServerLevel level, LivingEntity target,
                                                DamageSource source,
                                                float damage, float penetration) {
-        var armor = target.getAttribute(Attributes.ARMOR);
-        if (armor == null || penetration <= 0.0f) {
-            return DarkmatterTargeting.hurt(level, target, source, damage);
-        }
-        var previous = armor.getModifier(PENETRATION_ID);
-        if (previous != null) armor.removeModifier(PENETRATION_ID);
-        armor.addTransientModifier(new AttributeModifier(
-                PENETRATION_ID, -penetration, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
-        try {
-            return DarkmatterTargeting.hurt(level, target, source, damage);
-        } finally {
-            armor.removeModifier(PENETRATION_ID);
-            if (previous != null) armor.addTransientModifier(previous);
-        }
+        return DarkmatterModifierRuntime.hurtWithPenetration(level, target, source, damage,
+                PENETRATION_ID, penetration);
     }
 
     private static float finitePositive(float value) {

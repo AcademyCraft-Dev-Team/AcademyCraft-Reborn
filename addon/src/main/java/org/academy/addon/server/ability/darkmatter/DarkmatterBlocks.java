@@ -43,6 +43,7 @@ import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class DarkmatterBlocks {
+    @SuppressWarnings("unused")
     private DarkmatterBlocks() {
     }
 
@@ -145,10 +146,6 @@ public final class DarkmatterBlocks {
         level.scheduleTick(pos, fluid, fluid.getTickDelay(level));
         level.gameEvent(owner, GameEvent.FLUID_PLACE, pos);
         return LiquidPlacement.PLACED;
-    }
-
-    public static boolean canPlace(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
-        return canPlace(owner.level(), owner, pos, profile);
     }
 
     private static boolean canPlace(ServerLevel level, ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {

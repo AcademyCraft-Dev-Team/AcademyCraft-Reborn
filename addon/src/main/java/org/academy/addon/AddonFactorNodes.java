@@ -42,6 +42,9 @@ import static org.academy.api.common.ability.program.ProgramPortDefinition.requi
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 
 public final class AddonFactorNodes {
+    private static final ProgramPortDefinition FLOW_INPUT =
+            new ProgramPortDefinition("flow", FLOW, true, ProgramPortDefinition.UNBOUNDED_CONNECTIONS);
+    private static final ProgramPortDefinition FLOW_OUTPUT = new ProgramPortDefinition("flow", FLOW, false, 1);
     private static final Codec<Boolean> UNIT = MapCodec.unit(false).codec();
     private static final List<FactorNode<?>> ENTRIES = List.of(
             action("darkmatter_contact_thrust", "darkmatter", "darkmatter_shaping", UNIT, false,
@@ -150,7 +153,7 @@ public final class AddonFactorNodes {
                             ProgramPortDefinition.output("cp", FLOAT), ProgramPortDefinition.output("mp", FLOAT),
                             ProgramPortDefinition.output("life", FLOAT))),
                     ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY,
-                    (context, ignored, inputs) -> {
+                    (context, ignored, _) -> {
                         var balance = DarkmatterEntanglement.read(caster(context));
                         return ProgramNodeStep.data(Map.of("cp", new ProgramValue<>(FLOAT, balance.cp()),
                                 "mp", new ProgramValue<>(FLOAT, balance.mp()),
@@ -192,7 +195,7 @@ public final class AddonFactorNodes {
                             ProgramPortDefinition.output("work_members", FACTOR_COLLECTION),
                             ProgramPortDefinition.output("combat_members", FACTOR_COLLECTION),
                             ProgramPortDefinition.output("guard_members", FACTOR_COLLECTION))),
-                    ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, (context, ignored, inputs) ->
+                    ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, (context, ignored, _) ->
                     ProgramNodeStep.data(Map.of("work_members", roster(context, MentalRosterRole.WORK),
                             "combat_members", roster(context, MentalRosterRole.COMBAT),
                             "guard_members", roster(context, MentalRosterRole.GUARD))),
@@ -304,9 +307,9 @@ public final class AddonFactorNodes {
                                             NodeHandler<C> executor) {
         return new FactorNode<>("action/" + path, codec, defaults, config -> {
             var ports = new ArrayList<ProgramPortDefinition>();
-            ports.add(new ProgramPortDefinition("flow", FLOW, true, Integer.MAX_VALUE));
+            ports.add(FLOW_INPUT);
             ports.addAll(required.apply(config));
-            return new ProgramNodeSchema(ports, List.of(new ProgramPortDefinition("flow", FLOW, false, 1)));
+            return new ProgramNodeSchema(ports, List.of(FLOW_OUTPUT));
         }, ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, executor,
                 new ProgramNodeScope(Set.of(AcademyCraft.academy(category)), Set.of(AcademyCraft.academy(skill))));
     }
@@ -335,7 +338,7 @@ public final class AddonFactorNodes {
     }
 
     private static FactorNode<Boolean> mentalWork(String name, WorkSettings.Mode mode) {
-        var ports = new ArrayList<>(List.of(new ProgramPortDefinition("flow", FLOW, true, Integer.MAX_VALUE),
+        var ports = new ArrayList<>(List.of(FLOW_INPUT,
                 requiredInput("entities", FACTOR_COLLECTION), requiredInput("work_positions", FACTOR_COLLECTION),
                 requiredInput("work_destination", VECTOR)));
         if (mode == WorkSettings.Mode.FARMING) {
@@ -364,8 +367,8 @@ public final class AddonFactorNodes {
                     var order = UUID.randomUUID();
                     frame(context).markWorkPending(order);
                     frame(context).stage(context, () -> {
-                        var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers, positions, destination, mode,
-                                supply, crop, order);
+                        var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers,
+                                new MentaloutEffects.WorkOrder(positions, destination, mode, supply, crop, order));
                         if (result.applied() == 0) {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_WORK_REJECTED, null);
                         }
@@ -377,7 +380,7 @@ public final class AddonFactorNodes {
     }
 
     private static FactorNode<WorkItemConfiguration> mentalSupplyOrder(String name, boolean construction) {
-        var ports = new ArrayList<>(List.of(new ProgramPortDefinition("flow", FLOW, true, Integer.MAX_VALUE),
+        var ports = new ArrayList<>(List.of(FLOW_INPUT,
                 requiredInput("entities", FACTOR_COLLECTION), requiredInput("material_source", VECTOR),
                 optionalInput("work_item", TEXT)));
         if (construction) ports.add(requiredInput("work_positions", FACTOR_COLLECTION));
@@ -402,9 +405,9 @@ public final class AddonFactorNodes {
                     var order = UUID.randomUUID();
                     frame(context).markWorkPending(order);
                     frame(context).stage(context, () -> {
-                        var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers, positions, source,
-                                construction ? WorkSettings.Mode.BUILDING : WorkSettings.Mode.EQUIPPING,
-                                Optional.of(source), item, order);
+                        var mode = construction ? WorkSettings.Mode.BUILDING : WorkSettings.Mode.EQUIPPING;
+                        var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers,
+                                new MentaloutEffects.WorkOrder(positions, source, mode, Optional.of(source), item, order));
                         if (result.applied() == 0)
                             throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_WORK_REJECTED, null);
                         return () -> result.handles().forEach(GroupControlHandle::close);

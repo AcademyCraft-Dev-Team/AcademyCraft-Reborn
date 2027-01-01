@@ -3,7 +3,6 @@ package org.academy.addon.common.mentalout.control;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -83,7 +82,7 @@ public final class MentaloutEmpowermentRuntime {
     }
 
     private static @Nullable Session coordinated(ServerPlayer controller, @Nullable LivingEntity target) {
-        if (target == null || !eligible(controller, target, MAX_LINK_RANGE)) return null;
+        if (!eligible(controller, target, MAX_LINK_RANGE)) return null;
         return new Session(controller.getUUID(), Mode.COORDINATED, target.getUUID(), null);
     }
 
@@ -112,7 +111,9 @@ public final class MentaloutEmpowermentRuntime {
 
     private static boolean start(ServerPlayer controller, @Nullable Session session) {
         if (session == null) return false;
-        replace(controller, session).released();
+        try (var change = replace(controller, session)) {
+            change.released();
+        }
         return true;
     }
 
@@ -125,7 +126,12 @@ public final class MentaloutEmpowermentRuntime {
         return () -> replace(controller, wideArea(controller, snapshot));
     }
 
-    private static ProgramActionTransaction.Undo replace(ServerPlayer controller, @Nullable Session next) {
+    private interface SessionChange extends ProgramActionTransaction.Undo {
+        @Override
+        void close();
+    }
+
+    private static SessionChange replace(ServerPlayer controller, @Nullable Session next) {
         if (next == null) throw new IllegalStateException("No valid empowerment target");
         installHooks();
         var server = controller.level().getServer();
@@ -142,10 +148,12 @@ public final class MentaloutEmpowermentRuntime {
             var target = findLiving(server, id);
             if (target != null) modifiers.put(id, Modifiers.capture(target));
         }
-        var undo = new ProgramActionTransaction.Undo() {
+        var undo = new SessionChange() {
+            private boolean released;
+
             @Override
             public void close() {
-                if (BY_CONTROLLER.get(next.controllerId) != next) return;
+                if (released || BY_CONTROLLER.get(next.controllerId) != next) return;
                 stop(next.controllerId, server);
                 restore(server, previous);
                 restore(server, displaced);
@@ -160,12 +168,13 @@ public final class MentaloutEmpowermentRuntime {
 
             @Override
             public void released() {
-                if (BY_CONTROLLER.get(next.controllerId) != next) return;
+                if (released || BY_CONTROLLER.get(next.controllerId) != next) return;
                 next.published = true;
                 for (var id : next.appliedTargets) {
                     var target = findLiving(server, id);
                     if (target != null) mirrorEffects(controller, target, next);
                 }
+                released = true;
             }
         };
         stop(next.controllerId, server);
@@ -519,10 +528,10 @@ public final class MentaloutEmpowermentRuntime {
 
         @Override
         public List<LivingEntity> hostileTargetsForCoordinatedPair(@Nullable ServerPlayer empoweredPlayer, double range, int limit) {
-            if (empoweredPlayer == null || !(empoweredPlayer.level() instanceof ServerLevel level)
-                    || range <= 0.0 || limit <= 0) {
+            if (empoweredPlayer == null || range <= 0.0 || limit <= 0) {
                 return List.of();
             }
+            var level = empoweredPlayer.level();
             var center = empoweredPlayer.getEyePosition();
             var rangeSq = range * range;
             var box = empoweredPlayer.getBoundingBox().inflate(range);

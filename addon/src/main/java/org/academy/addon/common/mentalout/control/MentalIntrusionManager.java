@@ -273,15 +273,19 @@ public final class MentalIntrusionManager {
         return session == null ? null : session.target;
     }
 
+    static double maximumDistance(ServerPlayer player) {
+        var configured = MentaloutConfig.intrusionMaximumDistance(player);
+        return AddonSkills.MENTAL_INTRUSION.get().hasProficiencyMilestone(player, 2)
+                ? Math.max(128.0, configured) : configured;
+    }
+
     public static void tick(MinecraftServer server) {
         MentalPerceptionRuntime.tick(server);
         var now = server.overworld().getGameTime();
         for (var session : List.copyOf(SESSIONS.values())) {
             var player = session.player;
             var target = session.target;
-            var maxDistance = AddonSkills.MENTAL_INTRUSION.get().hasProficiencyMilestone(player, 2)
-                    ? Math.max(128.0, MentaloutConfig.intrusionMaximumDistance(player))
-                    : MentaloutConfig.intrusionMaximumDistance(player);
+            var maxDistance = maximumDistance(player);
             var protectedTarget = MentalControlRuntime.isProtectedTarget(target);
             var pvpProtected = COMBAT.preventsPvp(player, target);
             if (!player.isAlive()
@@ -307,9 +311,7 @@ public final class MentalIntrusionManager {
         for (var session : List.copyOf(DISTORTIONS.values())) {
             var player = session.player;
             var target = session.target;
-            var maxDistance = AddonSkills.MENTAL_INTRUSION.get().hasProficiencyMilestone(player, 2)
-                    ? Math.max(128.0, MentaloutConfig.intrusionMaximumDistance(player))
-                    : MentaloutConfig.intrusionMaximumDistance(player);
+            var maxDistance = maximumDistance(player);
             var protectedTarget = MentalControlRuntime.isProtectedTarget(target);
             var pvpProtected = COMBAT.preventsPvp(player, target);
             if (!player.isAlive()

@@ -136,10 +136,12 @@ neoForge {
 }
 
 tasks.register("gameTestServer") {
+    description = "Runs the addon GameTest server."
     dependsOn("runGameTestServer")
 }
 
 val verifyPublicApi = tasks.register("verifyPublicApi") {
+    description = "Checks addon sources and bytecode for references to internal core classes."
     val sources = fileTree("src") { include("**/*.java", "**/*.kt") }
     val classes = files(sourceSets.main.get().output.classesDirs, sourceSets.test.get().output.classesDirs)
         .asFileTree.matching { include("**/*.class") }
@@ -188,6 +190,7 @@ dependencies {
         runtimeOnly(libs.jade)
     }
 
+    testCompileOnly(libs.jspecify)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

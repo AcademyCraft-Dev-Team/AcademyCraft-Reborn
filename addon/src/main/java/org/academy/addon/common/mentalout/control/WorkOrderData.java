@@ -19,7 +19,7 @@ import java.util.*;
 public final class WorkOrderData extends SavedData {
     public static final Codec<WorkOrderData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Entry.CODEC.listOf().fieldOf("orders").forGetter(WorkOrderData::entries),
-            Codec.INT.optionalFieldOf("version", 1).forGetter(data -> 2)
+            Codec.INT.optionalFieldOf("version", 1).forGetter(_ -> 2)
     ).apply(instance, (entries, version) -> {
         if (version < 1 || version > 2)
             throw new IllegalArgumentException("Unsupported work order version: " + version);
@@ -142,8 +142,8 @@ public final class WorkOrderData extends SavedData {
         ).apply(instance, Entry::new));
 
         public Entry {
-            UUID.fromString(controller);
-            UUID.fromString(subject);
+            controller = UUID.fromString(controller).toString();
+            subject = UUID.fromString(subject).toString();
             Objects.requireNonNull(source);
             Objects.requireNonNull(settings);
             new BlockWorkRegion(dimension, minimum, maximum, !settings.positions().isEmpty());
@@ -151,7 +151,7 @@ public final class WorkOrderData extends SavedData {
             if (orderId.isEmpty()) orderId = UUID.nameUUIDFromBytes((controller + "/" + source + "/"
                     + dimension + "/" + minimum + "/" + maximum + "/" + settings + "/" + priority)
                     .getBytes(StandardCharsets.UTF_8)).toString();
-            UUID.fromString(orderId);
+            orderId = UUID.fromString(orderId).toString();
             if (revision < 0) throw new IllegalArgumentException("Negative order revision");
         }
 
@@ -189,7 +189,7 @@ public final class WorkOrderData extends SavedData {
             for (int i = 0; unchanged && i < value.size(); i++) {
                 var a = value.get(i);
                 var b = cargo.get(i);
-                unchanged = a != null && a.getCount() == b.getCount() && ItemStack.isSameItemSameComponents(a, b);
+                unchanged = a.getCount() == b.getCount() && ItemStack.isSameItemSameComponents(a, b);
             }
             if (unchanged) return this;
             return new Entry(controller, subject, source, dimension, minimum, maximum, settings,

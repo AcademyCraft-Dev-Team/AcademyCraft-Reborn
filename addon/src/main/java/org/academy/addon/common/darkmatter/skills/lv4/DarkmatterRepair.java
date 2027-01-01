@@ -81,7 +81,7 @@ public final class DarkmatterRepair extends Skill {
                 Client.KEY_NAME_TOGGLE,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_U,
                         InputConstants.RELEASE, InputConstants.MOD_ALT)
-        ), context -> Client.toggle());
+        ), _ -> Client.toggle());
     }
 
     @Override
@@ -157,7 +157,7 @@ public final class DarkmatterRepair extends Skill {
             return enabled != before;
         }
 
-        static float maximumAbsorption(float alpha, int milestone) {
+        static float maximumAbsorption(float alpha, int ignoredMilestone) {
             return 2.0f + Math.max(0.0f, alpha) * 2.0f;
         }
 
@@ -222,7 +222,7 @@ public final class DarkmatterRepair extends Skill {
                 return false;
             }
             var productive = new boolean[1];
-            var executed = skill.executeContinuous(player, _ -> 0.0f, (context, _) -> {
+            var executed = skill.executeContinuous(player, _ -> 0.0f, (_, _) -> {
                 var outputMultiplier = 1.0f;
                 if (phase.gamma() > 0.0f) {
                     outputMultiplier *= DarkmatterSixWings.Server.gammaMagnitudeMultiplier(player);
@@ -254,7 +254,6 @@ public final class DarkmatterRepair extends Skill {
                     var before = player.getAbsorptionAmount();
                     DarkmatterAbsorption.grantAtLeast(player, Math.min(
                             absorptionCap, before + 0.5f + phase.alpha() * 0.5f));
-                    changed |= player.getAbsorptionAmount() > before;
                 }
                 if (hasBetaWork && harmful != null) {
                     boolean cleansed = removesHarmfulEffect(pulse, milestone)

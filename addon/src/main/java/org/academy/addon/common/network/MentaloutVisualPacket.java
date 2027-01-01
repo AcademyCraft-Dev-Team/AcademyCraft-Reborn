@@ -1,6 +1,5 @@
 package org.academy.addon.common.network;
 
-
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -10,7 +9,15 @@ import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.Objects;
 
-public final class MentaloutVisualPacket implements Clientbound {
+public record MentaloutVisualPacket(
+        Identifier dimension,
+        Kind kind,
+        int actorEntityId,
+        int targetEntityId,
+        Vec3 position,
+        boolean active,
+        int durationTicks
+) implements Clientbound {
     private static final Kind[] KINDS = Kind.values();
     public static final StreamCodec<ByteBuf, MentaloutVisualPacket> CODEC = StreamCodec.of((buffer, packet) -> {
         Identifier.STREAM_CODEC.encode(buffer, packet.dimension);
@@ -28,25 +35,14 @@ public final class MentaloutVisualPacket implements Clientbound {
                 ByteBufCodecs.VAR_INT.decode(buffer), Vec3.STREAM_CODEC.decode(buffer), buffer.readBoolean(),
                 ByteBufCodecs.VAR_INT.decode(buffer));
     });
-    public final Identifier dimension;
-    public final Kind kind;
-    public final int actorEntityId;
-    public final int targetEntityId;
-    public final Vec3 position;
-    public final boolean active;
-    public final int durationTicks;
-    public MentaloutVisualPacket(Identifier dimension, Kind kind, int actorEntityId, int targetEntityId,
-                                 Vec3 position, boolean active, int durationTicks) {
-        this.dimension = Objects.requireNonNull(dimension, "dimension");
-        this.kind = Objects.requireNonNull(kind, "kind");
+
+    public MentaloutVisualPacket {
+        Objects.requireNonNull(dimension, "dimension");
+        Objects.requireNonNull(kind, "kind");
         if (actorEntityId < -1 || targetEntityId < -1) throw new IllegalArgumentException("Invalid visual entity ID");
         if (position == null || invalidCoordinate(position.x) || invalidCoordinate(position.y)
                 || invalidCoordinate(position.z)) throw new IllegalArgumentException("Invalid visual position");
-        this.actorEntityId = actorEntityId;
-        this.targetEntityId = targetEntityId;
-        this.position = position;
-        this.active = active;
-        this.durationTicks = Math.clamp(durationTicks, 1, 240);
+        durationTicks = Math.clamp(durationTicks, 1, 240);
     }
 
     private static boolean invalidCoordinate(double value) {

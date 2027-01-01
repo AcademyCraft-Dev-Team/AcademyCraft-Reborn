@@ -184,19 +184,23 @@ public final class DarkmatterBlockEntity extends BlockEntity {
         tag.putBoolean("gravity", profile.gravity());
         var behavior = profile.behavior();
         if (behavior.customAppearance() || !behavior.passage().equals(DarkmatterBlockBehavior.AccessRule.NONE)) {
-            var passage = observer != null && behavior.passage().permits(observer)
-                    ? new DarkmatterBlockBehavior.AccessRule(false, List.of(observer)) : DarkmatterBlockBehavior.AccessRule.NONE;
-            var visibility = behavior.visibility().equals(DarkmatterBlockBehavior.AccessRule.ALL)
-                    || observer != null && behavior.visibility().permits(observer)
-                    ? DarkmatterBlockBehavior.AccessRule.ALL : DarkmatterBlockBehavior.AccessRule.NONE;
-            var visibleProfile = new DarkmatterBlockProfile(profile.hardness(), profile.explosionResistance(),
-                    profile.gravity(), new DarkmatterBlockBehavior(behavior.template(), 1, Optional.empty(), 0, 20,
-                    DarkmatterBlockBehavior.Effect.NONE, passage, visibility, DarkmatterBlockBehavior.Funding.CASTER,
-                    behavior.glint(), behavior.jadeDisguise()));
-            DarkmatterBlockProfile.CODEC.encodeStart(NbtOps.INSTANCE, visibleProfile)
+            DarkmatterBlockProfile.CODEC.encodeStart(NbtOps.INSTANCE, visibleProfile(observer))
                     .result().ifPresent(encoded -> tag.put("profile", encoded));
         }
         return tag;
+    }
+
+    private DarkmatterBlockProfile visibleProfile(@Nullable UUID observer) {
+        var behavior = profile.behavior();
+        var passage = observer != null && behavior.passage().permits(observer)
+                ? new DarkmatterBlockBehavior.AccessRule(false, List.of(observer)) : DarkmatterBlockBehavior.AccessRule.NONE;
+        var visibility = behavior.visibility().equals(DarkmatterBlockBehavior.AccessRule.ALL)
+                || observer != null && behavior.visibility().permits(observer)
+                ? DarkmatterBlockBehavior.AccessRule.ALL : DarkmatterBlockBehavior.AccessRule.NONE;
+        return new DarkmatterBlockProfile(profile.hardness(), profile.explosionResistance(),
+                profile.gravity(), new DarkmatterBlockBehavior(behavior.template(), 1, Optional.empty(), 0, 20,
+                DarkmatterBlockBehavior.Effect.NONE, passage, visibility, DarkmatterBlockBehavior.Funding.CASTER,
+                behavior.glint(), behavior.jadeDisguise(), false));
     }
 
     @Override

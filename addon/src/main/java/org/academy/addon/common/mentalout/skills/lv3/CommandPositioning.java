@@ -80,31 +80,8 @@ public final class CommandPositioning extends Skill {
         requestedSubjects.forEach(subject -> {
             if (subject != null) unique.putIfAbsent(subject.getUUID(), subject);
         });
-        var destinationEntity = destination instanceof ControlDestination.Entity(var uuid)
-                ? uuid : null;
-        var eligible = new ArrayList<LivingEntity>();
-        var skipped = 0;
-        LivingEntity protectedTarget = null;
-        for (var subject : unique.values()) {
-            if (MentalControlRuntime.isProtectedTarget(subject)) {
-                if (protectedTarget == null) protectedTarget = subject;
-                skipped++;
-                continue;
-            }
-            if (!subject.isAlive() || subject.isRemoved() || subject.level() != player.level()
-                    || subject.getUUID().equals(destinationEntity)
-                    || !MentalControlApi.evaluate(
-                    subject, ControlCapability.PATH_CONTROL).supported()) {
-                skipped++;
-                continue;
-            }
-            if (eligible.size() >= MAX_SUBJECTS_PER_COMMAND) {
-                skipped++;
-                continue;
-            }
-            eligible.add(subject);
-        }
-
+        var selection = selectSubjects(player, unique.values(), destination);
+        var eligible = selection.subjects();
         var handles = new LinkedHashMap<UUID, AutoCloseable>();
         var applied = 0;
         var failed = 0;
@@ -132,7 +109,40 @@ public final class CommandPositioning extends Skill {
             }
         }
         return new PositioningResult(
-                applied, skipped, failed, handles, protectedTarget);
+                applied, selection.skipped(), failed, handles, selection.protectedTarget());
+    }
+
+    private record Selection(List<LivingEntity> subjects, int skipped, @Nullable LivingEntity protectedTarget) {
+    }
+
+    private static Selection selectSubjects(
+            ServerPlayer player, Collection<LivingEntity> candidates, ControlDestination destination
+    ) {
+        var destinationEntity = destination instanceof ControlDestination.Entity(var uuid)
+                ? uuid : null;
+        var eligible = new ArrayList<LivingEntity>();
+        var skipped = 0;
+        LivingEntity protectedTarget = null;
+        for (var subject : candidates) {
+            if (MentalControlRuntime.isProtectedTarget(subject)) {
+                if (protectedTarget == null) protectedTarget = subject;
+                skipped++;
+                continue;
+            }
+            if (!subject.isAlive() || subject.isRemoved() || subject.level() != player.level()
+                    || subject.getUUID().equals(destinationEntity)
+                    || !MentalControlApi.evaluate(
+                    subject, ControlCapability.PATH_CONTROL).supported()) {
+                skipped++;
+                continue;
+            }
+            if (eligible.size() >= MAX_SUBJECTS_PER_COMMAND) {
+                skipped++;
+                continue;
+            }
+            eligible.add(subject);
+        }
+        return new Selection(eligible, skipped, protectedTarget);
     }
 
     private static ControlDestination formationDestination(
@@ -270,30 +280,10 @@ public final class CommandPositioning extends Skill {
                 return;
             }
 
-            var destinationEntity = destination instanceof ControlDestination.Entity(var uuid)
-                    ? uuid
-                    : null;
-            var skipped = 0;
-            LivingEntity protectedTarget = null;
-            var subjects = new ArrayList<LivingEntity>();
-            for (var subject : MentaloutControlContext.subjects(player)) {
-                if (MentalControlRuntime.isProtectedTarget(subject)) {
-                    if (protectedTarget == null) protectedTarget = subject;
-                    skipped++;
-                    continue;
-                }
-                if (!subject.isAlive() || subject.isRemoved() || subject.level() != player.level()
-                        || subject.getUUID().equals(destinationEntity)
-                        || !MentalControlApi.evaluate(subject, ControlCapability.PATH_CONTROL).supported()) {
-                    skipped++;
-                    continue;
-                }
-                if (subjects.size() >= MAX_SUBJECTS_PER_COMMAND) {
-                    skipped++;
-                    continue;
-                }
-                subjects.add(subject);
-            }
+            var selection = selectSubjects(player, MentaloutControlContext.subjects(player), destination);
+            var subjects = selection.subjects();
+            var skipped = selection.skipped();
+            var protectedTarget = selection.protectedTarget();
             if (subjects.isEmpty()) {
                 if (protectedTarget != null) {
                     MentalControlRuntime.notifyProtectionBlocked(player, protectedTarget);
@@ -358,19 +348,10 @@ public final class CommandPositioning extends Skill {
         }
     }
 
-    public static final class UsePacket implements Serverbound {
+    public record UsePacket(long requestSequence) implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
                 UsePacket::new,
-                UsePacket::getRequestSequence
+                UsePacket::requestSequence
         );
-        private final long requestSequence;
-
-        public UsePacket(long requestSequence) {
-            this.requestSequence = requestSequence;
-        }
-
-        public long getRequestSequence() {
-            return requestSequence;
-        }
     }
 }

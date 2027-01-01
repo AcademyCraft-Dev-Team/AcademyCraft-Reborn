@@ -38,7 +38,7 @@ public final class ControlledPlayerHudRenderer {
     private ControlledPlayerHudRenderer() {
     }
 
-    public static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    public static void extract(GuiGraphicsExtractor graphics, DeltaTracker ignored) {
         var state = PlayerControlClientState.targetViewState();
         if (state == null) return;
         renderHotbar(graphics, state);

@@ -135,15 +135,8 @@ public final class ImpressionManipulation extends Skill {
             )) return;
             var player = received.player();
             var skill = AddonSkills.IMPRESSION_MANIPULATION.get();
-            if (!skill.isEnabled(player)) {
-                feedback(player, "message.academy.mentalout.skill_unavailable");
-                return;
-            }
-            var context = MentaloutControlContext.get(player);
-            if (context == null || !context.hasEntries()) {
-                feedback(player, "message.academy.mentalout.roster_empty");
-                return;
-            }
+            var context = MentaloutControlContext.requireRoster(player, skill);
+            if (context == null) return;
             var wasActive = context.isImpressionEnabled();
             var result = context.toggleImpression();
             if (!result.insufficientCp() && (wasActive != result.active() || result.applied() > 0)) {
@@ -174,19 +167,10 @@ public final class ImpressionManipulation extends Skill {
         }
     }
 
-    public static final class UsePacket implements Serverbound {
+    public record UsePacket(long requestSequence) implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
                 UsePacket::new,
-                UsePacket::getRequestSequence
+                UsePacket::requestSequence
         );
-        private final long requestSequence;
-
-        public UsePacket(long requestSequence) {
-            this.requestSequence = requestSequence;
-        }
-
-        public long getRequestSequence() {
-            return requestSequence;
-        }
     }
 }

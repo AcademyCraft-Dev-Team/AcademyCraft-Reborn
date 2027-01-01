@@ -26,7 +26,6 @@ public final class AddonResources {
         public static final Identifier darkmatter_creation_icon = academy("textures/ability/darkmatter/skill/darkmatter_creation/icon.png");
         public static final Identifier darkmatter_beetle = academy("textures/entity/darkmatter_beetle.png");
         public static final Identifier darkmatter_six_wings_icon = academy("textures/ability/darkmatter/skill/darkmatter_six_wings/icon.png");
-        public static final Identifier darkmatter_six_wings_effect = academy("textures/ability/darkmatter/skill/darkmatter_six_wings/effect/darkmatter_six_wings.png");
 
         public static final class ability {
             public static final class mentalout {
@@ -110,33 +109,11 @@ public final class AddonResources {
     public static final class ui {
         public static final class darkmatter_creation {
             public static final float panel_width = 540f;
-            public static final float panel_height = 320f;
-            public static final float panel_min_width = 300f;
-            public static final float panel_min_height = 220f;
-            public static final float panel_margin = 12f;
-            public static final float panel_alpha = 0.43f;
-            public static final float title_height = 18f;
-            public static final float tab_height = 19f;
             public static final float tab_gap = 3f;
-            public static final float slot_button_width = 34f;
             public static final float slot_button_height = 18f;
-            public static final float action_button_height = 20f;
             public static final float save_button_width = 92f;
             public static final float summon_button_width = 100f;
-            public static final float preview_width = 166f;
-            public static final int accent = 0xFF55C8E8;
-            public static final int control = 0x45101820;
-            public static final int control_hover = 0x70465A64;
-            public static final int control_active = 0x9855C8E8;
-            public static final int rail_idle = 0x55FFFFFF;
-            public static final int danger = 0xA0502028;
-            public static final int danger_base = 0x60402028;
-            public static final int danger_pressed = 0xD0783038;
-            public static final int rule_soft = 0x60FFFFFF;
             public static final int divider = 0x28FFFFFF;
-            public static final int seek_track = 0x50101820;
-            public static final int tooltip_bg = 0xD9101010;
-            public static final int tooltip_text = 0xFFFFFFFF;
             public static final int tooltip_description = 0xFF9AA4AA;
 
             private darkmatter_creation() {

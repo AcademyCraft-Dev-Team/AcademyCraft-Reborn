@@ -225,6 +225,7 @@ public final class WideAreaInterference extends Skill {
         public static final String KEY_NAME_WIDE_AREA_EMPOWER = AddonSkillNames.WIDE_AREA_INTERFERENCE + "_wide_area_empower";
         public static Config CONFIG = new Config();
 
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -263,11 +264,8 @@ public final class WideAreaInterference extends Skill {
         }
 
         public static final class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
                 public Config getDefault() {
@@ -285,6 +283,7 @@ public final class WideAreaInterference extends Skill {
     public static final class Server {
         private static final Map<UUID, Map<UUID, AutoCloseable>> POSITIONING_HANDLES = new HashMap<>();
 
+        @SuppressWarnings("unused")
         private Server() {
         }
 
@@ -660,6 +659,7 @@ public final class WideAreaInterference extends Skill {
     }
 
     public static final class ClientPackets {
+        @SuppressWarnings("unused")
         private ClientPackets() {
         }
 
@@ -685,6 +685,7 @@ public final class WideAreaInterference extends Skill {
 
     @EventBusSubscriber
     public static final class Events {
+        @SuppressWarnings("unused")
         private Events() {
         }
 

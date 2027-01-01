@@ -71,6 +71,7 @@ public final class GroupControlRuntime {
     private static final Map<String, ReturnCursor> RETURNS = new HashMap<>();
     private static boolean defaultRegistered;
 
+    @SuppressWarnings("unused")
     private GroupControlRuntime() {
     }
 
@@ -135,7 +136,7 @@ public final class GroupControlRuntime {
                 var handle = adapter == DefaultAdapter.INSTANCE
                         ? DefaultAdapter.INSTANCE.start(request, subject, index, sharedWork)
                         : adapter.start(request, subject, index);
-                if (handle == null || handle.isClosed()) {
+                if (handle.isClosed()) {
                     failed++;
                 } else {
                     handles.add(handle);
@@ -291,13 +292,13 @@ public final class GroupControlRuntime {
             try (var ignored = budget.measure()) {
                 var command = new GroupControlCommand.Work(entry.region(), entry.settings());
                 var groupKey = new WorkGroupKey(controllerId, entry.source(), entry.orderId());
-                var shared = WORK_GROUPS.computeIfAbsent(groupKey, unused -> {
+                var shared = WORK_GROUPS.computeIfAbsent(groupKey, _ -> {
                     var plan = SharedWorkPlan.forWork(command);
                     plan.orderId = entry.orderId();
                     return plan;
                 });
                 var request = new GroupControlRequest(controller, entry.source(), List.of(mob), command, entry.priority());
-                DefaultAdapter.INSTANCE.start(request, mob, 0, shared, entry);
+                DefaultAdapter.INSTANCE.restore(request, mob, shared, entry);
             } catch (RuntimeException failure) {
                 data.put(entry.withFault());
                 AcademyCraft.LOGGER.error("Work assignment {} could not be restored; retained for manual retry", entry.key(), failure);
@@ -444,15 +445,25 @@ public final class GroupControlRuntime {
                 int subjectIndex,
                 @Nullable SharedWorkPlan sharedWork
         ) {
-            return start(request, subject, subjectIndex, sharedWork, null);
+            var task = createTask(request, subject, subjectIndex, sharedWork);
+            schedule(request, task, sharedWork, null);
+            return task;
         }
 
-        private GroupControlHandle start(GroupControlRequest request, LivingEntity subject, int subjectIndex,
-                                         @Nullable SharedWorkPlan sharedWork, WorkOrderData.@Nullable Entry restored) {
+        private void restore(GroupControlRequest request, Mob subject, SharedWorkPlan sharedWork, WorkOrderData.Entry restored) {
+            schedule(request, createTask(request, subject, 0, sharedWork), sharedWork, restored);
+        }
+
+        private DefaultTask createTask(GroupControlRequest request, LivingEntity subject, int index,
+                                       @Nullable SharedWorkPlan sharedWork) {
             var key = new TaskKey(request.controller().getUUID(), request.source(), subject.getUUID());
             var previous = TASKS.remove(key);
             if (previous != null) previous.close();
-            var task = new DefaultTask(key, request, subject, subjectIndex, sharedWork);
+            return new DefaultTask(key, request, subject, index, sharedWork);
+        }
+
+        private void schedule(GroupControlRequest request, DefaultTask task, @Nullable SharedWorkPlan sharedWork,
+                              WorkOrderData.@Nullable Entry restored) {
             if (restored != null) {
                 task.bufferedDrops.addAll(restored.cargo());
                 task.paused = restored.paused();
@@ -464,18 +475,17 @@ public final class GroupControlRuntime {
                 sharedWork.workers++;
                 WORK_GROUPS.put(new WorkGroupKey(task.controllerId, task.source, sharedWork.orderId), sharedWork);
             }
-            TASKS.put(key, task);
+            TASKS.put(task.key, task);
             READY.add(task.controllerId, sharedWork == null ? task.scopeId : sharedWork, task);
             SCOPES.put(task.scopeId, task);
             try {
                 task.retainExclusiveWorkOrder(request.controller());
+                task.saveOrder();
+                task.notifyObserver(GroupControlTaskEvent.Status.ACCEPTED);
             } catch (RuntimeException exception) {
                 task.closeInternal();
                 throw exception;
             }
-            task.saveOrder();
-            task.notifyObserver(GroupControlTaskEvent.Status.ACCEPTED);
-            return task;
         }
     }
 
@@ -1896,7 +1906,7 @@ public final class GroupControlRuntime {
             releaseExclusiveWorkOrder();
             TASKS.remove(key, this);
             READY.remove(this);
-            SCOPES.remove(scopeId);
+            SCOPES.remove(scopeId, this);
             if (sharedWork != null && --sharedWork.workers == 0) {
                 sharedWork.indexChunks(false);
                 WORK_GROUPS.remove(new WorkGroupKey(controllerId, source, sharedWork.orderId), sharedWork);
@@ -1956,6 +1966,7 @@ public final class GroupControlRuntime {
 
     @EventBusSubscriber
     public static final class Events {
+        @SuppressWarnings("unused")
         private Events() {
         }
 
@@ -2056,11 +2067,11 @@ public final class GroupControlRuntime {
         }
 
         private void indexChunks(boolean add) {
-            var chunks = WORK_CHUNKS.computeIfAbsent(region.dimension(), unused -> new HashMap<>());
+            var chunks = WORK_CHUNKS.computeIfAbsent(region.dimension(), _ -> new HashMap<>());
             for (int x = region.minimum().getX() >> 4; x <= region.maximum().getX() >> 4; x++) {
                 for (int z = region.minimum().getZ() >> 4; z <= region.maximum().getZ() >> 4; z++) {
                     long key = chunkKey(x, z);
-                    if (add) chunks.computeIfAbsent(key, unused -> new HashSet<>()).add(this);
+                    if (add) chunks.computeIfAbsent(key, _ -> new HashSet<>()).add(this);
                     else {
                         var groups = chunks.get(key);
                         if (groups != null) {
@@ -2234,7 +2245,7 @@ public final class GroupControlRuntime {
 
         private synchronized void refreshCrops(Level level, long now) {
             if (farming) refreshFiltered(level, now, FARM_SCAN_INTERVAL_TICKS,
-                    (pos, state) -> state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state));
+                    (_, state) -> state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state));
         }
 
         private synchronized @Nullable BlockPos nextContainer(ServerLevel level) {

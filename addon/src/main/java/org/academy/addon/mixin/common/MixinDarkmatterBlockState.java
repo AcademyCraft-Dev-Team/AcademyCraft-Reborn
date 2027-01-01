@@ -17,7 +17,7 @@ abstract class MixinDarkmatterBlockState {
 
     @ModifyReturnValue(method = "getDestroySpeed", at = @At("RETURN"))
     private float academy$placedHardness(float original, BlockGetter level, BlockPos pos) {
-        if (original >= 0 && getBlock() instanceof DarkmatterConfigurableBlock && level != null && pos != null) {
+        if (original >= 0 && getBlock() instanceof DarkmatterConfigurableBlock) {
             return DarkmatterConfigurableBlock.profile(level, pos).hardness();
         }
         return original;

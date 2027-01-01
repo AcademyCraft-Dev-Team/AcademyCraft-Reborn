@@ -7,10 +7,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.config.MentaloutConfig;
@@ -33,6 +29,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.academy.AcademyServices.*;
+import static org.academy.addon.common.mentalout.precision.PrecisionProgramExecutionBridge.dataOutput;
 
 public final class PrecisionOperationRuntime {
     public static final int PRIORITY = 200;
@@ -84,14 +81,12 @@ public final class PrecisionOperationRuntime {
             float costMultiplier,
             @Nullable Invocation invocation
     ) {
-        if (player == null || slot < 0 || slot >= SLOT_COUNT || program == null) {
+        if (slot < 0 || slot >= SLOT_COUNT) {
             return ExecutionResult.failed(PrecisionGraph.Diagnostic.ACTION_FAILED);
         }
         if (!Float.isFinite(costMultiplier) || costMultiplier <= 0.0f) {
             return ExecutionResult.failed(PrecisionGraph.Diagnostic.ACTION_FAILED);
         }
-        var slots = ACTIVE.computeIfAbsent(player.getUUID(), _ -> new ActiveContext[SLOT_COUNT]);
-        var previous = slots[slot];
         if (ABILITIES.system(player).getPlayerLevel(player.getUUID()) < 5) {
             return ExecutionResult.failed(PrecisionGraph.Diagnostic.SKILL_UNAVAILABLE);
         }
@@ -117,6 +112,7 @@ public final class PrecisionOperationRuntime {
         if (vmResult.status() == ProgramVmResult.Status.SUSPENDED
                 || vmResult.status() == ProgramVmResult.Status.FUEL_EXHAUSTED) {
             if (invocation == null) {
+                transaction.abort();
                 return ExecutionResult.failed(PrecisionGraph.Diagnostic.ADAPTER_ERROR);
             }
             var scheduled = PROGRAM_RUNTIME.resume(
@@ -149,8 +145,6 @@ public final class PrecisionOperationRuntime {
                         completeNativeExecution(
                                 player,
                                 slot,
-                                slots,
-                                previous,
                                 feedback,
                                 costMultiplier,
                                 transaction,
@@ -173,8 +167,6 @@ public final class PrecisionOperationRuntime {
         return completeNativeExecution(
                 player,
                 slot,
-                slots,
-                previous,
                 feedback,
                 costMultiplier,
                 transaction,
@@ -200,8 +192,6 @@ public final class PrecisionOperationRuntime {
     private static ExecutionResult completeNativeExecution(
             ServerPlayer player,
             int slot,
-            @Nullable ActiveContext[] slots,
-            @Nullable ActiveContext previous,
             boolean feedback,
             float costMultiplier,
             ProgramActionTransaction transaction,
@@ -222,7 +212,6 @@ public final class PrecisionOperationRuntime {
             transaction.release();
             PROGRAM_RUNTIME.settled(invocation,
                     ProgramRunStatus.Phase.COMPLETED, -1, ProgramVmDiagnostic.NONE, null, "committed", false, player.level().getGameTime());
-            if (Arrays.stream(slots).allMatch(Objects::isNull)) ACTIVE.remove(player.getUUID(), slots);
             return ExecutionResult.completed();
         }
         var evaluated = planner.finish(nativeResult);
@@ -231,7 +220,7 @@ public final class PrecisionOperationRuntime {
                     ? vmResult : new ProgramVmResult(ProgramVmResult.Status.FAILED, evaluated.nodeId,
                     PROGRAM_RUNTIME.precisionDiagnostic(evaluated.diagnostic), null, evaluated.diagnostic.name());
             observeNativeFailure(player, invocation, transaction, failure, false);
-            return ExecutionResult.failed(evaluated.diagnostic, evaluated.nodeId, evaluated.port, evaluated.affectedCount)
+            return ExecutionResult.failed(evaluated.diagnostic, evaluated.nodeId)
                     .withVmFailure(failure);
         }
         var actionKinds = new HashMap<Integer, PrecisionGraph.NodeKind>();
@@ -241,6 +230,7 @@ public final class PrecisionOperationRuntime {
 
         var removedSubjects = removedSubjects(evaluated.actions);
         var now = player.level().getGameTime();
+        var slots = ACTIVE.computeIfAbsent(player.getUUID(), _ -> new ActiveContext[SLOT_COUNT]);
         var occupationPlan = projectedOccupationPlan(
                 player, slots, slot, evaluated, removedSubjects, now, costMultiplier);
         var system = ABILITIES.system(player);
@@ -260,7 +250,7 @@ public final class PrecisionOperationRuntime {
         PrecisionGraph.NodeKind applyingKind = null;
         ProgramActionTransaction.Result settlement = null;
         try {
-
+            var previous = slots[slot];
             slots[slot] = null;
             if (previous != null) previous.close(player);
             settlement = transaction.commit();
@@ -282,7 +272,7 @@ public final class PrecisionOperationRuntime {
                     ProgramRunStatus.Phase.COMPLETED, -1,
                     ProgramVmDiagnostic.NONE, null, "committed", false, player.level().getGameTime());
             if (Arrays.stream(slots).allMatch(Objects::isNull)) {
-                ACTIVE.remove(player.getUUID());
+                ACTIVE.remove(player.getUUID(), slots);
             }
             return activeActions.isEmpty() ? ExecutionResult.completed() : ExecutionResult.started();
         } catch (RuntimeException exception) {
@@ -291,7 +281,7 @@ public final class PrecisionOperationRuntime {
                 rollbackIncomplete = !transaction.rollback().successful();
             }
             activeActions.forEach(action -> action.close(player));
-            system.replacePermanentOccupation(player.getUUID(), permanentCost(player, slots), skill);
+            system.replacePermanentOccupation(player.getUUID(), permanentCost(slots), skill);
             var diagnostic = actionDiagnostic(exception);
             var failure = settlement != null && !settlement.successful()
                     ? PROGRAM_RUNTIME.settlementFailure(settlement)
@@ -314,135 +304,8 @@ public final class PrecisionOperationRuntime {
                         exception
                 );
             }
-            return ExecutionResult.failed(diagnostic, applyingNodeId, -1, 0).withVmFailure(failure);
+            return ExecutionResult.failed(diagnostic, applyingNodeId).withVmFailure(failure);
         }
-    }
-
-    private static void validatePendingActionInputs(
-            ServerPlayer player,
-            PendingAction action,
-            ProgramInputView inputs
-    ) {
-        switch (action.kind) {
-            case TARGET_MISIDENTIFICATION -> {
-                var target = actionEntity(inputs, "target", player);
-                var subjects = requireSupportedSet(
-                        actionSet(inputs, "subjects"),
-                        ControlCapability.FORCE_TARGET,
-                        player
-                ).stream().filter(subject -> subject != target).toList();
-                requireSameEntities(action.entities, subjects, "subjects");
-                requireSameEntity(action.requiredEntity(), target, "target");
-            }
-            case MENTAL_STUPOR -> requireSameEntities(
-                    action.entities,
-                    requireSupportedSet(
-                            actionSet(inputs, "subjects"),
-                            ControlCapability.FREEZE_AI,
-                            player
-                    ),
-                    "subjects"
-            );
-            case IMPRESSION_MANIPULATION -> requireSameEntities(
-                    action.entities,
-                    requireSupportedSet(
-                            actionSet(inputs, "subjects"),
-                            ControlCapability.RELATION_CONTROL,
-                            player
-                    ),
-                    "subjects"
-            );
-            case PERCEPTION_MASK -> {
-                requireSameEntities(
-                        action.entities,
-                        requireSet(actionSet(inputs, "observers"), player),
-                        "observers"
-                );
-                requireSameEntity(action.requiredEntity(), actionEntity(inputs, "hidden", player), "hidden");
-            }
-            case START_INTRUSION -> requireSameEntity(
-                    action.requiredEntity(), actionEntity(inputs, "target", player), "target");
-            case PATH_TO, GUARD_MODE -> {
-                var actual = requireDestination(inputs.requireCompatible(
-                        "destination",
-                        ProgramValueTypes.CONTROL_DESTINATION
-                ).value());
-                requireActionRange(player, actual);
-                var capability = action.kind == PrecisionGraph.NodeKind.PATH_TO
-                        ? ControlCapability.PATH_CONTROL
-                        : ControlCapability.GUARD_CONTROL;
-                var subjects = excludeDestinationTarget(
-                        requireSupportedSet(actionSet(inputs, "subjects"), capability, player),
-                        actual
-                );
-                requireSameEntities(action.entities, subjects, "subjects");
-                if (!action.requiredDestination().equals(actual)) {
-                    throw new IllegalStateException("Precision action destination diverged");
-                }
-            }
-            case VIEW_CONTROL -> {
-                var target = actionEntity(inputs, "target", player);
-                var subjects = requireSupportedSet(
-                        actionSet(inputs, "subjects"),
-                        ControlCapability.VIEW_CONTROL,
-                        player
-                ).stream().filter(subject -> subject != target).toList();
-                requireSameEntities(action.entities, subjects, "subjects");
-                requireSameEntity(action.requiredEntity(), target, "target");
-            }
-            case REMOVE_CONTROL -> requireSameEntities(
-                    action.entities,
-                    usableSet(actionSet(inputs, "subjects"), player),
-                    "subjects"
-            );
-            case END_INTRUSION -> {
-            }
-            case HEALTH_RATIO_BRANCH, DISTANCE_BRANCH, ENTITY_TYPE_BRANCH,
-                 STATUS_EFFECT_BRANCH -> throw new IllegalStateException(
-                    "Conditional nodes cannot create precision actions");
-        }
-    }
-
-    private static void requireSameEntities(
-            List<LivingEntity> expected,
-            List<? extends Entity> actual,
-            String port
-    ) {
-        var expectedIds = expected.stream().map(Entity::getUUID).toList();
-        var actualIds = actual.stream().map(Entity::getUUID).toList();
-        if (!expectedIds.equals(actualIds)) {
-            throw new IllegalStateException("Precision action entity set diverged at " + port);
-        }
-    }
-
-    private static void requireSameEntity(
-            LivingEntity expected,
-            LivingEntity actual,
-            String port
-    ) {
-        if (!expected.getUUID().equals(actual.getUUID())) {
-            throw new IllegalStateException("Precision action entity diverged at " + port);
-        }
-    }
-
-    private static Object actionSet(ProgramInputView inputs, String port) {
-        return inputs.requireCompatible(
-                port,
-                ProgramValueTypes.ENTITY_SET
-        ).value();
-    }
-
-    private static LivingEntity actionEntity(
-            ProgramInputView inputs,
-            String port,
-            ServerPlayer player
-    ) {
-        var entity = requireLivingEntity(inputs.requireCompatible(
-                port,
-                ProgramValueTypes.ENTITY_REFERENCE
-        ).value());
-        requireActionRange(player, entity);
-        return entity;
     }
 
     private static @Nullable ActiveAction applyPendingAction(
@@ -468,7 +331,7 @@ public final class PrecisionOperationRuntime {
                         PrecisionGraph.NodeKind.IMPRESSION_MANIPULATION, action.scopeId, action.expiresAt,
                         subjectHandles, subjectCosts);
                 case PERCEPTION_MASK -> applyPerception(
-                        player, action.entities, action.requiredEntity(), action.scopeId, action.expiresAt,
+                        player, action.entities, action.requiredEntity(), action.expiresAt,
                         subjectHandles, subjectCosts);
                 case START_INTRUSION -> {
                     intrusionSession = MentalIntrusionManager.startPrecision(
@@ -570,19 +433,9 @@ public final class PrecisionOperationRuntime {
                     }
                 }
             }
-            if (changed) {
-                var remaining = permanentCost(player, entry.getValue());
-                var system = ABILITIES.system(player);
-                if (remaining <= 0.0f) {
-                    system.releaseMaintenanceOccupation(
-                            player.getUUID(), AddonSkills.WIDE_AREA_INTERFERENCE.get().getKeyString());
-                } else {
-                    system.replacePermanentOccupation(
-                            player.getUUID(), remaining, AddonSkills.WIDE_AREA_INTERFERENCE.get());
-                }
-            }
+            if (changed) refreshOccupation(player, entry.getValue());
             if (Arrays.stream(entry.getValue()).allMatch(Objects::isNull)) {
-                ACTIVE.remove(entry.getKey());
+                ACTIVE.remove(entry.getKey(), entry.getValue());
             }
         }
     }
@@ -592,7 +445,7 @@ public final class PrecisionOperationRuntime {
     }
 
     public static void releaseController(ServerPlayer player) {
-        if (player != null) releaseController(player.getUUID(), player);
+        releaseController(player.getUUID(), player);
     }
 
     public static void releaseEntity(MinecraftServer server, UUID entityId) {
@@ -606,19 +459,9 @@ public final class PrecisionOperationRuntime {
                 changed |= context.releaseEntity(player, entityId);
                 if (context.empty()) entry.getValue()[slot] = null;
             }
-            if (changed) {
-                var remaining = permanentCost(player, entry.getValue());
-                var system = ABILITIES.system(player);
-                if (remaining <= 0.0f) {
-                    system.releaseMaintenanceOccupation(
-                            player.getUUID(), AddonSkills.WIDE_AREA_INTERFERENCE.get().getKeyString());
-                } else {
-                    system.replacePermanentOccupation(
-                            player.getUUID(), remaining, AddonSkills.WIDE_AREA_INTERFERENCE.get());
-                }
-            }
+            if (changed) refreshOccupation(player, entry.getValue());
             if (Arrays.stream(entry.getValue()).allMatch(Objects::isNull)) {
-                ACTIVE.remove(entry.getKey());
+                ACTIVE.remove(entry.getKey(), entry.getValue());
             }
         }
     }
@@ -628,420 +471,6 @@ public final class PrecisionOperationRuntime {
             releaseController(controllerId, server.getPlayerList().getPlayer(controllerId));
         }
         ACTIVE.clear();
-    }
-
-    private static Evaluation evaluate(
-            ServerPlayer player,
-            CompiledPrecisionProgram program,
-            int targetLimit,
-            long now
-    ) {
-        var values = new HashMap<Integer, @Nullable Object>();
-        var actions = new ArrayList<PendingAction>();
-        var flowTrace = new ArrayList<Integer>();
-        var uniqueSubjects = new HashSet<UUID>();
-        var roster = pvpAllowedLiving(player, MentaloutControlContext.subjects(player));
-        var rosterIds = roster.stream().map(LivingEntity::getUUID).collect(Collectors.toSet());
-        var reachableActions = new HashSet<Integer>();
-        if (!program.actionOrder().isEmpty()) {
-            reachableActions.add(program.actionOrder().getFirst().id());
-        }
-        var cost = 0.0f;
-        var endIntrusion = false;
-        for (var node : program.order()) {
-            if (node.kind().isAction() && !reachableActions.contains(node.id())) continue;
-            try {
-                switch (node.kind()) {
-                    case CASTER -> values.put(node.id(), player);
-                    case ROSTER -> values.put(node.id(), roster);
-                    case INTRUSION_TARGET -> values.put(
-                            node.id(), pvpAllowedTarget(player, MentalIntrusionManager.target(player)));
-                    case LOOK_TARGET -> {
-                        var target = MentaloutTargeting.findPrecisionLookedAtLiving(player);
-                        if (target == null) {
-                            return Evaluation.error(PrecisionGraph.Diagnostic.NO_SIGHT_TARGET, node.id());
-                        }
-                        values.put(node.id(), target);
-                    }
-                    case SIGHT_POSITION -> {
-                        var observer = requireLivingEntity(input(program, values, node, 0));
-                        var destination = MentaloutTargeting.findPrecisionSightDestination(
-                                player, observer, PROGRAM_RUNTIME.query(player).resolve().maximumRadius());
-                        if (destination == null) {
-                            return Evaluation.error(PrecisionGraph.Diagnostic.NO_SIGHT_TARGET, node.id());
-                        }
-                        values.put(node.id(), destination);
-                    }
-                    case ENTITY_POSITION -> {
-                        var target = requireEntity(input(program, values, node, 0));
-                        var position = resolvedPosition(target, player);
-                        values.put(node.id(), new ControlDestination.Position(
-                                position.dimension(), position.value()));
-                    }
-                    case DIRECTION_BETWEEN -> {
-                        var origin = resolvedPosition(input(program, values, node, 0), player);
-                        var target = resolvedPosition(input(program, values, node, 1), player);
-                        requireSameDimension(origin, target);
-                        var delta = target.value().subtract(origin.value());
-                        if (delta.lengthSqr() <= 1.0e-8) {
-                            throw new EvaluationFailure(PrecisionGraph.Diagnostic.INVALID_DIRECTION);
-                        }
-                        values.put(node.id(), delta.normalize());
-                    }
-                    case POSITION_OFFSET -> {
-                        var origin = resolvedPosition(input(program, values, node, 0), player);
-                        var direction = requireDirection(input(program, values, node, 1));
-                        values.put(node.id(), new ControlDestination.Position(
-                                origin.dimension(), origin.value().add(direction.scale(node.parameter()))));
-                    }
-                    case NEARBY_ENTITIES -> values.put(node.id(), nearbyLiving(player, node.parameter()));
-                    case NEARBY_ALL_ENTITIES -> values.put(node.id(), nearbyEntities(player, node.parameter()));
-                    case NEARBY_ITEMS -> values.put(node.id(), nearbyEntities(player, node.parameter()).stream()
-                            .filter(ItemEntity.class::isInstance).toList());
-                    case NEARBY_PROJECTILES -> values.put(node.id(), nearbyEntities(player, node.parameter()).stream()
-                            .filter(Projectile.class::isInstance).toList());
-                    case PLAYER_TARGET -> {
-                        var target = player.getLastHurtMob();
-                        target = pvpAllowedTarget(player, target);
-                        values.put(node.id(), target != null && target.isAlive() && !target.isRemoved()
-                                && target.level() == player.level() ? target : null);
-                    }
-                    case CURRENT_TARGET -> {
-                        var subject = entity(input(program, values, node, 0));
-                        values.put(node.id(), pvpAllowedTarget(
-                                player,
-                                subject instanceof LivingEntity living ? effectiveTarget(living) : null
-                        ));
-                    }
-                    case LAST_ATTACKER -> {
-                        var subject = entity(input(program, values, node, 0));
-                        var attacker = subject instanceof LivingEntity living ? living.getLastHurtByMob() : null;
-                        attacker = pvpAllowedTarget(player, attacker);
-                        values.put(node.id(), attacker != null && attacker.isAlive() && !attacker.isRemoved()
-                                && attacker.level() == player.level() ? attacker : null);
-                    }
-                    case ENTITY_TO_SET -> {
-                        var selected = entity(input(program, values, node, 0));
-                        values.put(node.id(), selected == null ? List.of() : entitySet(List.of(selected)));
-                    }
-                    case UNION -> values.put(node.id(), union(
-                            entitySet(input(program, values, node, 0)),
-                            entitySet(input(program, values, node, 1))
-                    ));
-                    case INTERSECTION -> {
-                        var right = new HashSet<>(entitySet(input(program, values, node, 1)));
-                        values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                                .filter(right::contains).toList());
-                    }
-                    case SUBTRACT_SET -> {
-                        var right = new HashSet<>(entitySet(input(program, values, node, 1)));
-                        values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                                .filter(entity -> !right.contains(entity)).toList());
-                    }
-                    case ALIVE -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(Entity::isAlive).filter(entity -> !entity.isRemoved()).toList());
-                    case DISTANCE -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(entity -> entity.level() == player.level())
-                            .filter(entity -> entity.distanceToSqr(player) <= node.parameter() * node.parameter())
-                            .toList());
-                    case ALLIES -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(entity -> isAlly(player, entity)).toList());
-                    case ENEMIES -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(entity -> entity != player && !isAlly(player, entity)).toList());
-                    case ABILITY_SUPPORTED -> {
-                        var capability = ControlCapability.values()[(int) node.parameter()];
-                        values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                                .filter(LivingEntity.class::isInstance)
-                                .filter(entity -> MentalControlRuntime.evaluate(
-                                        (LivingEntity) entity, capability).supported())
-                                .toList());
-                    }
-                    case EXCLUDE -> {
-                        var excluded = entity(input(program, values, node, 1));
-                        values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                                .filter(entity -> entity != excluded).toList());
-                    }
-                    case NEAREST -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .min(distanceComparator(player)).orElse(null));
-                    case FARTHEST -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .min(farthestComparator(player)).orElse(null));
-                    case LOWEST_HEALTH -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(LivingEntity.class::isInstance)
-                            .min(healthComparator(player)).orElse(null));
-                    case HIGHEST_HEALTH -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(LivingEntity.class::isInstance)
-                            .min(highestHealthComparator(player)).orElse(null));
-                    case LIMIT -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .limit((int) node.parameter()).toList());
-                    case TARGETED_BY -> {
-                        var target = requireLivingEntity(input(program, values, node, 1));
-                        values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                                .filter(entity -> {
-                                    var current = entity instanceof LivingEntity living
-                                            ? effectiveTarget(living) : null;
-                                    return current != null && current.getUUID().equals(target.getUUID());
-                                })
-                                .toList());
-                    }
-                    case HOSTILE_TO -> {
-                        var target = requireLivingEntity(input(program, values, node, 1));
-                        values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                                .filter(entity -> entity instanceof LivingEntity living
-                                        && isHostileTo(living, target))
-                                .toList());
-                    }
-                    case LAST_DAMAGED_BY -> {
-                        var target = requireLivingEntity(input(program, values, node, 1));
-                        values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                                .filter(entity -> entity instanceof LivingEntity living
-                                        && living.getLastHurtByMob() == target)
-                                .toList());
-                    }
-                    case SORT_BY_DISTANCE -> {
-                        var ascending = node.parameter() == 0.0;
-                        var sorted = entitySet(input(program, values, node, 0)).stream()
-                                .sorted(ascending ? distanceComparator(player) : farthestComparator(player))
-                                .toList();
-                        values.put(node.id(), sorted);
-                    }
-                    case RANDOM -> {
-                        var entities = entitySet(input(program, values, node, 0));
-                        values.put(node.id(), entities.isEmpty()
-                                ? null
-                                : entities.get(player.getRandom().nextInt(entities.size())));
-                    }
-                    case TYPE_FILTER -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(entity -> typeMatches((int) node.parameter(), entity))
-                            .toList());
-                    case HEALTH_FILTER -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(entity -> entity instanceof LivingEntity living
-                                    && living.getMaxHealth() > 0.0f
-                                    && living.getHealth() / living.getMaxHealth() * 100.0 >= node.parameter())
-                            .toList());
-                    case HEALTH_BELOW -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(entity -> entity instanceof LivingEntity living
-                                    && living.getMaxHealth() > 0.0f
-                                    && living.getHealth() / living.getMaxHealth() * 100.0 <= node.parameter())
-                            .toList());
-                    case HAS_TARGET -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(entity -> entity instanceof LivingEntity living
-                                    && effectiveTarget(living) != null)
-                            .toList());
-                    case AFFECTED -> values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                            .filter(LivingEntity.class::isInstance)
-                            .filter(entity -> rosterIds.contains(entity.getUUID())
-                                    || MentalControlApi.hasActiveControl((LivingEntity) entity))
-                            .toList());
-                    case VISIBLE_FROM -> {
-                        var observer = requireLivingEntity(input(program, values, node, 1));
-                        values.put(node.id(), entitySet(input(program, values, node, 0)).stream()
-                                .filter(entity -> entity.level() == observer.level())
-                                .filter(observer::hasLineOfSight)
-                                .toList());
-                    }
-                    case HEALTH_RATIO_BRANCH -> {
-                        var subject = requireLivingEntity(input(program, values, node, 0));
-                        values.put(node.id(), subject.getMaxHealth() > 0.0f
-                                && subject.getHealth() / subject.getMaxHealth() * 100.0 <= node.parameter());
-                    }
-                    case DISTANCE_BRANCH -> {
-                        var subject = requireEntity(input(program, values, node, 0));
-                        values.put(node.id(), subject.level() == player.level()
-                                && subject.distanceToSqr(player) <= node.parameter() * node.parameter());
-                    }
-                    case ENTITY_TYPE_BRANCH -> {
-                        var subject = requireEntity(input(program, values, node, 0));
-                        values.put(node.id(), typeMatches((int) node.parameter(), subject));
-                    }
-                    case STATUS_EFFECT_BRANCH -> {
-                        var subject = requireLivingEntity(input(program, values, node, 0));
-                        values.put(node.id(), !subject.getActiveEffects().isEmpty());
-                    }
-                    case TARGET_MISIDENTIFICATION -> {
-                        var subjects = requireSupportedSet(
-                                input(program, values, node, 0), ControlCapability.FORCE_TARGET, player);
-                        var target = requireLivingEntity(input(program, values, node, 1));
-                        requireActionRange(player, target);
-                        subjects = subjects.stream().filter(subject -> subject != target).toList();
-                        if (subjects.isEmpty()) {
-                            return Evaluation.error(PrecisionGraph.Diagnostic.NO_EFFECTIVE_SUBJECTS, node.id());
-                        }
-                        requireSkill(AddonSkills.TARGET_MISIDENTIFICATION.get(), player);
-                        cost += MentaloutConfig.precisionMisidentificationCost(player) * subjects.size();
-                        addSubjects(uniqueSubjects, subjects);
-                        actions.add(PendingAction.withBoth(
-                                node.id(), node.kind(), subjects, target, actionExpiresAt(now, node.parameter())));
-                        values.put(node.id(), Boolean.TRUE);
-                    }
-                    case MENTAL_STUPOR -> {
-                        var subjects = requireSupportedSet(
-                                input(program, values, node, 0), ControlCapability.FREEZE_AI, player);
-                        requireSkill(AddonSkills.MENTAL_STUPOR.get(), player);
-                        cost = (float) (cost + subjects.stream().mapToDouble(entity -> controlledCost(
-                                player, entity, MentaloutConfig.precisionStuporCost(player))).sum());
-                        addSubjects(uniqueSubjects, subjects);
-                        actions.add(PendingAction.withSet(
-                                node.id(), node.kind(), subjects, actionExpiresAt(now, node.parameter())));
-                        values.put(node.id(), Boolean.TRUE);
-                    }
-                    case IMPRESSION_MANIPULATION -> {
-                        var subjects = requireSupportedSet(
-                                input(program, values, node, 0), ControlCapability.RELATION_CONTROL, player);
-                        requireSkill(AddonSkills.IMPRESSION_MANIPULATION.get(), player);
-                        cost = (float) (cost + subjects.stream().mapToDouble(entity -> controlledCost(
-                                player, entity, MentaloutConfig.precisionImpressionCost(player))).sum());
-                        addSubjects(uniqueSubjects, subjects);
-                        actions.add(PendingAction.withSet(
-                                node.id(), node.kind(), subjects, actionExpiresAt(now, node.parameter())));
-                        values.put(node.id(), Boolean.TRUE);
-                    }
-                    case PERCEPTION_MASK -> {
-                        var observers = requireSet(input(program, values, node, 0), player);
-                        var hidden = requireLivingEntity(input(program, values, node, 1));
-                        requireActionRange(player, hidden);
-                        ensureUnprotected(player, observers);
-                        requireSkill(AddonSkills.SENSORY_DISTORTION.get(), player);
-                        var sensoryLevel = Math.clamp(AddonSkills.SENSORY_DISTORTION.get().getLevel(player), 0, 2);
-                        cost += MentaloutConfig.precisionSensoryCost(player, sensoryLevel) * observers.size();
-                        addSubjects(uniqueSubjects, observers);
-                        actions.add(PendingAction.withBoth(
-                                node.id(), node.kind(), observers, hidden, actionExpiresAt(now, node.parameter())));
-                        values.put(node.id(), Boolean.TRUE);
-                    }
-                    case START_INTRUSION -> {
-                        var target = requireLivingEntity(input(program, values, node, 0));
-                        requireActionRange(player, target);
-                        ensureUnprotected(player, List.of(target));
-                        requireSkill(AddonSkills.MENTAL_INTRUSION.get(), player);
-                        var intrusionLevel = Math.clamp(AddonSkills.MENTAL_INTRUSION.get().getLevel(player), 0, 2);
-                        cost += MentaloutConfig.precisionIntrusionCost(player, intrusionLevel);
-                        addSubjects(uniqueSubjects, List.of(target));
-                        actions.add(PendingAction.withEntity(
-                                node.id(), node.kind(), target, actionExpiresAt(now, node.parameter())));
-                        values.put(node.id(), Boolean.TRUE);
-                    }
-                    case PATH_TO -> {
-                        var subjects = requireSupportedSet(
-                                input(program, values, node, 0), ControlCapability.PATH_CONTROL, player);
-                        var destination = requireDestination(input(program, values, node, 1));
-                        requireActionRange(player, destination);
-                        subjects = excludeDestinationTarget(subjects, destination);
-                        if (subjects.isEmpty()) {
-                            return Evaluation.error(PrecisionGraph.Diagnostic.NO_EFFECTIVE_SUBJECTS, node.id());
-                        }
-                        cost = (float) (cost + subjects.stream().mapToDouble(entity -> controlledCost(
-                                player, entity, MentaloutConfig.precisionPathCost(player))).sum());
-                        addSubjects(uniqueSubjects, subjects);
-                        actions.add(PendingAction.withDestination(
-                                node.id(), node.kind(), subjects, destination, actionExpiresAt(now, node.parameter())));
-                        values.put(node.id(), Boolean.TRUE);
-                    }
-                    case VIEW_CONTROL -> {
-                        var subjects = requireSupportedSet(
-                                input(program, values, node, 0), ControlCapability.VIEW_CONTROL, player);
-                        var target = requireLivingEntity(input(program, values, node, 1));
-                        requireActionRange(player, target);
-                        subjects = subjects.stream().filter(subject -> subject != target).toList();
-                        if (subjects.isEmpty()) {
-                            return Evaluation.error(PrecisionGraph.Diagnostic.NO_EFFECTIVE_SUBJECTS, node.id());
-                        }
-                        cost = (float) (cost + subjects.stream().mapToDouble(entity -> controlledCost(
-                                player, entity, MentaloutConfig.precisionViewCost(player))).sum());
-                        addSubjects(uniqueSubjects, subjects);
-                        actions.add(PendingAction.withBoth(
-                                node.id(), node.kind(), subjects, target, actionExpiresAt(now, node.parameter())));
-                        values.put(node.id(), Boolean.TRUE);
-                    }
-                    case GUARD_MODE -> {
-                        var subjects = requireSupportedSet(
-                                input(program, values, node, 0), ControlCapability.GUARD_CONTROL, player);
-                        var destination = requireDestination(input(program, values, node, 1));
-                        requireActionRange(player, destination);
-                        subjects = excludeDestinationTarget(subjects, destination);
-                        if (subjects.isEmpty()) {
-                            return Evaluation.error(PrecisionGraph.Diagnostic.NO_EFFECTIVE_SUBJECTS, node.id());
-                        }
-                        cost = (float) (cost + subjects.stream().mapToDouble(entity -> controlledCost(
-                                player, entity, MentaloutConfig.precisionGuardCost(player))).sum());
-                        addSubjects(uniqueSubjects, subjects);
-                        actions.add(PendingAction.withDestination(
-                                node.id(), node.kind(), subjects, destination, actionExpiresAt(now, node.parameter())));
-                        values.put(node.id(), Boolean.TRUE);
-                    }
-                    case REMOVE_CONTROL -> {
-                        var subjects = usableSet(input(program, values, node, 0), player);
-                        if (subjects.isEmpty()) {
-                            return Evaluation.error(PrecisionGraph.Diagnostic.NO_EFFECTIVE_SUBJECTS, node.id());
-                        }
-                        addSubjects(uniqueSubjects, subjects);
-                        actions.add(PendingAction.withSet(node.id(), node.kind(), subjects, now + 1L));
-                        values.put(node.id(), Boolean.TRUE);
-                    }
-                    case END_INTRUSION -> {
-                        endIntrusion = true;
-                        actions.add(PendingAction.empty(node.id(), node.kind(), now + 1L));
-                        values.put(node.id(), Boolean.TRUE);
-                    }
-                }
-                if (node.kind().isAction()) {
-                    flowTrace.add(node.id());
-                    var outputPort = node.kind().isConditionalBranch()
-                            && Boolean.FALSE.equals(values.get(node.id())) ? 1 : 0;
-                    var next = program.flowTarget(node.id(), outputPort);
-                    if (next != null) reachableActions.add(next);
-                }
-            } catch (ProtectedTargetException exception) {
-                return Evaluation.error(PrecisionGraph.Diagnostic.PROTECTED_TARGET, node.id());
-            } catch (EvaluationFailure exception) {
-                return Evaluation.error(exception.diagnostic, node.id());
-            } catch (RuntimeException exception) {
-                AcademyCraft.LOGGER.error(
-                        "Precision Operation failed while evaluating node {} ({})",
-                        node.id(),
-                        node.kind(),
-                        exception
-                );
-                return Evaluation.error(PrecisionGraph.Diagnostic.ACTION_FAILED, node.id());
-            }
-            if (uniqueSubjects.size() > targetLimit) {
-                return Evaluation.error(PrecisionGraph.Diagnostic.TARGET_LIMIT, node.id());
-            }
-        }
-        if (actions.isEmpty()) return Evaluation.error(PrecisionGraph.Diagnostic.EMPTY_PROGRAM);
-        if (!Float.isFinite(cost) || cost < 0.0f) return Evaluation.error(PrecisionGraph.Diagnostic.ACTION_FAILED);
-        return new Evaluation(
-                actions,
-                cost,
-                endIntrusion,
-                Set.copyOf(uniqueSubjects),
-                PrecisionGraph.Diagnostic.OK,
-                -1,
-                -1,
-                0,
-                values,
-                flowTrace
-        );
-    }
-
-    private static Object input(
-            CompiledPrecisionProgram program,
-            Map<Integer, @Nullable Object> values,
-            PrecisionGraph.Node node,
-            int port
-    ) {
-        var edge = program.input(node.id(), port);
-        if (edge == null) throw new IllegalStateException("Missing compiled input");
-        return Objects.requireNonNullElse(values.get(edge.fromNode()), ProgramFactor.Empty.INSTANCE);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<Entity> nearbyLiving(ServerPlayer player, double range) {
-        return (List<Entity>) PrecisionProgramRuntimeView.server(player).nearbyLiving(range);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<Entity> nearbyEntities(ServerPlayer player, double range) {
-        return (List<Entity>) PrecisionProgramRuntimeView.server(player).nearbyEntities(range);
     }
 
     private static List<LivingEntity> livingSet(List<? extends LivingEntity> entities) {
@@ -1055,53 +484,6 @@ public final class PrecisionOperationRuntime {
         return livingSet(entities).stream()
                 .filter(entity -> !COMBAT.preventsPvp(player, entity))
                 .toList();
-    }
-
-    private static <T extends LivingEntity> @Nullable T pvpAllowedTarget(
-            ServerPlayer player,
-            @Nullable T target
-    ) {
-        return target == null || COMBAT.preventsPvp(player, target) ? null : target;
-    }
-
-    private static List<Entity> entitySet(List<? extends Entity> entities) {
-        return List.copyOf(new LinkedHashSet<>(entities));
-    }
-
-    private static List<Entity> union(
-            List<? extends Entity> left,
-            List<? extends Entity> right
-    ) {
-        var result = new LinkedHashSet<Entity>();
-        result.addAll(left);
-        result.addAll(right);
-        return List.copyOf(result);
-    }
-
-    private static Comparator<Entity> distanceComparator(ServerPlayer player) {
-        return Comparator.comparingDouble((Entity entity) -> entity.distanceToSqr(player))
-                .thenComparing(Entity::getUUID);
-    }
-
-    private static Comparator<Entity> farthestComparator(ServerPlayer player) {
-        return Comparator.comparingDouble((Entity entity) -> -entity.distanceToSqr(player))
-                .thenComparing(Entity::getUUID);
-    }
-
-    private static Comparator<Entity> healthComparator(ServerPlayer player) {
-        return Comparator.comparingDouble((Entity entity) -> healthRatio((LivingEntity) entity))
-                .thenComparingDouble(entity -> entity.distanceToSqr(player))
-                .thenComparing(Entity::getUUID);
-    }
-
-    private static Comparator<Entity> highestHealthComparator(ServerPlayer player) {
-        return Comparator.comparingDouble((Entity entity) -> -healthRatio((LivingEntity) entity))
-                .thenComparingDouble(entity -> entity.distanceToSqr(player))
-                .thenComparing(Entity::getUUID);
-    }
-
-    private static double healthRatio(LivingEntity entity) {
-        return entity.getMaxHealth() <= 0.0f ? 0.0 : entity.getHealth() / entity.getMaxHealth();
     }
 
     @SuppressWarnings("unchecked")
@@ -1153,55 +535,44 @@ public final class PrecisionOperationRuntime {
     }
 
     private static ControlDestination requireDestination(Object value) {
-        if (value instanceof LivingEntity living) {
-            requireUsable(living);
-            return new ControlDestination.Entity(living.getUUID());
-        }
-        if (value instanceof Entity entity) {
-            requireUsable(entity);
-            return new ControlDestination.Position(
-                    entity.level().dimension().identifier(), entity.position());
-        }
-        if (value instanceof ProgramWorldPosition(var dimension, var x, var y, var z)) {
-            return new ControlDestination.Position(
-                    dimension, new Vec3(x, y, z));
-        }
-        if (value instanceof ProgramBlockPosition position) {
-            var center = position.center();
-            return new ControlDestination.Position(
-                    center.dimension(), new Vec3(center.x(), center.y(), center.z()));
-        }
-        if (value instanceof ControlDestination destination) return destination;
-        throw new EvaluationFailure(PrecisionGraph.Diagnostic.NO_EFFECTIVE_TARGET);
+        return switch (value) {
+            case LivingEntity living -> {
+                requireUsable(living);
+                yield new ControlDestination.Entity(living.getUUID());
+            }
+            case Entity entity -> {
+                requireUsable(entity);
+                yield new ControlDestination.Position(entity.level().dimension().identifier(), entity.position());
+            }
+            case ProgramWorldPosition(var dimension, var x, var y, var z) ->
+                    new ControlDestination.Position(dimension, new Vec3(x, y, z));
+            case ProgramBlockPosition position -> requireDestination(position.center());
+            case ControlDestination destination -> destination;
+            default -> throw new EvaluationFailure(PrecisionGraph.Diagnostic.NO_EFFECTIVE_TARGET);
+        };
     }
 
     private static ResolvedPosition resolvedPosition(Object value, ServerPlayer player) {
-        if (value instanceof Entity entity) {
-            requireUsable(entity);
-            return new ResolvedPosition(entity.level().dimension().identifier(), entity.position());
-        }
-        if (value instanceof ControlDestination.Position(var dimension1, var value1)) {
-            return new ResolvedPosition(dimension1, value1);
-        }
-        if (value instanceof ProgramWorldPosition(var dimension, var x, var y, var z)) {
-            return new ResolvedPosition(
-                    dimension, new Vec3(x, y, z));
-        }
-        if (value instanceof ProgramBlockPosition position) {
-            var center = position.center();
-            return new ResolvedPosition(
-                    center.dimension(), new Vec3(center.x(), center.y(), center.z()));
-        }
-        if (value instanceof ControlDestination.Entity(var uuid)) {
-            Entity target = null;
-            for (var level : player.level().getServer().getAllLevels()) {
-                target = level.getEntity(uuid);
-                if (target != null) break;
+        return switch (value) {
+            case Entity entity -> {
+                requireUsable(entity);
+                yield new ResolvedPosition(entity.level().dimension().identifier(), entity.position());
             }
-            requireUsable(target);
-            return new ResolvedPosition(target.level().dimension().identifier(), target.position());
+            case ControlDestination.Position(var dimension, var position) -> new ResolvedPosition(dimension, position);
+            case ProgramWorldPosition(var dimension, var x, var y, var z) ->
+                    new ResolvedPosition(dimension, new Vec3(x, y, z));
+            case ProgramBlockPosition position -> resolvedPosition(position.center(), player);
+            case ControlDestination.Entity(var uuid) -> resolveEntityPosition(uuid, player);
+            default -> throw new EvaluationFailure(PrecisionGraph.Diagnostic.NO_EFFECTIVE_TARGET);
+        };
+    }
+
+    private static ResolvedPosition resolveEntityPosition(UUID uuid, ServerPlayer player) {
+        for (var level : player.level().getServer().getAllLevels()) {
+            var target = level.getEntity(uuid);
+            if (target != null) return resolvedPosition(target, player);
         }
-        throw new EvaluationFailure(PrecisionGraph.Diagnostic.NO_EFFECTIVE_TARGET);
+        throw new EvaluationFailure(PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE);
     }
 
     private static void requireSameDimension(ResolvedPosition origin, ResolvedPosition target) {
@@ -1314,12 +685,6 @@ public final class PrecisionOperationRuntime {
         }
     }
 
-    private static boolean isAlly(ServerPlayer player, Entity entity) {
-        return entity == player || COMBAT.areAllied(player, entity)
-                || entity instanceof LivingEntity living
-                && COMBAT.preventsFriendlyFire(player, living);
-    }
-
     private static double controlledCost(ServerPlayer player, LivingEntity entity, float base) {
         return base * MentaloutControlCost.multiplier(player, entity);
     }
@@ -1413,20 +778,6 @@ public final class PrecisionOperationRuntime {
                 || entity.getLastHurtByMob() == target;
     }
 
-    private static boolean typeMatches(int type, Entity entity) {
-        return switch (type) {
-            case 0 -> entity instanceof Monster;
-            case 1 -> entity instanceof Animal;
-            case 2 -> entity instanceof ServerPlayer;
-            case 3 -> entity instanceof LivingEntity living && MentalControlRuntime.isBossCost(living);
-            case 4 -> entity instanceof Projectile;
-            case 5 -> !(entity instanceof LivingEntity);
-            case 6 -> entity instanceof LivingEntity;
-            case 7 -> entity instanceof ItemEntity;
-            default -> false;
-        };
-    }
-
     private static Set<UUID> removedSubjects(List<PendingAction> actions) {
         var result = new HashSet<UUID>();
         for (var action : actions) {
@@ -1444,48 +795,9 @@ public final class PrecisionOperationRuntime {
             for (var context : slots) {
                 if (context != null) context.releaseSubjects(subjects);
             }
-        }
-        if (slots != null) {
-            var remaining = permanentCost(player, slots);
-            var system = ABILITIES.system(player);
-            if (remaining <= 0.0f) {
-                system.releaseMaintenanceOccupation(
-                        player.getUUID(),
-                        AddonSkills.WIDE_AREA_INTERFERENCE.get().getKeyString()
-                );
-            } else {
-                system.replacePermanentOccupation(
-                        player.getUUID(),
-                        remaining,
-                        AddonSkills.WIDE_AREA_INTERFERENCE.get()
-                );
-            }
+            refreshOccupation(player, slots);
         }
         MentaloutControlContext.releaseInterventionSubjects(player, subjects);
-    }
-
-    private static float subjectCost(@Nullable ActiveContext[] slots, Set<UUID> subjects) {
-        if (subjects.isEmpty()) return 0.0f;
-        var result = 0.0f;
-        for (var context : slots) {
-            if (context != null) result += context.subjectCost(subjects);
-        }
-        return result;
-    }
-
-    private static float subjectCostExceptSlot(
-            @Nullable ActiveContext[] slots,
-            int excludedSlot,
-            Set<UUID> subjects
-    ) {
-        if (subjects.isEmpty()) return 0.0f;
-        var result = 0.0f;
-        for (var slot = 0; slot < slots.length; slot++) {
-            if (slot == excludedSlot) continue;
-            var context = slots[slot];
-            if (context != null) result += context.subjectCost(subjects);
-        }
-        return result;
     }
 
     private static float actionCost(ServerPlayer player, LivingEntity subject, PrecisionGraph.NodeKind kind) {
@@ -1560,11 +872,9 @@ public final class PrecisionOperationRuntime {
     }
 
     private static PrecisionGraph.Diagnostic actionDiagnostic(RuntimeException exception) {
-        if (exception instanceof ProtectedTargetException) {
-            return PrecisionGraph.Diagnostic.PROTECTED_TARGET;
-        }
-        if (exception instanceof ControlApplyException applyException) {
-            return switch (applyException.reason()) {
+        return switch (exception) {
+            case ProtectedTargetException _ -> PrecisionGraph.Diagnostic.PROTECTED_TARGET;
+            case ControlApplyException failure -> switch (failure.reason()) {
                 case IMMUNE_TAG, PROTECTED_PLAYER -> PrecisionGraph.Diagnostic.PROTECTED_TARGET;
                 case NO_ADAPTER, UNSUPPORTED_CAPABILITY -> PrecisionGraph.Diagnostic.UNSUPPORTED_TARGET;
                 case TEMPORARILY_UNAVAILABLE, AMBIGUOUS_ADAPTER, ADAPTER_ERROR ->
@@ -1572,19 +882,16 @@ public final class PrecisionOperationRuntime {
                 case INVALID_DIRECTIVE -> PrecisionGraph.Diagnostic.TARGET_UNAVAILABLE;
                 case SUPPORTED -> PrecisionGraph.Diagnostic.ACTION_FAILED;
             };
-        }
-        if (exception instanceof IllegalStateException
-                && "CP occupation rejected".equals(exception.getMessage())) {
-            return PrecisionGraph.Diagnostic.INSUFFICIENT_CP;
-        }
-        return PrecisionGraph.Diagnostic.ACTION_FAILED;
+            case IllegalStateException state when "CP occupation rejected".equals(state.getMessage()) ->
+                    PrecisionGraph.Diagnostic.INSUFFICIENT_CP;
+            default -> PrecisionGraph.Diagnostic.ACTION_FAILED;
+        };
     }
 
     private static void applyPerception(
             ServerPlayer player,
             List<LivingEntity> observers,
             LivingEntity hidden,
-            UUID scopeId,
             long expiresAt,
             Map<UUID, List<AutoCloseable>> subjectHandles,
             Map<UUID, Float> subjectCosts
@@ -1609,30 +916,6 @@ public final class PrecisionOperationRuntime {
         }
     }
 
-    private static void stop(ServerPlayer player, int slot) {
-        var slots = ACTIVE.get(player.getUUID());
-        if (slots == null || slot < 0 || slot >= slots.length) return;
-        var context = slots[slot];
-        if (context == null) return;
-        slots[slot] = null;
-        context.close(player);
-        if (permanentCost(player, slots) <= 0.0f) {
-            ABILITIES.system(player).releaseMaintenanceOccupation(
-                    player.getUUID(),
-                    AddonSkills.WIDE_AREA_INTERFERENCE.get().getKeyString()
-            );
-        } else {
-            ABILITIES.system(player).replacePermanentOccupation(
-                    player.getUUID(),
-                    permanentCost(player, slots),
-                    AddonSkills.WIDE_AREA_INTERFERENCE.get()
-            );
-        }
-        if (Arrays.stream(slots).allMatch(Objects::isNull)) {
-            ACTIVE.remove(player.getUUID());
-        }
-    }
-
     private static void releaseController(UUID controllerId, @Nullable ServerPlayer knownPlayer) {
         var slots = ACTIVE.remove(controllerId);
         if (slots == null) return;
@@ -1647,8 +930,18 @@ public final class PrecisionOperationRuntime {
         }
     }
 
-    private static float permanentCost(ServerPlayer player, @Nullable ActiveContext[] slots) {
-        var share = true;
+    private static void refreshOccupation(ServerPlayer player, @Nullable ActiveContext[] slots) {
+        var remaining = permanentCost(slots);
+        var system = ABILITIES.system(player);
+        var skill = AddonSkills.WIDE_AREA_INTERFERENCE.get();
+        if (remaining <= 0.0f) {
+            system.releaseMaintenanceOccupation(player.getUUID(), skill.getKeyString());
+        } else {
+            system.replacePermanentOccupation(player.getUUID(), remaining, skill);
+        }
+    }
+
+    private static float permanentCost(@Nullable ActiveContext[] slots) {
         var shared = new HashSet<SharedCostKey>();
         var result = 0.0f;
         var ordered = Arrays.stream(slots)
@@ -1661,7 +954,7 @@ public final class PrecisionOperationRuntime {
                 result += action.fixedCost;
                 for (var entry : action.subjectCosts.entrySet()) {
                     var key = new SharedCostKey(action.kind, entry.getKey());
-                    if (!share || !isShareable(action.kind) || shared.add(key)) {
+                    if (chargeSubject(shared, key)) {
                         result += entry.getValue();
                     }
                 }
@@ -1679,7 +972,6 @@ public final class PrecisionOperationRuntime {
             long now,
             float costMultiplier
     ) {
-        var share = true;
         var sharedPermanent = new HashSet<SharedCostKey>();
         var sharedTimed = new HashSet<SharedCostKey>();
         var permanentCost = 0.0f;
@@ -1698,7 +990,7 @@ public final class PrecisionOperationRuntime {
                 for (var entry : action.subjectCosts.entrySet()) {
                     if (removedSubjects.contains(entry.getKey())) continue;
                     var key = new SharedCostKey(action.kind, entry.getKey());
-                    if (!share || !isShareable(action.kind) || shared.add(key)) {
+                    if (chargeSubject(shared, key)) {
                         if (permanent) permanentCost += entry.getValue();
                     }
                 }
@@ -1710,7 +1002,7 @@ public final class PrecisionOperationRuntime {
             var cost = fixedActionCost(player, action.kind);
             for (var subject : action.entities) {
                 var key = new SharedCostKey(action.kind, subject.getUUID());
-                if (!share || !isShareable(action.kind) || shared.add(key)) {
+                if (chargeSubject(shared, key)) {
                     cost += actionCost(player, subject, action.kind);
                 }
             }
@@ -1743,18 +1035,19 @@ public final class PrecisionOperationRuntime {
         return Math.clamp((int) Math.ceil(durationTicks / 40.0), 5, 20);
     }
 
-    private static boolean isShareable(PrecisionGraph.NodeKind kind) {
-        return kind == PrecisionGraph.NodeKind.PERCEPTION_MASK
-                || kind == PrecisionGraph.NodeKind.PATH_TO
-                || kind == PrecisionGraph.NodeKind.VIEW_CONTROL
-                || kind == PrecisionGraph.NodeKind.GUARD_MODE;
+    private static boolean chargeSubject(Set<SharedCostKey> shared, SharedCostKey key) {
+        return switch (key.kind) {
+            case PERCEPTION_MASK, PATH_TO, VIEW_CONTROL, GUARD_MODE -> shared.add(key);
+            default -> true;
+        };
     }
 
     private static void closeReverse(List<? extends AutoCloseable> handles) {
         for (var i = handles.size() - 1; i >= 0; i--) {
             try {
                 handles.get(i).close();
-            } catch (Exception ignored) {
+            } catch (Exception failure) {
+                AcademyCraft.LOGGER.warn("Failed to release precision control handle", failure);
             }
         }
     }
@@ -1838,19 +1131,6 @@ public final class PrecisionOperationRuntime {
             }
         }
 
-        private static ProgramNodeStep output(PrecisionGraph.NodeKind kind, Object value) {
-            var definition = kind.outputDefinitions().getFirst();
-            var type = switch (definition.type()) {
-                case ENTITY -> ProgramValueTypes.ENTITY_REFERENCE;
-                case ENTITY_SET -> ProgramValueTypes.ENTITY_SET;
-                case DESTINATION -> ProgramValueTypes.CONTROL_DESTINATION;
-                case DIRECTION -> ProgramValueTypes.DIRECTION;
-                case FLOW -> ProgramValueTypes.FLOW;
-            };
-            return ProgramNodeStep.data(Map.of(
-                    definition.key(), new ProgramValue<>(type, value)));
-        }
-
         @Override
         public ProgramNodeStep execute(
                 NodeContext context,
@@ -1893,7 +1173,7 @@ public final class PrecisionOperationRuntime {
                 ProgramInputView inputs
         ) {
             return switch (kind) {
-                case ROSTER -> output(kind, pvpAllowedLiving(
+                case ROSTER -> dataOutput(kind, pvpAllowedLiving(
                         player, MentaloutControlContext.subjects(player)));
                 case INTRUSION_TARGET -> selectedOutput(kind, MentalIntrusionManager.target(player));
                 case LOOK_TARGET -> {
@@ -1901,7 +1181,7 @@ public final class PrecisionOperationRuntime {
                     if (target == null) {
                         throw new EvaluationFailure(PrecisionGraph.Diagnostic.NO_SIGHT_TARGET);
                     }
-                    yield output(kind, target);
+                    yield dataOutput(kind, target);
                 }
                 case SIGHT_POSITION -> {
                     var observer = entityInput(inputs, "observer");
@@ -1910,13 +1190,13 @@ public final class PrecisionOperationRuntime {
                     if (destination == null) {
                         throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_SIGHT_NO_HIT, "observer", null);
                     }
-                    yield output(kind, destination);
+                    yield dataOutput(kind, destination);
                 }
                 case ENTITY_POSITION -> {
                     var target = requireEntity(value(
                             inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE));
                     var position = resolvedPosition(target, player);
-                    yield output(kind, new ControlDestination.Position(
+                    yield dataOutput(kind, new ControlDestination.Position(
                             position.dimension(), position.value()));
                 }
                 case DIRECTION_BETWEEN -> {
@@ -1929,14 +1209,14 @@ public final class PrecisionOperationRuntime {
                     if (delta.lengthSqr() <= 1.0e-8) {
                         throw new EvaluationFailure(PrecisionGraph.Diagnostic.INVALID_DIRECTION);
                     }
-                    yield output(kind, delta.normalize());
+                    yield dataOutput(kind, delta.normalize());
                 }
                 case POSITION_OFFSET -> {
                     var origin = resolvedPosition(value(
                             inputs, "origin", ProgramValueTypes.CONTROL_DESTINATION), player);
                     var direction = requireDirection(value(
                             inputs, "direction", ProgramValueTypes.DIRECTION));
-                    yield output(kind, new ControlDestination.Position(
+                    yield dataOutput(kind, new ControlDestination.Position(
                             origin.dimension(), origin.value().add(direction.scale(parameter))));
                 }
                 case PLAYER_TARGET -> {
@@ -1962,7 +1242,7 @@ public final class PrecisionOperationRuntime {
                 }
                 case ABILITY_SUPPORTED -> {
                     var capability = ControlCapability.values()[(int) parameter];
-                    yield output(kind, setInput(inputs, "entities").stream()
+                    yield dataOutput(kind, setInput(inputs, "entities").stream()
                             .filter(LivingEntity.class::isInstance)
                             .filter(entity -> MentalControlRuntime.evaluate(
                                     (LivingEntity) entity, capability).supported())
@@ -1970,7 +1250,7 @@ public final class PrecisionOperationRuntime {
                 }
                 case TARGETED_BY -> {
                     var target = entityInput(inputs, "target");
-                    yield output(kind, setInput(inputs, "entities").stream()
+                    yield dataOutput(kind, setInput(inputs, "entities").stream()
                             .filter(entity -> {
                                 var current = entity instanceof LivingEntity living
                                         ? effectiveTarget(living) : null;
@@ -1981,14 +1261,14 @@ public final class PrecisionOperationRuntime {
                 }
                 case HOSTILE_TO -> {
                     var target = entityInput(inputs, "target");
-                    yield output(kind, setInput(inputs, "entities").stream()
+                    yield dataOutput(kind, setInput(inputs, "entities").stream()
                             .filter(entity -> entity instanceof LivingEntity living
                                     && isHostileTo(living, target))
                             .toList());
                 }
                 case LAST_DAMAGED_BY -> {
                     var attacker = entityInput(inputs, "attacker");
-                    yield output(kind, setInput(inputs, "entities").stream()
+                    yield dataOutput(kind, setInput(inputs, "entities").stream()
                             .filter(entity -> entity instanceof LivingEntity living
                                     && living.getLastHurtByMob() == attacker)
                             .toList());
@@ -1997,7 +1277,7 @@ public final class PrecisionOperationRuntime {
                     var rosterIds = MentaloutControlContext.subjects(player).stream()
                             .map(LivingEntity::getUUID)
                             .collect(Collectors.toSet());
-                    yield output(kind, setInput(inputs, "entities").stream()
+                    yield dataOutput(kind, setInput(inputs, "entities").stream()
                             .filter(LivingEntity.class::isInstance)
                             .filter(entity -> rosterIds.contains(entity.getUUID())
                                     || MentalControlApi.hasActiveControl((LivingEntity) entity))
@@ -2171,18 +1451,7 @@ public final class PrecisionOperationRuntime {
                 };
                 return Evaluation.error(diagnostic, result.nodeId());
             }
-            return new Evaluation(
-                    List.copyOf(actions),
-                    0.0f,
-                    endIntrusion,
-                    Set.copyOf(uniqueSubjects),
-                    PrecisionGraph.Diagnostic.OK,
-                    -1,
-                    -1,
-                    0,
-                    Map.of(),
-                    List.of()
-            );
+            return new Evaluation(List.copyOf(actions), endIntrusion, PrecisionGraph.Diagnostic.OK, -1);
         }
 
         private long now() {
@@ -2201,7 +1470,7 @@ public final class PrecisionOperationRuntime {
         ) {
             if (value instanceof LivingEntity living
                     && COMBAT.preventsPvp(player, living)) value = null;
-            return value == null ? ProgramNodeStep.data(Map.of()) : output(kind, value);
+            return value == null ? ProgramNodeStep.data(Map.of()) : dataOutput(kind, value);
         }
     }
 
@@ -2244,24 +1513,15 @@ public final class PrecisionOperationRuntime {
         }
 
         private static ExecutionResult failed(PrecisionGraph.Diagnostic diagnostic) {
-            return failed(diagnostic, -1, -1, 0);
+            return failed(diagnostic, -1);
         }
 
-        private static ExecutionResult failed(
-                PrecisionGraph.Diagnostic diagnostic,
-                int nodeId,
-                int port,
-                int affectedCount
-        ) {
-            return new ExecutionResult(ExecutionState.FAILED, diagnostic, nodeId, port, affectedCount);
+        private static ExecutionResult failed(PrecisionGraph.Diagnostic diagnostic, int nodeId) {
+            return new ExecutionResult(ExecutionState.FAILED, diagnostic, nodeId, -1, 0);
         }
 
         private static ExecutionResult started() {
             return new ExecutionResult(ExecutionState.STARTED, PrecisionGraph.Diagnostic.OK, -1, -1, 0);
-        }
-
-        private static ExecutionResult cancelled() {
-            return new ExecutionResult(ExecutionState.CANCELLED, PrecisionGraph.Diagnostic.OK, -1, -1, 0);
         }
 
         private static ExecutionResult completed() {
@@ -2275,37 +1535,12 @@ public final class PrecisionOperationRuntime {
 
     private record Evaluation(
             List<PendingAction> actions,
-            float cost,
             boolean endIntrusion,
-            Set<UUID> targetIds,
             PrecisionGraph.Diagnostic diagnostic,
-            int nodeId,
-            int port,
-            int affectedCount,
-            Map<Integer, @Nullable Object> values,
-            List<Integer> flowTrace
+            int nodeId
     ) {
-        private Evaluation {
-            values = Collections.unmodifiableMap(new HashMap<>(values));
-            flowTrace = List.copyOf(flowTrace);
-        }
-
-        private static Evaluation error(PrecisionGraph.Diagnostic diagnostic) {
-            return error(diagnostic, -1, -1, 0);
-        }
-
         private static Evaluation error(PrecisionGraph.Diagnostic diagnostic, int nodeId) {
-            return error(diagnostic, nodeId, -1, 0);
-        }
-
-        private static Evaluation error(
-                PrecisionGraph.Diagnostic diagnostic,
-                int nodeId,
-                int port,
-                int affectedCount
-        ) {
-            return new Evaluation(List.of(), 0.0f, false, Set.of(), diagnostic,
-                    nodeId, port, affectedCount, Map.of(), List.of());
+            return new Evaluation(List.of(), false, diagnostic, nodeId);
         }
 
         private boolean valid() {
@@ -2407,28 +1642,14 @@ public final class PrecisionOperationRuntime {
             this.feedback = feedback;
         }
 
-        private float cost() {
-            var total = 0.0f;
-            for (var action : actions) total += action.cost();
-            return total;
-        }
-
         private void close(@Nullable ServerPlayer player) {
             actions.forEach(action -> action.close(player));
             actions.clear();
         }
 
-        private float releaseSubjects(Set<UUID> subjects) {
-            var released = 0.0f;
-            for (var action : actions) released += action.releaseSubjects(subjects);
+        private void releaseSubjects(Set<UUID> subjects) {
+            for (var action : actions) action.releaseSubjects(subjects);
             actions.removeIf(ActiveAction::empty);
-            return released;
-        }
-
-        private float subjectCost(Set<UUID> subjects) {
-            var result = 0.0f;
-            for (var action : actions) result += action.subjectCost(subjects);
-            return result;
         }
 
         private boolean releaseEntity(ServerPlayer player, UUID entityId) {
@@ -2503,12 +1724,6 @@ public final class PrecisionOperationRuntime {
             this.targetIds = targetIds;
         }
 
-        private float cost() {
-            var total = fixedCost;
-            for (var cost : subjectCosts.values()) total += cost;
-            return total;
-        }
-
         private boolean isPermanent() {
             return expiresAt == Long.MAX_VALUE;
         }
@@ -2558,21 +1773,12 @@ public final class PrecisionOperationRuntime {
             intrusionSession = null;
         }
 
-        private float releaseSubjects(Set<UUID> subjects) {
-            var released = 0.0f;
+        private void releaseSubjects(Set<UUID> subjects) {
             for (var subjectId : subjects) {
                 var handles = subjectHandles.remove(subjectId);
                 if (handles != null) closeReverse(handles);
-                var cost = subjectCosts.remove(subjectId);
-                if (cost != null) released += cost;
+                subjectCosts.remove(subjectId);
             }
-            return released;
-        }
-
-        private float subjectCost(Set<UUID> subjects) {
-            var result = 0.0f;
-            for (var subject : subjects) result += subjectCosts.getOrDefault(subject, 0.0f);
-            return result;
         }
 
         private boolean releaseEntity(ServerPlayer player, UUID entityId) {

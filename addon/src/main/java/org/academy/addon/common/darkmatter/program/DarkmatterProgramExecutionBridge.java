@@ -20,6 +20,7 @@ public final class DarkmatterProgramExecutionBridge {
             * ProgramLimits.DEFAULT.maxNodes() + 1;
     private static final Map<Identifier, NodeHandler<?>> EXECUTORS = createExecutors();
 
+    @SuppressWarnings("unused")
     private DarkmatterProgramExecutionBridge() {
     }
 
@@ -91,12 +92,10 @@ public final class DarkmatterProgramExecutionBridge {
 
     private static Map<Identifier, NodeHandler<?>> createExecutors() {
         var result = new HashMap<Identifier, NodeHandler<?>>();
-        put(result, DarkmatterProgramNodeIds.CASTER, (context, _, _) -> data(
-                ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
+        put(result, DarkmatterProgramNodeIds.CASTER, (context, _, _) -> entityData(runtime(context).caster()));
         put(result, DarkmatterProgramNodeIds.LOOK_TARGET, (context, _, _) ->
                 runtime(context).lookTarget()
-                        .map(value -> data(
-                                ProgramValueTypes.ENTITY_REFERENCE, value))
+                        .map(DarkmatterProgramExecutionBridge::entityData)
                         .orElseGet(() -> ProgramNodeStep.data(Map.of())));
         put(result, DarkmatterProgramNodeIds.PHASE_STATE, (context, _, _) -> {
             var state = runtime(context).phaseState();
@@ -173,13 +172,10 @@ public final class DarkmatterProgramExecutionBridge {
                 inputs.requireCompatible("position", ProgramValueTypes.WORLD_POSITION).value();
     }
 
-    private static <T> ProgramNodeStep data(
-            ProgramValueType type,
-            T value
-    ) {
+    private static ProgramNodeStep entityData(Object value) {
         return ProgramNodeStep.data(Map.of(
                 "entity",
-                new ProgramValue<>(type, Objects.requireNonNull(value, "Program output"))
+                new ProgramValue<>(ProgramValueTypes.ENTITY_REFERENCE, Objects.requireNonNull(value, "Program output"))
         ));
     }
 

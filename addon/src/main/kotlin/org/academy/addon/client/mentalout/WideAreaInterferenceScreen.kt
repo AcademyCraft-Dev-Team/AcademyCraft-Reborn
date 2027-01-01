@@ -47,6 +47,7 @@ import org.academy.api.common.entitycontrol.WorkSelection
 import org.academy.api.common.entitycontrol.WorkSettings
 import org.misaka.MisakaNetworkClient
 import java.util.*
+import kotlin.math.*
 
 class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.academy.wide_area_interference.title")) {
     private val selectedTargets = LinkedHashSet<UUID>()
@@ -171,7 +172,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val next = LayoutKey(width, height, workOpen, workPanelVisible(), workPage, editingVertices)
         if (next == layout) return
         layout = next
-        uiScale = Math.min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT).coerceIn(0.65f, 1.35f)
+        uiScale = min(width / DESIGN_WIDTH, height / DESIGN_HEIGHT).coerceIn(0.65f, 1.35f)
         bodyFontSize = SkillTypography.clampedFontSize(SkillGuiTokens.FONT_BODY, uiScale, 7.0f)
         captionFontSize =
             SkillTypography.clampedFontSize(SkillGuiTokens.FONT_CAPTION, uiScale, SkillGuiTokens.FONT_MIN_READABLE)
@@ -179,8 +180,8 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         gap = scaled(4.0f)
         inset = scaled(8.0f)
         headerHeight = scaled(22.0f)
-        rowHeight = Math.max(
-            scaled(22.0f), 4 + kotlin.math.ceil(
+        rowHeight = max(
+            scaled(22.0f), 4 + ceil(
                 TextWidget.getTextHeight("Ag", bodyFontSize) +
                         TextWidget.getTextHeight("Ag", captionFontSize)
             ).toInt()
@@ -191,55 +192,51 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         controlsHeaderHeight = scaled(19.0f)
 
         val margin = scaled(8.0f)
-        val outerWidth = Math.max(1, width - margin * 2)
-        val outerHeight = Math.max(1, height - margin * 2)
+        val outerWidth = max(1, width - margin * 2)
+        val outerHeight = max(1, height - margin * 2)
         panel = Rect((width - outerWidth) / 2, (height - outerHeight) / 2, outerWidth, outerHeight)
         val contentY = panel.y + headerHeight
-        val contentHeight = Math.max(1, panel.height - headerHeight)
-        var rosterWidth = Math.round(outerWidth * 0.165f).coerceIn(scaled(132.0f), scaled(180.0f))
-        rosterWidth = roleStripWidth().coerceIn(rosterWidth, Math.max(rosterWidth, outerWidth / 3))
-        val minRosterWidth = Math.min(rosterWidth, scaled(84.0f))
+        val contentHeight = max(1, panel.height - headerHeight)
+        var rosterWidth = (outerWidth * 0.165f).roundToInt().coerceIn(scaled(132.0f), scaled(180.0f))
+        rosterWidth = roleStripWidth().coerceIn(rosterWidth, max(rosterWidth, outerWidth / 3))
+        val minRosterWidth = min(rosterWidth, scaled(84.0f))
         rosterWidth = (outerWidth - scaled(180.0f)).coerceIn(minRosterWidth, rosterWidth)
         roster = Rect(panel.x, contentY, rosterWidth, contentHeight)
         val rightX = roster.right() + gap
-        val rightWidth = Math.max(1, panel.right() - rightX)
+        val rightWidth = max(1, panel.right() - rightX)
         val actionColumns = calculateActionColumns(rightWidth)
         val actionRows = (OPERATION_LABELS.size + actionColumns - 1) / actionColumns
         val controlsHeight = controlsHeaderHeight +
-                actionRows * actionHeight + Math.max(0, actionRows - 1) * gap +
+                actionRows * actionHeight + max(0, actionRows - 1) * gap +
                 controlsFooterHeight
         display = Rect(
             rightX, contentY, rightWidth,
-            Math.max(1, contentHeight - controlsHeight - gap)
+            max(1, contentHeight - controlsHeight - gap)
         )
         controls = Rect(rightX, display.bottom() + gap, rightWidth, controlsHeight)
 
-        val selectAllWidth = (Math.round(
-            TextWidget.getTextWidth(
-                Component.translatable("screen.academy.wide_area_interference.select_all").string,
-                bodyFontSize
-            )
-        ) + scaled(12.0f)).coerceIn(scaled(34.0f), Math.max(scaled(34.0f), roster.width / 2))
+        val selectAllWidth = (TextWidget.getTextWidth(
+            Component.translatable("screen.academy.wide_area_interference.select_all").string,
+            bodyFontSize
+        ).roundToInt() + scaled(12.0f)).coerceIn(scaled(34.0f), max(scaled(34.0f), roster.width / 2))
         selectAllButton = Rect(
             roster.right() - inset - selectAllWidth,
             roster.y + scaled(3.0f),
             selectAllWidth,
             scaled(16.0f)
         )
-        val switchWidth = (Math.round(
-            Math.max(
-                TextWidget.getTextWidth(
-                    Component.translatable(
-                        "screen.academy.wide_area_interference.switch.target"
-                    ).string, bodyFontSize
-                ),
-                TextWidget.getTextWidth(
-                    Component.translatable(
-                        "screen.academy.wide_area_interference.switch.rts"
-                    ).string, bodyFontSize
-                )
+        val switchWidth = (max(
+            TextWidget.getTextWidth(
+                Component.translatable(
+                    "screen.academy.wide_area_interference.switch.target"
+                ).string, bodyFontSize
+            ),
+            TextWidget.getTextWidth(
+                Component.translatable(
+                    "screen.academy.wide_area_interference.switch.rts"
+                ).string, bodyFontSize
             )
-        ) + scaled(14.0f)).coerceIn(scaled(72.0f), Math.max(scaled(72.0f), display.width / 2))
+        ).roundToInt() + scaled(14.0f)).coerceIn(scaled(72.0f), max(scaled(72.0f), display.width / 2))
         viewModeButton = Rect(
             display.x + scaled(5.0f),
             display.y + scaled(5.0f),
@@ -248,7 +245,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         )
 
         val actionY = controls.y + controlsHeaderHeight
-        val available = Math.max(1, controls.width - inset * 2)
+        val available = max(1, controls.width - inset * 2)
         actionButtons = Array(OPERATION_LABELS.size) { EMPTY_RECT }
         for (index in actionButtons.indices) {
             val column = index % actionColumns
@@ -258,19 +255,19 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
             actionButtons[index] = Rect(
                 x,
                 actionY + row * (actionHeight + gap),
-                Math.max(1, nextX - x - (if (column == actionColumns - 1) 0 else gap)),
+                max(1, nextX - x - (if (column == actionColumns - 1) 0 else gap)),
                 actionHeight
             )
         }
 
         val maxWorkWidth = scaled(250f)
-        val minWorkWidth = Math.min(maxWorkWidth, scaled(160f))
+        val minWorkWidth = min(maxWorkWidth, scaled(160f))
         val workWidth = (display.width / 2).coerceIn(minWorkWidth, maxWorkWidth)
         val workTop = display.y + (panel.bottom() - display.y - gap - scaled(230f)).coerceIn(0, scaled(30f))
         val maxWorkHeight = panel.bottom() - workTop - gap
-        val minWorkHeight = Math.min(maxWorkHeight, scaled(230f))
+        val minWorkHeight = min(maxWorkHeight, scaled(230f))
         val workHeight = (display.height - scaled(34f)).coerceIn(minWorkHeight, maxWorkHeight)
-        workPanel = Rect(display.right() - workWidth - gap, workTop, workWidth, Math.max(1, workHeight))
+        workPanel = Rect(display.right() - workWidth - gap, workTop, workWidth, max(1, workHeight))
 
         val viewportRight = if (workOpen) workPanel.x - gap else display.right()
         WideAreaInterferenceClientState.setViewportCenter(
@@ -317,40 +314,38 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         for (role in roles) {
             val label = roleLabel(role.id())
             val assign = Component.translatable("screen.academy.wide_area_interference.role.assign", label)
-            filterWidth = Math.max(filterWidth, TextWidget.getTextWidth(label.string, captionFontSize))
-            assignWidth = Math.max(assignWidth, TextWidget.getTextWidth(assign.string, captionFontSize))
+            filterWidth = max(filterWidth, TextWidget.getTextWidth(label.string, captionFontSize))
+            assignWidth = max(assignWidth, TextWidget.getTextWidth(assign.string, captionFontSize))
         }
-        return 4 + Math.max(
-            (roles.size + 1) * (4 + kotlin.math.ceil(filterWidth).toInt()),
-            roles.size * (4 + kotlin.math.ceil(assignWidth).toInt())
+        return 4 + max(
+            (roles.size + 1) * (4 + ceil(filterWidth).toInt()),
+            roles.size * (4 + ceil(assignWidth).toInt())
         )
     }
 
     private fun calculateActionColumns(controlsWidth: Int): Int {
         var minimumWidth = scaled(52.0f)
         for (key in OPERATION_LABELS) {
-            minimumWidth = Math.max(
+            minimumWidth = max(
                 minimumWidth,
-                Math.round(
-                    TextWidget.getTextWidth(
-                        Component.translatable(key).string, bodyFontSize
-                    )
-                ) + scaled(18.0f)
+                TextWidget.getTextWidth(
+                    Component.translatable(key).string, bodyFontSize
+                ).roundToInt() + scaled(18.0f)
             )
         }
-        val available = Math.max(1, controlsWidth - inset * 2)
+        val available = max(1, controlsWidth - inset * 2)
         if (available >= minimumWidth * OPERATION_LABELS.size + gap * (OPERATION_LABELS.size - 1)) return OPERATION_LABELS.size
         if (available >= minimumWidth * 3 + gap * 2) return 3
         return 2
     }
 
     private fun distributedStart(available: Int, columns: Int, column: Int): Int {
-        val gapWidth = gap * Math.max(0, columns - 1)
-        val contentWidth = Math.max(columns, available - gapWidth)
-        return column * contentWidth / columns + Math.min(column, columns - 1) * gap
+        val gapWidth = gap * max(0, columns - 1)
+        val contentWidth = max(columns, available - gapWidth)
+        return column * contentWidth / columns + min(column, columns - 1) * gap
     }
 
-    private fun scaled(designPixels: Float): Int = Math.max(1, Math.round(designPixels * uiScale))
+    private fun scaled(designPixels: Float): Int = max(1, (designPixels * uiScale).roundToInt())
 
     fun updateCamera(seconds: Double) {
         if (dragMode != DragMode.NONE || hasFocusedWorkInput() || !minecraft.isWindowActive) return
@@ -413,7 +408,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
 
     private fun syncWorldState() {
         if (dragMode == DragMode.SELECT && !isClick()) {
-            val preview = if (additiveSelection) HashSet(selectedTargets) else HashSet<UUID>()
+            val preview = if (additiveSelection) HashSet(selectedTargets) else HashSet()
             for (entity in marqueeEntities()) {
                 if (subtractSelection) preview.remove(entity.uuid)
                 else preview.add(entity.uuid)
@@ -445,7 +440,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         )
         if (point != null) {
             regionLast = RtsWorkBox.corner(first, point, dragMode == DragMode.HIDE)
-            regionHeight = Math.min(regionHeight, maxRegionHeight())
+            regionHeight = min(regionHeight, maxRegionHeight())
             clampRegionVerticalOffset()
         }
     }
@@ -453,7 +448,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
     private fun maxRegionHeight(): Int {
         if (dragMode == DragMode.HIDE) return 32
         val sizes = regionDimensions()
-        return Math.min(BlockWorkRegion.MAX_AXIS_LENGTH, BlockWorkRegion.MAX_VOLUME / (sizes[0] * sizes[2]))
+        return min(BlockWorkRegion.MAX_AXIS_LENGTH, BlockWorkRegion.MAX_VOLUME / (sizes[0] * sizes[2]))
     }
 
     override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {}
@@ -480,8 +475,8 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         override fun renderInternal(context: Canvas) {
             super.renderInternal(context)
             val window = minecraft.window
-            val mouseX = Math.round(minecraft.mouseHandler.getScaledXPos(window)).toInt()
-            val mouseY = Math.round(minecraft.mouseHandler.getScaledYPos(window)).toInt()
+            val mouseX = minecraft.mouseHandler.getScaledXPos(window).roundToLong().toInt()
+            val mouseY = minecraft.mouseHandler.getScaledYPos(window).roundToLong().toInt()
             renderOverlay(ProgramUiGraphics(context), mouseX, mouseY)
         }
     }
@@ -505,7 +500,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         SkillChromeDraw.drawTitleAccentTick(
             graphics,
             panel.x + inset,
-            panel.y + Math.max(3, (headerHeight - 10) / 2),
+            panel.y + max(3, (headerHeight - 10) / 2),
             10,
             SELECTION
         )
@@ -535,11 +530,11 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
 
     private fun renderHoverText(graphics: ProgramUiGraphics, mouseX: Int, mouseY: Int) {
         val lines = ProgramUiGraphics.wrap(hoverText, (width - 16).coerceIn(1, scaled(310f)).toFloat(), bodyFontSize)
-        val lineHeight = kotlin.math.ceil(TextWidget.getTextHeight("Ag", bodyFontSize)).toInt() + 2
-        val w = (lines.maxOfOrNull { kotlin.math.ceil(TextWidget.getTextWidth(it, bodyFontSize)).toInt() } ?: 0) + 10
+        val lineHeight = ceil(TextWidget.getTextHeight("Ag", bodyFontSize)).toInt() + 2
+        val w = (lines.maxOfOrNull { ceil(TextWidget.getTextWidth(it, bodyFontSize)).toInt() } ?: 0) + 10
         val h = lineHeight * lines.size + 4
-        val x = (mouseX + 8).coerceIn(2, Math.max(2, width - w - 2))
-        val y = if (mouseY + h + 10 > height) Math.max(2, mouseY - h - 5) else mouseY + 8
+        val x = (mouseX + 8).coerceIn(2, max(2, width - w - 2))
+        val y = if (mouseY + h + 10 > height) max(2, mouseY - h - 5) else mouseY + 8
         graphics.fill(x, y, x + w, y + h, 0xDA101214.toInt())
         for (i in lines.indices) {
             text(graphics, lines[i], x + 5, y + 2 + i * lineHeight, PRIMARY, bodyFontSize, w - 10)
@@ -564,12 +559,12 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
             roster.y + centeredTextY(headerHeight, bodyFontSize),
             PRIMARY,
             bodyFontSize,
-            Math.max(1, selectAllButton.x - roster.x - scaled(8.0f))
+            max(1, selectAllButton.x - roster.x - scaled(8.0f))
         )
         button(
             graphics, selectAllButton,
             Component.translatable("screen.academy.wide_area_interference.select_all"),
-            mouseX, mouseY, true, false
+            mouseX, mouseY, enabled = true, selected = false
         )
         val entries = visibleRoster()
         renderRoleControls(graphics, mouseX, mouseY)
@@ -602,7 +597,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
             val remove = removeButton(bounds)
             val eye = eyeButton(bounds)
             val textRight = eye.x - 3
-            val nameWidth = Math.max(4, textRight - bounds.x - 7)
+            val nameWidth = max(4, textRight - bounds.x - 7)
             text(
                 graphics,
                 ProgramUiGraphics.fit(entry.displayName(), nameWidth.toFloat(), bodyFontSize),
@@ -614,13 +609,13 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
             )
             val coordinates = "[" + entry.blockX() + ", " + entry.blockY() + ", " + entry.blockZ() + "]"
             val status = statusText(entry)
-            val detail = coordinates + (if (status.isEmpty()) "" else "  " + status)
+            val detail = if (status.isEmpty()) coordinates else "$coordinates  $status"
             if (hover) hoverText = entry.displayName() + "\n" + detail
             text(
                 graphics,
                 ProgramUiGraphics.fit(detail, nameWidth.toFloat(), captionFontSize),
                 bounds.x + scaled(4.0f),
-                bounds.y + bounds.height - 1 - Math.round(TextWidget.getTextHeight("Ag", captionFontSize)),
+                bounds.y + bounds.height - 1 - TextWidget.getTextHeight("Ag", captionFontSize).roundToInt(),
                 if (entry.hasFlag(MentaloutRosterClientState.FLAG_MISIDENTIFICATION)) CONTROLLED else 0x99FFFFFF.toInt(),
                 captionFontSize,
                 nameWidth
@@ -661,7 +656,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
     }
 
     private fun roleLabel(id: String): Component =
-        Component.translatable("screen.academy.wide_area_interference.role." + id)
+        Component.translatable("screen.academy.wide_area_interference.role.$id")
 
     private fun roleBounds(index: Int, count: Int, row: Int): Rect {
         val space = roster.width - 4
@@ -722,9 +717,8 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
     }
 
     private fun renderTargetGridImages(graphics: GuiGraphicsExtractor) {
-        for (target in targetTiles()) {
-            val tile = target.bounds
-            val texture = WideAreaInterferenceClientState.targetFrame(target.targetId)
+        for ((targetId, tile) in targetTiles()) {
+            val texture = WideAreaInterferenceClientState.targetFrame(targetId)
             if (texture != null) {
                 graphics.innerBlit(
                     Render.RenderPipelines.IMAGE_OPAQUE,
@@ -741,11 +735,9 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
 
     private fun renderTargetGridOverlay(graphics: ProgramUiGraphics) {
         val labelHeight = scaled(14.0f)
-        for (target in targetTiles()) {
-            val tile = target.bounds
+        for ((targetId, tile) in targetTiles()) {
             border(graphics, tile, 0x99FFFFFF.toInt())
-            val entry = findEntry(target.targetId)
-            if (entry == null) continue
+            val entry = findEntry(targetId) ?: continue
             graphics.fill(
                 tile.x + 1, tile.bottom() - labelHeight,
                 tile.right() - 1, tile.bottom() - 1, 0xA0000000.toInt()
@@ -787,8 +779,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
 
     private fun renderPlayerBackground(graphics: GuiGraphicsExtractor) {
         graphics.fill(0, 0, width, height, 0xFF000000.toInt())
-        val texture = WideAreaInterferenceClientState.playerFrame()
-        if (texture == null) return
+        val texture = WideAreaInterferenceClientState.playerFrame() ?: return
         graphics.innerBlit(
             Render.RenderPipelines.IMAGE_OPAQUE,
             texture,
@@ -810,7 +801,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val modeKey =
             if (WideAreaInterferenceClientState.isRtsView()) "screen.academy.wide_area_interference.mode.god" else "screen.academy.wide_area_interference.mode.target"
         val mode = Component.translatable(modeKey).string
-        val modeWidth = (display.width / 3).coerceIn(1, Math.round(TextWidget.getTextWidth(mode, captionFontSize)))
+        val modeWidth = (display.width / 3).coerceIn(1, TextWidget.getTextWidth(mode, captionFontSize).roundToInt())
         text(
             graphics,
             mode,
@@ -860,7 +851,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
     }
 
     private fun workText(key: String): String =
-        Component.translatable("screen.academy.wide_area_interference.work." + key).string
+        Component.translatable("screen.academy.wide_area_interference.work.$key").string
 
     private data class WorkButton(val bounds: Rect, val label: String, val action: Runnable)
 
@@ -869,26 +860,24 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val names = arrayOf("mode", "range", "tasks", "filter")
         val tabWidth = (workPanel.width - inset * 2) / 4
         for (i in 0 until 4) {
-            val page = i
             buttons.add(
                 WorkButton(
                     Rect(
                         workPanel.x + inset + i * tabWidth,
                         workPanel.y + scaled(23f), tabWidth - gap, scaled(18f)
                     ), workText(names[i])
-                ) { workPage = page })
+                ) { workPage = i })
         }
         var y = workPanel.y + scaled(47f)
         val row = scaled(23f)
         if (workPage == 0) {
             for (mode in WorkSettings.Mode.entries) {
                 if (mode.supplyOrder()) continue
-                val value = mode
                 buttons.add(
                     workButton(
                         y,
                         (if (workMode == mode) "> " else "") + workText("mode." + mode.name.lowercase())
-                    ) { workMode = value })
+                    ) { workMode = mode })
                 y += row
             }
             val top = workPanel.y + scaled(47f)
@@ -898,7 +887,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
                 val entry = buttons[i]
                 val bounds = Rect(entry.bounds.x, entry.bounds.y - scroll, entry.bounds.width, entry.bounds.height)
                 if (bounds.y < top || bounds.bottom() > bottom) buttons.removeAt(i)
-                else buttons.set(i, WorkButton(bounds, entry.label, entry.action))
+                else buttons[i] = entry.copy(bounds = bounds)
             }
         } else if (workPage == 1) {
             if (editingVertices) {
@@ -906,18 +895,17 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
                     editingVertices = false; blurWorkInputs(); fillVertexFields(); workError = ""
                 })
                 for (i in workCoordinates.indices) {
-                    val index = i
                     val bounds = coordinateBounds(i)
                     buttons.add(
                         WorkButton(
                             Rect(bounds.right() + 1, bounds.y, scaled(16f), scaled(9f)),
                             "+"
-                        ) { stepVertex(index, 1) })
+                        ) { stepVertex(i, 1) })
                     buttons.add(
                         WorkButton(
                             Rect(bounds.right() + 1, bounds.y + scaled(10f), scaled(16f), scaled(9f)),
                             "−"
-                        ) { stepVertex(index, -1) })
+                        ) { stepVertex(i, -1) })
                 }
             } else {
                 val half = (workPanel.width - inset * 2 - gap) / 2
@@ -995,14 +983,14 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
             graphics, workText("title") + " / " + selectedTargets.size, workPanel.x + inset,
             workPanel.y + scaled(7f), PRIMARY, headingFontSize, workPanel.width - inset * 2
         )
-        for (entry in workButtons()) button(
+        for ((bounds, label) in workButtons()) button(
             graphics,
-            entry.bounds,
-            Component.literal(entry.label),
+            bounds,
+            Component.literal(label),
             mouseX,
             mouseY,
-            true,
-            false
+            enabled = true,
+            selected = false
         )
         if (workPage == 0) {
             text(
@@ -1033,7 +1021,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
                     progress.completed(), progress.remaining(), progress.blocked()
                 ).string,
                 display.x + inset, display.bottom() - scaled(28f), SECONDARY, captionFontSize,
-                Math.max(1, workPanel.x - display.x - inset)
+                max(1, workPanel.x - display.x - inset)
             )
         }
         if (workPage == 3) {
@@ -1048,7 +1036,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         }
         val state = if (selectedTargets.isEmpty()) "none" else WorkOrderClientState.status(selectedTargets.first())
         text(
-            graphics, workText("status." + state), workPanel.x + inset,
+            graphics, workText("status.$state"), workPanel.x + inset,
             workPanel.bottom() - scaled(13f), SECONDARY, captionFontSize, workPanel.width - inset * 2
         )
         if (workPage == 1 && !editingVertices && workFirst != null && workLast != null && workPanel.height >= scaled(
@@ -1063,7 +1051,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         if (workError.isNotEmpty()) {
             text(
                 graphics, workText(workError), display.x + inset,
-                display.bottom() - scaled(14f), PRIMARY, bodyFontSize, Math.max(1, workPanel.x - display.x - inset)
+                display.bottom() - scaled(14f), PRIMARY, bodyFontSize, max(1, workPanel.x - display.x - inset)
             )
         }
     }
@@ -1072,7 +1060,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val cell = (workPanel.width - inset * 2 - gap * 2) / 3
         return Rect(
             workPanel.x + inset + (index % 3) * (cell + gap),
-            workPanel.y + scaled(if (index < 3) 82f else 115f), Math.max(1, cell - scaled(17f)), scaled(19f)
+            workPanel.y + scaled(if (index < 3) 82f else 115f), max(1, cell - scaled(17f)), scaled(19f)
         )
     }
 
@@ -1242,8 +1230,9 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
                     }
                 }
                 blurWorkInputs()
-                for (entry in workButtons()) if (entry.bounds.contains(x, y)) {
-                    entry.action.run(); return true
+                for ((bounds, _, action) in workButtons()) if (bounds.contains(x, y)) {
+                    action.run()
+                    return true
                 }
             }
             return true
@@ -1264,8 +1253,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
                 else if (removeButton(bounds).contains(x, y)) release(entry.targetUuid())
                 else if (isDoubleClick && WideAreaInterferenceClientState.isRtsView()) {
                     selectedTargets.add(entry.targetUuid())
-                    val level = minecraft.level
-                    if (level == null) return true
+                    val level = minecraft.level ?: return true
                     val target = level.getEntity(entry.entityId())
                     if (target != null && (target.uuid == entry.targetUuid())) {
                         WideAreaInterferenceClientState.focusTarget(target)
@@ -1331,8 +1319,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
                 if (armedAction == WideAreaInterference.Action.GATHER ||
                     armedAction == WideAreaInterference.Action.FARM || armedAction == WideAreaInterference.Action.WORK
                 ) {
-                    val level = minecraft.level
-                    if (level == null) return true
+                    val level = minecraft.level ?: return true
                     regionHeight = 1
                     regionVerticalOffset = 0
                     val first = raycastBlock(x, y)
@@ -1418,18 +1405,18 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
         if (workPanelVisible() && workPanel.contains(mouseX, mouseY)) {
-            if (workPage == 0) workScroll = (workScroll - Math.signum(scrollY).toInt()).coerceIn(
+            if (workPage == 0) workScroll = (workScroll - scrollY.sign.toInt()).coerceIn(
                 0,
-                Math.max(
+                max(
                     0,
-                    WorkSettings.Mode.entries.size - Math.max(1, (workPanel.height - scaled(130f)) / scaled(23f))
+                    WorkSettings.Mode.entries.size - max(1, (workPanel.height - scaled(130f)) / scaled(23f))
                 )
             )
             return true
         }
         if (roster.contains(mouseX, mouseY)) {
             rosterScroll = Mth.clamp(
-                rosterScroll - Math.signum(scrollY).toInt(),
+                rosterScroll - scrollY.sign.toInt(),
                 0,
                 maxRosterScroll(visibleRoster().size)
             )
@@ -1438,7 +1425,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         if (display.contains(mouseX, mouseY) && WideAreaInterferenceClientState.isRtsView()) {
             if (dragMode == DragMode.SELECT) return true
             val face = if (editableWorkBox()) hoveredFace(mouseX, mouseY) else null
-            val step = Math.signum(scrollY).toInt() * (if (controlDown()) 4 else 1)
+            val step = scrollY.sign.toInt() * (if (controlDown()) 4 else 1)
             if (face != null || dragMode == DragMode.RESIZE) {
                 resizeWorkBox(checkNotNull(resizeFace ?: face), step)
             } else if (dragMode == DragMode.REGION || dragMode == DragMode.HIDE) {
@@ -1483,8 +1470,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
                 }
 
                 InputConstants.KEY_F -> {
-                    val level = minecraft.level
-                    if (level == null) return true
+                    val level = minecraft.level ?: return true
                     selectedTargets.firstNotNullOfOrNull { id ->
                         findEntry(id)?.let { level.getEntity(it.targetUuid()) }
                     }?.let(WideAreaInterferenceClientState::focusTarget)
@@ -1605,8 +1591,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val action = armedAction ?: return
         if (level == null) return
         try {
-            val bounds = selectionBounds()
-            if (bounds == null) return
+            val bounds = selectionBounds() ?: return
             val region = WorkSelection.region(level.dimension().identifier(), bounds)
             if (action == WideAreaInterference.Action.WORK) {
                 workFirst = region.minimum()
@@ -1638,7 +1623,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val center = Vec3.atCenterOf(first).add(Vec3.atCenterOf(last)).scale(0.5)
         val corner = if (face.axisDirection == Direction.AxisDirection.POSITIVE) last else first
         val axis = face.axis
-        val length = Math.abs(
+        val length = abs(
             axis.choose(
                 corner.x + 0.5 - center.x, corner.y + 0.5 - center.y,
                 corner.z + 0.5 - center.z
@@ -1653,9 +1638,8 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         var result: Direction? = null
         var distance = maxOf(5, scaled(7f)).toDouble()
         for (face in Direction.entries) {
-            val point = handlePosition(face, 0)
-            if (point == null) continue
-            val d = Math.hypot(x - point.x, y - point.y)
+            val point = handlePosition(face, 0) ?: continue
+            val d = hypot(x - point.x, y - point.y)
             if (d < distance) {
                 result = face
                 distance = d
@@ -1671,9 +1655,9 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
             if (point == null || !display.contains(point.x, point.y) ||
                 workPanelVisible() && workPanel.contains(point.x, point.y)
             ) continue
-            val x = Math.round(point.x).toInt()
-            val y = Math.round(point.y).toInt()
-            val r = Math.max(2, scaled(3f))
+            val x = point.x.roundToLong().toInt()
+            val y = point.y.roundToLong().toInt()
+            val r = max(2, scaled(3f))
             graphics.fill(x - r - 1, y - r - 1, x + r + 1, y + r + 1, PANEL)
             graphics.fill(x - r, y - r, x + r, y + r, if (face == hovered) SELECTION else PRIMARY)
         }
@@ -1686,7 +1670,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         if (start == null || end == null) return
         val x = end.x - start.x
         val y = end.y - start.y
-        val pixels = Math.hypot(x, y)
+        val pixels = hypot(x, y)
         resizeRemainder += if (pixels < 1) -dy / 8 else (dx * x + dy * y) / (pixels * maxOf(3.0, pixels))
         val step = resizeRemainder.toInt()
         if (step == 0) return
@@ -1695,8 +1679,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
     }
 
     private fun resizeWorkBox(face: Direction, step: Int) {
-        val level = minecraft.level
-        if (level == null) return
+        val level = minecraft.level ?: return
         val box = RtsWorkBox(checkNotNull(workFirst), checkNotNull(workLast))
         val next = box.resize(face, step, level.minY, level.maxY)
         workFirst = next.first()
@@ -1744,7 +1727,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         }
     }
 
-    private fun isClick(): Boolean = Math.hypot(dragEndX - dragStartX, dragEndY - dragStartY) < Math.max(3, scaled(4f))
+    private fun isClick(): Boolean = hypot(dragEndX - dragStartX, dragEndY - dragStartY) < max(3, scaled(4f))
 
     private fun marqueeEntities(): List<LivingEntity> {
         val drag = normalizedDrag()
@@ -1786,8 +1769,8 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
             }
         }
         if (enroll.isNotEmpty()) enrollmentTimeout = 100
-        for (start in 0 until enroll.size step WideAreaInterference.MAX_TARGETS) {
-            val batch = enroll.subList(start, Math.min(start + WideAreaInterference.MAX_TARGETS, enroll.size))
+        for (start in enroll.indices step WideAreaInterference.MAX_TARGETS) {
+            val batch = enroll.subList(start, min(start + WideAreaInterference.MAX_TARGETS, enroll.size))
             MisakaNetworkClient.send(
                 WideAreaInterference.EnrollPacket(
                     MentaloutRequestGuard.nextClientSequence(), batch
@@ -1801,11 +1784,10 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         var best: LivingEntity? = null
         var bestDistance = Double.MAX_VALUE
         for (entity in visibleEntities()) {
-            val center = project(entity)
-            if (center == null) continue
-            val distance = Math.hypot(mouseX - center.x, mouseY - center.y)
+            val center = project(entity) ?: continue
+            val distance = hypot(mouseX - center.x, mouseY - center.y)
             val bounds = projectBounds(entity.boundingBox.inflate(0.20))
-            if (distance > Math.max(3, scaled(4f)) && (bounds == null || !bounds.contains(mouseX, mouseY))) continue
+            if (distance > max(3, scaled(4f)) && (bounds == null || !bounds.contains(mouseX, mouseY))) continue
             if (distance < bestDistance) {
                 bestDistance = distance
                 best = entity
@@ -1833,8 +1815,8 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val hit = level.clip(object : ClipContext(
             origin,
             origin.add(direction.scale(WideAreaInterferenceClientState.pickDistance())),
-            ClipContext.Block.OUTLINE,
-            ClipContext.Fluid.NONE,
+            Block.OUTLINE,
+            Fluid.NONE,
             player
         ) {
             override fun getBlockShape(state: BlockState, level: BlockGetter, pos: BlockPos): VoxelShape {
@@ -1845,7 +1827,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
                 )
             }
         })
-        return if (hit.getType() == HitResult.Type.BLOCK) hit else null
+        return if (hit.type == HitResult.Type.BLOCK) hit else null
     }
 
     private fun rayDirection(mouseX: Double, mouseY: Double): Vec3 {
@@ -1858,7 +1840,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val up = right.cross(forward).normalize()
         val nx = (mouseX - width / 2.0) / (width / 2.0)
         val ny = (mouseY - height / 2.0) / (height / 2.0)
-        val tangent = Math.tan(Math.toRadians(minecraft.options.fov().get().toDouble()) / 2.0)
+        val tangent = tan(Math.toRadians(minecraft.options.fov().get().toDouble()) / 2.0)
         val aspect = width.toDouble() / height
         return forward.add(right.scale(nx * tangent * aspect)).subtract(up.scale(ny * tangent)).normalize()
     }
@@ -1876,7 +1858,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         }
     }
 
-    private fun project(entity: LivingEntity): ScreenPoint? = project(entity.boundingBox.getCenter())
+    private fun project(entity: LivingEntity): ScreenPoint? = project(entity.boundingBox.center)
 
     private fun project(point: Vec3): ScreenPoint? {
         val rendered = WideAreaInterferenceClientState.projectWorld(point, width.toDouble(), height.toDouble())
@@ -1888,7 +1870,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val delta = point.subtract(camera.position())
         val depth = delta.dot(forward)
         if (depth <= 0.1) return null
-        val tangent = Math.tan(Math.toRadians(minecraft.options.fov().get().toDouble()) / 2.0)
+        val tangent = tan(Math.toRadians(minecraft.options.fov().get().toDouble()) / 2.0)
         val aspect = width.toDouble() / height
         val nx = delta.dot(right) / (depth * tangent * aspect)
         val ny = delta.dot(up) / (depth * tangent)
@@ -1904,13 +1886,12 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         for (x in doubleArrayOf(box.minX, box.maxX)) {
             for (y in doubleArrayOf(box.minY, box.maxY)) {
                 for (z in doubleArrayOf(box.minZ, box.maxZ)) {
-                    val point = project(Vec3(x, y, z))
-                    if (point == null) continue
+                    val point = project(Vec3(x, y, z)) ?: continue
                     projected = true
-                    minX = Math.min(minX, point.x)
-                    minY = Math.min(minY, point.y)
-                    maxX = Math.max(maxX, point.x)
-                    maxY = Math.max(maxY, point.y)
+                    minX = min(minX, point.x)
+                    minY = min(minY, point.y)
+                    maxX = max(maxX, point.x)
+                    maxY = max(maxY, point.y)
                 }
             }
         }
@@ -1935,9 +1916,9 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val last = regionLast
         if (first == null || last == null) return intArrayOf(1, regionHeight, 1)
         return intArrayOf(
-            Math.abs(first.x - last.x) + 1,
+            abs(first.x - last.x) + 1,
             regionHeight,
-            Math.abs(first.z - last.z) + 1
+            abs(first.z - last.z) + 1
         )
     }
 
@@ -1952,20 +1933,20 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
     }
 
     private fun normalizedDrag(): Rect {
-        val x = Math.floor(Math.min(dragStartX, dragEndX)).toInt()
-        val y = Math.floor(Math.min(dragStartY, dragEndY)).toInt()
-        val right = kotlin.math.ceil(Math.max(dragStartX, dragEndX)).toInt()
-        val bottom = kotlin.math.ceil(Math.max(dragStartY, dragEndY)).toInt()
-        return Rect(x, y, Math.max(1, right - x), Math.max(1, bottom - y))
+        val x = floor(min(dragStartX, dragEndX)).toInt()
+        val y = floor(min(dragStartY, dragEndY)).toInt()
+        val right = ceil(max(dragStartX, dragEndX)).toInt()
+        val bottom = ceil(max(dragStartY, dragEndY)).toInt()
+        return Rect(x, y, max(1, right - x), max(1, bottom - y))
     }
 
     private fun rosterVisibleRows(): Int {
         val listTop = rosterListTop()
         val listBottom = roster.bottom() - rosterFooterHeight
-        return Math.max(0, (listBottom - listTop) / Math.max(1, rowHeight))
+        return max(0, (listBottom - listTop) / max(1, rowHeight))
     }
 
-    private fun maxRosterScroll(entryCount: Int): Int = Math.max(0, entryCount - Math.max(1, rosterVisibleRows()))
+    private fun maxRosterScroll(entryCount: Int): Int = max(0, entryCount - max(1, rosterVisibleRows()))
 
     private fun rosterVisualRowAt(
         entries: List<MentaloutRosterClientState.Entry>,
@@ -1998,7 +1979,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val width = scaled(14.0f)
         return Rect(
             row.right() - inset - width, row.y + inset,
-            width, Math.max(1, row.height - inset * 2)
+            width, max(1, row.height - inset * 2)
         )
     }
 
@@ -2008,7 +1989,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         val remove = removeButton(row)
         return Rect(
             remove.x - scaled(2.0f) - width, row.y + inset,
-            width, Math.max(1, row.height - inset * 2)
+            width, max(1, row.height - inset * 2)
         )
     }
 
@@ -2051,7 +2032,7 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         )
         val labelText = label.string
         if (bounds.contains(mouseX, mouseY) && roster.contains(mouseX, mouseY)) hoverText = labelText
-        val labelWidth = Math.max(1, bounds.width - (if (bounds.x < roster.right()) 2 else scaled(6.0f)))
+        val labelWidth = max(1, bounds.width - (if (bounds.x < roster.right()) 2 else scaled(6.0f)))
         val fontSize = fitFontSize(labelText, bodyFontSize, labelWidth.toFloat())
         centeredText(
             graphics,
@@ -2123,26 +2104,26 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
         lineHeight: Int
     ) {
         val lines = ProgramUiGraphics.wrap(value, maximumWidth.toFloat(), fontSize)
-        val count = Math.min(3, lines.size)
+        val count = min(3, lines.size)
         for (index in 0 until count) {
             var line = lines[index]
             if (index == count - 1 && lines.size > count) {
-                line = ProgramUiGraphics.fit(line + "…", maximumWidth.toFloat(), fontSize)
+                line = ProgramUiGraphics.fit("$line…", maximumWidth.toFloat(), fontSize)
             }
             text(graphics, line, x, y + index * lineHeight, SECONDARY, fontSize, maximumWidth)
         }
     }
 
     private fun fitFontSize(value: String?, preferred: Float, maximumWidth: Float): Float {
-        if (value == null || value.isEmpty() || maximumWidth <= 0.0f) return preferred
+        if (value.isNullOrEmpty() || maximumWidth <= 0.0f) return preferred
         val width = TextWidget.getTextWidth(value, preferred)
         if (width <= maximumWidth) return preferred
-        return Math.max(SkillGuiTokens.FONT_MIN_READABLE, preferred * maximumWidth / width)
+        return max(SkillGuiTokens.FONT_MIN_READABLE, preferred * maximumWidth / width)
     }
 
     private fun centeredTextY(height: Int, fontSize: Float): Int {
         val textHeight = TextWidget.getTextHeight("Ag", fontSize)
-        return Math.max(0, Math.round((height - textHeight) / 2.0f))
+        return max(0, ((height - textHeight) / 2.0f).roundToInt())
     }
 
     override fun removed() {
@@ -2179,19 +2160,19 @@ class WideAreaInterferenceScreen : UiScreen(Component.translatable("screen.acade
     private data class TargetTile(val targetId: UUID, val bounds: Rect)
 
     private data class ProjectedBounds(val minX: Double, val minY: Double, val maxX: Double, val maxY: Double) {
-        fun contains(x: Double, y: Double): Boolean = x >= minX && x <= maxX && y >= minY && y <= maxY
+        fun contains(x: Double, y: Double): Boolean = x in minX..maxX && y in minY..maxY
     }
 
     companion object {
-        private val PANEL = SkillGuiTokens.SURFACE_PANEL
-        private val PANEL_SOFT = SkillGuiTokens.SURFACE_PANEL_SOFT
-        private val ROW = SkillGuiTokens.SURFACE_ROW
-        private val ROW_HOVER = SkillGuiTokens.CONTROL_HOVER
-        private val ROW_SELECTED = SkillGuiTokens.CONTROL_SELECTED
-        private val PRIMARY = SkillGuiTokens.TEXT_PRIMARY
-        private val SECONDARY = SkillGuiTokens.TEXT_SECONDARY
-        private val DISABLED = SkillGuiTokens.TEXT_DISABLED
-        private val SELECTION = AddonResources.ACCENT_MENTALOUT
+        private const val PANEL = SkillGuiTokens.SURFACE_PANEL
+        private const val PANEL_SOFT = SkillGuiTokens.SURFACE_PANEL_SOFT
+        private const val ROW = SkillGuiTokens.SURFACE_ROW
+        private const val ROW_HOVER = SkillGuiTokens.CONTROL_HOVER
+        private const val ROW_SELECTED = SkillGuiTokens.CONTROL_SELECTED
+        private const val PRIMARY = SkillGuiTokens.TEXT_PRIMARY
+        private const val SECONDARY = SkillGuiTokens.TEXT_SECONDARY
+        private const val DISABLED = SkillGuiTokens.TEXT_DISABLED
+        private const val SELECTION = AddonResources.ACCENT_MENTALOUT
         private const val CONTROLLED = 0xFFFF7A18.toInt()
         private const val DESIGN_WIDTH = 960.0f
         private const val DESIGN_HEIGHT = 540.0f

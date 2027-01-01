@@ -36,6 +36,7 @@ public final class MentaloutControlCost {
             Player.class
     );
 
+    @SuppressWarnings("unused")
     private MentaloutControlCost() {
     }
 
@@ -72,7 +73,6 @@ public final class MentaloutControlCost {
         boolean includesSubject = false;
         if (roster != null) {
             for (var member : roster) {
-                if (member == null) continue;
                 if (member == subject || member.getUUID().equals(subject.getUUID())) {
                     includesSubject = true;
                 }

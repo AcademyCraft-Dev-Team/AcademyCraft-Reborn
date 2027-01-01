@@ -62,6 +62,10 @@ public final class LivingErosion {
     }
 
     public static Vec3 aimPoint(LivingEntity entity) {
+        if (entity instanceof Zombie zombie && ZombieErosion.supported(zombie)
+                && zombie.hasData(AttachmentTypes.ZOMBIE_EROSION)) {
+            return ZombieErosion.aimPoint(zombie);
+        }
         var grid = entity.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
         if (grid == null || grid.count() == 0) return entity.getBoundingBox().getCenter();
         return entity.position().add(Frame.of(entity, 1).offset(nearestSolid(grid)));
@@ -88,25 +92,39 @@ public final class LivingErosion {
         return best;
     }
 
+    public static boolean allowsBeamDamage(LivingEntity entity, Vec3 start, Vec3 end, float radius) {
+        return beamContact(entity, start, end, radius) != BeamContact.GAP;
+    }
+
     public static boolean contacts(LivingEntity entity, Vec3 start, Vec3 end, float radius) {
+        return beamContact(entity, start, end, radius) == BeamContact.SOLID;
+    }
+
+    private static BeamContact beamContact(LivingEntity entity, Vec3 start, Vec3 end, float radius) {
         if (entity instanceof Zombie zombie && ZombieErosion.supported(zombie)
                 && zombie.hasData(AttachmentTypes.ZOMBIE_EROSION)) {
-            if (ZombieErosion.touchesBeam(zombie, start, end, radius)) return true;
-            if (entity.level() instanceof ServerLevel level) ZombieErosion.hit(level, zombie, start, end, radius);
-            return false;
+            var contact = ZombieErosion.beamContact(zombie, start, end, radius);
+            if (contact == BeamContact.GAP && entity.level() instanceof ServerLevel level)
+                ZombieErosion.hit(level, zombie, start, end, radius);
+            return contact;
         }
         var grid = entity.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
-        if (grid == null) return true;
+        if (grid == null) return BeamContact.SOLID;
+        if (grid.count() == 0) return BeamContact.EMPTY;
         var frame = Frame.of(entity, 1);
         var a = frame.unit(start.subtract(entity.position())).multiply(frame.size);
         var b = frame.unit(end.subtract(entity.position())).multiply(frame.size);
         var bounds = new AABB(Vec3.ZERO, frame.size);
-        if (grid.touchesBeam(a, b, radius, bounds)) return true;
+        if (grid.touchesBeam(a, b, radius, bounds)) return BeamContact.SOLID;
         if (entity.level() instanceof ServerLevel level) {
             var reheated = grid.melt(a, b, radius, bounds, EntityMaterialProfiles.original(entity), level.getGameTime());
             if (reheated != grid) entity.setData(AttachmentTypes.LIVING_EROSION, reheated);
         }
-        return false;
+        return BeamContact.GAP;
+    }
+
+    enum BeamContact {
+        SOLID, GAP, EMPTY
     }
 
     public record Frame(Vec3 size, float yaw) {

@@ -41,7 +41,6 @@ public final class DarkmatterBlockTransformer {
         var logs = RuleBasedStateProvider.builder();
         for (var log : BuiltInRegistries.BLOCK) {
             var key = BuiltInRegistries.BLOCK.getKey(log);
-            if (key == null) continue;
             var path = key.getPath();
             if (!path.endsWith("_log") && !path.endsWith("_wood")) continue;
             var stripped = BuiltInRegistries.BLOCK.getOptional(

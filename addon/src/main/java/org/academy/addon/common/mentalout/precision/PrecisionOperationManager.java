@@ -37,15 +37,9 @@ public final class PrecisionOperationManager {
     private static final String LEGACY_SKILL_KEY = "academy:precision_operation";
     private static final int SLOT_COUNT = ProgramRuntime.SLOT_COUNT;
     private static final Map<UUID, CachedPrograms> COMPILED = new HashMap<>();
-    private static boolean serverInitialized;
 
+    @SuppressWarnings("unused")
     private PrecisionOperationManager() {
-    }
-
-    public static synchronized void initServer() {
-        if (serverInitialized) return;
-        serverInitialized = true;
-        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
     public static PrecisionOperation.Data getOrCreateData(ServerPlayer player) {
@@ -73,7 +67,6 @@ public final class PrecisionOperationManager {
     }
 
     public static void releaseController(ServerPlayer player) {
-        if (player == null) return;
         COMPILED.remove(player.getUUID());
         PrecisionOperationRuntime.releaseController(player);
     }
@@ -128,7 +121,7 @@ public final class PrecisionOperationManager {
             Trigger trigger,
             Movement movement
     ) {
-        if (!unlocked(player)) return;
+        if (locked(player)) return;
         var data = getOrCreateData(player);
         var gameTime = player.level().getGameTime();
         for (var slot = 0; slot < SLOT_COUNT; slot++) {
@@ -149,12 +142,11 @@ public final class PrecisionOperationManager {
         }
     }
 
-    private static boolean unlocked(ServerPlayer player) {
+    private static boolean locked(ServerPlayer player) {
         var system = ABILITIES.system(player);
         var category = system.getPlayerAbilityCategory(player.getUUID());
-        return category != null
-                && category.getKey().equals(PROGRAM_CATALOGS.precision().category())
-                && system.getPlayerLevel(player.getUUID()) >= 5;
+        return !category.getKey().equals(PROGRAM_CATALOGS.precision().category())
+                || system.getPlayerLevel(player.getUUID()) < 5;
     }
 
     static void runtimeError(
@@ -183,7 +175,8 @@ public final class PrecisionOperationManager {
 
     private static byte[] readBytes(ByteBuf buf, int maximum) {
         int length = ByteBufCodecs.VAR_INT.decode(buf);
-        if (length < 0 || length > maximum || length > buf.readableBytes()) {
+        int available = Math.min(maximum, buf.readableBytes());
+        if (length < 0 || length > available) {
             throw new DecoderException("Invalid ability program length");
         }
         var bytes = new byte[length];
@@ -212,20 +205,21 @@ public final class PrecisionOperationManager {
     }
 
     public static final class Server {
+        @SuppressWarnings("unused")
         private Server() {
         }
 
         @SubscribePacket
         public static void request(RequestPacket packet, ServerReceiveContext received) {
             var player = received.player();
-            if (!unlocked(player)) return;
+            if (locked(player)) return;
             sync(player, getOrCreateData(player));
         }
 
         @SubscribePacket
         public static void save(SavePacket packet, ServerReceiveContext received) {
             var player = received.player();
-            if (!unlocked(player)) {
+            if (locked(player)) {
                 result(player, packet.slot, FeedbackType.ERROR, 0L,
                         PrecisionGraph.Diagnostic.SKILL_UNAVAILABLE, -1, -1, 0);
                 return;
@@ -302,7 +296,7 @@ public final class PrecisionOperationManager {
                     packet.sequence
             )) return;
             var player = received.player();
-            if (!unlocked(player)) return;
+            if (locked(player)) return;
             if (packet.slot < 0 || packet.slot >= SLOT_COUNT) return;
             var compiled = compiled(player, packet.slot);
             var executable = compiled.programIfValid();
@@ -314,7 +308,7 @@ public final class PrecisionOperationManager {
                         getOrCreateData(player).revision(),
                         compiled.diagnostic(),
                         compiled.nodeId(),
-                        compiled.port(),
+                        -1,
                         0
                 );
                 return;
@@ -365,6 +359,7 @@ public final class PrecisionOperationManager {
     }
 
     public static final class Client {
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -412,7 +407,7 @@ public final class PrecisionOperationManager {
         private final long expectedRevision;
         private final byte[] program;
 
-        public SavePacket(int slot, long expectedRevision, byte[] program) {
+        public SavePacket(int slot, long expectedRevision, byte @Nullable [] program) {
             this.slot = slot;
             this.expectedRevision = expectedRevision;
             this.program = program == null ? new byte[0] : program.clone();
@@ -455,7 +450,7 @@ public final class PrecisionOperationManager {
         );
         private final byte[] book;
 
-        public SyncPacket(byte[] book) {
+        public SyncPacket(byte @Nullable [] book) {
             this.book = book == null ? new byte[0] : book.clone();
         }
 
@@ -497,7 +492,7 @@ public final class PrecisionOperationManager {
                 int slot,
                 @Nullable FeedbackType type,
                 long revision,
-                PrecisionGraph.Diagnostic diagnostic,
+                PrecisionGraph.@Nullable Diagnostic diagnostic,
                 int nodeId,
                 int port,
                 int affectedCount
@@ -548,19 +543,18 @@ public final class PrecisionOperationManager {
     private record CompiledSlotResult(
             @Nullable CompiledProgram program,
             PrecisionGraph.Diagnostic diagnostic,
-            int nodeId,
-            int port
+            int nodeId
     ) {
         private static CompiledSlotResult success(CompiledProgram program) {
             return new CompiledSlotResult(
-                    program, PrecisionGraph.Diagnostic.OK, -1, -1);
+                    program, PrecisionGraph.Diagnostic.OK, -1);
         }
 
         private static CompiledSlotResult failure(
                 PrecisionGraph.Diagnostic diagnostic,
                 int nodeId
         ) {
-            return new CompiledSlotResult(null, diagnostic, nodeId, -1);
+            return new CompiledSlotResult(null, diagnostic, nodeId);
         }
 
         private @Nullable CompiledProgram programIfValid() {

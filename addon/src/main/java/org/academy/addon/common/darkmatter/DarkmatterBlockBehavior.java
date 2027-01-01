@@ -19,7 +19,8 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
     public static final int MAX_RANGE = 16;
     public static final int MAX_DELAY = 1_200;
     public static final DarkmatterBlockBehavior NONE =
-            new DarkmatterBlockBehavior(Optional.empty(), 1, Optional.empty(), 0, 20);
+            new DarkmatterBlockBehavior(Optional.empty(), 1, Optional.empty(), 0, 20,
+                    Effect.NONE, AccessRule.NONE, AccessRule.ALL, Funding.CASTER, false, true, false);
 
     public static final Codec<DarkmatterBlockBehavior> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Identifier.CODEC.optionalFieldOf("template").forGetter(DarkmatterBlockBehavior::template),
@@ -41,34 +42,6 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
     ).apply(instance, (template, range, name, triggers, delay, effect, passage, visibility, funding, glint, jade, real) ->
             new DarkmatterBlockBehavior(template, range, name, triggers, delay, effect, passage, visibility, funding,
                     glint.orElse(template.isPresent()), jade, real)));
-
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
-                                   int triggers, int delayTicks, Effect effect, AccessRule passage, AccessRule visibility,
-                                   Funding funding, boolean glint, boolean jadeDisguise) {
-        this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, funding, glint, jadeDisguise, false);
-    }
-
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
-                                   int triggers, int delayTicks, Effect effect, AccessRule passage,
-                                   AccessRule visibility, Funding funding) {
-        this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, funding,
-                template.isPresent(), true);
-    }
-
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
-                                   int triggers, int delayTicks) {
-        this(template, range, packageName, triggers, delayTicks, Effect.NONE);
-    }
-
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
-                                   int triggers, int delayTicks, Effect effect) {
-        this(template, range, packageName, triggers, delayTicks, effect, AccessRule.NONE, AccessRule.ALL);
-    }
-
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
-                                   int triggers, int delayTicks, Effect effect, AccessRule passage, AccessRule visibility) {
-        this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, Funding.CASTER);
-    }
 
     public DarkmatterBlockBehavior {
         packageName.ifPresent(ProgramFactor.PackageReference::new);

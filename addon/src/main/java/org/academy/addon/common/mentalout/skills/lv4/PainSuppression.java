@@ -94,6 +94,7 @@ public final class PainSuppression extends Skill {
         public static final String KEY_NAME_TOGGLE = AddonSkillNames.PAIN_SUPPRESSION + "_toggle";
         public static Config CONFIG = new Config();
 
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -103,11 +104,8 @@ public final class PainSuppression extends Skill {
         }
 
         public static final class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
                 public Config getDefault() {
@@ -127,6 +125,7 @@ public final class PainSuppression extends Skill {
         private static final Map<DamageContainer, Float> BEFORE = new WeakHashMap<>();
         private static final Set<DamageContainer> COMPLETED = Collections.newSetFromMap(new WeakHashMap<>());
 
+        @SuppressWarnings("unused")
         private Server() {
         }
 

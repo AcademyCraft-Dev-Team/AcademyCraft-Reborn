@@ -133,15 +133,8 @@ public final class MentalStupor extends Skill {
 
         public static boolean tryToggle(ServerPlayer player) {
             var skill = AddonSkills.MENTAL_STUPOR.get();
-            if (!skill.isEnabled(player)) {
-                feedback(player, "message.academy.mentalout.skill_unavailable");
-                return false;
-            }
-            var context = MentaloutControlContext.get(player);
-            if (context == null || !context.hasEntries()) {
-                feedback(player, "message.academy.mentalout.roster_empty");
-                return false;
-            }
+            var context = MentaloutControlContext.requireRoster(player, skill);
+            if (context == null) return false;
             var wasActive = context.isStuporEnabled();
             var result = context.toggleStupor();
             boolean applied = !result.insufficientCp() && (wasActive != result.active() || result.applied() > 0);
@@ -174,19 +167,10 @@ public final class MentalStupor extends Skill {
         }
     }
 
-    public static final class UsePacket implements Serverbound {
+    public record UsePacket(long requestSequence) implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
                 UsePacket::new,
-                UsePacket::getRequestSequence
+                UsePacket::requestSequence
         );
-        private final long requestSequence;
-
-        public UsePacket(long requestSequence) {
-            this.requestSequence = requestSequence;
-        }
-
-        public long getRequestSequence() {
-            return requestSequence;
-        }
     }
 }

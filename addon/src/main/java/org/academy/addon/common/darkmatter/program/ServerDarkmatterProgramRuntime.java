@@ -36,8 +36,6 @@ import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRuntime, ForwardingProgramTargetResolver {
-    public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
-            DarkmatterProgramNodeCatalog.DARKMATTER).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
             DarkmatterProgramNodeCatalog.DARKMATTER).actionRange();
     public static final int MAX_QUERY_RESULTS = ProgramFactor.Collection.MAX_MEMBERS;
@@ -192,14 +190,14 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     public ProgramActionTransaction.ProgramAction disassemble(
             ProgramFactor.Collection members, float power
     ) {
-        return disassemble(members, power, phase -> {
+        return disassemble(members, power, _ -> {
             throw PROGRAM_RUNTIME.unavailable();
         });
     }
 
     ProgramActionTransaction.ProgramAction disassemble(ProgramFactor.Collection members, float power,
                                                        Function<ProgramFactor.Projection, Projection> resolve) {
-        var actions = new ArrayList<ProgramActionTransaction.ProgramAction>();
+        var actions = new ArrayList<Disassembly>();
         var positions = new HashSet<ProgramBlockPosition>();
         var entities = new HashSet<UUID>();
         var level = targets.level();
@@ -249,11 +247,17 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         };
     }
 
-    private ProgramActionTransaction.ProgramAction disassembleBlock(
+    private interface Disassembly {
+        void validate();
+
+        void apply();
+    }
+
+    private Disassembly disassembleBlock(
             ProgramBlockPosition block,
             float power, @Nullable Projection projection
     ) {
-        return new ProgramActionTransaction.ProgramAction() {
+        return new Disassembly() {
             @Override
             public void validate() {
                 requireCasterReady(AddonSkills.DARKMATTER_DISASSEMBLE.get());
@@ -262,7 +266,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public void apply() {
                 requireCasterReady(AddonSkills.DARKMATTER_DISASSEMBLE.get());
                 var target = checkedBlock(block, projection);
                 if (!DarkmatterDisassemble.Server.tryProgramDestroyBlock(
@@ -274,7 +278,6 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                     throw new IllegalStateException(
                             "Darkmatter block disassembly was rejected");
                 }
-                return ProgramActionTransaction.Undo.NONE;
             }
         };
     }
@@ -320,11 +323,11 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         };
     }
 
-    private ProgramActionTransaction.ProgramAction disassembleEntity(
+    private Disassembly disassembleEntity(
             Object entity,
             float power, @Nullable Projection projection
     ) {
-        return new ProgramActionTransaction.ProgramAction() {
+        return new Disassembly() {
             @Override
             public void validate() {
                 requireCasterReady(AddonSkills.DARKMATTER_DISASSEMBLE.get());
@@ -332,7 +335,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             }
 
             @Override
-            public ProgramActionTransaction.Undo apply() {
+            public void apply() {
                 requireCasterReady(AddonSkills.DARKMATTER_DISASSEMBLE.get());
                 var target = requireDisassembleTarget(entity, projection);
                 if (!DarkmatterDisassemble.Server.tryProgramAttack(
@@ -345,7 +348,6 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                     throw new IllegalStateException(
                             "Darkmatter entity disassembly was rejected");
                 }
-                return ProgramActionTransaction.Undo.NONE;
             }
         };
     }

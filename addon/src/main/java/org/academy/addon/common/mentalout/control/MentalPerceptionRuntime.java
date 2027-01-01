@@ -4,6 +4,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.Brain;
@@ -22,10 +23,33 @@ public final class MentalPerceptionRuntime {
     private static final Map<UUID, Set<UUID>> BY_ENTITY = new HashMap<>();
     private static final Map<UUID, Set<UUID>> BY_CONTROLLER = new HashMap<>();
 
+    @SuppressWarnings("unused")
     private MentalPerceptionRuntime() {
     }
 
     public static Handle apply(
+            ServerPlayer controller,
+            LivingEntity observer,
+            LivingEntity hidden,
+            Identifier source,
+            int priority,
+            long expiresAt
+    ) {
+        return new Handle(register(controller, observer, hidden, source, priority, expiresAt));
+    }
+
+    public static void applyUntil(
+            ServerPlayer controller,
+            LivingEntity observer,
+            LivingEntity hidden,
+            Identifier source,
+            int priority,
+            long expiresAt
+    ) {
+        register(controller, observer, hidden, source, priority, expiresAt);
+    }
+
+    private static UUID register(
             ServerPlayer controller,
             LivingEntity observer,
             LivingEntity hidden,
@@ -70,7 +94,7 @@ public final class MentalPerceptionRuntime {
                     player, hidden, true, relation.suppressesAmbient());
         }
         clearNaturalTarget(observer, hidden);
-        return new Handle(id);
+        return id;
     }
 
     public static PerceptionDecision decision(@Nullable LivingEntity observer, @Nullable LivingEntity target) {
@@ -206,7 +230,7 @@ public final class MentalPerceptionRuntime {
             );
         }
         var players = brain.getMemoryInternal(MemoryModuleType.NEAREST_VISIBLE_ATTACKABLE_PLAYERS);
-        if (players != null && players.isPresent() && players.get().contains(hidden)) {
+        if (hidden instanceof Player player && players != null && players.isPresent() && players.get().contains(player)) {
             brain.setMemory(
                     MemoryModuleType.NEAREST_VISIBLE_ATTACKABLE_PLAYERS,
                     players.get().stream().filter(entity -> entity != hidden).toList()

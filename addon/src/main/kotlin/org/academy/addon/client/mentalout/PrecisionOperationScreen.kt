@@ -8,7 +8,6 @@ import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import org.academy.AcademyServices.PROGRAM_CATALOGS
-import org.academy.addon.common.mentalout.precision.PrecisionOperationManager
 import org.academy.api.client.ability.AbilityDescriptionResolver
 import org.academy.api.client.ability.program.PrecisionEditorGeometry
 import org.academy.api.client.gui.chrome.SkillChromeDraw
@@ -178,41 +177,6 @@ class PrecisionOperationScreen(
         panX = canvasW / 2.0 - centerX * zoom
         panY = canvasH / 2.0 - centerY * zoom
         updateSearchBounds()
-    }
-
-    fun applyServerState(selectedSlot: Int, serverProgram: AbilityProgram, serverRevision: Long) {
-        revision = serverRevision
-        if (slot != selectedSlot) return
-        program = serverProgram
-        document = PROGRAM_CATALOGS.document(program, PROGRAM_CATALOGS.precision(), emptySet())
-        val exported = PrecisionProgramExporter.export(program)
-        setGraph(if (exported.valid()) exported.graph() else PrecisionGraph.EMPTY, false)
-    }
-
-    fun applyResult(
-        resultSlot: Int,
-        type: PrecisionOperationManager.FeedbackType,
-        serverRevision: Long,
-        result: PrecisionGraph.Diagnostic,
-        nodeId: Int,
-        port: Int
-    ) {
-        revision = maxOf(revision, serverRevision)
-        if (slot == resultSlot) {
-            if (type == PrecisionOperationManager.FeedbackType.ERROR) {
-                diagnostic = result
-                diagnosticNodeId = nodeId
-                diagnosticPort = port
-                showTransient(result)
-            } else if (type == PrecisionOperationManager.FeedbackType.STARTED
-                || type == PrecisionOperationManager.FeedbackType.COMPLETED
-                && PrecisionOperationClient.diagnostic(slot) == PrecisionGraph.Diagnostic.OK
-            ) {
-                diagnostic = PrecisionGraph.Diagnostic.OK
-                diagnosticNodeId = -1
-                diagnosticPort = -1
-            }
-        }
     }
 
     override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {
@@ -1471,8 +1435,6 @@ class PrecisionOperationScreen(
         document = PROGRAM_CATALOGS.document(program, PROGRAM_CATALOGS.precision(), emptySet())
         PrecisionOperationClient.updateLocalProgram(slot, program)
     }
-
-    fun document(): ProgramCatalogs.Document = document
 
     private fun visibleKinds(): List<PrecisionGraph.NodeKind> {
         val query = search?.value?.trim()?.lowercase(Locale.ROOT) ?: ""

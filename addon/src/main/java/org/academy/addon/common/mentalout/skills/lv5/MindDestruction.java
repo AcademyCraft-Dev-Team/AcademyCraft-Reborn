@@ -292,6 +292,7 @@ public final class MindDestruction extends Skill {
         public static Config CONFIG = new Config();
         private static boolean areaMode;
 
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -316,11 +317,8 @@ public final class MindDestruction extends Skill {
         }
 
         public static final class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
                 public Config getDefault() {
@@ -336,6 +334,7 @@ public final class MindDestruction extends Skill {
     }
 
     public static final class Server {
+        @SuppressWarnings("unused")
         private Server() {
         }
 
@@ -442,31 +441,12 @@ public final class MindDestruction extends Skill {
         }
     }
 
-    public static final class UsePacket implements Serverbound {
+    public record UsePacket(long sequence, boolean areaMode) implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.LONG, packet -> packet.sequence,
                 ByteBufCodecs.BOOL, packet -> packet.areaMode,
                 UsePacket::new
         );
-        private final long sequence;
-        private final boolean areaMode;
-
-        public UsePacket(long sequence) {
-            this(sequence, false);
-        }
-
-        public UsePacket(long sequence, boolean areaMode) {
-            this.sequence = sequence;
-            this.areaMode = areaMode;
-        }
-
-        public long sequence() {
-            return sequence;
-        }
-
-        public boolean areaMode() {
-            return areaMode;
-        }
     }
 
     private record EffectKey(UUID controllerId, UUID targetId) {

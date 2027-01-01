@@ -13,13 +13,14 @@ import java.util.List;
 
 public final class DarkmatterCreatureBlueprint {
     public static final int VERSION = 1;
+    public static final int MIN_INVESTMENT = 5;
 
     @SerializedName("version")
-    private final int version = VERSION;
+    private final int version;
     @SerializedName("name")
     private @Nullable String name = "Blueprint";
     @SerializedName("investment")
-    private int investment = 5;
+    private int investment = MIN_INVESTMENT;
     @SerializedName("head")
     private String head = DarkmatterCreatureRegistries.HEAD_JAW.toString();
     @SerializedName("torso")
@@ -40,11 +41,13 @@ public final class DarkmatterCreatureBlueprint {
     private @Nullable List<String> modules = new ArrayList<>();
 
     public DarkmatterCreatureBlueprint() {
+        version = VERSION;
     }
 
     public DarkmatterCreatureBlueprint(@Nullable String name, int investment, String head, String torso,
                                        String limbs, String additional, int headAlpha, int torsoAlpha,
                                        int limbsAlpha, int additionalAlpha, @Nullable List<String> modules) {
+        this();
         this.name = name;
         this.investment = investment;
         this.head = head;
@@ -88,7 +91,7 @@ public final class DarkmatterCreatureBlueprint {
     public List<String> validate(int level) {
         var errors = new ArrayList<String>();
         var safeLevel = Math.clamp(level, 1, 5);
-        if (investment < 5 || investment > 25 * safeLevel || investment % 5 != 0) {
+        if (investment < MIN_INVESTMENT || investment > 25 * safeLevel || investment % 5 != 0) {
             errors.add("investment");
         }
         validatePart(errors, head, DarkmatterCreaturePartType.BodySlot.HEAD, "head");

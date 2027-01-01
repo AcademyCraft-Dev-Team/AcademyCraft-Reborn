@@ -21,6 +21,7 @@ import org.academy.api.client.render.vfxgraph.render.WorldTransform;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceProjector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
+import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
 import org.joml.Matrix4fc;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -240,6 +241,10 @@ public final class ActiveEffect {
 
     public GraphEffect effect() {
         return effect;
+    }
+
+    public ParticleBuffer buffer() {
+        return effect.buffer();
     }
 
     public RenderSpec spec() {

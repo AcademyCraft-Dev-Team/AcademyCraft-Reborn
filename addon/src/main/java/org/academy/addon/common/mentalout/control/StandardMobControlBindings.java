@@ -49,7 +49,7 @@ final class StandardMobControlBindings {
         };
     }
 
-    private static @Nullable ResolvedDestination resolve(Mob mob, ControlDestination destination) {
+    static @Nullable ResolvedDestination resolve(Mob mob, ControlDestination destination) {
         return switch (destination) {
             case ControlDestination.Entity entity -> {
                 var target = MentalControlRuntime.findLivingEntity(
@@ -408,7 +408,7 @@ final class StandardMobControlBindings {
         private final double detectionRadiusSqr;
         private final double arrivalRadiusSqr;
         private final double pursuitRadiusSqr;
-        private final Optional<ControlDirective.Guard.AttackArea> attackArea;
+        private final ControlDirective.Guard.@Nullable AttackArea attackArea;
         private final Vec3 stationOffset;
         private final DestinationNavigator navigator;
         private final CommandedCombat combat;
@@ -434,9 +434,9 @@ final class StandardMobControlBindings {
             detectionRadiusSqr = detectionRadius * detectionRadius;
             arrivalRadiusSqr = guard.arrivalRadius() * guard.arrivalRadius();
             pursuitRadiusSqr = guard.pursuitRadius() * guard.pursuitRadius();
-            attackArea = guard.attackArea();
+            attackArea = guard.attackArea().orElse(null);
             stationOffset = guard.stationOffset();
-            navigator = new DestinationNavigator(mob, attackArea.isPresent() ? Math.min(0.55, guard.arrivalRadius())
+            navigator = new DestinationNavigator(mob, attackArea != null ? Math.min(0.55, guard.arrivalRadius())
                     : guard.arrivalRadius());
             combat = new CommandedCombat(mob);
         }
@@ -459,14 +459,14 @@ final class StandardMobControlBindings {
             }
             if (scanTicker >= SCAN_INTERVAL_TICKS) {
                 scanTicker = 0;
-                if (threat == null || attackArea.isEmpty()) threat = findThreat(anchor);
+                if (threat == null || attackArea == null) threat = findThreat(anchor);
             }
             if (threat != null) {
                 MentalControlRuntime.authorizeRetaliation(mob, threat);
                 MentalControlRuntime.updateGuardTarget(mob, threat);
                 if (mob.getTarget() != threat) mob.setTarget(threat);
                 mob.getBrain().setMemory(MemoryModuleType.ATTACK_TARGET, threat);
-                if (attackArea.isPresent()) {
+                if (attackArea != null) {
                     combat.lookAt(threat);
                     combat.observeAdapterAttack(threat);
                     if (combat.inAttackPosition(threat)) {
@@ -547,13 +547,13 @@ final class StandardMobControlBindings {
 
         private @Nullable LivingEntity findThreat(ResolvedDestination anchor) {
             var point = anchor.position();
-            var bounds = attackArea.map(ControlDirective.Guard.AttackArea::bounds)
-                    .orElseGet(() -> new AABB(point, point).inflate(detectionRadius));
-            var comparator = Comparator.comparingDouble((LivingEntity candidate) -> candidate.position()
-                    .distanceToSqr(attackArea.map(area -> area.bounds().getCenter()).orElse(point)));
-            if (attackArea.isPresent() && attackArea.get().spread()) {
+            var bounds = attackArea == null ? new AABB(point, point).inflate(detectionRadius) : attackArea.bounds();
+            var center = attackArea == null ? point : bounds.getCenter();
+            var comparator = Comparator.comparingDouble((LivingEntity candidate) ->
+                    candidate.position().distanceToSqr(center));
+            if (attackArea != null && attackArea.spread()) {
                 var counts = new HashMap<UUID, Integer>();
-                for (var memberId : attackArea.get().members()) {
+                for (var memberId : attackArea.members()) {
                     if (mob.level() instanceof ServerLevel level && level.getEntity(memberId) instanceof LivingEntity member) {
                         var target = MentalControlRuntime.getGuardTarget(member);
                         if (target != null) counts.merge(target.getUUID(), 1, Integer::sum);
@@ -582,10 +582,9 @@ final class StandardMobControlBindings {
                     == PerceptionDecision.HIDDEN) {
                 return false;
             }
-            if (attackArea.isPresent()) {
-                var area = attackArea.get();
-                return candidate instanceof Enemy && area.bounds().contains(candidate.position())
-                        && !area.members().contains(candidate.getUUID())
+            if (attackArea != null) {
+                return candidate instanceof Enemy && attackArea.bounds().contains(candidate.position())
+                        && !attackArea.members().contains(candidate.getUUID())
                         && !COMBAT.preventsPvp(controller, candidate)
                         && candidate.isAttackable();
             }
@@ -618,7 +617,7 @@ final class StandardMobControlBindings {
                 mob.getBrain().eraseMemory(MemoryModuleType.ATTACK_TARGET);
             }
             threat = null;
-            if (attackArea.isPresent()) mob.setAggressive(false);
+            if (attackArea != null) mob.setAggressive(false);
         }
 
         private void clearThreat() {
@@ -672,7 +671,7 @@ final class StandardMobControlBindings {
         }
     }
 
-    private record ResolvedDestination(Vec3 position, @Nullable LivingEntity entity) {
+    record ResolvedDestination(Vec3 position, @Nullable LivingEntity entity) {
         private BlockPos blockPosition() {
             return BlockPos.containing(position);
         }
@@ -965,19 +964,21 @@ final class StandardMobControlBindings {
                     : target.position();
             var dx = waypoint.x - mob.getX();
             var dz = waypoint.z - mob.getZ();
-            if (dx * dx + dz * dz <= arrivalRadiusSqr) {
+            var horizontalDistanceSqr = dx * dx + dz * dz;
+            if (horizontalDistanceSqr <= arrivalRadiusSqr) {
                 cubeMove.academy$setMentalControlMovement(0.0);
                 var movement = mob.getDeltaMovement();
                 mob.setDeltaMovement(movement.x * 0.25, movement.y, movement.z * 0.25);
                 return;
             }
-            if (dx * dx + dz * dz > 1.0E-6) {
+            var hasDirection = horizontalDistanceSqr > 1.0E-6;
+            if (hasDirection) {
                 var yRot = (float) (Mth.atan2(dz, dx) * 180.0 / Mth.PI) - 90.0F;
                 cubeMove.academy$setMentalControlDirection(yRot, true);
             }
             cubeMove.academy$setMentalControlMovement(speed);
-            if (dx * dx + dz * dz > 1.0E-6) {
-                var horizontalLength = Mth.sqrt((float) (dx * dx + dz * dz));
+            if (hasDirection) {
+                var horizontalLength = Mth.sqrt((float) horizontalDistanceSqr);
                 var movement = mob.getDeltaMovement();
                 var desiredSpeed = 0.16 * speed;
                 mob.setDeltaMovement(

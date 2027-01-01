@@ -13,11 +13,7 @@ import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.monster.Vex;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.component.SwingAnimation;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.AttackDecision;
@@ -212,24 +208,7 @@ final class MobDirectControlBinding implements ControlBinding {
     }
 
     private @Nullable LivingEntity raycast(double range) {
-        var eye = mob.getEyePosition();
-        var direction = Vec3.directionFromRotation(frame.pitch(), frame.yaw());
-        var end = eye.add(direction.scale(range));
-        var block = mob.level().clip(new ClipContext(
-                eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob));
-        var rayEnd = block.getType() == HitResult.Type.MISS ? end : block.getLocation();
-        var hit = ProjectileUtil.getEntityHitResult(
-                mob.level(),
-                mob,
-                eye,
-                rayEnd,
-                new AABB(eye, rayEnd).inflate(1.0),
-                entity -> entity instanceof LivingEntity living
-                        && living != mob && living.isAlive() && living.isPickable()
-                        && !living.isSpectator(),
-                0.3f
-        );
-        return hit != null && hit.getEntity() instanceof LivingEntity living ? living : null;
+        return PlayerControlSessionManager.raycastEntity(mob, range, frame.yaw(), frame.pitch());
     }
 
     @Override

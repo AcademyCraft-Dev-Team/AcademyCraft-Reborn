@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
@@ -38,37 +39,41 @@ public final class DarkmatterBlockViews {
     }
 
     public static Packet<?> forObserver(ServerPlayer player, Packet<?> packet) {
-        if (packet instanceof ClientboundBlockEntityDataPacket update) return forObserver(player, update);
-        if (packet instanceof ClientboundLevelChunkWithLightPacket chunk && observer() == null) {
-            var packets = new ArrayList<Packet<? super ClientGamePacketListener>>();
-            packets.add(chunk);
-            appendUpdates(player, chunk, packets);
-            return packets.size() == 1 ? packet : new ClientboundBundlePacket(packets);
-        }
-        if (packet instanceof ClientboundBundlePacket bundle) {
-            var packets = new ArrayList<Packet<? super ClientGamePacketListener>>();
-            boolean changed = false;
-            for (var part : bundle.subPackets()) {
-                Packet<? super ClientGamePacketListener> visible =
-                        part instanceof ClientboundBlockEntityDataPacket update ? forObserver(player, update) : part;
-                packets.add(visible);
-                changed |= visible != part;
-                if (part instanceof ClientboundLevelChunkWithLightPacket chunk) {
-                    int size = packets.size();
-                    appendUpdates(player, chunk, packets);
-                    changed |= packets.size() != size;
-                }
+        return switch (packet) {
+            case ClientboundBlockEntityDataPacket update -> forObserver(player, update);
+            case ClientboundLevelChunkWithLightPacket chunk when observer() == null -> {
+                var packets = new ArrayList<Packet<? super ClientGamePacketListener>>();
+                packets.add(chunk);
+                appendUpdates(player, chunk, packets);
+                yield packets.size() == 1 ? chunk : new ClientboundBundlePacket(packets);
             }
-            if (changed) return new ClientboundBundlePacket(packets);
+            case ClientboundBundlePacket bundle -> forObserver(player, bundle);
+            default -> packet;
+        };
+    }
+
+    private static ClientboundBundlePacket forObserver(ServerPlayer player, ClientboundBundlePacket bundle) {
+        var packets = new ArrayList<Packet<? super ClientGamePacketListener>>();
+        boolean changed = false;
+        for (var part : bundle.subPackets()) {
+            Packet<? super ClientGamePacketListener> visible =
+                    part instanceof ClientboundBlockEntityDataPacket update ? forObserver(player, update) : part;
+            packets.add(visible);
+            changed |= visible != part;
+            if (part instanceof ClientboundLevelChunkWithLightPacket chunk) {
+                int size = packets.size();
+                appendUpdates(player, chunk, packets);
+                changed |= packets.size() != size;
+            }
         }
-        return packet;
+        return changed ? new ClientboundBundlePacket(packets) : bundle;
     }
 
     private static ClientboundBlockEntityDataPacket forObserver(ServerPlayer player, ClientboundBlockEntityDataPacket update) {
         if (update.getType() == AddonBlockEntityTypes.DARKMATTER_BLOCK.get()
                 && hasChunkAt(player.level(), update.getPos())
                 && player.level().getBlockEntity(update.getPos()) instanceof DarkmatterBlockEntity darkmatter) {
-            return ClientboundBlockEntityDataPacket.create(darkmatter, (entity, access) -> darkmatter.updateFor(player.getUUID()));
+            return ClientboundBlockEntityDataPacket.create(darkmatter, (_, _) -> darkmatter.updateFor(player.getUUID()));
         }
         return update;
     }
@@ -79,8 +84,8 @@ public final class DarkmatterBlockViews {
             if (type != AddonBlockEntityTypes.DARKMATTER_BLOCK.get() || !hasChunkAt(player.level(), position)
                     || !(player.level().getBlockEntity(position) instanceof DarkmatterBlockEntity block)) return;
             var visible = block.updateFor(player.getUUID());
-            if (!visible.equals(tag)) {
-                packets.add(ClientboundBlockEntityDataPacket.create(block, (entity, access) -> visible));
+            if (!Objects.equals(visible, tag)) {
+                packets.add(ClientboundBlockEntityDataPacket.create(block, (_, _) -> visible));
             }
         });
     }

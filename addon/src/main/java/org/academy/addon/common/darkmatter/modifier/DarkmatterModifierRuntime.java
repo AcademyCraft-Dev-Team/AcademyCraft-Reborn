@@ -8,13 +8,13 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
@@ -42,6 +42,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.IShearable;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
@@ -219,7 +220,7 @@ public final class DarkmatterModifierRuntime {
     }
 
     private static boolean matchesCreatureType(LivingEntity target, TagKey<EntityType<?>> tag) {
-        return target.getType().builtInRegistryHolder().is(tag);
+        return target.typeHolder().is(tag);
     }
 
     static float creatureBonus(LivingEntity target, ItemStack weapon) {
@@ -268,7 +269,7 @@ public final class DarkmatterModifierRuntime {
             var x = entity.getX() + (entity.getRandom().nextDouble() - 0.5) * maximumRange * 2.0;
             var y = entity.getY() + entity.getRandom().nextIntBetweenInclusive(-8, 8);
             var z = entity.getZ() + (entity.getRandom().nextDouble() - 0.5) * maximumRange * 2.0;
-            if (entity.randomTeleport(x, y, z, true, state -> false)) return;
+            if (entity.randomTeleport(x, y, z, true, _ -> false)) return;
         }
     }
 
@@ -284,25 +285,40 @@ public final class DarkmatterModifierRuntime {
         if (!(damage > 0.0f)) return;
         var penetration = DarkmatterShaping.Server.penetration(
                 shape, DarkmatterItemUtil.effectBetaPower(source));
+        hurtWithPenetration(owner.level(), target,
+                SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage,
+                PROJECTILE_PENETRATION_ID, Math.clamp(penetration, 0.0f, 0.5f));
+    }
+
+    public static boolean hurtWithPenetration(ServerLevel level, LivingEntity target, DamageSource source,
+                                              float damage, Identifier modifier, float penetration) {
+        if (penetration <= 0.0f) return DarkmatterTargeting.hurt(level, target, source, damage);
+        return hurtWithArmorModifier(level, target, source, damage, modifier, penetration);
+    }
+
+    public static boolean hurtWithArmorModifier(ServerLevel level, LivingEntity target, DamageSource source,
+                                               float damage, Identifier modifier, float penetration) {
         var armor = target.getAttribute(Attributes.ARMOR);
-        if (armor == null || penetration <= 0.0f) {
-            DarkmatterTargeting.hurt(owner.level(), target,
-                    SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage);
-            return;
-        }
-        var existing = armor.getModifier(PROJECTILE_PENETRATION_ID);
-        if (existing != null) armor.removeModifier(PROJECTILE_PENETRATION_ID);
-        armor.addTransientModifier(new AttributeModifier(
-                PROJECTILE_PENETRATION_ID,
-                -Math.clamp(penetration, 0.0f, 0.50f),
+        if (armor == null) return DarkmatterTargeting.hurt(level, target, source, damage);
+        var previous = armor.getModifier(modifier);
+        if (previous != null) armor.removeModifier(modifier);
+        armor.addTransientModifier(new AttributeModifier(modifier, -penetration,
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
         try {
-            DarkmatterTargeting.hurt(owner.level(), target,
-                    SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage);
+            return DarkmatterTargeting.hurt(level, target, source, damage);
         } finally {
-            armor.removeModifier(PROJECTILE_PENETRATION_ID);
-            if (existing != null) armor.addTransientModifier(existing);
+            armor.removeModifier(modifier);
+            if (previous != null) armor.addTransientModifier(previous);
         }
+    }
+
+    public static void detonateAndWeaken(ServerPlayer player, LivingEntity target, SkillDamageSource source) {
+        var detonation = DarkmatterLawMark.detonate(player, target);
+        if (!(detonation > 0.0f)) return;
+        target.damageCooldownTime = 0;
+        DarkmatterLawMark.damageDetonation(target, source, detonation);
+        target.damageCooldownTime = 0;
+        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
     }
 
     private static boolean till(ServerPlayer player, ItemStack held, InteractionHand hand,
@@ -494,12 +510,16 @@ public final class DarkmatterModifierRuntime {
         @SubscribeEvent
         public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
             if (!(event.getEntity() instanceof ServerPlayer player)
-                    || !(event.getTarget() instanceof Shearable shearable)) return;
+                    || !(event.getTarget() instanceof IShearable shearable)) return;
             var held = player.getItemInHand(event.getHand());
             if (DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.SHEAR) <= 0
-                    || !DarkmatterItemUtil.isOperational(held)
-                    || !shearable.readyForShearing()) return;
-            shearable.shear(player.level(), SoundSource.PLAYERS, held);
+                    || !DarkmatterItemUtil.isOperational(held)) return;
+            var level = player.level();
+            var pos = event.getTarget().blockPosition();
+            if (!shearable.isShearable(player, held, level, pos)) return;
+            for (var drop : shearable.onSheared(player, held, level, pos)) {
+                shearable.spawnShearedDrop(level, pos, drop);
+            }
             damageForUse(player, held, event.getHand(), 1);
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.SUCCESS);
