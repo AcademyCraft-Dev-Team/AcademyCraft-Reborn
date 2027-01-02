@@ -2,39 +2,12 @@ package org.academy.internal.server.misaka;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 public final class MisakaComputeSettle {
     private static final float EPS = 1.0e-5f;
 
     private MisakaComputeSettle() {
-    }
-
-    public record GroupBucket(List<String> groupNames, float mskTick) {
-        public GroupBucket {
-            groupNames = groupNames == null ? List.of() : List.copyOf(groupNames);
-            mskTick = Math.max(0.0f, mskTick);
-        }
-    }
-
-    public record PlayerCpState(float available, float max) {
-    }
-
-    public record Result(
-            Map<String, Float> personalAllocatedMskByName,
-            Map<String, Float> sharedAllocatedMskByName,
-            Map<String, Float> satisfactionByName,
-            Map<String, Float> personalCpByName,
-            Map<String, Float> sharedCpByName,
-            Map<String, Float> networkCpByName,
-            float poolLeftoverMsk
-    ) {
     }
 
     public static Result settle(
@@ -439,5 +412,26 @@ public final class MisakaComputeSettle {
                     : Float.MAX_VALUE;
             available.put(name, Math.min(max, current + delta));
         }
+    }
+
+    public record GroupBucket(List<String> groupNames, float mskTick) {
+        public GroupBucket {
+            groupNames = groupNames == null ? List.of() : List.copyOf(groupNames);
+            mskTick = Math.max(0.0f, mskTick);
+        }
+    }
+
+    public record PlayerCpState(float available, float max) {
+    }
+
+    public record Result(
+            Map<String, Float> personalAllocatedMskByName,
+            Map<String, Float> sharedAllocatedMskByName,
+            Map<String, Float> satisfactionByName,
+            Map<String, Float> personalCpByName,
+            Map<String, Float> sharedCpByName,
+            Map<String, Float> networkCpByName,
+            float poolLeftoverMsk
+    ) {
     }
 }

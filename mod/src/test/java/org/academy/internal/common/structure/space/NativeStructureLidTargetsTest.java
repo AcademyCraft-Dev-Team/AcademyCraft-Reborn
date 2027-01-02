@@ -12,14 +12,31 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructureLidTargetsTest {
+    private static byte[] encode(NativeStructureLidTargets targets) {
+        var buffer = buffer();
+        try {
+            NativeStructureLidTargets.STREAM_CODEC.encode(buffer, targets);
+            var encoded = new byte[buffer.readableBytes()];
+            buffer.readBytes(encoded);
+            return encoded;
+        } finally {
+            buffer.release();
+        }
+    }
+
+    private static RegistryFriendlyByteBuf buffer() {
+        return new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.OTHER);
+    }
+
+    private static void writePosition(RegistryFriendlyByteBuf buffer, BlockPos position) {
+        buffer.writeByte(position.getX());
+        buffer.writeShort(position.getY());
+        buffer.writeByte(position.getZ());
+    }
+
     @Test
     void positionsAreDefensivelyCopiedAndNeverExposeMutableKeys() {
         var mutable = new BlockPos.MutableBlockPos(-32, -64, 31);
@@ -132,27 +149,5 @@ class NativeStructureLidTargetsTest {
         } finally {
             buffer.release();
         }
-    }
-
-    private static byte[] encode(NativeStructureLidTargets targets) {
-        var buffer = buffer();
-        try {
-            NativeStructureLidTargets.STREAM_CODEC.encode(buffer, targets);
-            var encoded = new byte[buffer.readableBytes()];
-            buffer.readBytes(encoded);
-            return encoded;
-        } finally {
-            buffer.release();
-        }
-    }
-
-    private static RegistryFriendlyByteBuf buffer() {
-        return new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.OTHER);
-    }
-
-    private static void writePosition(RegistryFriendlyByteBuf buffer, BlockPos position) {
-        buffer.writeByte(position.getX());
-        buffer.writeShort(position.getY());
-        buffer.writeByte(position.getZ());
     }
 }

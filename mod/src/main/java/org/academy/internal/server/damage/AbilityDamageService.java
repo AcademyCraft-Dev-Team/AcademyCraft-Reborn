@@ -28,34 +28,6 @@ public final class AbilityDamageService {
     private AbilityDamageService() {
     }
 
-    public record Request(float amount, float maximumHealthPart,
-                          @Nullable ResourceKey<DamageType> damageType,
-                          @Nullable ResourceKey<AbilityDamageProfile> damageProfile) {
-        public Request {
-            if (!Float.isFinite(amount) || amount <= 0 || !Float.isFinite(maximumHealthPart)
-                    || maximumHealthPart < 0 || maximumHealthPart > amount) {
-                throw new IllegalArgumentException("Invalid damage composition");
-            }
-            if (damageType != null && damageProfile != null)
-                throw new IllegalArgumentException("Choose type or profile");
-        }
-
-        public static Request of(float amount) {
-            return new Request(amount, 0, null, null);
-        }
-
-        public Request withType(ResourceKey<DamageType> type) {
-            return new Request(amount, maximumHealthPart, Objects.requireNonNull(type), null);
-        }
-
-        public Request withProfile(ResourceKey<AbilityDamageProfile> profile) {
-            return new Request(amount, maximumHealthPart, null, Objects.requireNonNull(profile));
-        }
-    }
-
-    public record Result(boolean applied, float healthLost, float absorptionLost) {
-    }
-
     private static float health(LivingEntity target, boolean trueHealth) {
         return trueHealth ? CTAEntityActuallyHurt.readTrueHealth(target) : target.getHealth();
     }
@@ -77,7 +49,7 @@ public final class AbilityDamageService {
         var absorption = target.getAbsorptionAmount();
         var applied = trueHealth
                 ? DamageComposition.withMaximumHealthPart(target, source, maximumHealthPart,
-                        () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, amount))
+                () -> SkillDamageUtil.applyVerifiedTrueHealth(target, source, amount))
                 : DamageComposition.hurt(target, level, source, amount, maximumHealthPart);
         return new Result(applied, Math.max(0, health - health(target, trueHealth)),
                 Math.max(0, absorption - target.getAbsorptionAmount()));
@@ -88,7 +60,8 @@ public final class AbilityDamageService {
         if (!(controller.level() instanceof ServerLevel level)
                 || target.level() != level || controller == target
                 || TeamRelations.areAllied(controller, target)) return new Result(false, 0, 0);
-        if (!level.getServer().isSameThread()) throw new IllegalStateException("Ability damage requires the server thread");
+        if (!level.getServer().isSameThread())
+            throw new IllegalStateException("Ability damage requires the server thread");
         var type = request.damageType() != null ? request.damageType()
                 : request.damageProfile() != null ? AbilityDamageProfiles.require(request.damageProfile()).damageType()
                 : SkillDamageTypeResolver.resolve(skill);
@@ -118,5 +91,33 @@ public final class AbilityDamageService {
                 controller, target, skill, type, request.amount(), request.maximumHealthPart());
         return new Result(applied, Math.max(0, health - health(target, trueHealth)),
                 Math.max(0, absorption - target.getAbsorptionAmount()));
+    }
+
+    public record Request(float amount, float maximumHealthPart,
+                          @Nullable ResourceKey<DamageType> damageType,
+                          @Nullable ResourceKey<AbilityDamageProfile> damageProfile) {
+        public Request {
+            if (!Float.isFinite(amount) || amount <= 0 || !Float.isFinite(maximumHealthPart)
+                    || maximumHealthPart < 0 || maximumHealthPart > amount) {
+                throw new IllegalArgumentException("Invalid damage composition");
+            }
+            if (damageType != null && damageProfile != null)
+                throw new IllegalArgumentException("Choose type or profile");
+        }
+
+        public static Request of(float amount) {
+            return new Request(amount, 0, null, null);
+        }
+
+        public Request withType(ResourceKey<DamageType> type) {
+            return new Request(amount, maximumHealthPart, Objects.requireNonNull(type), null);
+        }
+
+        public Request withProfile(ResourceKey<AbilityDamageProfile> profile) {
+            return new Request(amount, maximumHealthPart, null, Objects.requireNonNull(profile));
+        }
+    }
+
+    public record Result(boolean applied, float healthLost, float absorptionLost) {
     }
 }

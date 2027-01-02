@@ -73,10 +73,6 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     public static final double PANEL_RANGE = 64.0;
     public static final double PANEL_RANGE_SQR = PANEL_RANGE * PANEL_RANGE;
-
-    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
-    private static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
-    private static final RawAnimation JUMP = RawAnimation.begin().thenLoop("jump");
     static final EntityDataAccessor<Integer> SERIAL = SynchedEntityData.defineId(
             MisakaSisterEntity.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Boolean> AWAKENED = SynchedEntityData.defineId(
@@ -93,7 +89,9 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
             MisakaSisterEntity.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Integer> FOOD_LEVEL = SynchedEntityData.defineId(
             MisakaSisterEntity.class, EntityDataSerializers.INT);
-
+    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
+    private static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
+    private static final RawAnimation JUMP = RawAnimation.begin().thenLoop("jump");
     private final SisterFoodData foodData = new SisterFoodData();
     private final MisakaHotSpringSoak hotSpringSoak = new MisakaHotSpringSoak();
     private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
@@ -113,6 +111,66 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         super(type, level);
 
         setPersistenceRequired();
+    }
+
+    public static AttributeSupplier.Builder createAttributes() {
+        return PathfinderMob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 20.0)
+                .add(Attributes.MOVEMENT_SPEED, 0.25)
+                .add(Attributes.ATTACK_DAMAGE, 2.0)
+                .add(Attributes.FOLLOW_RANGE, 16.0);
+    }
+
+    private static InteractionResult handledWithoutItem() {
+        return InteractionResult.SUCCESS_SERVER.withoutItem();
+    }
+
+    private static InteractionResult handledWithoutItemClient() {
+        return InteractionResult.SUCCESS.withoutItem();
+    }
+
+    private static boolean shouldClientRelayHandInteract(ItemStack stack) {
+        if (stack.getItem() instanceof FavorAdjustmentToolItem) {
+            return true;
+        }
+        if (stack.isEmpty()) {
+            return true;
+        }
+        if (MisakaFoodTraits.isTower(stack) || MisakaFoodTraits.isPromax(stack)) {
+            return true;
+        }
+        if (stack.is(org.academy.internal.common.world.item.Items.ABILITY_CONTROL_TABLET.get())) {
+            return true;
+        }
+        return stack.is(Items.CAKE) || stack.get(DataComponents.FOOD) != null;
+    }
+
+    public static Optional<MisakaSisterEntity> findAimedSister(Player player) {
+        double range = player.entityInteractionRange();
+        Vec3 from = player.getEyePosition();
+        Vec3 look = player.getViewVector(1.0f);
+        Vec3 to = from.add(look.scale(range));
+        var box = player.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0);
+        var hit = ProjectileUtil.getEntityHitResult(
+                player,
+                from,
+                to,
+                box,
+                entity -> entity instanceof MisakaSisterEntity && entity.isAlive(),
+                range * range
+        );
+        if (hit != null && hit.getEntity() instanceof MisakaSisterEntity sister) {
+            return Optional.of(sister);
+        }
+        return Optional.empty();
+    }
+
+    public static boolean isPlayerAimingAtSister(Player player) {
+        return findAimedSister(player).isPresent();
+    }
+
+    public static EntityDataAccessor<Integer> serialDataAccessor() {
+        return SERIAL;
     }
 
     @Override
@@ -163,14 +221,6 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
         return geoCache;
-    }
-
-    public static AttributeSupplier.Builder createAttributes() {
-        return PathfinderMob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 20.0)
-                .add(Attributes.MOVEMENT_SPEED, 0.25)
-                .add(Attributes.ATTACK_DAMAGE, 2.0)
-                .add(Attributes.FOLLOW_RANGE, 16.0);
     }
 
     @Override
@@ -741,54 +791,6 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         return mobInteract(player, hand);
     }
 
-    private static InteractionResult handledWithoutItem() {
-        return InteractionResult.SUCCESS_SERVER.withoutItem();
-    }
-
-    private static InteractionResult handledWithoutItemClient() {
-        return InteractionResult.SUCCESS.withoutItem();
-    }
-
-    private static boolean shouldClientRelayHandInteract(ItemStack stack) {
-        if (stack.getItem() instanceof FavorAdjustmentToolItem) {
-            return true;
-        }
-        if (stack.isEmpty()) {
-            return true;
-        }
-        if (MisakaFoodTraits.isTower(stack) || MisakaFoodTraits.isPromax(stack)) {
-            return true;
-        }
-        if (stack.is(org.academy.internal.common.world.item.Items.ABILITY_CONTROL_TABLET.get())) {
-            return true;
-        }
-        return stack.is(Items.CAKE) || stack.get(DataComponents.FOOD) != null;
-    }
-
-    public static Optional<MisakaSisterEntity> findAimedSister(Player player) {
-        double range = player.entityInteractionRange();
-        Vec3 from = player.getEyePosition();
-        Vec3 look = player.getViewVector(1.0f);
-        Vec3 to = from.add(look.scale(range));
-        var box = player.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0);
-        var hit = ProjectileUtil.getEntityHitResult(
-                player,
-                from,
-                to,
-                box,
-                entity -> entity instanceof MisakaSisterEntity && entity.isAlive(),
-                range * range
-        );
-        if (hit != null && hit.getEntity() instanceof MisakaSisterEntity sister) {
-            return Optional.of(sister);
-        }
-        return Optional.empty();
-    }
-
-    public static boolean isPlayerAimingAtSister(Player player) {
-        return findAimedSister(player).isPresent();
-    }
-
     @Override
     protected void readAdditionalSaveData(ValueInput input) {
         super.readAdditionalSaveData(input);
@@ -855,12 +857,12 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
         return WanderStyle.fromOrdinal(entityData.get(WANDER_STYLE));
     }
 
-    public @Nullable UUID getMisakaUuid() {
-        return MisakaVitalState.rosterUuid(this, misakaUuid);
+    public void setWanderStyle(WanderStyle style) {
+        MisakaSisterRosterSync.setWanderStyle(this, style);
     }
 
-    public static EntityDataAccessor<Integer> serialDataAccessor() {
-        return SERIAL;
+    public @Nullable UUID getMisakaUuid() {
+        return MisakaVitalState.rosterUuid(this, misakaUuid);
     }
 
     public int getSerial() {
@@ -871,10 +873,6 @@ public class MisakaSisterEntity extends PathfinderMob implements GeoEntity {
 
     public void bindToRecord(MisakaSisterRecord record) {
         MisakaSisterRosterSync.bindToRecord(this, record);
-    }
-
-    public void setWanderStyle(WanderStyle style) {
-        MisakaSisterRosterSync.setWanderStyle(this, style);
     }
 
     public Optional<MisakaSisterRecord> rosterRecord() {

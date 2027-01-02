@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -29,8 +28,8 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcActions;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcTargeting;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.ability.shared.linear.*;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.util.LevelUtil;
@@ -42,11 +41,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -90,9 +87,9 @@ public final class ArcGenerate extends Skill {
         Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
 
         InputSystem.addKeyBinding(KEY_NAME_GENERATE, Client.CONFIG.getKeyBinding(KEY_NAME_GENERATE,
-                InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT, InputConstants.RELEASE, InputConstants.MOD_ALT)
-        ),
-_ -> Client.handler());
+                        InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT, InputConstants.RELEASE, InputConstants.MOD_ALT)
+                ),
+                _ -> Client.handler());
     }
 
     @Override
@@ -134,8 +131,8 @@ _ -> Client.handler());
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(GeneratePacket packet) {
-            tryAutomatedAttack(packet.getPacketListener().getPlayer());
+        public static void handle(GeneratePacket packet, ServerReceiveContext received) {
+            tryAutomatedAttack(received.player());
         }
 
         public static boolean tryAutomatedAttack(ServerPlayer player) {
@@ -155,11 +152,12 @@ _ -> Client.handler());
                         .add(new Vec3(up).scale(-0.8))
                         .add(new Vec3(look).scale(0.35));
 
+                var phase = ForcedEvolution.phase(player);
                 var length = LevelUtil.getValidViewDistance(player,
-                        Skills.ARC_GENERATE.get().scaledRange(player, rangeForMilestone(context.milestone())));
+                        phase.range * Skills.ARC_GENERATE.get().scaledRange(player, rangeForMilestone(context.milestone())));
                 var targetPos = eyePos.add(player.getLookAngle().scale(length));
 
-                var radius = context.milestone() >= 2 ? 0.15f : 0.125f;
+                var radius = phase.range * (context.milestone() >= 2 ? 0.15f : 0.125f);
                 var system = AbilitySystemServer.getSystem(player);
                 var src = SkillDamageSource.of(player, Skills.ARC_GENERATE.get());
                 var damage = getDamage(
@@ -169,10 +167,10 @@ _ -> Client.handler());
                 var payload = LinearAttackPayload.builder(
                                 player,
                                 Skills.ARC_GENERATE.get(),
-                                src,
+                                phase.source(src),
                                 radius
                         )
-                        .damage(_ -> damage)
+                        .damage(_ -> damage * phase.damage)
                         .targetFilter(ElectromasterArcTargeting::canDamageAlongArc)
                         .build();
                 var resolved = LinearReflectionResolver.resolve(
@@ -181,7 +179,7 @@ _ -> Client.handler());
                         payload
                 );
 
-                spawnArcVfx(level, handPos, targetPos, resolved);
+                spawnArcVfx(level, handPos, targetPos, resolved, phase.range);
 
                 var result = LinearAttackExecutor.execute(level, resolved, payload);
                 if (context.milestone() >= 3) {
@@ -192,14 +190,14 @@ _ -> Client.handler());
         }
 
         private static void spawnArcVfx(ServerLevel level, Vec3 handPos, Vec3 targetPos,
-                                        ResolvedLinearAttack resolved) {
+                                        ResolvedLinearAttack resolved, float scale) {
             if (resolved.isRedirected()) {
                 var mirrorPoint = resolved.mirrorPoint();
-                broadcastArc(level, handPos, mirrorPoint);
+                broadcastArc(level, handPos, mirrorPoint, scale);
                 var returnEnd = resolved.returnSegment().orElseThrow().end();
-                broadcastArc(level, mirrorPoint, returnEnd);
+                broadcastArc(level, mirrorPoint, returnEnd, scale);
             } else {
-                broadcastArc(level, handPos, targetPos);
+                broadcastArc(level, handPos, targetPos, scale);
             }
             level.playSound(
                     null,
@@ -213,8 +211,8 @@ _ -> Client.handler());
             );
         }
 
-        private static void broadcastArc(ServerLevel level, Vec3 from, Vec3 to) {
-            ElectromasterGraphEffects.spawnBolt(level, from, to, ElectromasterGraphEffects.BoltStyle.ARC);
+        private static void broadcastArc(ServerLevel level, Vec3 from, Vec3 to, float scale) {
+            ElectromasterGraphEffects.spawnBolt(level, from, to, ElectromasterGraphEffects.BoltStyle.ARC, scale);
         }
 
         private static void chainArc(ServerPlayer player,
@@ -228,7 +226,7 @@ _ -> Client.handler());
             var origin = hit.stream().filter(LivingEntity.class::isInstance)
                     .map(LivingEntity.class::cast).findFirst().orElse(null);
             if (origin == null) return;
-            var chainRadius = Skills.ARC_GENERATE.get().scaledRange(player, 4.0f);
+            var chainRadius = ForcedEvolution.phase(player).range * Skills.ARC_GENERATE.get().scaledRange(player, 4.0f);
             var candidates = level.getEntitiesOfClass(LivingEntity.class,
                     origin.getBoundingBox().inflate(chainRadius),
                     target -> target != player && target.isAlive() && !hit.contains(target)
@@ -246,17 +244,11 @@ _ -> Client.handler());
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class GeneratePacket extends Packet<ServerGamePacketListenerImpl, GeneratePacket> {
+    public static final class GeneratePacket implements Serverbound {
         public static final GeneratePacket INSTANCE = new GeneratePacket();
         public static final StreamCodec<ByteBuf, GeneratePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private GeneratePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, GeneratePacket> getPacketType() {
-            return PacketTypes.ARC_GENERATE_GENERATE.get();
         }
     }
 }

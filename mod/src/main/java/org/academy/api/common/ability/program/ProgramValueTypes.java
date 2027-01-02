@@ -83,10 +83,14 @@ public final class ProgramValueTypes {
         }
         if (value.type().equals(FACTOR)) {
             var factor = value.value();
-            if (target.equals(FLOAT) && factor instanceof ProgramFactor.Numeric(var number)) return new ProgramValue<>(FLOAT, number);
-            if (target.equals(BOOLEAN) && factor instanceof ProgramFactor.Logical(var logical)) return new ProgramValue<>(BOOLEAN, logical);
-            if (target.equals(TEXT) && factor instanceof ProgramFactor.Text(var text)) return new ProgramValue<>(TEXT, text);
-            if (target.equals(VECTOR) && factor instanceof ProgramFactor.Vector(var vector)) return new ProgramValue<>(VECTOR, vector);
+            if (target.equals(FLOAT) && factor instanceof ProgramFactor.Numeric(var number))
+                return new ProgramValue<>(FLOAT, number);
+            if (target.equals(BOOLEAN) && factor instanceof ProgramFactor.Logical(var logical))
+                return new ProgramValue<>(BOOLEAN, logical);
+            if (target.equals(TEXT) && factor instanceof ProgramFactor.Text(var text))
+                return new ProgramValue<>(TEXT, text);
+            if (target.equals(VECTOR) && factor instanceof ProgramFactor.Vector(var vector))
+                return new ProgramValue<>(VECTOR, vector);
             if (target.equals(VECTOR) && factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
                 return new ProgramValue<>(VECTOR, ProgramVector.addressed(phase.address()));
             }

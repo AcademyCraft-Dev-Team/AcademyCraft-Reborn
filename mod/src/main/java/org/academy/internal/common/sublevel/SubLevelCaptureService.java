@@ -11,11 +11,11 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.structure.StructureHostBlockUpdates;
+import org.academy.internal.common.structure.space.NativeStructureDimensions;
+import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
 import org.academy.nativebridge.physics.PhysicsPose;
 import org.academy.nativebridge.physics.PhysicsQuaternion;
 import org.academy.nativebridge.physics.PhysicsVector;
-import org.academy.internal.common.structure.space.NativeStructureDimensions;
-import org.academy.internal.common.structure.transaction.StructureTransactionJournal;
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -63,9 +63,12 @@ public final class SubLevelCaptureService {
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (var position : normalized) {
-            minX = Math.min(minX, position.getX()); minY = Math.min(minY, position.getY());
-            minZ = Math.min(minZ, position.getZ()); maxX = Math.max(maxX, position.getX());
-            maxY = Math.max(maxY, position.getY()); maxZ = Math.max(maxZ, position.getZ());
+            minX = Math.min(minX, position.getX());
+            minY = Math.min(minY, position.getY());
+            minZ = Math.min(minZ, position.getZ());
+            maxX = Math.max(maxX, position.getX());
+            maxY = Math.max(maxY, position.getY());
+            maxZ = Math.max(maxZ, position.getZ());
         }
         if (maxX - minX >= MAX_SPAN || maxY - minY >= MAX_SPAN || maxZ - minZ >= MAX_SPAN) {
             throw new IllegalArgumentException("Capture span exceeds " + MAX_SPAN);
@@ -106,7 +109,8 @@ public final class SubLevelCaptureService {
                     AcademyCraft.LOGGER.debug("SubLevel plot BE copy at {} state={} loaded={} observed={}",
                             local, runtime.storage().blockState(lease.plot(), local), loaded.getClass().getSimpleName(),
                             observed == null ? "null" : observed.getClass().getSimpleName());
-                    if (observed == null) throw new IllegalStateException("Plot block entity was not attached " + position);
+                    if (observed == null)
+                        throw new IllegalStateException("Plot block entity was not attached " + position);
                 }
                 copied.add(new Copied(position, state, tag));
             }

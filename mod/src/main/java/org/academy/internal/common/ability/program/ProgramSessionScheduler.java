@@ -153,8 +153,6 @@ public final class ProgramSessionScheduler<K> {
         return running == null ? null : new Observation(running.vm, running.attachment);
     }
 
-    record Observation(ProgramVm.Session session, @Nullable Object attachment) {}
-
     private void terminate(K key, RunningSession<K> running, Termination termination) {
         if (!sessions.remove(key, running)) return;
         notifyListener(key, running, termination);
@@ -173,16 +171,19 @@ public final class ProgramSessionScheduler<K> {
         }
     }
 
-    @FunctionalInterface
-    public interface SessionListener<K> {
-        void onTerminated(K key, Termination termination);
-    }
-
     public enum TerminationKind {
         COMPLETED,
         FAILED,
         EXPIRED,
         CANCELLED
+    }
+
+    @FunctionalInterface
+    public interface SessionListener<K> {
+        void onTerminated(K key, Termination termination);
+    }
+
+    record Observation(ProgramVm.Session session, @Nullable Object attachment) {
     }
 
     public record Termination(

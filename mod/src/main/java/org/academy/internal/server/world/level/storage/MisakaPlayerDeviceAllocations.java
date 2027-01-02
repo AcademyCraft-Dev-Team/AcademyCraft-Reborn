@@ -20,19 +20,16 @@ public final class MisakaPlayerDeviceAllocations extends SavedData {
                     MisakaPlayerDeviceAllocations::sanitizeDeviceMap,
                     map -> map
             );
-
     public static final Codec<MisakaPlayerDeviceAllocations> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, DEVICE_MAP_CODEC)
                     .fieldOf("players")
                     .forGetter(data -> data.byPlayer)
     ).apply(instance, MisakaPlayerDeviceAllocations::new));
-
     public static final SavedDataType<MisakaPlayerDeviceAllocations> SAVED_DATA_TYPE = new SavedDataType<>(
             AcademyCraft.academy("misaka_player_device_allocations"),
             MisakaPlayerDeviceAllocations::new,
             CODEC
     );
-
     private final Map<UUID, Map<Identifier, Integer>> byPlayer;
 
     public MisakaPlayerDeviceAllocations() {

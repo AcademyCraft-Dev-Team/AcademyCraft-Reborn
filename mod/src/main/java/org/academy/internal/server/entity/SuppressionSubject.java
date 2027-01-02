@@ -11,7 +11,9 @@ final class SuppressionSubject {
     private static final Map<VitalSuppressionState, SuppressionSubject> SUBJECTS = new WeakHashMap<>();
     private WeakReference<Entity> entity;
 
-    private SuppressionSubject(Entity entity) { this.entity = new WeakReference<>(entity); }
+    private SuppressionSubject(Entity entity) {
+        this.entity = new WeakReference<>(entity);
+    }
 
     static synchronized SuppressionSubject of(VitalSuppressionState state, Entity entity) {
         return SUBJECTS.computeIfAbsent(state, ignored -> new SuppressionSubject(entity));
@@ -21,5 +23,7 @@ final class SuppressionSubject {
         of(state, entity).entity = new WeakReference<>(entity);
     }
 
-    @Nullable Entity get() { return entity.get(); }
+    @Nullable Entity get() {
+        return entity.get();
+    }
 }

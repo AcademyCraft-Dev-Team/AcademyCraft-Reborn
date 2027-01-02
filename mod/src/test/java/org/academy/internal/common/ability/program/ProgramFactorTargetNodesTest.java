@@ -20,6 +20,19 @@ import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramFactorTargetNodesTest {
+    private static ProgramValue<Double> number(double value) {
+        return new ProgramValue<>(FLOAT, value);
+    }
+
+    private static ProgramInputView radius(double value) {
+        return new ProgramInputView(Map.of("radius", List.of(number(value))));
+    }
+
+    private static ProgramFactor.Collection texts(String... values) {
+        return new ProgramFactor.Collection(Arrays.stream(values).map(ProgramFactor.Text::new)
+                .map(ProgramFactor.class::cast).toList());
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void groupedOriginsPairInOrderAndBroadcastAcrossTimeSlices() {
@@ -114,7 +127,7 @@ class ProgramFactorTargetNodesTest {
                 new ProgramFactor.Entity(id), new ProgramFactor.Structure(structure),
                 new ProgramFactor.PackageReference("example"), new ProgramFactor.Collection(List.of())));
         assertEquals("[word, false, -3.0, -1.0 2.5 0.0, " + id + ", " + id
-                + "|minecraft:overworld|academy:native|1|" + activation + ", example, []]",
+                        + "|minecraft:overworld|academy:native|1|" + activation + ", example, []]",
                 ProgramFactorText.format(factors));
         assertEquals("", ProgramFactorText.format(ProgramFactor.Empty.INSTANCE));
         var blockProjection = new ProgramFactor.Projection(UUID.randomUUID(),
@@ -241,18 +254,5 @@ class ProgramFactorTargetNodesTest {
         assertEquals(new Vec3(24, 0, 0), velocity.get());
         first.close();
         assertEquals(Vec3.ZERO, velocity.get());
-    }
-
-    private static ProgramValue<Double> number(double value) {
-        return new ProgramValue<>(FLOAT, value);
-    }
-
-    private static ProgramInputView radius(double value) {
-        return new ProgramInputView(Map.of("radius", List.of(number(value))));
-    }
-
-    private static ProgramFactor.Collection texts(String... values) {
-        return new ProgramFactor.Collection(Arrays.stream(values).map(ProgramFactor.Text::new)
-                .map(ProgramFactor.class::cast).toList());
     }
 }

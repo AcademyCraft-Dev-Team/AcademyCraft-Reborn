@@ -8,7 +8,8 @@ import java.util.concurrent.ConcurrentHashMap;
 final class MixinArtifactAuthority {
     private static final Map<String, Boolean> AUTHORIZED = new ConcurrentHashMap<>();
 
-    private MixinArtifactAuthority() {}
+    private MixinArtifactAuthority() {
+    }
 
     static boolean isAuthorized(String mixin) {
         return AUTHORIZED.computeIfAbsent(mixin, candidate -> {

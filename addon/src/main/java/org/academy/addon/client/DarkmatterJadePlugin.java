@@ -7,13 +7,7 @@ import org.academy.AcademyCraft;
 import org.academy.addon.common.world.level.block.DarkmatterConfigurableBlock;
 import org.academy.addon.common.world.level.block.entity.DarkmatterBlockEntity;
 import org.academy.addon.common.world.level.block.entity.RealShapingOrigins;
-import snownee.jade.api.BlockAccessor;
-import snownee.jade.api.IBlockComponentProvider;
-import snownee.jade.api.ITooltip;
-import snownee.jade.api.IWailaClientRegistration;
-import snownee.jade.api.IWailaPlugin;
-import snownee.jade.api.JadeIds;
-import snownee.jade.api.WailaPlugin;
+import snownee.jade.api.*;
 import snownee.jade.api.config.IPluginConfig;
 
 @WailaPlugin

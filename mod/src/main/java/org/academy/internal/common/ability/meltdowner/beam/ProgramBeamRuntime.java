@@ -36,7 +36,8 @@ public final class ProgramBeamRuntime {
     private static final int MAX_PENDING_PER_CASTER = 256;
     private static final Set<Shot> PENDING = new LinkedHashSet<>();
 
-    private ProgramBeamRuntime() {}
+    private ProgramBeamRuntime() {
+    }
 
     public static boolean canSchedule(ServerPlayer owner) {
         return PENDING.size() < MAX_PENDING
@@ -61,7 +62,7 @@ public final class ProgramBeamRuntime {
     }
 
     public static Runnable schedule(ServerLevel level, ServerPlayer owner, LinearSegment path,
-            MeltdownerBeamActions.Pulse pulse, float scale, int delayTicks, @Nullable ProgramProjection projection) {
+                                    MeltdownerBeamActions.Pulse pulse, float scale, int delayTicks, @Nullable ProgramProjection projection) {
         if (!canSchedule(owner)) throw new IllegalStateException("Too many pending program beams");
         var shot = new Shot(level, owner, path, pulse, scale, delayTicks, projection);
         PENDING.add(shot);

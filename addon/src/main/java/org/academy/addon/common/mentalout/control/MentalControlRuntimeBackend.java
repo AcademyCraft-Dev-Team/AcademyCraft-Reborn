@@ -5,8 +5,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import org.academy.api.common.entitycontrol.*;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
+import org.academy.api.common.entitycontrol.*;
 
 import java.util.Optional;
 import java.util.UUID;

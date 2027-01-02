@@ -27,6 +27,33 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramPortTextTest {
     private static final String PREFIX = "screen.academy.program.";
 
+    private static void checkPort(ProgramEditorNodeCatalog.Entry entry, ProgramPortText labels,
+                                  ProgramPortDefinition port, boolean input, Map<String, JsonObject> languages) {
+        var label = labels.label(port.name(), port.type(), input);
+        var context = entry.id() + "/" + port.name();
+        var contents = assertInstanceOf(TranslatableContents.class, label.getContents(), context);
+        if (!port.type().equals(ProgramValueTypes.FLOW))
+            assertEquals(PREFIX + "port.typed", contents.getKey(), context);
+        languages.forEach((locale, translations) -> assertFalse(render(label, translations).isBlank(), context + "/" + locale));
+    }
+
+    private static String render(Component label, JsonObject translations) {
+        var contents = assertInstanceOf(TranslatableContents.class, label.getContents());
+        var translation = translations.get(contents.getKey());
+        assertNotNull(translation, contents.getKey());
+        var arguments = contents.getArgs().clone();
+        for (int i = 0; i < arguments.length; i++) {
+            if (arguments[i] instanceof Component nested) arguments[i] = render(nested, translations);
+        }
+        return String.format(Locale.ROOT, translation.getAsString(), arguments);
+    }
+
+    private static JsonObject language(String locale) throws IOException {
+        try (var reader = Files.newBufferedReader(Path.of("src/main/resources/assets/academy/lang/" + locale + ".json"))) {
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        }
+    }
+
     @Test
     void everyBuiltinDataPortHasALocalizedPurposeAndTypeInBothLanguages() throws IOException {
         var languages = Map.of("zh_cn", language("zh_cn"), "en_us", language("en_us"));
@@ -77,31 +104,5 @@ class ProgramPortTextTest {
         var action = assertEntry(catalog, CommonProgramNodeIds.CHAT_TEXT);
         assertEquals("流程", render(new ProgramPortText(action, action.defaultConfiguration())
                 .label("flow", ProgramValueTypes.FLOW, false), zh));
-    }
-
-    private static void checkPort(ProgramEditorNodeCatalog.Entry entry, ProgramPortText labels,
-                                  ProgramPortDefinition port, boolean input, Map<String, JsonObject> languages) {
-        var label = labels.label(port.name(), port.type(), input);
-        var context = entry.id() + "/" + port.name();
-        var contents = assertInstanceOf(TranslatableContents.class, label.getContents(), context);
-        if (!port.type().equals(ProgramValueTypes.FLOW)) assertEquals(PREFIX + "port.typed", contents.getKey(), context);
-        languages.forEach((locale, translations) -> assertFalse(render(label, translations).isBlank(), context + "/" + locale));
-    }
-
-    private static String render(Component label, JsonObject translations) {
-        var contents = assertInstanceOf(TranslatableContents.class, label.getContents());
-        var translation = translations.get(contents.getKey());
-        assertNotNull(translation, contents.getKey());
-        var arguments = contents.getArgs().clone();
-        for (int i = 0; i < arguments.length; i++) {
-            if (arguments[i] instanceof Component nested) arguments[i] = render(nested, translations);
-        }
-        return String.format(Locale.ROOT, translation.getAsString(), arguments);
-    }
-
-    private static JsonObject language(String locale) throws IOException {
-        try (var reader = Files.newBufferedReader(Path.of("src/main/resources/assets/academy/lang/" + locale + ".json"))) {
-            return JsonParser.parseReader(reader).getAsJsonObject();
-        }
     }
 }

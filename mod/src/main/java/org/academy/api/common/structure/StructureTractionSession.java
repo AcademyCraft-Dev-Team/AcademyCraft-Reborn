@@ -6,7 +6,9 @@ import java.util.UUID;
 
 public interface StructureTractionSession extends AutoCloseable {
     StructureRef reference();
+
     UUID runtimeId();
+
     Vec3 localPoint();
 
     Vec3 worldPoint();
@@ -17,5 +19,6 @@ public interface StructureTractionSession extends AutoCloseable {
 
     StructureTraction.Status update(Vec3 targetPosition, Vec3 targetVelocity);
 
-    @Override void close();
+    @Override
+    void close();
 }

@@ -25,13 +25,13 @@ public record AbilityActorContext(LivingEntity subject, Skill skill, double abil
         milestone = Math.clamp(milestone, 0, 3);
     }
 
-    public ServerLevel level() {
-        return (ServerLevel) subject.level();
-    }
-
     public static AbilityActorContext of(ServerPlayer player, Skill skill, AbilityResourceAccount resource) {
         var system = SkillSystems.of(player);
         return new AbilityActorContext(player, skill, system.getPlayerAbilityPowerMultiplier(player.getUUID()),
                 system.getPlayerDamageMultiplier(player.getUUID()), skill.getEffectiveProficiencyMilestone(player), resource);
+    }
+
+    public ServerLevel level() {
+        return (ServerLevel) subject.level();
     }
 }

@@ -5,8 +5,12 @@ import com.google.gson.JsonPrimitive;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.*;
-import org.academy.api.common.ability.program.ProgramCatalogs.*;
+import org.academy.api.common.ability.program.AbilityProgram;
+import org.academy.api.common.ability.program.ProgramBindings;
+import org.academy.api.common.ability.program.ProgramCatalogs.Definition;
+import org.academy.api.common.ability.program.ProgramCatalogs.Entry;
+import org.academy.api.common.ability.program.ProgramCatalogs.Group;
+import org.academy.api.common.ability.program.ProgramValueType;
 
 import java.util.List;
 import java.util.Locale;
@@ -14,6 +18,34 @@ import java.util.Set;
 import java.util.function.Function;
 
 public interface ProgramEditors {
+    ProgramWindow open(ModularProgramEditorSession<ProgramWindow> session);
+
+    boolean isSupportedCategoryId(Identifier category);
+
+    boolean isDeleteKey(int key);
+
+    boolean configurationOptionNeedsTooltip(float labelWidth, int availableWidth);
+
+    int expandedConfigurationRowHeight(int detailLineCount);
+
+    int categoryAccent(Identifier category);
+
+    int portColor(ProgramValueType type);
+
+    List<Option> options(Entry entry, String field, JsonElement currentValue);
+
+    List<Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate);
+
+    List<Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate, Function<Entry, String> entrySearchText);
+
+    List<Kind> forCategory(Definition definition);
+
+    List<Kind> available(Definition definition, Set<Identifier> capabilities);
+
+    Set<Identifier> requiredCapabilities(Definition definition, Kind kind);
+
+    AbilityProgram create(AbilityProgram empty, Definition definition, Set<Identifier> capabilities, Kind kind);
+
     enum Kind {
         ACCELERATOR_GUIDE_STRUCTURE("accelerator", "accelerator_center_motion", Shape.STRUCTURE_MOVE),
         ACCELERATOR_ROTATE_STRUCTURE("accelerator", "accelerator_center_motion", Shape.STRUCTURE_SPIN),
@@ -51,14 +83,29 @@ public interface ProgramEditors {
             this.shape = shape;
         }
 
-        public Identifier category() { return category; }
-        public Identifier action() { return action; }
-        public Shape shape() { return shape; }
-        public boolean advanced() { return shape.ordinal() >= Shape.OWNED_STRUCTURE_SET.ordinal(); }
+        public Identifier category() {
+            return category;
+        }
+
+        public Identifier action() {
+            return action;
+        }
+
+        public Shape shape() {
+            return shape;
+        }
+
+        public boolean advanced() {
+            return shape.ordinal() >= Shape.OWNED_STRUCTURE_SET.ordinal();
+        }
+
         public String translationKey() {
             return "screen.academy.program.task_template." + ProgramBindings.translation(name().toLowerCase(Locale.ROOT));
         }
-        public String descriptionTranslationKey() { return translationKey() + ".description"; }
+
+        public String descriptionTranslationKey() {
+            return translationKey() + ".description";
+        }
     }
 
     enum Shape {
@@ -77,35 +124,9 @@ public interface ProgramEditors {
     }
 
     record Card(String id, String titleTranslationKey, String descriptionTranslationKey, Group group,
-                List<Entry> members, boolean family) {}
+                List<Entry> members, boolean family) {
+    }
 
-    record Option(JsonPrimitive value, Component label) {}
-
-    ProgramWindow open(ModularProgramEditorSession<ProgramWindow> session);
-
-    boolean isSupportedCategoryId(Identifier category);
-
-    boolean isDeleteKey(int key);
-
-    boolean configurationOptionNeedsTooltip(float labelWidth, int availableWidth);
-
-    int expandedConfigurationRowHeight(int detailLineCount);
-
-    int categoryAccent(Identifier category);
-
-    int portColor(ProgramValueType type);
-
-    List<Option> options(Entry entry, String field, JsonElement currentValue);
-
-    List<Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate);
-
-    List<Card> cards(List<? extends Entry> entries, Set<Identifier> capabilities, boolean hasEntry, Layer layer, String query, Function<String, String> translate, Function<Entry, String> entrySearchText);
-
-    List<Kind> forCategory(Definition definition);
-
-    List<Kind> available(Definition definition, Set<Identifier> capabilities);
-
-    Set<Identifier> requiredCapabilities(Definition definition, Kind kind);
-
-    AbilityProgram create(AbilityProgram empty, Definition definition, Set<Identifier> capabilities, Kind kind);
+    record Option(JsonPrimitive value, Component label) {
+    }
 }

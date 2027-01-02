@@ -1,13 +1,5 @@
 package org.academy.internal.client.ability.program
 
-import org.academy.api.client.ability.AbilityDescriptionResolver
-import org.academy.api.client.ability.program.ModularProgramEditorSession
-import org.academy.api.client.ability.program.ProgramWindow
-import org.academy.api.client.ability.program.ProgramEditors
-import org.academy.api.common.ability.program.ProgramCatalogs
-import org.academy.api.client.ability.program.PrecisionEditorGeometry
-import org.academy.api.client.ability.program.ProgramUiGraphics
-import org.academy.api.common.ability.program.ProgramBindings
 import com.google.gson.JsonElement
 import com.google.gson.JsonNull
 import com.google.gson.JsonPrimitive
@@ -17,37 +9,38 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
+import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
-import net.minecraft.locale.Language
-import org.academy.api.client.ability.program.ProgramNodePalette
+import org.academy.api.client.ability.AbilityDescriptionResolver
+import org.academy.api.client.ability.program.*
+import org.academy.api.client.gui.chrome.SkillChromeDraw
+import org.academy.api.client.gui.chrome.SkillGuiTokens
+import org.academy.api.client.gui.dsl.add
+import org.academy.api.client.gui.dsl.frame
+import org.academy.api.client.gui.dsl.lp
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.event.CharTypedEvent
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.MouseEvent
-import org.academy.api.client.gui.layout.Gravity
-import org.academy.api.client.gui.layout.Orientation
-import org.academy.api.client.gui.layout.SizeMode
+import org.academy.api.client.gui.layout.*
+import org.academy.api.client.gui.layout.ProgramEditorLayout
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.widget.*
-import org.academy.api.common.ability.program.*
-import org.academy.api.common.profiler.AcademyProfiler
-import org.academy.internal.client.gui.OperationGuideOverlay
-import org.academy.api.client.gui.chrome.SkillChromeDraw
-import org.academy.api.client.gui.chrome.SkillGuiTokens
-import org.academy.api.client.gui.layout.PrecisionEditorChrome
-import org.academy.api.client.gui.layout.ProgramEditorBounds
-import org.academy.api.client.gui.layout.ProgramEditorLayout
-import org.academy.api.client.gui.layout.ProgramEditorTool
-import org.academy.api.client.gui.layout.buildPrecisionEditorChrome
-import org.academy.api.client.gui.layout.buildProgramEditorLayout
 import org.academy.api.common.ability.AbilityCategoryNames
-import org.academy.api.common.ability.program.precision.PrecisionGraph
-import org.academy.api.common.ability.program.ProgramExecutionFeedbackType
-import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds
-import org.academy.internal.common.ability.program.*
-import org.academy.internal.common.ability.program.ProgramFactorCatalog
+import org.academy.api.common.ability.program.*
 import org.academy.api.common.ability.program.compile.ProgramBookCodec
+import org.academy.api.common.ability.program.precision.PrecisionGraph
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds
+import org.academy.api.common.profiler.AcademyProfiler
+import org.academy.api.common.registries.Registries
+import org.academy.internal.client.gui.OperationGuideOverlay
+import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds
+import org.academy.internal.common.ability.program.ProgramFactorCatalog
+import org.academy.internal.common.ability.program.ProgramNodeExtensionIndex
+import org.academy.internal.common.ability.program.ProgramPackageNodes
+import org.academy.internal.common.ability.program.ProgramPackageValidation
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog
 import org.academy.internal.common.ability.program.editor.ProgramPackageSelection
@@ -56,18 +49,10 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeIds
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds
-import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds
-import org.academy.api.common.registries.Registries
-import java.math.BigDecimal
 import java.io.IOException
+import java.math.BigDecimal
 import java.util.*
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.hypot
-import kotlin.math.roundToInt
-import kotlin.math.roundToLong
-import kotlin.math.sign
+import kotlin.math.*
 import org.academy.api.client.gui.event.KeyEvent as GuiKeyEvent
 
 class ModularProgramScreen(private val session: ModularProgramEditorSession<in ModularProgramScreen>) :
@@ -93,7 +78,9 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
     private var cachedRootCards: List<ProgramPaletteCatalog.Card>? = null
     private var cachedCardQuery: String? = null
     private var cachedCardLayer: ProgramEditors.Layer? = null
+
     private data class History(val program: AbilityProgram, val packages: Map<String, ProgramPackage>)
+
     private var undo = ArrayDeque<History>()
     private var redo = ArrayDeque<History>()
     private var packages: Map<String, ProgramPackage> = session.packages()
@@ -253,33 +240,40 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         } else {
             val built = buildProgramEditorLayout(leftW.toFloat(), rightW.toFloat())
             layout = built
-            root.addChild("precision_operation_layout", built.root)
+            root.add("precision_operation_layout", built.root)
         }
 
-        editorSurface = EditorSurface()
-        editorSurface!!.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-        root.addChild("editor_surface", editorSurface!!)
+        root.apply {
+            editorSurface = add("editor_surface", EditorSurface()) {
+                lp {
+                    matchParent()
+                }
+            }
 
-        inputLayer = FrameLayoutWidget()
-        inputLayer.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-        root.addChild("input_layer", inputLayer)
+            inputLayer = frame("input_layer") {
+                lp {
+                    matchParent()
+                }
 
-        search = SearchInput()
-        search!!.hint = Component.translatable("screen.academy.precision_operation.search").string
-        search!!.setOnTextChanged {
-            paletteFamilyId = null
-            paletteScroll = 0
+                search = add("search_input", SearchInput()) {
+                    setTextBoxBounds(this, paletteX() + 4, canvasY + paletteSearchOffset, paletteWidth() - 8)
+
+                    hint = Component.translatable("screen.academy.precision_operation.search").string
+                    visibility = if (paletteVisible()) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+
+                    setOnTextChanged {
+                        paletteFamilyId = null
+                        paletteScroll = 0
+                    }
+                }
+            }
+
+            tooltipSurface = add("tooltip_surface", TooltipSurface()) {
+                lp {
+                    matchParent()
+                }
+            }
         }
-        setTextBoxBounds(
-            search!!, paletteX() + 4, canvasY + paletteSearchOffset,
-            paletteWidth() - 8
-        )
-        search!!.visibility = if (paletteVisible()) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
-        inputLayer.addChild("search_input", search!!)
-
-        tooltipSurface = TooltipSurface()
-        tooltipSurface!!.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-        root.addChild("tooltip_surface", tooltipSurface!!)
 
         clearConfigurationInputs()
         if (initialView) {
@@ -343,8 +337,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             canvasW = geometry.canvasW()
             canvasH = geometry.canvasH()
             if (::layout.isInitialized) {
-                layout.palette.layoutParams.width(leftW.toFloat())
-                layout.inspector.layoutParams.width(rightW.toFloat())
+                layout.palette.lp { width(leftW.toFloat()) }
+                layout.inspector.lp { width(rightW.toFloat()) }
                 layout.root.requestLayout()
             }
         }
@@ -454,11 +448,14 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val guide = precisionGuide ?: return
         val chrome = precisionChrome ?: return
         if (packageDialog != null || numericUpgradePreview != null || quickInsert != null ||
-            precisionMoreOpen || optionPopup != null) {
+            precisionMoreOpen || optionPopup != null
+        ) {
             guide.closeReference()
         } else {
-            guide.renderReference(graphics, font, mouseX, mouseY, chrome.panel.right, chrome.more.y + 4,
-                precisionText("guide"), precisionText("guide_canvas"))
+            guide.renderReference(
+                graphics, font, mouseX, mouseY, chrome.panel.right, chrome.more.y + 4,
+                precisionText("guide"), precisionText("guide_canvas")
+            )
         }
     }
 
@@ -535,18 +532,45 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             )
             SkillChromeDraw.drawTitleAccentTick(graphics, chrome.panel.x + 4, chrome.title.y, 10, accentColor)
             fillBounds(graphics, chrome.headerRule, SkillGuiTokens.DIVIDER_STRONG)
-            graphics.fill(chrome.canvas.x - 5, chrome.headerRule.bottom, chrome.canvas.x - 4, chrome.footer.y, SkillGuiTokens.DIVIDER_INNER)
-            graphics.fill(chrome.inspector.x - 5, chrome.headerRule.bottom, chrome.inspector.x - 4, chrome.footer.y, SkillGuiTokens.DIVIDER_INNER)
+            graphics.fill(
+                chrome.canvas.x - 5,
+                chrome.headerRule.bottom,
+                chrome.canvas.x - 4,
+                chrome.footer.y,
+                SkillGuiTokens.DIVIDER_INNER
+            )
+            graphics.fill(
+                chrome.inspector.x - 5,
+                chrome.headerRule.bottom,
+                chrome.inspector.x - 4,
+                chrome.footer.y,
+                SkillGuiTokens.DIVIDER_INNER
+            )
             fillBounds(graphics, chrome.canvas, CANVAS_BACKGROUND)
-            SkillChromeDraw.strokeRectExact(graphics, chrome.canvas.x, chrome.canvas.y, chrome.canvas.width, chrome.canvas.height, SkillGuiTokens.BORDER_OUTER)
+            SkillChromeDraw.strokeRectExact(
+                graphics,
+                chrome.canvas.x,
+                chrome.canvas.y,
+                chrome.canvas.width,
+                chrome.canvas.height,
+                SkillGuiTokens.BORDER_OUTER
+            )
             val caption = chrome.canvasCaption
-            smallText(graphics, precisionText("canvas", (zoom * 100).roundToInt()).string,
-                caption.x, caption.y, DIM, caption.width)
+            smallText(
+                graphics, precisionText("canvas", (zoom * 100).roundToInt()).string,
+                caption.x, caption.y, DIM, caption.width
+            )
             return
         }
         SkillChromeDraw.drawTerminalFrame(graphics, panelX, panelY, panelW, panelH, bgColor = PANEL_BACKGROUND)
         SkillChromeDraw.drawTitleAccentTick(graphics, panelX + 6, panelY + 5, 10, accentColor)
-        graphics.fill(panelX + 7, panelY + TOP_H, panelX + panelW - 7, panelY + TOP_H + 1, SkillGuiTokens.DIVIDER_STRONG)
+        graphics.fill(
+            panelX + 7,
+            panelY + TOP_H,
+            panelX + panelW - 7,
+            panelY + TOP_H + 1,
+            SkillGuiTokens.DIVIDER_STRONG
+        )
         graphics.fill(canvasX, canvasY, canvasX + canvasW, canvasY + canvasH, CANVAS_BACKGROUND)
         border(graphics, canvasX, canvasY, canvasW, canvasH, SkillGuiTokens.BORDER_OUTER)
         if (!leftRailVisible()) renderSection(graphics, paletteX(), canvasY, paletteWidth(), canvasH)
@@ -570,7 +594,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val heading = editing?.let { Component.translatable("screen.academy.program.packages.edit_title", it.name) }
                 ?: title
             val headingWidth = if (editing == null) titleBounds.width
-                else (chrome.tools.first().bounds.x - titleBounds.x - 6).coerceAtLeast(1)
+            else (chrome.tools.first().bounds.x - titleBounds.x - 6).coerceAtLeast(1)
             headingText(graphics, heading.string, titleBounds.x, titleBounds.y, TEXT, headingWidth)
             for ((index, bounds) in chrome.slots.withIndex()) {
                 if (editing != null) break
@@ -578,19 +602,25 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 val active = index == slot
                 if (hover || active) fillBounds(graphics, bounds, HOVER_BACKGROUND)
                 if (active) graphics.fill(bounds.x, bounds.bottom - 1, bounds.right, bounds.bottom, accentColor)
-                graphics.centeredText(slotNumber(index), bounds.x + bounds.width / 2f, bounds.y + 4f,
-                    if (active || hover) TEXT else DIM, ProgramUiGraphics.BODY_FONT_SIZE, (bounds.width - 2).toFloat())
+                graphics.centeredText(
+                    slotNumber(index), bounds.x + bounds.width / 2f, bounds.y + 4f,
+                    if (active || hover) TEXT else DIM, ProgramUiGraphics.BODY_FONT_SIZE, (bounds.width - 2).toFloat()
+                )
             }
             for ((tool, bounds) in chrome.tools) {
-                renderPrecisionButton(graphics, bounds, tool.glyph, mouseX, mouseY,
+                renderPrecisionButton(
+                    graphics, bounds, tool.glyph, mouseX, mouseY,
                     enabled = when (tool) {
                         ProgramEditorTool.UNDO -> undo.isNotEmpty()
                         ProgramEditorTool.REDO -> redo.isNotEmpty()
                         else -> true
-                    }, dimAtRest = true)
+                    }, dimAtRest = true
+                )
             }
-            renderPrecisionButton(graphics, chrome.more, precisionText("more").string,
-                mouseX, mouseY, selected = precisionMoreOpen)
+            renderPrecisionButton(
+                graphics, chrome.more, precisionText("more").string,
+                mouseX, mouseY, selected = precisionMoreOpen
+            )
             return
         }
         var x = panelX + 4
@@ -609,13 +639,19 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         }
         var toolsX = taskToolsX()
         for (tool in ProgramEditorTool.entries) {
-            val disabled = tool == ProgramEditorTool.SAVE && (!editorValidation().valid() || !configurationInputsValid())
+            val disabled =
+                tool == ProgramEditorTool.SAVE && (!editorValidation().valid() || !configurationInputsValid())
             iconButton(graphics, toolsX, panelY + 3, tool.glyph, mouseX, mouseY, disabled)
             toolsX += TOOL_SIZE + 2
         }
     }
 
-    private fun renderPrecisionMenu(graphics: ProgramUiGraphics, chrome: PrecisionEditorChrome, mouseX: Int, mouseY: Int) {
+    private fun renderPrecisionMenu(
+        graphics: ProgramUiGraphics,
+        chrome: PrecisionEditorChrome,
+        mouseX: Int,
+        mouseY: Int
+    ) {
         val menu = chrome.menu
         graphics.fill(menu.x, menu.y, menu.right, menu.bottom, POPUP_BACKGROUND)
         border(graphics, menu.x, menu.y, menu.width, menu.height, BORDER)
@@ -623,8 +659,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val enabled = packageEdit == null || tool != ProgramEditorTool.IMPORT && tool != ProgramEditorTool.RESTORE
             val hover = enabled && bounds.contains(mouseX.toDouble(), mouseY.toDouble())
             if (hover) graphics.fill(bounds.x, bounds.y, bounds.right, bounds.bottom, HOVER_BACKGROUND)
-            smallText(graphics, toolLabel(tool).string, bounds.x + 4, bounds.y + maxOf(0, (bounds.height - 8) / 2),
-                if (!enabled) DISABLED else if (hover) TEXT else DIM, bounds.width - 8)
+            smallText(
+                graphics, toolLabel(tool).string, bounds.x + 4, bounds.y + maxOf(0, (bounds.height - 8) / 2),
+                if (!enabled) DISABLED else if (hover) TEXT else DIM, bounds.width - 8
+            )
         }
     }
 
@@ -645,8 +683,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             hover || selected || !dimAtRest -> TEXT
             else -> DIM
         }
-        graphics.centeredText(label, bounds.x + bounds.width / 2f, bounds.y + (bounds.height - 8) / 2f,
-            color, ProgramUiGraphics.BODY_FONT_SIZE, (bounds.width - 4).toFloat())
+        graphics.centeredText(
+            label, bounds.x + bounds.width / 2f, bounds.y + (bounds.height - 8) / 2f,
+            color, ProgramUiGraphics.BODY_FONT_SIZE, (bounds.width - 4).toFloat()
+        )
     }
 
     private fun precisionText(key: String, vararg args: Any): Component =
@@ -685,47 +725,63 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val x = paletteX()
         val width = paletteWidth()
         val headerLimit = if (session.precisionRules()) width - 22 else width - 56
-        headingText(graphics, Component.translatable("screen.academy.precision_operation.nodes").string,
-            x + 4, canvasY + 3, DIM, maxOf(16, headerLimit))
+        headingText(
+            graphics, Component.translatable("screen.academy.precision_operation.nodes").string,
+            x + 4, canvasY + 3, DIM, maxOf(16, headerLimit)
+        )
         val collapse = paletteCollapseBounds()
         renderPrecisionButton(graphics, collapse, "«", mouseX, mouseY, dimAtRest = true)
         if (!session.precisionRules()) {
             val enabled = taskSlotEmpty()
             val tplX = x + width - 50
-            val hover = enabled && inside(mouseX.toDouble(), mouseY.toDouble(),
-                tplX.toDouble(), (canvasY + 1).toDouble(), 33.0, 12.0)
+            val hover = enabled && inside(
+                mouseX.toDouble(), mouseY.toDouble(),
+                tplX.toDouble(), (canvasY + 1).toDouble(), 33.0, 12.0
+            )
             renderControl(graphics, tplX, canvasY + 1, 33, 12, enabled, taskTemplatesOpen, hover)
-            graphics.centeredText(Component.translatable("screen.academy.program.task_template.open").string,
+            graphics.centeredText(
+                Component.translatable("screen.academy.program.task_template.open").string,
                 tplX + 16.5f, canvasY + 3f, if (enabled) TEXT else DIM,
-                ProgramUiGraphics.BODY_FONT_SIZE, 30f)
+                ProgramUiGraphics.BODY_FONT_SIZE, 30f
+            )
         }
         val layers = ProgramEditors.Layer.entries
         val layerW = (width - 8) / layers.size
         for (index in layers.indices) {
-            button(graphics, x + 4 + index * layerW, canvasY + paletteLayerOffset,
+            button(
+                graphics, x + 4 + index * layerW, canvasY + paletteLayerOffset,
                 layerW - 1, 12, Component.translatable(layers[index].translationKey()),
-                mouseX, mouseY, paletteLayer == layers[index], false)
+                mouseX, mouseY, paletteLayer == layers[index], false
+            )
         }
         val family = selectedPaletteFamily()
         if (family != null) {
-            button(graphics, x + 4, canvasY + paletteTabOffset, width - 8, 12,
+            button(
+                graphics, x + 4, canvasY + paletteTabOffset, width - 8, 12,
                 Component.translatable("screen.academy.program.palette.back", cardLabel(family)),
-                mouseX, mouseY, selected = false, small = false)
+                mouseX, mouseY, selected = false, small = false
+            )
         } else if (paletteLayer == ProgramEditors.Layer.COMMON) {
-            smallText(graphics, Component.translatable("screen.academy.program.palette.common_hint").string,
-                x + 4, canvasY + paletteTabOffset + 3, DIM, width - 8)
+            smallText(
+                graphics, Component.translatable("screen.academy.program.palette.common_hint").string,
+                x + 4, canvasY + paletteTabOffset + 3, DIM, width - 8
+            )
         } else {
             val groups = ProgramCatalogs.Group.entries
             val tabW = maxOf(11, (width - 8) / groups.size)
             for (index in groups.indices) {
                 val group = groups[index]
-                button(graphics, x + 4 + index * tabW, canvasY + paletteTabOffset,
+                button(
+                    graphics, x + 4 + index * tabW, canvasY + paletteTabOffset,
                     tabW - 1, 12, Component.literal(groupGlyph(group)), mouseX, mouseY,
-                    group == selectedGroup, false)
+                    group == selectedGroup, false
+                )
             }
         }
-        renderInput(graphics, search!!.x.roundToInt(), search!!.y.roundToInt(),
-            search!!.width.roundToInt(), search!!.isFocused)
+        renderInput(
+            graphics, search!!.x.roundToInt(), search!!.y.roundToInt(),
+            search!!.width.roundToInt(), search!!.isFocused
+        )
         val cards = paletteCards()
         val listY = canvasY + PALETTE_LIST_OFFSET_Y
         val listBottom = canvasY + canvasH - 3
@@ -734,10 +790,14 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         for (row in 0 until minOf(visibleRows, cards.size - paletteScroll)) {
             val card = cards[paletteScroll + row]
             val y = listY + row * ROW_H
-            val hover = inside(mouseX.toDouble(), mouseY.toDouble(), (x + 3).toDouble(),
-                y.toDouble(), (width - 6).toDouble(), (ROW_H - 1).toDouble())
-            graphics.fill(x + 3, y, x + width - 3, y + ROW_H - 1,
-                if (hover) HOVER_BACKGROUND else ROW_BACKGROUND)
+            val hover = inside(
+                mouseX.toDouble(), mouseY.toDouble(), (x + 3).toDouble(),
+                y.toDouble(), (width - 6).toDouble(), (ROW_H - 1).toDouble()
+            )
+            graphics.fill(
+                x + 3, y, x + width - 3, y + ROW_H - 1,
+                if (hover) HOVER_BACKGROUND else ROW_BACKGROUND
+            )
             graphics.fill(x + 3, y, x + 5, y + ROW_H - 1, groupColor(card.group()))
             smallText(graphics, groupGlyph(card.group()), x + 8, y + 3, groupColor(card.group()), 8)
             smallText(graphics, cardLabel(card), x + 17, y + 3, TEXT, width - 34)
@@ -748,8 +808,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             }
         }
         if (cards.isEmpty()) {
-            smallText(graphics, Component.translatable("screen.academy.program.palette.empty").string,
-                x + 4, listY + 3, DIM, width - 8)
+            smallText(
+                graphics, Component.translatable("screen.academy.program.palette.empty").string,
+                x + 4, listY + 3, DIM, width - 8
+            )
         }
         if (cards.size > visibleRows) {
             val trackH = listBottom - listY
@@ -777,7 +839,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val connections = cachedConnections?.takeIf { it.graph === graph }
                 ?: CanvasConnections(graph).also { cachedConnections = it }
             val errorNode = if (serverDiagnostic != PrecisionGraph.Diagnostic.OK) serverDiagnosticNode
-                else firstDiagnostic()?.nodeId() ?: -1
+            else firstDiagnostic()?.nodeId() ?: -1
             for (edge in graph.edges()) renderEdge(graphics, edge, views.byId, viewport)
             for (node in views.ordered) renderNode(graphics, node, target, errorNode, connections, viewport)
             pose.popPose()
@@ -800,8 +862,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
     private fun starterBounds(): Rect {
         val width = minOf(260, canvasW - 24).coerceAtLeast(1)
         val height = 110 + starterTasks().size * 19
-        return Rect(canvasX + (canvasW - width) / 2, canvasY + maxOf(0, (canvasH - height) / 2),
-            width, height)
+        return Rect(
+            canvasX + (canvasW - width) / 2, canvasY + maxOf(0, (canvasH - height) / 2),
+            width, height
+        )
     }
 
     private fun openTaskTemplates(): Boolean {
@@ -814,16 +878,18 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
     }
 
     private fun showStarter(): Boolean = (taskTemplatesOpen || (!starterDismissed && session.showStarter()))
-        && !session.precisionRules() && taskSlotEmpty()
+            && !session.precisionRules() && taskSlotEmpty()
 
     private fun taskSlotEmpty(): Boolean = document.program().graph().nodes().isEmpty()
-        && document.program().graph().edges().isEmpty()
+            && document.program().graph().edges().isEmpty()
 
     private fun starterDismissBounds(permanent: Boolean): Rect {
         val bounds = starterBounds()
         val closeWidth = minOf(56, (bounds.width - 20) / 3)
-        return if (permanent) Rect(bounds.x + 13 + closeWidth, bounds.y + bounds.height - 23,
-            bounds.width - closeWidth - 20, 16)
+        return if (permanent) Rect(
+            bounds.x + 13 + closeWidth, bounds.y + bounds.height - 23,
+            bounds.width - closeWidth - 20, 16
+        )
         else Rect(bounds.x + 7, bounds.y + bounds.height - 23, closeWidth, 16)
     }
 
@@ -831,7 +897,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val tasks = starterTasks()
         if (index < tasks.size) {
             val label = Component.translatable(tasks[index].translationKey())
-            return if (tasks[index].advanced()) Component.translatable("screen.academy.program.inspector.advanced", label) else label
+            return if (tasks[index].advanced()) Component.translatable(
+                "screen.academy.program.inspector.advanced",
+                label
+            ) else label
         }
         val key = if (index == tasks.size) "manual" else "chat"
         return Component.translatable("screen.academy.program.starter.$key")
@@ -841,28 +910,42 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val bounds = starterBounds()
         graphics.fill(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height, POPUP_BACKGROUND)
         border(graphics, bounds.x, bounds.y, bounds.width, bounds.height, BORDER)
-        smallText(graphics, Component.translatable("screen.academy.program.task_template.title").string,
-            bounds.x + 8, bounds.y + 7, TEXT, bounds.width - 16)
+        smallText(
+            graphics, Component.translatable("screen.academy.program.task_template.title").string,
+            bounds.x + 8, bounds.y + 7, TEXT, bounds.width - 16
+        )
         val rowCount = starterTasks().size + 2
         for (index in 0 until rowCount) {
             val rowY = bounds.y + 25 + index * 19
-            val hovered = inside(mouseX.toDouble(), mouseY.toDouble(),
-                (bounds.x + 7).toDouble(), rowY.toDouble(), (bounds.width - 14).toDouble(), 16.0)
-            graphics.fill(bounds.x + 7, rowY, bounds.x + bounds.width - 7, rowY + 16,
-                if (hovered) HOVER_BACKGROUND else NODE_BACKGROUND)
-            graphics.fill(bounds.x + 7, rowY, bounds.x + 9, rowY + 16,
-                if (hovered) accentColor else BORDER_MUTED)
-            smallText(graphics, starterRowLabel(index).string,
-                bounds.x + 15, rowY + 4, if (hovered) TEXT else DIM, bounds.width - 30)
+            val hovered = inside(
+                mouseX.toDouble(), mouseY.toDouble(),
+                (bounds.x + 7).toDouble(), rowY.toDouble(), (bounds.width - 14).toDouble(), 16.0
+            )
+            graphics.fill(
+                bounds.x + 7, rowY, bounds.x + bounds.width - 7, rowY + 16,
+                if (hovered) HOVER_BACKGROUND else NODE_BACKGROUND
+            )
+            graphics.fill(
+                bounds.x + 7, rowY, bounds.x + 9, rowY + 16,
+                if (hovered) accentColor else BORDER_MUTED
+            )
+            smallText(
+                graphics, starterRowLabel(index).string,
+                bounds.x + 15, rowY + 4, if (hovered) TEXT else DIM, bounds.width - 30
+            )
         }
-        smallText(graphics, Component.translatable("screen.academy.program.task_template.hint").string,
-            bounds.x + 8, bounds.y + bounds.height - 41, DIM, bounds.width - 16)
+        smallText(
+            graphics, Component.translatable("screen.academy.program.task_template.hint").string,
+            bounds.x + 8, bounds.y + bounds.height - 41, DIM, bounds.width - 16
+        )
         for (permanent in listOf(false, true)) {
             val control = starterDismissBounds(permanent)
             val key = if (permanent) "dismiss_world" else "close"
-            button(graphics, control.x, control.y, control.width, control.height,
+            button(
+                graphics, control.x, control.y, control.width, control.height,
                 Component.translatable("screen.academy.program.starter.$key"),
-                mouseX, mouseY, selected = false, small = false)
+                mouseX, mouseY, selected = false, small = false
+            )
         }
     }
 
@@ -870,8 +953,11 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         if (!showStarter()) return false
         for (permanent in listOf(false, true)) {
             val control = starterDismissBounds(permanent)
-            if (!inside(mouseX, mouseY, control.x.toDouble(), control.y.toDouble(),
-                    control.width.toDouble(), control.height.toDouble())) continue
+            if (!inside(
+                    mouseX, mouseY, control.x.toDouble(), control.y.toDouble(),
+                    control.width.toDouble(), control.height.toDouble()
+                )
+            ) continue
             starterDismissed = true
             taskTemplatesOpen = false
             if (permanent) session.dismissStarterForWorld()
@@ -881,24 +967,31 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val tasks = starterTasks()
         for (index in 0 until tasks.size + 2) {
             val rowY = bounds.y + 25 + index * 19
-            if (!inside(mouseX, mouseY, (bounds.x + 7).toDouble(), rowY.toDouble(),
-                    (bounds.width - 14).toDouble(), 16.0)) continue
+            if (!inside(
+                    mouseX, mouseY, (bounds.x + 7).toDouble(), rowY.toDouble(),
+                    (bounds.width - 14).toDouble(), 16.0
+                )
+            ) continue
             val program = if (index < tasks.size) {
                 ProgramTaskTemplates.create(document.program(), definition, capabilities, tasks[index])
             } else {
                 val kind = if (index == tasks.size) ProgramStarterTemplates.Kind.MANUAL
-                    else ProgramStarterTemplates.Kind.CHAT
-                ProgramStarterTemplates.create(document.program(), definition, capabilities, kind,
+                else ProgramStarterTemplates.Kind.CHAT
+                ProgramStarterTemplates.create(
+                    document.program(), definition, capabilities, kind,
                     Component.translatable("screen.academy.program.starter.chat_keyword").string,
-                    Component.translatable("screen.academy.program.starter.output").string)
+                    Component.translatable("screen.academy.program.starter.output").string
+                )
             }
             taskTemplatesOpen = false
             setProgram(program, true)
             fitCanvas(false)
             return true
         }
-        return inside(mouseX, mouseY, bounds.x.toDouble(), bounds.y.toDouble(),
-            bounds.width.toDouble(), bounds.height.toDouble())
+        return inside(
+            mouseX, mouseY, bounds.x.toDouble(), bounds.y.toDouble(),
+            bounds.width.toDouble(), bounds.height.toDouble()
+        )
     }
 
     private fun renderEdge(
@@ -1018,7 +1111,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
 
     private fun nodeDescription(entry: ProgramEditorNodeCatalog.Entry): Component {
         val description = Component.literal(
-            AbilityDescriptionResolver.resolveProgramNodeDescription(definition.category(), entry.descriptionTranslationKey())
+            AbilityDescriptionResolver.resolveProgramNodeDescription(
+                definition.category(),
+                entry.descriptionTranslationKey()
+            )
         )
         val status = entry.presentationStatus()
         val titleKey = status.titleTranslationKey() ?: return description
@@ -1057,15 +1153,21 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val width = inspectorWidth()
         val collapse = inspectorCollapseBounds()
         if (session.precisionRules() || packageEdit != null) {
-            headingText(graphics, Component.translatable("screen.academy.precision_operation.inspector").string,
-                x + 5, canvasY + 4, DIM, maxOf(16, width - 24))
+            headingText(
+                graphics, Component.translatable("screen.academy.precision_operation.inspector").string,
+                x + 5, canvasY + 4, DIM, maxOf(16, width - 24)
+            )
             renderPrecisionButton(graphics, collapse, "»", mouseX, mouseY, dimAtRest = true)
         } else {
             val tabWidth = maxOf(16, (width - 22) / 3)
             for ((index, key) in listOf("node", "preview", "run").withIndex()) {
-                val selected = when (index) { 1 -> showTaskPreview; 2 -> showRunTrace; else -> !showRunTrace && !showTaskPreview }
-                button(graphics, x + 4 + tabWidth * index, canvasY + 2, tabWidth, 15,
-                    Component.translatable("screen.academy.program.inspector.$key"), mouseX, mouseY, selected, true)
+                val selected = when (index) {
+                    1 -> showTaskPreview; 2 -> showRunTrace; else -> !showRunTrace && !showTaskPreview
+                }
+                button(
+                    graphics, x + 4 + tabWidth * index, canvasY + 2, tabWidth, 15,
+                    Component.translatable("screen.academy.program.inspector.$key"), mouseX, mouseY, selected, true
+                )
             }
             renderPrecisionButton(graphics, collapse, "»", mouseX, mouseY, dimAtRest = true)
             if (showTaskPreview) {
@@ -1123,9 +1225,12 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         for ((index, entry) in ports.drop(inspectorPortScroll).take(rows).withIndex()) {
             val (input, port) = entry
             val prefix = if (input) "< " else "> "
-            val color = if (target?.nodeId == selected.id() && target.port == port.name()) ERROR else portColor(port.type())
-            smallText(graphics, prefix + selected.portText.label(port.name(), port.type(), input).string,
-                x + 7, listY + index * 9, color, width - 14)
+            val color =
+                if (target?.nodeId == selected.id() && target.port == port.name()) ERROR else portColor(port.type())
+            smallText(
+                graphics, prefix + selected.portText.label(port.name(), port.type(), input).string,
+                x + 7, listY + index * 9, color, width - 14
+            )
         }
         if (rows > 0 && ports.size > rows) {
             val trackHeight = rows * 9
@@ -1142,18 +1247,21 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
     private fun inspectorConfigLimit(node: NodeView): Int {
         val width = inspectorWidth() - 10
         val descriptionHeight = ProgramUiGraphics.wrappedHeight(
-            nodeDescription(node.entry).string, width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE, 9.0f)
+            nodeDescription(node.entry).string, width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE, 9.0f
+        )
         return configurationScrollLimit(canvasH, descriptionHeight, configurationEditorHeight(node, width))
     }
 
     private fun inspectorPortListY(node: NodeView): Int {
         val width = inspectorWidth() - 10
         val descriptionHeight = ProgramUiGraphics.wrappedHeight(
-            nodeDescription(node.entry).string, width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE, 9.0f)
+            nodeDescription(node.entry).string, width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE, 9.0f
+        )
         return inspectorConfigY(descriptionHeight) + configurationEditorHeight(node, width) + 11
     }
 
-    private fun inspectorPortRows(node: NodeView): Int = maxOf(0, (canvasY + canvasH - inspectorPortListY(node) - 2) / 9)
+    private fun inspectorPortRows(node: NodeView): Int =
+        maxOf(0, (canvasY + canvasH - inspectorPortListY(node) - 2) / 9)
 
     private fun runTraceOffset(): Int = 40 + runStatusLines().size * 10
 
@@ -1165,11 +1273,16 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val language = Language.getInstance()
         val width = inspectorWidth() - 10
         if (statusCached === status && statusDocument === document && statusSaved === saved &&
-            statusLanguage === language && statusWidth == width) return statusLines
+            statusLanguage === language && statusWidth == width
+        ) return statusLines
         val lines = ArrayList<String>()
         fun add(key: String, vararg args: Any) {
-            lines.addAll(ProgramUiGraphics.wrap(Component.translatable("screen.academy.program.run_status.$key", *args).string,
-                width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE))
+            lines.addAll(
+                ProgramUiGraphics.wrap(
+                    Component.translatable("screen.academy.program.run_status.$key", *args).string,
+                    width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE
+                )
+            )
         }
         if (saved == null) add("unsaved")
         else {
@@ -1187,6 +1300,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 when (status.waitKind()) {
                     ProgramRunStatus.WaitKind.WAIT -> if (status.logicalTick() >= 0 && status.wakeAtLogicalTick() >= 0)
                         add("wait", maxOf(0L, status.wakeAtLogicalTick() - status.logicalTick()))
+
                     ProgramRunStatus.WaitKind.RETRY -> add("retry")
                     ProgramRunStatus.WaitKind.FUEL -> add("fuel")
                     else -> Unit
@@ -1194,8 +1308,12 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 if (status.diagnosticCode().isNotEmpty()) {
                     val diagnostic = runCatching { ProgramVmDiagnostic.valueOf(status.diagnosticCode()) }.getOrNull()
                     if (diagnostic != null && diagnostic != ProgramVmDiagnostic.NONE)
-                        lines.addAll(ProgramUiGraphics.wrap(Component.translatable(diagnostic.translationKey()).string,
-                            width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE))
+                        lines.addAll(
+                            ProgramUiGraphics.wrap(
+                                Component.translatable(diagnostic.translationKey()).string,
+                                width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE
+                            )
+                        )
                 }
             }
         }
@@ -1212,7 +1330,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val paletteRevision = ProgramNodePalette.registrationRevision()
         val width = inspectorWidth() - 12
         if (previewDocument === document && previewLanguage === language && previewWidth == width &&
-            previewExtensions === extensions && previewPaletteRevision == paletteRevision) return previewLines
+            previewExtensions === extensions && previewPaletteRevision == paletteRevision
+        ) return previewLines
         val preview = ProgramTaskPreview.inspect(document.program(), definition, capabilities)
         val lines = ArrayList<PreviewLine>()
         fun add(text: String, nodeId: Int = -1, color: Int = DIM) {
@@ -1221,8 +1340,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         }
         for (notice in preview.notices()) {
             val prefix = if (notice.nodeId() < 0) "" else "#${notice.nodeId()} "
-            add(prefix + Component.translatable(notice.translationKey(), *notice.arguments().toTypedArray()).string,
-                notice.nodeId())
+            add(
+                prefix + Component.translatable(notice.translationKey(), *notice.arguments().toTypedArray()).string,
+                notice.nodeId()
+            )
         }
         val authored = document.program().graph().nodes().associateBy { it.id() }
         for (item in preview.nodes()) {
@@ -1233,26 +1354,49 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 if (entry == null || json == null || !json.isJsonObject) return fallback
                 val raw = json.asJsonObject.get(field) ?: return fallback
                 val options = ProgramConfigurationOptions.options(entry, field, raw)
-                return if (options.isEmpty()) fallback else ProgramConfigurationOptions.selected(options, raw).label().string
+                return if (options.isEmpty()) fallback else ProgramConfigurationOptions.selected(options, raw)
+                    .label().string
             }
             for (input in item.inputs()) {
-                val port = node(item.nodeId())?.portText?.label(input.port(), input.valueType(), true)?.string ?: input.port()
-                val source = Component.translatable("screen.academy.program.preview.source.${input.source().name.lowercase(Locale.ROOT)}").string
+                val port =
+                    node(item.nodeId())?.portText?.label(input.port(), input.valueType(), true)?.string ?: input.port()
+                val source =
+                    Component.translatable("screen.academy.program.preview.source.${input.source().name.lowercase(Locale.ROOT)}").string
                 val detail = when (input.source()) {
                     ProgramTaskPreview.Source.CONNECTED -> input.from().joinToString(", ") { "#${it.nodeId()}" }
                     ProgramTaskPreview.Source.DEFAULT -> Component.translatable(input.defaultKey()).string +
-                        if (input.literal().isEmpty()) "" else " (${configuredValue(input.port(), input.literal())})"
+                            if (input.literal().isEmpty()) "" else " (${
+                                configuredValue(
+                                    input.port(),
+                                    input.literal()
+                                )
+                            })"
+
                     ProgramTaskPreview.Source.LITERAL -> input.literal()
                     else -> ""
                 }
                 add("$port: $source${if (detail.isEmpty()) "" else " · $detail"}", item.nodeId())
             }
             for (parameter in item.configuration()) {
-                if (item.inputs().any { it.port() == parameter.name() && it.source() == ProgramTaskPreview.Source.DEFAULT }) continue
-                add("${configurationFieldLabel(item.nodeType(), parameter.name()).string}: ${configuredValue(parameter.name(), parameter.value())}", item.nodeId())
+                if (item.inputs()
+                        .any { it.port() == parameter.name() && it.source() == ProgramTaskPreview.Source.DEFAULT }
+                ) continue
+                add(
+                    "${
+                        configurationFieldLabel(
+                            item.nodeType(),
+                            parameter.name()
+                        ).string
+                    }: ${configuredValue(parameter.name(), parameter.value())}", item.nodeId()
+                )
             }
         }
-        if (preview.omittedNodes() > 0) add(Component.translatable("screen.academy.program.preview.omitted", preview.omittedNodes()).string)
+        if (preview.omittedNodes() > 0) add(
+            Component.translatable(
+                "screen.academy.program.preview.omitted",
+                preview.omittedNodes()
+            ).string
+        )
         previewDocument = document
         previewLanguage = language
         previewExtensions = extensions
@@ -1271,17 +1415,23 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         }
     }
 
-    private fun renderRunTrace(graphics: ProgramUiGraphics, x: Int, width: Int,
-                               mouseX: Int, mouseY: Int) {
+    private fun renderRunTrace(
+        graphics: ProgramUiGraphics, x: Int, width: Int,
+        mouseX: Int, mouseY: Int
+    ) {
         runStatusLines().forEachIndexed { index, line ->
             smallText(graphics, line, x + 5, canvasY + 23 + index * 10, DIM, width - 10)
         }
         val traceY = canvasY + runTraceOffset()
-        smallText(graphics, Component.translatable("screen.academy.program.run_trace.history").string,
-            x + 5, traceY - 11, DIM, width - 10)
+        smallText(
+            graphics, Component.translatable("screen.academy.program.run_trace.history").string,
+            x + 5, traceY - 11, DIM, width - 10
+        )
         if (runTrace.isEmpty()) {
-            smallText(graphics, Component.translatable("screen.academy.program.run_trace.empty").string,
-                x + 5, traceY, DIM, width - 10)
+            smallText(
+                graphics, Component.translatable("screen.academy.program.run_trace.empty").string,
+                x + 5, traceY, DIM, width - 10
+            )
             return
         }
         val rows = traceVisibleRows()
@@ -1291,17 +1441,23 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             if (index >= runTrace.size) break
             val step = runTrace[index]
             val y = traceY + row * 25
-            val hovered = inside(mouseX.toDouble(), mouseY.toDouble(),
-                (x + 3).toDouble(), y.toDouble(), (width - 6).toDouble(), 23.0)
-            graphics.fill(x + 3, y, x + width - 3, y + 23,
-                if (hovered) HOVER_BACKGROUND else ROW_BACKGROUND)
+            val hovered = inside(
+                mouseX.toDouble(), mouseY.toDouble(),
+                (x + 3).toDouble(), y.toDouble(), (width - 6).toDouble(), 23.0
+            )
+            graphics.fill(
+                x + 3, y, x + width - 3, y + 23,
+                if (hovered) HOVER_BACKGROUND else ROW_BACKGROUND
+            )
             val traceNode = node(step.nodeId())
             val title = if (traceNode == null) "#${step.nodeId()}"
-                else "#${step.nodeId()} ${nodeLabel(traceNode.entry).string}"
+            else "#${step.nodeId()} ${nodeLabel(traceNode.entry).string}"
             val branchLabel = when {
                 step.flowOutput().isBlank() -> ""
                 step.flowOutput() == "error" -> Component.translatable(
-                    "screen.academy.program.run_trace.error").string
+                    "screen.academy.program.run_trace.error"
+                ).string
+
                 traceNode != null -> traceNode.portText.label(step.flowOutput(), ProgramValueTypes.FLOW, false).string
                 else -> step.flowOutput()
             }
@@ -1310,9 +1466,11 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             if (step.detail().isNotBlank())
                 smallText(graphics, step.detail(), x + 7, y + 12, DIM, width - 14)
         }
-        if (runTraceTruncated) smallText(graphics,
+        if (runTraceTruncated) smallText(
+            graphics,
             Component.translatable("screen.academy.program.run_trace.truncated").string,
-            x + 5, canvasY + canvasH - 12, DIM, width - 10)
+            x + 5, canvasY + canvasH - 12, DIM, width - 10
+        )
     }
 
     private fun renderConfigurationEditor(
@@ -1406,8 +1564,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 } else {
                     iconButton(graphics, x, valueY, "<", mouseX, mouseY, false)
                     iconButton(graphics, x + width - TOOL_SIZE, valueY, ">", mouseX, mouseY, false)
-                    renderControl(graphics, x + TOOL_SIZE + 2, valueY, width - TOOL_SIZE * 2 - 4,
-                        TOOL_SIZE, enabled = true, selected = true, hovered = false)
+                    renderControl(
+                        graphics, x + TOOL_SIZE + 2, valueY, width - TOOL_SIZE * 2 - 4,
+                        TOOL_SIZE, enabled = true, selected = true, hovered = false
+                    )
                 }
                 val selected = ProgramConfigurationOptions.selected(options, currentValue)
                 val selectedLabel = selected.label().string
@@ -1459,23 +1619,35 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             graphics.fill(footer.x, footer.y, footer.right, footer.y + 1, BORDER_MUTED)
             val active = chrome.activeSlot
             graphics.fill(active.x - 5, active.y + 2, active.x - 4, active.bottom - 2, accentColor)
-            if (packageEdit == null) smallText(graphics, slotLabel(slot).string, active.x, active.y + 4, TEXT, active.width)
+            if (packageEdit == null) smallText(
+                graphics,
+                slotLabel(slot).string,
+                active.x,
+                active.y + 4,
+                TEXT,
+                active.width
+            )
             else renderPrecisionButton(graphics, active, packageText("cancel").string, mouseX, mouseY)
             val status = chrome.status
             val locate = diagnosticNode(feedback.target) != null
             if (locate) {
-                renderControl(graphics, status.x, status.y, status.width, status.height,
+                renderControl(
+                    graphics, status.x, status.y, status.width, status.height,
                     enabled = true, selected = false,
-                    hovered = status.contains(mouseX.toDouble(), mouseY.toDouble()))
+                    hovered = status.contains(mouseX.toDouble(), mouseY.toDouble())
+                )
             }
             val text = if (!feedback.error && feedback.target == null &&
-                feedback.text == diagnosticText(PrecisionGraph.Diagnostic.OK) && precisionHasChanges()) {
+                feedback.text == diagnosticText(PrecisionGraph.Diagnostic.OK) && precisionHasChanges()
+            ) {
                 precisionText("unsaved").string
             } else feedback.text
             smallText(graphics, text, status.x + 4, status.y + 4, if (feedback.error) ERROR else DIM, status.width - 8)
             val saveLabel = if (packageEdit == null) precisionText("save_slot") else packageText("apply")
-            renderPrecisionButton(graphics, chrome.save, saveLabel.string,
-                mouseX, mouseY, enabled = canSave)
+            renderPrecisionButton(
+                graphics, chrome.save, saveLabel.string,
+                mouseX, mouseY, enabled = canSave
+            )
             return
         }
         val local = firstDiagnostic()
@@ -1504,8 +1676,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
 
     private fun precisionSaveProblem(): PrecisionFeedback? {
         if (!configurationInputsValid()) {
-            return PrecisionFeedback(diagnosticText(PrecisionGraph.Diagnostic.INVALID_PARAMETER), true,
-                DiagnosticTarget(configurationNode, null))
+            return PrecisionFeedback(
+                diagnosticText(PrecisionGraph.Diagnostic.INVALID_PARAMETER), true,
+                DiagnosticTarget(configurationNode, null)
+            )
         }
         firstDiagnostic()?.let {
             return PrecisionFeedback(localDiagnostic(it).string, true, DiagnosticTarget(it.nodeId(), it.port()))
@@ -1578,15 +1752,21 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val entries = quickInsertEntries(current)
         val bounds = quickInsertBounds(current, entries.size)
         val rows = minOf(8, entries.size)
-        graphics.fill(bounds.x, bounds.y, bounds.x + bounds.width,
-            bounds.y + bounds.height, POPUP_BACKGROUND)
+        graphics.fill(
+            bounds.x, bounds.y, bounds.x + bounds.width,
+            bounds.y + bounds.height, POPUP_BACKGROUND
+        )
         border(graphics, bounds.x, bounds.y, bounds.width, bounds.height, BORDER)
-        smallText(graphics,
+        smallText(
+            graphics,
             Component.translatable("screen.academy.program.quick_insert.search").string + ": "
                     + current.query + "_",
-            bounds.x + 5, bounds.y + 5, TEXT, bounds.width - 10)
-        graphics.fill(bounds.x + 4, bounds.y + 17,
-            bounds.x + bounds.width - 4, bounds.y + 18, DIVIDER)
+            bounds.x + 5, bounds.y + 5, TEXT, bounds.width - 10
+        )
+        graphics.fill(
+            bounds.x + 4, bounds.y + 17,
+            bounds.x + bounds.width - 4, bounds.y + 18, DIVIDER
+        )
         for (row in 0 until rows) {
             val index = current.scroll + row
             if (index !in entries.indices) break
@@ -1601,19 +1781,25 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                     (ROW_H - 1).toDouble()
                 ) || index == current.selected
             ) {
-                graphics.fill(bounds.x + 2, rowY,
-                    bounds.x + bounds.width - 2, rowY + ROW_H - 1, HOVER_BACKGROUND)
+                graphics.fill(
+                    bounds.x + 2, rowY,
+                    bounds.x + bounds.width - 2, rowY + ROW_H - 1, HOVER_BACKGROUND
+                )
             }
             val titleWidth = bounds.width - if (entry.showsCategoryBadge()) 20 else 10
             smallText(graphics, nodeLabel(entry).string, bounds.x + 5, rowY + 3, TEXT, titleWidth)
             renderCategoryBadge(graphics, entry, bounds.x + bounds.width - 13, rowY + 3)
         }
-        if (entries.isEmpty()) smallText(graphics,
+        if (entries.isEmpty()) smallText(
+            graphics,
             Component.translatable("screen.academy.program.quick_insert.empty").string,
-            bounds.x + 5, bounds.y + 23, DIM, bounds.width - 10)
-        else if (entries.size > rows) smallText(graphics,
+            bounds.x + 5, bounds.y + 23, DIM, bounds.width - 10
+        )
+        else if (entries.size > rows) smallText(
+            graphics,
             "${current.selected + 1}/${entries.size}",
-            bounds.x + bounds.width - 36, bounds.y + 5, DIM, 31)
+            bounds.x + bounds.width - 36, bounds.y + 5, DIM, 31
+        )
     }
 
     private fun quickInsertEntries(current: QuickInsert): List<ProgramEditorNodeCatalog.Entry> {
@@ -1687,7 +1873,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             if (chrome.status.contains(x, y) || chrome.save.contains(x, y)) {
                 val problem = precisionSaveProblem()
                 if (chrome.save.contains(x, y)) {
-                    return listOfNotNull(TooltipLine(toolLabel(ProgramEditorTool.SAVE).string, TEXT),
+                    return listOfNotNull(
+                        TooltipLine(toolLabel(ProgramEditorTool.SAVE).string, TEXT),
                         problem?.let { TooltipLine(it.text, ERROR) })
                 }
                 val feedback = precisionFeedback(problem)
@@ -1767,29 +1954,51 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val x = paletteX()
             val width = paletteWidth()
             val query = search?.text.orEmpty()
-            if (query.isNotBlank() && inside(mouseX.toDouble(), mouseY.toDouble(),
+            if (query.isNotBlank() && inside(
+                    mouseX.toDouble(), mouseY.toDouble(),
                     (x + 4).toDouble(), (canvasY + paletteSearchOffset).toDouble(),
-                    (width - 8).toDouble(), 15.0)) {
+                    (width - 8).toDouble(), 15.0
+                )
+            ) {
                 return listOf(TooltipLine(query, TEXT))
             }
-            if (!session.precisionRules() && inside(mouseX.toDouble(), mouseY.toDouble(),
-                    (x + width - 50).toDouble(), (canvasY + 1).toDouble(), 33.0, 12.0)) {
-                return listOf(TooltipLine(Component.translatable("screen.academy.program.task_template.open_hint").string, TEXT))
+            if (!session.precisionRules() && inside(
+                    mouseX.toDouble(), mouseY.toDouble(),
+                    (x + width - 50).toDouble(), (canvasY + 1).toDouble(), 33.0, 12.0
+                )
+            ) {
+                return listOf(
+                    TooltipLine(
+                        Component.translatable("screen.academy.program.task_template.open_hint").string,
+                        TEXT
+                    )
+                )
             }
             val layers = ProgramEditors.Layer.entries
             val layerW = (width - 8) / layers.size
             for (index in layers.indices) {
-                if (inside(mouseX.toDouble(), mouseY.toDouble(), (x + 4 + index * layerW).toDouble(),
-                        (canvasY + paletteLayerOffset).toDouble(), (layerW - 1).toDouble(), 12.0)) {
-                    return listOf(TooltipLine(Component.translatable(layers[index].translationKey() + ".description").string, TEXT))
+                if (inside(
+                        mouseX.toDouble(), mouseY.toDouble(), (x + 4 + index * layerW).toDouble(),
+                        (canvasY + paletteLayerOffset).toDouble(), (layerW - 1).toDouble(), 12.0
+                    )
+                ) {
+                    return listOf(
+                        TooltipLine(
+                            Component.translatable(layers[index].translationKey() + ".description").string,
+                            TEXT
+                        )
+                    )
                 }
             }
             if (paletteFamilyId == null && paletteLayer != ProgramEditors.Layer.COMMON) {
                 val groups = ProgramCatalogs.Group.entries
                 val tabW = maxOf(11, (width - 8) / groups.size)
                 for (index in groups.indices) {
-                    if (inside(mouseX.toDouble(), mouseY.toDouble(), (x + 4 + index * tabW).toDouble(),
-                            (canvasY + paletteTabOffset).toDouble(), (tabW - 1).toDouble(), 12.0)) {
+                    if (inside(
+                            mouseX.toDouble(), mouseY.toDouble(), (x + 4 + index * tabW).toDouble(),
+                            (canvasY + paletteTabOffset).toDouble(), (tabW - 1).toDouble(), 12.0
+                        )
+                    ) {
                         return listOf(TooltipLine(Component.translatable(groupKey(groups[index])).string, TEXT))
                     }
                 }
@@ -1798,8 +2007,11 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val listY = canvasY + PALETTE_LIST_OFFSET_Y
             val rows = maxOf(1, (canvasY + canvasH - 3 - listY) / ROW_H)
             for (row in 0 until minOf(rows, cards.size - paletteScroll)) {
-                if (inside(mouseX.toDouble(), mouseY.toDouble(), (x + 3).toDouble(),
-                        (listY + row * ROW_H).toDouble(), (width - 6).toDouble(), (ROW_H - 1).toDouble())) {
+                if (inside(
+                        mouseX.toDouble(), mouseY.toDouble(), (x + 3).toDouble(),
+                        (listY + row * ROW_H).toDouble(), (width - 6).toDouble(), (ROW_H - 1).toDouble()
+                    )
+                ) {
                     return cardTooltip(cards[paletteScroll + row])
                 }
             }
@@ -1808,13 +2020,21 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val bounds = starterBounds()
             val tasks = starterTasks()
             for (index in 0 until tasks.size + 2) {
-                if (!inside(mouseX.toDouble(), mouseY.toDouble(), (bounds.x + 7).toDouble(),
-                        (bounds.y + 25 + index * 19).toDouble(), (bounds.width - 14).toDouble(), 16.0)) continue
+                if (!inside(
+                        mouseX.toDouble(), mouseY.toDouble(), (bounds.x + 7).toDouble(),
+                        (bounds.y + 25 + index * 19).toDouble(), (bounds.width - 14).toDouble(), 16.0
+                    )
+                ) continue
                 val detail = if (index < tasks.size) tasks[index].descriptionTranslationKey()
-                    else "screen.academy.program.starter.hint"
-                return listOf(TooltipLine(starterRowLabel(index).string, TEXT),
-                    TooltipLine(AbilityDescriptionResolver.resolveProgramNodeDescription(definition.category(), detail), DIM),
-                    TooltipLine(Component.translatable("screen.academy.program.task_template.hint").string, DIM))
+                else "screen.academy.program.starter.hint"
+                return listOf(
+                    TooltipLine(starterRowLabel(index).string, TEXT),
+                    TooltipLine(
+                        AbilityDescriptionResolver.resolveProgramNodeDescription(definition.category(), detail),
+                        DIM
+                    ),
+                    TooltipLine(Component.translatable("screen.academy.program.task_template.hint").string, DIM)
+                )
             }
         }
         val portTooltip = hoveredInspectorPort(mouseX, mouseY)
@@ -1851,7 +2071,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
 
     private fun hoveredInspectorPort(mouseX: Int, mouseY: Int): List<TooltipLine> {
         if (!inspectorVisible() || showTaskPreview || showRunTrace || mouseX !in inspectorX() until inspectorX() + inspectorWidth()
-            || mouseY !in canvasY until canvasY + canvasH) return emptyList()
+            || mouseY !in canvasY until canvasY + canvasH
+        ) return emptyList()
         val selected = node(selectedNode) ?: return emptyList()
         val listY = inspectorPortListY(selected)
         if (mouseY < listY) return emptyList()
@@ -1860,7 +2081,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val index = inspectorPortScroll + row
         val inputs = selected.schema.inputs()
         val input = index < inputs.size
-        val port = if (input) inputs[index] else selected.schema.outputs().getOrNull(index - inputs.size) ?: return emptyList()
+        val port =
+            if (input) inputs[index] else selected.schema.outputs().getOrNull(index - inputs.size) ?: return emptyList()
         val label = selected.portText.label(port.name(), port.type(), input).string
         return listOf(TooltipLine((if (input) "< " else "> ") + label, TEXT))
     }
@@ -1929,9 +2151,15 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 if (!value.isJsonPrimitive) continue
                 val options = ProgramConfigurationOptions.options(entry, field, value)
                 val label = if (options.isEmpty()) value.asString
-                    else ProgramConfigurationOptions.selected(options, value).label().string
-                lines.add(TooltipLine(Component.translatable("screen.academy.program.palette.default_value",
-                    configurationFieldLabel(entry.id(), field), label).string, DIM))
+                else ProgramConfigurationOptions.selected(options, value).label().string
+                lines.add(
+                    TooltipLine(
+                        Component.translatable(
+                            "screen.academy.program.palette.default_value",
+                            configurationFieldLabel(entry.id(), field), label
+                        ).string, DIM
+                    )
+                )
             }
         }
         return lines.toList()
@@ -1947,7 +2175,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 if (options.isEmpty()) continue
                 val option = ProgramConfigurationOptions.selected(options, currentValue)
                 lines.add(
-                    TooltipLine(configurationFieldLabel(node.entry.id(), field).string + ": " + option.label().string, DIM)
+                    TooltipLine(
+                        configurationFieldLabel(node.entry.id(), field).string + ": " + option.label().string,
+                        DIM
+                    )
                 )
             }
         }
@@ -2114,15 +2345,21 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             scrollNumericUpgrade(-sign(scrollY).toInt() * 3)
             return true
         }
-        if (showTaskPreview && inspectorVisible() && inside(mouseX, mouseY,
-                inspectorX().toDouble(), canvasY.toDouble(), inspectorWidth().toDouble(), canvasH.toDouble())) {
+        if (showTaskPreview && inspectorVisible() && inside(
+                mouseX, mouseY,
+                inspectorX().toDouble(), canvasY.toDouble(), inspectorWidth().toDouble(), canvasH.toDouble()
+            )
+        ) {
             val rows = maxOf(1, (canvasH - 30) / 10)
             previewScroll = (previewScroll - sign(scrollY).toInt() * 3)
                 .coerceIn(0, maxOf(0, taskPreviewLines().size - rows))
             return true
         }
-        if (showRunTrace && inspectorVisible() && inside(mouseX, mouseY,
-                inspectorX().toDouble(), canvasY.toDouble(), inspectorWidth().toDouble(), canvasH.toDouble())) {
+        if (showRunTrace && inspectorVisible() && inside(
+                mouseX, mouseY,
+                inspectorX().toDouble(), canvasY.toDouble(), inspectorWidth().toDouble(), canvasH.toDouble()
+            )
+        ) {
             runTraceScroll = (runTraceScroll - sign(scrollY).toInt())
                 .coerceIn(0, maxOf(0, runTrace.size - traceVisibleRows()))
             return true
@@ -2131,21 +2368,33 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         if (quick != null) {
             val entries = quickInsertEntries(quick)
             val bounds = quickInsertBounds(quick, entries.size)
-            if (inside(mouseX, mouseY, bounds.x.toDouble(), bounds.y.toDouble(),
-                    bounds.width.toDouble(), bounds.height.toDouble())) {
+            if (inside(
+                    mouseX, mouseY, bounds.x.toDouble(), bounds.y.toDouble(),
+                    bounds.width.toDouble(), bounds.height.toDouble()
+                )
+            ) {
                 quick.scroll = (quick.scroll - sign(scrollY).toInt())
                     .coerceIn(0, maxOf(0, entries.size - 8))
-                quick.selected = quick.selected.coerceIn(quick.scroll,
-                    minOf(entries.size - 1, quick.scroll + 7).coerceAtLeast(quick.scroll))
+                quick.selected = quick.selected.coerceIn(
+                    quick.scroll,
+                    minOf(entries.size - 1, quick.scroll + 7).coerceAtLeast(quick.scroll)
+                )
                 return true
             }
         }
-        if (inspectorVisible() && inside(mouseX, mouseY, inspectorX().toDouble(),
-                canvasY.toDouble(), inspectorWidth().toDouble(), canvasH.toDouble())) {
+        if (inspectorVisible() && inside(
+                mouseX, mouseY, inspectorX().toDouble(),
+                canvasY.toDouble(), inspectorWidth().toDouble(), canvasH.toDouble()
+            )
+        ) {
             val selected = node(selectedNode)
             if (selected != null) {
                 val selector = targetSelectorBounds(selected)
-                if (scrollY != 0.0 && mouseY >= canvasY + INSPECTOR_DESCRIPTION_Y && selector?.contains(mouseX, mouseY) == true) {
+                if (scrollY != 0.0 && mouseY >= canvasY + INSPECTOR_DESCRIPTION_Y && selector?.contains(
+                        mouseX,
+                        mouseY
+                    ) == true
+                ) {
                     val field = if (selected.entry.id() == CommonProgramNodeIds.FACTOR_ENTITY_TYPE) "type" else "kind"
                     val value = configurationValue(selected, field)
                     val options = ProgramConfigurationOptions.options(selected.entry, field, value)
@@ -2155,7 +2404,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 val step = -sign(scrollY).toInt()
                 val limit = inspectorConfigLimit(selected)
                 if (step > 0 && inspectorConfigScroll < limit ||
-                    step < 0 && inspectorPortScroll == 0 && inspectorConfigScroll > 0) {
+                    step < 0 && inspectorPortScroll == 0 && inspectorConfigScroll > 0
+                ) {
                     inspectorConfigScroll = (inspectorConfigScroll + step * CONFIGURATION_ROW_H).coerceIn(0, limit)
                     syncConfigurationInputs()
                     return true
@@ -2189,13 +2439,16 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
     private fun targetSelectorBounds(selected: NodeView): ProgramEditorBounds? {
         if (selected.entry.id() != CommonProgramNodeIds.FACTOR_ENTITY_TYPE &&
             selected.entry.id() != CommonProgramNodeIds.FACTOR_BOX_TARGETS &&
-            selected.entry.id() != CommonProgramNodeIds.FACTOR_VECTOR_PUSH) return null
+            selected.entry.id() != CommonProgramNodeIds.FACTOR_VECTOR_PUSH
+        ) return null
         val width = inspectorWidth() - 10
         val descriptionHeight = ProgramUiGraphics.wrappedHeight(
             nodeDescription(selected.entry).string, width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE, 9.0f
         )
-        return ProgramEditorBounds(inspectorX() + 5, inspectorConfigY(descriptionHeight) + 11,
-            width, TOOL_SIZE)
+        return ProgramEditorBounds(
+            inspectorX() + 5, inspectorConfigY(descriptionHeight) + 11,
+            width, TOOL_SIZE
+        )
     }
 
     override fun keyPressed(e: KeyEvent): Boolean {
@@ -2220,9 +2473,12 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                     if (packageState.selection != null) confirmPackage()
                     else insertPackage(packageState.selected)
                 }
+
                 InputConstants.KEY_E -> if ((e.modifiers() and InputConstants.MOD_CONTROL) != 0
-                    && packageControlEnabled(packageState, "edit")) editPackage(packageState.selected)
-                    else if (packageState.selection != null) dispatchTextInputKey(e)
+                    && packageControlEnabled(packageState, "edit")
+                ) editPackage(packageState.selected)
+                else if (packageState.selection != null) dispatchTextInputKey(e)
+
                 InputConstants.KEY_UP -> scrollPackages(-1)
                 InputConstants.KEY_DOWN -> scrollPackages(1)
                 else -> if (packageState.selection != null) dispatchTextInputKey(e)
@@ -2260,18 +2516,22 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                     quick.selected = 0
                     quick.scroll = 0
                 }
+
                 InputConstants.KEY_UP -> {
                     quick.selected = (quick.selected - 1).coerceAtLeast(0)
                     if (quick.selected < quick.scroll) quick.scroll = quick.selected
                 }
+
                 InputConstants.KEY_DOWN -> {
                     quick.selected = (quick.selected + 1).coerceAtMost(entries.size - 1)
                         .coerceAtLeast(0)
                     if (quick.selected >= quick.scroll + 8) quick.scroll = quick.selected - 7
                 }
+
                 InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> {
                     if (quick.selected in entries.indices) insertQuickEntry(quick, entries[quick.selected])
                 }
+
                 InputConstants.KEY_V -> {
                     if ((e.modifiers() and InputConstants.MOD_CONTROL) != 0) {
                         quick.query = (quick.query + UiEnvironment.get().clipboard())
@@ -2627,7 +2887,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val extensions = ProgramNodeExtensionIndex.snapshot(plan.source().category())
         if (numericUpgradeCachedPlan === plan && numericUpgradeCachedError === numericUpgradeError
             && numericUpgradeCachedLanguage === language && numericUpgradeCachedExtensions === extensions
-            && numericUpgradeCachedWidth == width) return numericUpgradeCachedLines
+            && numericUpgradeCachedWidth == width
+        ) return numericUpgradeCachedLines
         val lines = ArrayList<String>()
         fun add(value: String) {
             lines.addAll(ProgramUiGraphics.wrap(value, width.toFloat(), ProgramUiGraphics.BODY_FONT_SIZE))
@@ -2644,16 +2905,23 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 ?: change.targetType().toString()
             val config = change.configuration().asJsonObject
 
-            val kind = Component.translatable("screen.academy.program.configuration.scalar_type." + config.get("type").asString).string
-            val operatorGroup = if (change.targetType() == CommonProgramNodeIds.NUMERIC_COMPARE) "comparison" else "arithmetic"
-            val operator = Component.translatable("screen.academy.program.configuration.$operatorGroup." + config.get("operator").asString).string
+            val kind =
+                Component.translatable("screen.academy.program.configuration.scalar_type." + config.get("type").asString).string
+            val operatorGroup =
+                if (change.targetType() == CommonProgramNodeIds.NUMERIC_COMPARE) "comparison" else "arithmetic"
+            val operator =
+                Component.translatable("screen.academy.program.configuration.$operatorGroup." + config.get("operator").asString).string
             add(upgradeText("change", change.nodeId(), from, to, "$kind · $operator").string)
         }
         for (retained in plan.retained()) {
             val label = catalog.entry(retained.type())?.let { Component.translatable(it.translationKey()).string }
                 ?: retained.type().toString()
-            add(upgradeText("retained", retained.nodeId(), label,
-                upgradeText("reason." + retained.reason().name.lowercase(Locale.ROOT)).string).string)
+            add(
+                upgradeText(
+                    "retained", retained.nodeId(), label,
+                    upgradeText("reason." + retained.reason().name.lowercase(Locale.ROOT)).string
+                ).string
+            )
         }
         if (plan.changes().isEmpty()) add(upgradeText("no_changes").string)
         for (diagnostic in plan.diagnostics()) {
@@ -2688,10 +2956,14 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             for (i in 0 until rows) {
                 val index = numericUpgradeScroll + i
                 if (index >= lines.size) break
-                smallText(graphics, lines[index], b.x + 8, b.y + 25 + i * 10,
-                    if (numericUpgradeError != null && index == 0) ERROR else DIM, b.width - 26)
+                smallText(
+                    graphics, lines[index], b.x + 8, b.y + 25 + i * 10,
+                    if (numericUpgradeError != null && index == 0) ERROR else DIM, b.width - 26
+                )
             }
-        } finally { graphics.disableScissor() }
+        } finally {
+            graphics.disableScissor()
+        }
         if (lines.size > rows) {
             val track = (b.height - 68).coerceAtLeast(1)
             val thumb = maxOf(8, track * rows / lines.size).coerceAtMost(track)
@@ -2700,15 +2972,23 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         }
         smallText(graphics, upgradeText("scroll_hint").string, b.x + 8, b.y + b.height - 39, DIM, b.width - 16)
         val keep = numericUpgradeKeepBounds()
-        button(graphics, keep.x, keep.y, keep.width, keep.height, upgradeText("keep"),
-            mouseX, mouseY, selected = false, small = false)
+        button(
+            graphics, keep.x, keep.y, keep.width, keep.height, upgradeText("keep"),
+            mouseX, mouseY, selected = false, small = false
+        )
         val apply = numericUpgradeApplyBounds()
         val enabled = plan.canApply() && numericUpgradeIdentityCurrent(plan)
-        renderControl(graphics, apply.x, apply.y, apply.width, apply.height, enabled, false,
-            enabled && inside(mouseX.toDouble(), mouseY.toDouble(), apply.x.toDouble(), apply.y.toDouble(),
-                apply.width.toDouble(), apply.height.toDouble()))
-        graphics.centeredText(upgradeText("apply").string, apply.x + apply.width / 2f, apply.y + 6f,
-            if (enabled) TEXT else DISABLED, ProgramUiGraphics.BODY_FONT_SIZE, (apply.width - 6).toFloat())
+        renderControl(
+            graphics, apply.x, apply.y, apply.width, apply.height, enabled, false,
+            enabled && inside(
+                mouseX.toDouble(), mouseY.toDouble(), apply.x.toDouble(), apply.y.toDouble(),
+                apply.width.toDouble(), apply.height.toDouble()
+            )
+        )
+        graphics.centeredText(
+            upgradeText("apply").string, apply.x + apply.width / 2f, apply.y + 6f,
+            if (enabled) TEXT else DISABLED, ProgramUiGraphics.BODY_FONT_SIZE, (apply.width - 6).toFloat()
+        )
     }
 
     private fun handleNumericUpgradeClick(x: Double, y: Double): Boolean {
@@ -2717,7 +2997,15 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val apply = numericUpgradeApplyBounds()
         if (inside(x, y, keep.x.toDouble(), keep.y.toDouble(), keep.width.toDouble(), keep.height.toDouble())) {
             closeNumericUpgradePreview()
-        } else if (inside(x, y, apply.x.toDouble(), apply.y.toDouble(), apply.width.toDouble(), apply.height.toDouble())) {
+        } else if (inside(
+                x,
+                y,
+                apply.x.toDouble(),
+                apply.y.toDouble(),
+                apply.width.toDouble(),
+                apply.height.toDouble()
+            )
+        ) {
             applyNumericUpgrade()
         }
         return true
@@ -2725,8 +3013,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
 
     private fun numericUpgradeIdentityCurrent(plan: ProgramNumericUpgrades.Plan): Boolean =
         Minecraft.getInstance().gui.screen() === this && slot == numericUpgradeSlot
-            && revision == numericUpgradeRevision && session.revision() == numericUpgradeSessionRevision
-            && ProgramNodeExtensionIndex.snapshot(plan.source().category()) === numericUpgradeExtensions
+                && revision == numericUpgradeRevision && session.revision() == numericUpgradeSessionRevision
+                && ProgramNodeExtensionIndex.snapshot(plan.source().category()) === numericUpgradeExtensions
 
     private fun applyNumericUpgrade(): Boolean {
         val plan = numericUpgradePreview ?: return false
@@ -2736,7 +3024,11 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             clearNumericUpgradeLines()
             return false
         }
-        if (!numericUpgradeIdentityCurrent(plan) || !ProgramUpgradeBackup.sameProgram(plan.source(), document.program())) {
+        if (!numericUpgradeIdentityCurrent(plan) || !ProgramUpgradeBackup.sameProgram(
+                plan.source(),
+                document.program()
+            )
+        ) {
             return fail("stale")
         }
         val fresh: ProgramNumericUpgrades.Plan
@@ -2746,22 +3038,32 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             fresh = ProgramNumericUpgrades.preview(document.program(), definition, currentCapabilities)
             if (!fresh.canApply() || !ProgramUpgradeBackup.sameProgram(fresh.source(), plan.source())
                 || !ProgramUpgradeBackup.sameProgram(fresh.candidate(), plan.candidate())
-                || !definition.compile(fresh.candidate(), currentCapabilities).valid()) return fail("validation_failed")
+                || !definition.compile(fresh.candidate(), currentCapabilities).valid()
+            ) return fail("validation_failed")
             replacement = ProgramEditorDocument(fresh.candidate(), definition, currentCapabilities)
 
             if (!ProgramUpgradeBackup.sameProgram(replacement.program(), fresh.candidate())
-                || !ProgramUpgradeBackup.sameProgram(document(fresh.source()).program(), fresh.source())) {
+                || !ProgramUpgradeBackup.sameProgram(document(fresh.source()).program(), fresh.source())
+            ) {
                 return fail("normalization")
             }
-        } catch (_: RuntimeException) { return fail("validation_failed") }
+        } catch (_: RuntimeException) {
+            return fail("validation_failed")
+        }
         val receipt = try {
-            ProgramUpgradeBackup.create(Minecraft.getInstance().gameDirectory.toPath(), slot,
-                numericUpgradeSessionRevision, fresh.source(), fresh.candidate())
+            ProgramUpgradeBackup.create(
+                Minecraft.getInstance().gameDirectory.toPath(), slot,
+                numericUpgradeSessionRevision, fresh.source(), fresh.candidate()
+            )
         } catch (failure: IOException) {
             return fail("backup_failed", failure.message ?: failure.javaClass.simpleName)
         }
         numericUpgradeLastBackup = receipt
-        if (!numericUpgradeIdentityCurrent(plan) || !ProgramUpgradeBackup.sameProgram(plan.source(), document.program())) {
+        if (!numericUpgradeIdentityCurrent(plan) || !ProgramUpgradeBackup.sameProgram(
+                plan.source(),
+                document.program()
+            )
+        ) {
             return fail("stale_backup_written", receipt.path().toString())
         }
         pushUndo(fresh.source())
@@ -2832,14 +3134,25 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         if (!paletteVisible()) return false
         val x = paletteX()
         val width = paletteWidth()
-        if (!session.precisionRules() && inside(mouseX, mouseY, (x + width - 50).toDouble(), (canvasY + 1).toDouble(), 33.0, 12.0)) {
+        if (!session.precisionRules() && inside(
+                mouseX,
+                mouseY,
+                (x + width - 50).toDouble(),
+                (canvasY + 1).toDouble(),
+                33.0,
+                12.0
+            )
+        ) {
             return openTaskTemplates()
         }
         val layers = ProgramEditors.Layer.entries
         val layerW = (width - 8) / layers.size
         for (index in layers.indices) {
-            if (inside(mouseX, mouseY, (x + 4 + index * layerW).toDouble(),
-                    (canvasY + paletteLayerOffset).toDouble(), (layerW - 1).toDouble(), 12.0)) {
+            if (inside(
+                    mouseX, mouseY, (x + 4 + index * layerW).toDouble(),
+                    (canvasY + paletteLayerOffset).toDouble(), (layerW - 1).toDouble(), 12.0
+                )
+            ) {
                 paletteLayer = layers[index]
                 paletteFamilyId = null
                 paletteScroll = 0
@@ -2857,8 +3170,11 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val groups = ProgramCatalogs.Group.entries
             val tabW = maxOf(11, (width - 8) / groups.size)
             for (index in groups.indices) {
-                if (inside(mouseX, mouseY, (x + 4 + index * tabW).toDouble(),
-                        tabY.toDouble(), (tabW - 1).toDouble(), 12.0)) {
+                if (inside(
+                        mouseX, mouseY, (x + 4 + index * tabW).toDouble(),
+                        tabY.toDouble(), (tabW - 1).toDouble(), 12.0
+                    )
+                ) {
                     selectedGroup = groups[index]
                     paletteScroll = 0
                     return true
@@ -2866,8 +3182,11 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             }
         }
         val listY = canvasY + PALETTE_LIST_OFFSET_Y
-        if (!inside(mouseX, mouseY, (x + 3).toDouble(), listY.toDouble(), (width - 6).toDouble(),
-                (canvasY + canvasH - 3 - listY).toDouble())) return false
+        if (!inside(
+                mouseX, mouseY, (x + 3).toDouble(), listY.toDouble(), (width - 6).toDouble(),
+                (canvasY + canvasH - 3 - listY).toDouble()
+            )
+        ) return false
         val row = ((mouseY - listY) / ROW_H).toInt()
         val visibleRows = maxOf(1, (canvasY + canvasH - 3 - listY) / ROW_H)
         if (row >= visibleRows) return false
@@ -2879,23 +3198,33 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             paletteFamilyId = card.id()
             paletteScroll = 0
         } else {
-            addNode(card.members().first(), screenToGraphX(canvasX + canvasW / 2.0),
-                screenToGraphY(canvasY + canvasH / 2.0))
+            addNode(
+                card.members().first(), screenToGraphX(canvasX + canvasW / 2.0),
+                screenToGraphY(canvasY + canvasH / 2.0)
+            )
         }
         return true
     }
 
     private fun handleInspectorClick(mouseX: Double, mouseY: Double): Boolean {
         if (!inspectorVisible()) return false
-        if (!inside(mouseX, mouseY, inspectorX().toDouble(), canvasY.toDouble(),
-                inspectorWidth().toDouble(), canvasH.toDouble())) return false
+        if (!inside(
+                mouseX, mouseY, inspectorX().toDouble(), canvasY.toDouble(),
+                inspectorWidth().toDouble(), canvasH.toDouble()
+            )
+        ) return false
         val tabWidth = maxOf(16, (inspectorWidth() - 22) / 3)
-        if (!session.precisionRules() && packageEdit == null && inside(mouseX, mouseY,
-                (inspectorX() + 4).toDouble(), (canvasY + 2).toDouble(), (tabWidth * 3).toDouble(), 15.0)) {
+        if (!session.precisionRules() && packageEdit == null && inside(
+                mouseX, mouseY,
+                (inspectorX() + 4).toDouble(), (canvasY + 2).toDouble(), (tabWidth * 3).toDouble(), 15.0
+            )
+        ) {
             val tab = ((mouseX - inspectorX() - 4) / tabWidth).toInt()
             showTaskPreview = tab == 1
             showRunTrace = tab == 2
-            if (showTaskPreview) { previewDocument = null; previewScroll = 0 }
+            if (showTaskPreview) {
+                previewDocument = null; previewScroll = 0
+            }
             return true
         }
         if (showTaskPreview) {
@@ -2913,7 +3242,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val row = ((mouseY - canvasY - offset) / 25).toInt()
             val index = runTraceScroll + row
             if (session.restoredProgram(slot) == document.program() && mouseY >= canvasY + offset &&
-                row < traceVisibleRows() && index in runTrace.indices) {
+                row < traceVisibleRows() && index in runTrace.indices
+            ) {
                 val traceNode = node(runTrace[index].nodeId())
                 if (traceNode != null) {
                     selectNode(traceNode.id())
@@ -2965,13 +3295,15 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             if (ProgramOptionPicker.usesDropdown(options.size)) {
                 val anchor = ProgramEditorBounds(x, valueY, width, TOOL_SIZE)
                 if (anchor.contains(mouseX, mouseY)) {
-                    val picker = ProgramOptionPicker(options, currentValue, anchor,
-                        ProgramEditorBounds(panelX, canvasY, panelW, canvasH)) {
+                    val picker = ProgramOptionPicker(
+                        options, currentValue, anchor,
+                        ProgramEditorBounds(panelX, canvasY, panelW, canvasH)
+                    ) {
                         TextWidget.getTextWidth(it, ProgramUiGraphics.BODY_FONT_SIZE)
                     }
                     val popup = OptionPopup(picker, selected, field)
                     optionPopup = popup
-                    inputLayer.addChild("option_popup", popup)
+                    inputLayer.add("option_popup", popup)
                     popup.focusedChild = popup.input
                     return true
                 }
@@ -3046,15 +3378,19 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                     return
                 }
                 val client = Minecraft.getInstance()
-                val hover = picker.rowAt(client.mouseHandler.getScaledXPos(client.window),
-                    client.mouseHandler.getScaledYPos(client.window), panel.scrollY)
+                val hover = picker.rowAt(
+                    client.mouseHandler.getScaledXPos(client.window),
+                    client.mouseHandler.getScaledYPos(client.window), panel.scrollY
+                )
                 val first = (panel.scrollY / rowHeight).toInt()
                 for (i in first..minOf(first + picker.visibleRows, picker.matches.lastIndex)) {
                     val y = i * rowHeight
                     val choice = picker.matches[i]
                     if (i == picker.cursor || i == hover) {
-                        graphics.fill(0, y, picker.list.width, y + rowHeight,
-                            if (i == picker.cursor) SELECTED_BACKGROUND else ROW_BACKGROUND)
+                        graphics.fill(
+                            0, y, picker.list.width, y + rowHeight,
+                            if (i == picker.cursor) SELECTED_BACKGROUND else ROW_BACKGROUND
+                        )
                     }
                     if (choice.current) graphics.fill(0, y + 2, 2, y + rowHeight - 2, accentColor)
                     smallText(graphics, choice.label, 6, y + 4, if (choice.current) accentColor else TEXT, labelWidth)
@@ -3067,14 +3403,14 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 picker.filter(it)
                 refreshRows()
             }
-            addChild("search", input)
+            add("search", input)
             panel.setContent(rows)
             panel.addScrollChangeListener {
                 if (!centerAfterLayout) picker.followScroll(firstRow())
             }
-            addChild("options", panel)
+            add("options", panel)
             bar.setTrackColor(ROW_BACKGROUND).setThumbColor(DIVIDER)
-            addChild("scrollbar", bar)
+            add("scrollbar", bar)
             refreshRows()
         }
 
@@ -3083,16 +3419,30 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val bounds = picker.bounds
             val list = picker.list
             val top = (list.y - bounds.y).toFloat()
-            layoutParams = LayoutParams().size(bounds.width.toFloat(), bounds.height.toFloat())
-                .margin(bounds.x.toFloat(), bounds.y.toFloat(), 0f, 0f)
+            lp {
+                size(bounds.width.toFloat(), bounds.height.toFloat())
+                margin(bounds.x.toFloat(), bounds.y.toFloat(), 0f, 0f)
+            }
+
             setTextBoxBounds(input, 34, picker.searchY, bounds.width - 38)
-            panel.layoutParams = LayoutParams().size(list.width.toFloat(), list.height.toFloat())
-                .margin((list.x - bounds.x).toFloat(), top, 0f, 0f)
-            bar.layoutParams = LayoutParams().size(ProgramOptionPicker.BAR.toFloat(), list.height.toFloat())
-                .margin((list.right - bounds.x + 1).toFloat(), top, 0f, 0f)
-            rows.layoutParams = LayoutParams().size(list.width.toFloat(),
-                (maxOf(1, picker.matches.size) * rowHeight).toFloat())
-            bar.visibility = if (picker.matches.size > picker.visibleRows) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+
+            panel.lp {
+                size(list.width.toFloat(), list.height.toFloat())
+                margin((list.x - bounds.x).toFloat(), top, 0f, 0f)
+            }
+
+            bar.lp {
+                size(ProgramOptionPicker.BAR.toFloat(), list.height.toFloat())
+                margin((list.right - bounds.x + 1).toFloat(), top, 0f, 0f)
+            }
+
+            rows.lp {
+                size(list.width.toFloat(), (maxOf(1, picker.matches.size) * rowHeight).toFloat())
+            }
+
+            rows.requestLayout()
+            bar.visibility =
+                if (picker.matches.size > picker.visibleRows) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
         }
 
         override fun onLayout() {
@@ -3152,7 +3502,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val choice = picker.matches.getOrNull(picker.rowAt(x, y, panel.scrollY)) ?: return emptyList()
             val width = TextWidget.getTextWidth(choice.label, ProgramUiGraphics.BODY_FONT_SIZE)
             return if (configurationOptionNeedsTooltip(width, labelWidth)) listOf(TooltipLine(choice.label, TEXT))
-                else emptyList()
+            else emptyList()
         }
     }
 
@@ -3315,8 +3665,11 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val current = quickInsert ?: return false
         val entries = quickInsertEntries(current)
         val bounds = quickInsertBounds(current, entries.size)
-        if (!inside(mouseX, mouseY, bounds.x.toDouble(), bounds.y.toDouble(),
-                bounds.width.toDouble(), bounds.height.toDouble())) {
+        if (!inside(
+                mouseX, mouseY, bounds.x.toDouble(), bounds.y.toDouble(),
+                bounds.width.toDouble(), bounds.height.toDouble()
+            )
+        ) {
             quickInsert = null
             return false
         }
@@ -3413,7 +3766,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val removable = selectedNodes.filterTo(LinkedHashSet()) { id ->
             val selected = node(id)
             packageEdit == null || (selected != null && selected.entry.type().role() != ProgramNodeRole.ENTRY
-                && !ProgramPackageNodes.isBoundary(selected.entry.id()))
+                    && !ProgramPackageNodes.isBoundary(selected.entry.id()))
         }
         if (removable.isEmpty()) return
         val result = document.removeNodes(removable)
@@ -3431,7 +3784,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         for (id in selectedNodes) {
             val selected = node(id)
             if (selected != null && selected.entry.type().role() != ProgramNodeRole.ENTRY
-                && !ProgramPackageNodes.isBoundary(selected.entry.id())) copyable.add(id)
+                && !ProgramPackageNodes.isBoundary(selected.entry.id())
+            ) copyable.add(id)
         }
         if (copyable.isEmpty()) return
         UiEnvironment.get().setClipboard(ProgramClipboardCodec.encodeFragment(document.program(), copyable))
@@ -3626,7 +3980,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
     private fun openPackageSelection() {
         val eligible = selectedNodes.filterTo(LinkedHashSet()) { id ->
             val selected = node(id) ?: return@filterTo false
-            selected.entry.type().role() != ProgramNodeRole.ENTRY && !ProgramPackageNodes.isBoundary(selected.entry.id())
+            selected.entry.type()
+                .role() != ProgramNodeRole.ENTRY && !ProgramPackageNodes.isBoundary(selected.entry.id())
         }
         if (eligible.isEmpty()) {
             openPackageLibrary()
@@ -3664,7 +4019,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 isFocused = true
                 setOnTextChanged { state.status = null }
             }
-            inputLayer.addChild("package_name_input", packageNameInput!!)
+            inputLayer.add("package_name_input", packageNameInput!!)
             inputLayer.focusedChild = packageNameInput
             syncPackageInput()
         }
@@ -3710,15 +4065,21 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         graphics.fill(panelX, panelY, panelX + panelW, panelY + panelH, 0x78000000)
         graphics.fill(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + bounds.height, POPUP_BACKGROUND)
         graphics.fill(bounds.x, bounds.y, bounds.x + bounds.width, bounds.y + 1, BORDER)
-        graphics.fill(bounds.x, bounds.y + bounds.height - 1, bounds.x + bounds.width,
-            bounds.y + bounds.height, BORDER_MUTED)
-        smallText(graphics, packageText(if (state.selection == null) "title" else "create").string,
-            bounds.x + 8, bounds.y + 8, TEXT, bounds.width - 16)
+        graphics.fill(
+            bounds.x, bounds.y + bounds.height - 1, bounds.x + bounds.width,
+            bounds.y + bounds.height, BORDER_MUTED
+        )
+        smallText(
+            graphics, packageText(if (state.selection == null) "title" else "create").string,
+            bounds.x + 8, bounds.y + 8, TEXT, bounds.width - 16
+        )
         graphics.fill(bounds.x + 8, bounds.y + 20, bounds.x + bounds.width - 8, bounds.y + 21, BORDER_MUTED)
         if (state.selection != null) {
             smallText(graphics, packageText("name").string, bounds.x + 8, bounds.y + 25, DIM, bounds.width - 16)
-            renderControl(graphics, bounds.x + 8, bounds.y + 35, bounds.width - 16, 15,
-                enabled = true, selected = false, hovered = true)
+            renderControl(
+                graphics, bounds.x + 8, bounds.y + 35, bounds.width - 16, 15,
+                enabled = true, selected = false, hovered = true
+            )
         } else {
             val names = packages.keys.sorted()
             val rows = packageRows(bounds)
@@ -3728,21 +4089,31 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             }
             for ((index, name) in names.drop(state.offset).take(rows).withIndex()) {
                 val row = Rect(bounds.x + 8, bounds.y + 25 + 16 * index, bounds.width - 21, 14)
-                renderControl(graphics, row.x, row.y, row.width, row.height, true, state.selected == name,
-                    packageHit(row, mouseX.toDouble(), mouseY.toDouble()))
+                renderControl(
+                    graphics, row.x, row.y, row.width, row.height, true, state.selected == name,
+                    packageHit(row, mouseX.toDouble(), mouseY.toDouble())
+                )
                 smallText(graphics, name, row.x + 6, row.y + 3, TEXT, row.width - 12)
             }
         }
         val status = state.status
-        if (status != null) smallText(graphics, packageText(status).string, bounds.x + 8,
-            bounds.y + bounds.height - 33, if (status.startsWith("invalid")) ERROR else DIM, bounds.width - 16)
+        if (status != null) smallText(
+            graphics, packageText(status).string, bounds.x + 8,
+            bounds.y + bounds.height - 33, if (status.startsWith("invalid")) ERROR else DIM, bounds.width - 16
+        )
         for ((key, control) in packageControls(bounds)) {
             val enabled = packageControlEnabled(state, key)
             val hovered = enabled && packageHit(control, mouseX.toDouble(), mouseY.toDouble())
             renderControl(graphics, control.x, control.y, control.width, control.height, enabled, false, hovered)
             val label = if (key == "create") "confirm" else key
-            graphics.centeredText(packageText(label).string, control.x + control.width / 2f,
-                control.y + 3f, if (enabled) TEXT else DISABLED, ProgramUiGraphics.BODY_FONT_SIZE, (control.width - 6).toFloat())
+            graphics.centeredText(
+                packageText(label).string,
+                control.x + control.width / 2f,
+                control.y + 3f,
+                if (enabled) TEXT else DISABLED,
+                ProgramUiGraphics.BODY_FONT_SIZE,
+                (control.width - 6).toFloat()
+            )
         }
     }
 
@@ -3750,8 +4121,9 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         "insert", "delete", "edit" -> {
             val name = state.selected
             state.selection == null && name != null && packages.containsKey(name) &&
-                (key != "edit" || packageEdit == null)
+                    (key != "edit" || packageEdit == null)
         }
+
         "export" -> packages.isNotEmpty()
         else -> true
     }
@@ -3789,6 +4161,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                     state.selected = packages.keys.minOrNull()
                     state.status = null
                 }
+
                 "close" -> closePackageDialog()
             }
             return
@@ -3830,10 +4203,15 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val item = packages[name ?: return] ?: return
         val hasFlow = item.program().graph().nodes().any { node ->
             !ProgramPackageNodes.isBoundary(node.type()) &&
-                catalog.entry(node.type())?.type()?.role()?.requiresFlow() == true
+                    catalog.entry(node.type())?.type()?.role()?.requiresFlow() == true
         }
         val type = if (hasFlow) ProgramPackageNodes.CALL else ProgramPackageNodes.QUERY
-        val config = ProgramPackageNodes.callConfig(ProgramPackageNodes.Call(item.name(), ProgramPackageNodes.Signature.of(item)))
+        val config = ProgramPackageNodes.callConfig(
+            ProgramPackageNodes.Call(
+                item.name(),
+                ProgramPackageNodes.Signature.of(item)
+            )
+        )
         val result = document.addNode(type, -panX / zoom, -panY / zoom, config)
         if (result.successful()) {
             val callId = result.orElseThrow().program().graph().nodes().last().id()
@@ -3905,10 +4283,13 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         try {
             val raw = UiEnvironment.get().clipboard()
             require(raw.startsWith(PACKAGE_CLIPBOARD_PREFIX) && raw.length <= PACKAGE_CLIPBOARD_PREFIX.length + 1_398_104)
-            val candidate = ProgramBookCodec.decode(Base64.getDecoder().decode(raw.substring(PACKAGE_CLIPBOARD_PREFIX.length)))
+            val candidate =
+                ProgramBookCodec.decode(Base64.getDecoder().decode(raw.substring(PACKAGE_CLIPBOARD_PREFIX.length)))
             require(candidate.valid())
             val imported = requireNotNull(candidate.book()).packages()
-            require(imported.isNotEmpty() && imported.values.all { it.program().category() == document.program().category() })
+            require(imported.isNotEmpty() && imported.values.all {
+                it.program().category() == document.program().category()
+            })
             require(imported.all { (key, item) -> key !in packages || packages[key] == item })
             val combined = packages + imported
             require(combined.size <= ProgramPackage.MAX_PACKAGES)
@@ -3923,7 +4304,9 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
     private fun exportPackages(state: PackageDialog) {
         try {
             val book = ProgramBook.empty(1).withPackages(packages)
-            UiEnvironment.get().setClipboard(PACKAGE_CLIPBOARD_PREFIX + Base64.getEncoder().encodeToString(ProgramBookCodec.encode(book)))
+            UiEnvironment.get().setClipboard(
+                PACKAGE_CLIPBOARD_PREFIX + Base64.getEncoder().encodeToString(ProgramBookCodec.encode(book))
+            )
             state.status = "exported"
         } catch (_: IllegalArgumentException) {
             state.status = "invalid_import"
@@ -4041,25 +4424,26 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         return ProgramEditorDocument(program, definition, capabilities)
     }
 
-    private fun paletteEntries(): List<ProgramEditorNodeCatalog.Entry> = profileEditor("precision.editor.palette.entries") {
-        val cache = refreshSemanticCaches()
-        if (cache) cachedPaletteEntries?.let { return@profileEditor it }
-        countEditor(ProgramEditorMetrics.Counter.PALETTE_REBUILT)
-        val entries = buildList {
-            for (entry in catalog.entries()) {
-                if (!ProgramNodePalette.hasProvider(entry.id())) {
-                    add(entry)
-                    continue
-                }
-                for (preset in ProgramNodePalette.presets(entry.id())) {
-                    val schema = catalog.schema(entry.id(), preset.configuration()) ?: continue
-                    add(presetEntry(entry, preset.configuration(), schema))
+    private fun paletteEntries(): List<ProgramEditorNodeCatalog.Entry> =
+        profileEditor("precision.editor.palette.entries") {
+            val cache = refreshSemanticCaches()
+            if (cache) cachedPaletteEntries?.let { return@profileEditor it }
+            countEditor(ProgramEditorMetrics.Counter.PALETTE_REBUILT)
+            val entries = buildList {
+                for (entry in catalog.entries()) {
+                    if (!ProgramNodePalette.hasProvider(entry.id())) {
+                        add(entry)
+                        continue
+                    }
+                    for (preset in ProgramNodePalette.presets(entry.id())) {
+                        val schema = catalog.schema(entry.id(), preset.configuration()) ?: continue
+                        add(presetEntry(entry, preset.configuration(), schema))
+                    }
                 }
             }
+            if (cache) cachedPaletteEntries = entries
+            entries
         }
-        if (cache) cachedPaletteEntries = entries
-        entries
-    }
 
     private fun presetEntry(
         entry: ProgramEditorNodeCatalog.Entry,
@@ -4085,8 +4469,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             paletteEntries(), capabilities, nodes().any { it.entry.type().role() == ProgramNodeRole.ENTRY },
             paletteLayer, query,
             { key -> Component.translatable(key).string },
-            { entry -> nodeLabel(entry).string + "\n" + nodeDescription(entry).string + "\n" +
-                categoryScopeLabel(entry).string + "\n" + Component.translatable(groupKey(entry.group())).string }
+            { entry ->
+                nodeLabel(entry).string + "\n" + nodeDescription(entry).string + "\n" +
+                        categoryScopeLabel(entry).string + "\n" + Component.translatable(groupKey(entry.group())).string
+            }
         )
         if (cache) {
             cachedRootCards = cards
@@ -4103,8 +4489,10 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val cards = rootPaletteCards()
         val family = cards.firstOrNull { it.id() == paletteFamilyId && it.family() }
         if (family != null) return family.members().mapIndexed { index, entry ->
-            ProgramPaletteCatalog.Card("${family.id()}/$index", entry.translationKey(),
-                entry.descriptionTranslationKey(), entry.group(), listOf(entry), false)
+            ProgramPaletteCatalog.Card(
+                "${family.id()}/$index", entry.translationKey(),
+                entry.descriptionTranslationKey(), entry.group(), listOf(entry), false
+            )
         }
         return if (paletteLayer != ProgramEditors.Layer.COMMON && search?.text.isNullOrBlank())
             cards.filter { it.group() == selectedGroup } else cards
@@ -4115,10 +4503,18 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
 
     private fun cardTooltip(card: ProgramPaletteCatalog.Card): List<TooltipLine> = if (!card.family())
         tooltipLines(card.members().first()) else listOf(
-            TooltipLine(cardLabel(card), TEXT),
-            TooltipLine(AbilityDescriptionResolver.resolveProgramNodeDescription(definition.category(), card.descriptionTranslationKey()), DIM),
-            TooltipLine(Component.translatable("screen.academy.program.palette.family_hint", card.members().size).string, DIM)
+        TooltipLine(cardLabel(card), TEXT),
+        TooltipLine(
+            AbilityDescriptionResolver.resolveProgramNodeDescription(
+                definition.category(),
+                card.descriptionTranslationKey()
+            ), DIM
+        ),
+        TooltipLine(
+            Component.translatable("screen.academy.program.palette.family_hint", card.members().size).string,
+            DIM
         )
+    )
 
     private fun compatibleEntries(anchor: Endpoint): List<ProgramEditorNodeCatalog.Entry> {
         return paletteEntries()
@@ -4288,7 +4684,12 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         ProgramEditorBounds(paletteX() + paletteWidth() - 15, canvasY + 1, 12, 12)
 
     private fun inspectorCollapseBounds(): ProgramEditorBounds =
-        if (session.precisionRules() || packageEdit != null) ProgramEditorBounds(inspectorX() + inspectorWidth() - 15, canvasY + 1, 12, 12)
+        if (session.precisionRules() || packageEdit != null) ProgramEditorBounds(
+            inspectorX() + inspectorWidth() - 15,
+            canvasY + 1,
+            12,
+            12
+        )
         else ProgramEditorBounds(inspectorX() + inspectorWidth() - 16, canvasY + 2, 12, 15)
 
     private fun paletteX(): Int = if (compactLeft) leftX + RAIL_W + 2 else leftX
@@ -4341,7 +4742,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val fieldY = rowY
             rowY += configurationRowHeight(selected, field, width)
             if (ProgramConfigurationOptions.isPowerSlider(field, currentValue)
-                || ProgramConfigurationOptions.isToggle(field, currentValue) || options.isNotEmpty()) {
+                || ProgramConfigurationOptions.isToggle(field, currentValue) || options.isNotEmpty()
+            ) {
                 val removed = configurationInputs.remove(field)
                 if (removed != null) {
                     removed.isFocused = false
@@ -4387,7 +4789,7 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         input.background = null
         input.textColor = TEXT
         input.setOnTextChanged { value -> configurationInputChanged(field, value) }
-        inputLayer.addChild(configurationInputName(field), input)
+        inputLayer.add(configurationInputName(field), input)
         configurationInputValidity[field] = true
         return input
     }
@@ -4535,7 +4937,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         val extensions = ProgramNodeExtensionIndex.snapshot(document.program().category())
         val paletteRevision = ProgramNodePalette.registrationRevision()
         if (cachedDocument !== document || cachedLanguage !== language || cachedExtensions !== extensions ||
-            cachedPaletteRevision != paletteRevision) {
+            cachedPaletteRevision != paletteRevision
+        ) {
             cachedNodeViews = null
             cachedValidation = null
             cachedPaletteEntries = null
@@ -4548,8 +4951,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             cachedPaletteRevision = paletteRevision
 
             semanticCacheAllowed = extensions.registrations().isEmpty() &&
-                catalog.entries().none { ProgramNodePalette.hasProvider(it.id()) } &&
-                ProgramEditorCachePolicy.stableGraph(document.program().graph())
+                    catalog.entries().none { ProgramNodePalette.hasProvider(it.id()) } &&
+                    ProgramEditorCachePolicy.stableGraph(document.program().graph())
         }
         return semanticCacheAllowed
     }
@@ -4799,7 +5202,8 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         private fun configurationValue(node: NodeView, field: String): JsonElement {
             val configuration = node.source.configuration().asJsonObject
             if (node.entry.id() == CommonProgramNodeIds.FACTOR_BOX_TARGETS &&
-                configuration.get("kind")?.takeIf { it.isJsonPrimitive }?.asString == "air") {
+                configuration.get("kind")?.takeIf { it.isJsonPrimitive }?.asString == "air"
+            ) {
                 if (field == "kind") return JsonPrimitive("block")
                 if (field == "include_air") return JsonPrimitive(true)
             }
@@ -4819,30 +5223,44 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             val defaults = node.entry.defaultConfiguration().asJsonObject
             val switches = listOf("group_mode", "impact_damage", "destroy_blocks").filter {
                 defaults.has(it) && it !in fields &&
-                    (it == "group_mode" || node.entry.id().path == "program/core/action/throw_held_block")
+                        (it == "group_mode" || node.entry.id().path == "program/core/action/throw_held_block")
             }
             return fields + switches
         }
 
         private fun baseConfigurationFields(node: NodeView): List<String> {
             if (node.entry.id() == CommonProgramNodeIds.RELATIVE_TELEPORT) return listOf("mode")
-            if (node.entry.id() == CommonProgramNodeIds.THROW_HELD_BLOCK) return listOf("mode", "impact_damage", "destroy_blocks")
+            if (node.entry.id() == CommonProgramNodeIds.THROW_HELD_BLOCK) return listOf(
+                "mode",
+                "impact_damage",
+                "destroy_blocks"
+            )
             if (ProgramFactorCatalog.source(node.entry.id()).path == "program/accelerator/action/kinetic_shockwave") {
                 return if (configurationValue(node, "directed").asBoolean) listOf("directed")
                 else listOf("directed", "power", "radius", "destroy_blocks")
             }
             if (node.entry.id().path == "program/core/action/spatial_impact") {
-                return if (configurationValue(node, "impact_damage").asBoolean) listOf("impact_damage", "duration_ticks", "power")
+                return if (configurationValue(node, "impact_damage").asBoolean) listOf(
+                    "impact_damage",
+                    "duration_ticks",
+                    "power"
+                )
                 else listOf("impact_damage", "duration_ticks")
             }
-            if (node.entry.id().path in setOf("program/core/action/mental_equip", "program/core/action/mental_build")) return listOf("work_item")
+            if (node.entry.id().path in setOf(
+                    "program/core/action/mental_equip",
+                    "program/core/action/mental_build"
+                )
+            ) return listOf("work_item")
             if (node.entry.id() == CommonProgramNodeIds.FACTOR_BOX_TARGETS ||
                 node.entry.id().path == "program/core/query/crosshair_region" ||
-                node.entry.id().path == "program/core/query/factor_nearby") {
+                node.entry.id().path == "program/core/query/factor_nearby"
+            ) {
                 return when (configurationValue(node, "kind").asString) {
                     "entity" -> listOf("kind", "type")
                     "block" -> if (node.entry.id().path == "program/core/query/factor_nearby") listOf("kind")
-                        else listOf("kind", "include_air")
+                    else listOf("kind", "include_air")
+
                     else -> listOf("kind")
                 }
             }
@@ -4851,11 +5269,15 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
                 else listOf("mode", "hardness", "explosion_resistance")
             }
             if (node.entry.id() == CommonProgramNodeIds.VECTOR_CONSTRUCT) return listOf("x", "y", "z")
-            if (node.entry.id().path == "program/core/action/mental_attack") return listOf("power", "strip_mental_protection")
+            if (node.entry.id().path == "program/core/action/mental_attack") return listOf(
+                "power",
+                "strip_mental_protection"
+            )
             if (node.entry.id() == CommonProgramNodeIds.FACTOR_VECTOR_PUSH) return listOf("kind")
             if (ProgramFactorCatalog.source(node.entry.id()) ==
                 ElectromasterProgramNodeIds.MAGNETIC_MOVE &&
-                configurationValue(node, "mode").asString == "transfer") {
+                configurationValue(node, "mode").asString == "transfer"
+            ) {
                 return listOf("mode", "force_magnetize")
             }
             if (node.entry.id() == TeleportProgramNodeIds.BLOCK_ITEM_TELEPORT) {
@@ -4958,17 +5380,19 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
             return -1
         }
 
-        private fun setTextBoxBounds(input: TextInputWidget, x: Int, y: Int, width: Int) {
+        private fun setTextBoxBounds(input: TextInputWidget, x: Int, y: Int, boxWidth: Int) {
             if ((input.getAbsoluteX()).roundToInt() == x
                 && (input.getAbsoluteY()).roundToInt() == y
-                && (input.width).roundToInt() == width
+                && (input.width).roundToInt() == boxWidth
                 && (input.height).roundToInt() == 15
             ) return
-            input.layoutParams = FrameLayoutWidget.LayoutParams()
-                .size(width.toFloat(), 15f)
-                .gravity(Gravity.TOP_LEFT)
-                .margin(x.toFloat(), y.toFloat(), 0f, 0f)
-                .padding(4f, 3f, 2f, 2f)
+            input.lp {
+                size(boxWidth.toFloat(), 15f)
+                gravity(Gravity.TOP_LEFT)
+                margin(x.toFloat(), y.toFloat(), 0f, 0f)
+                padding(4f, 3f, 2f, 2f)
+            }
+            input.requestLayout()
         }
 
         private fun configurationInputName(field: String): String = "configuration_input_$field"
@@ -5040,7 +5464,13 @@ class ModularProgramScreen(private val session: ModularProgramEditorSession<in M
         ) {
             val before = (thickness - 1) / 2
             val after = thickness - before
-            graphics.fill(minOf(x1, x2) - before, minOf(y1, y2) - before, maxOf(x1, x2) + after, maxOf(y1, y2) + after, color)
+            graphics.fill(
+                minOf(x1, x2) - before,
+                minOf(y1, y2) - before,
+                maxOf(x1, x2) + after,
+                maxOf(y1, y2) + after,
+                color
+            )
         }
 
         private fun border(

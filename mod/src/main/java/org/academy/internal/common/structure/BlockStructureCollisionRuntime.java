@@ -7,12 +7,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.api.common.structure.BlockStructureCollision;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 public final class BlockStructureCollisionRuntime {
     private static final ThreadLocal<@Nullable BlockStructureCollision> IGNORED = new ThreadLocal<>();

@@ -1,17 +1,21 @@
 package org.academy.api.client.gui.environment
 
+import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.Identifier
 import org.academy.api.client.gui.texture.IdentifierTextureSource
-import org.academy.api.client.gui.texture.ImageTextureProvider
 import org.academy.api.client.gui.texture.TextureSource
+import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.nio.file.Path
 
 class MinecraftUiEnvironment : UiEnvironment {
     private val mc get() = Minecraft.getInstance()
+
+    override val itemRenderer: UiItemRenderer = MinecraftItemRenderer()
+    override val dynamicTextures = DynamicUiTextures()
 
     override val guiScaledWidth: Int get() = mc.window.guiScaledWidth
     override val guiScaledHeight: Int get() = mc.window.guiScaledHeight
@@ -31,15 +35,23 @@ class MinecraftUiEnvironment : UiEnvironment {
         mc.resourceManager.getResource(Identifier.fromNamespaceAndPath(namespace, path)).map { it.open() }.orElse(null)
 
     override fun loadTexture(identifier: Identifier): GpuTextureView =
-        mc.textureManager.getTexture(identifier).textureView()
+        dynamicTextures[identifier]?.view ?: mc.textureManager.getTexture(identifier).textureView()
 
-    override fun resolveTexture(identifier: Identifier): ResolvedTexture? {
+    override fun resolveTexture(identifier: Identifier): ResolvedTexture {
+        dynamicTextures[identifier]?.let { return it }
         val texture = mc.textureManager.getTexture(identifier)
         return ResolvedTexture(texture.textureView(), texture.sampler())
     }
 
     override fun createDynamicTextureSource(identifier: Identifier, bytes: ByteArray): TextureSource {
-        mc.textureManager.registerProvider(identifier, ImageTextureProvider(bytes))
+        val image = NativeImage.read(ByteArrayInputStream(bytes))
+        val texture = UiImageTexture.create("academy_${identifier.namespace}_${identifier.path}", image)
+        try {
+            dynamicTextures.stage(identifier, ResolvedTexture(texture.textureView(), texture.sampler()), texture)
+        } catch (failure: Throwable) {
+            texture.close()
+            throw failure
+        }
         return IdentifierTextureSource(identifier, this)
     }
 
@@ -50,5 +62,37 @@ class MinecraftUiEnvironment : UiEnvironment {
 
     override fun textInputFocusChanged(focused: Boolean) {
         mc.textInputManager().onTextInputFocusChange(this, focused)
+        imBlocker?.focusChanged(focused)
+    }
+
+    private val imBlocker by lazy {
+        try {
+            ImBlockerFocus(Class.forName("io.github.reserveword.imblocker.common.gui.FocusContainer"))
+        } catch (_: ReflectiveOperationException) {
+            null
+        } catch (_: LinkageError) {
+            null
+        }
+    }
+
+    private class ImBlockerFocus(type: Class<*>) {
+        private val container = type.getField("MINECRAFT").get(null)
+        private val preferred = type.getMethod("getPreferredState")
+        private val setPreferred = type.getMethod("setPreferredState", Boolean::class.javaPrimitiveType)
+        private var changed = false
+
+        fun focusChanged(focused: Boolean) {
+            try {
+                if (focused) {
+                    changed = preferred.invoke(container) == false
+                    if (changed) setPreferred.invoke(container, true)
+                } else if (changed) {
+                    changed = false
+                    setPreferred.invoke(container, false)
+                }
+            } catch (_: ReflectiveOperationException) {
+                changed = false
+            }
+        }
     }
 }

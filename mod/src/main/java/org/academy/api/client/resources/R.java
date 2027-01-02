@@ -58,6 +58,7 @@ public final class R {
             public static final Identifier distortion_ring = academy("core/distortion_ring");
             public static final Identifier backdrop_sample = academy("core/backdrop_sample");
             public static final Identifier gaussian_blur = academy("core/gaussian_blur");
+            public static final Identifier ui_gaussian_blur = academy("core/ui_gaussian_blur");
             public static final Identifier glow_circle = academy("core/glow_circle");
             public static final Identifier platinum_cosmic_wing = academy("core/platinum_cosmic_wing");
             public static final Identifier wing_ring_cosmic = academy("core/wing_ring_cosmic");
@@ -560,6 +561,7 @@ public final class R {
             }
 
             public static final class icon {
+                public static final Identifier icon_box = academy("textures/gui/icon/icon_box.png");
                 public static final Identifier add = academy("textures/gui/icon/add.png");
                 public static final Identifier arrow = academy("textures/gui/icon/arrow.png");
                 public static final Identifier arrow_foward = academy("textures/gui/icon/arrow_foward.png");

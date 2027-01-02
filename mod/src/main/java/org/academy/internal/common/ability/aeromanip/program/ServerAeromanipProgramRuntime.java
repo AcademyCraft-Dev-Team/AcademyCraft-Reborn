@@ -36,8 +36,6 @@ import java.util.*;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class ServerAeromanipProgramRuntime implements AeromanipProgramRuntime, ForwardingProgramTargetResolver {
-    private final ProgramImpulseAccumulator impulses =
-            new ProgramImpulseAccumulator();
     public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
             AeromanipProgramNodeCatalog.AEROMANIP).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
@@ -50,7 +48,8 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     private static final float STRUCTURE_LAUNCH_COST = 15.0f;
     private static final double MAXIMUM_MOVE_SECONDS = 10.0;
     private static final double MAXIMUM_LAUNCH_SECONDS = 60.0;
-
+    private final ProgramImpulseAccumulator impulses =
+            new ProgramImpulseAccumulator();
     private final ServerPlayer player;
     private final float costMultiplier;
     private final ServerProgramTargetResolver targets;
@@ -59,17 +58,13 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     private final SubLevelProgramControl subLevelControls;
     private final ProgramStructureOrientationControl orientationControls;
     private final ServerStructureGroupControl groupControls;
+    private final ProgramStructureCaptureMonitor captureMonitor = new ProgramStructureCaptureMonitor();
+    private final Map<UUID, ProgramStructureControl> issuedControls = new HashMap<>();
     private @Nullable StructureRef pendingExtraction;
     private @Nullable UUID pendingCaptureOperation;
     private @Nullable ServerLevel extractionHost;
     private StructureCaptureExtractions.@Nullable Handle pendingExtractionHandle;
-    private final ProgramStructureCaptureMonitor captureMonitor = new ProgramStructureCaptureMonitor();
     private long extractionDeadline;
-    private final Map<UUID, ProgramStructureControl> issuedControls = new HashMap<>();
-    @Override
-    public ProgramTargetResolver targetResolver() {
-        return targets;
-    }
 
     public ServerAeromanipProgramRuntime(ServerPlayer player) {
         this(player, 1.0f);
@@ -85,6 +80,90 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         groupControls = new ServerStructureGroupControl(player, actionReach, Skills.HIGH_SPEED_JET.get(),
                 (STRUCTURE_CONTROL_COST + STRUCTURE_MOVE_COST) * costMultiplier,
                 () -> requireCasterReady(Skills.HIGH_SPEED_JET.get()), reference -> ServerStructureGroupControl.jetRejection(player, reference), reference -> ServerStructureGroupMovement.Profile.jet());
+    }
+
+    private static float requireCostMultiplier(float multiplier) {
+        if (!Float.isFinite(multiplier) || multiplier <= 0.0f) {
+            throw new IllegalArgumentException("Program cost multiplier must be positive");
+        }
+        return multiplier;
+    }
+
+    private static float requireChargeCostMultiplier(float multiplier) {
+        if (!Float.isFinite(multiplier) || multiplier < 1.0f || multiplier > 2.0f) {
+            throw new IllegalArgumentException(
+                    "Laminar charge cost multiplier must be between 1 and 2");
+        }
+        return multiplier;
+    }
+
+    private static void restoreVelocity(@Nullable Entity entity, Vec3 velocity) {
+        if (entity == null || entity.isRemoved()) return;
+        EntityMotionGuard.runInternalCorrection(
+                entity,
+                () -> entity.setDeltaMovement(velocity)
+        );
+        entity.syncVelocity = true;
+        if (entity instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
+            targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
+        }
+    }
+
+    private static Vec3 vector(ProgramDirection direction) {
+        Objects.requireNonNull(direction, "direction");
+        return new Vec3(direction.x(), direction.y(), direction.z());
+    }
+
+    private static int requireJetDuration(int durationSeconds) {
+        if (durationSeconds < 1 || durationSeconds > 60) {
+            throw new IllegalArgumentException("Jet duration must be between 1 and 60 seconds");
+        }
+        return durationSeconds * 20;
+    }
+
+    private static ProgramStructureOperationResult operationResult(
+            HighSpeedJetStructureService.ProgramResult result) {
+        return switch (result.status()) {
+            case COMPLETED -> result.reference() == null
+                    ? ProgramStructureOperationResult.completed(result.detail())
+                    : ProgramStructureOperationResult.completed(result.detail(), result.reference());
+            case PENDING -> ProgramStructureOperationResult.pending(result.detail());
+            case REJECTED -> ProgramStructureOperationResult.rejected(result.detail());
+            case UNAVAILABLE -> ProgramStructureOperationResult.unavailable(result.detail());
+        };
+    }
+
+    private static Vec3 normalizedVector(ProgramDirection direction) {
+        var value = vector(direction);
+        if (!Double.isFinite(value.x)
+                || !Double.isFinite(value.y)
+                || !Double.isFinite(value.z)
+                || value.lengthSqr() <= 1.0e-12) {
+            throw new IllegalArgumentException("Direction is invalid");
+        }
+        return value.normalize();
+    }
+
+    private static double airflowPushSpeed(float power) {
+        return ProgramPowerScale.interpolate(power, 0.45, 0.85, 1.35);
+    }
+
+    private static float airflowPushCost(float power) {
+        return ProgramPowerScale.cost(10.0f, power);
+    }
+
+    private static float laminarDamageScale(float power) {
+        ProgramPowerScale.require(power);
+        return ProgramPowerScale.damageMultiplier(power);
+    }
+
+    private static float laminarCost(float power) {
+        return ProgramPowerScale.cost(20.0f, power);
+    }
+
+    @Override
+    public ProgramTargetResolver targetResolver() {
+        return targets;
     }
 
     @Override
@@ -146,7 +225,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
 
     @Override
     public ProgramActionTransaction.ProgramAction pushVelocity(Object entityReference, ProgramDirection direction,
-                                                                 double speed, float power) {
+                                                               double speed, float power) {
         if (!Double.isFinite(speed)) throw new IllegalArgumentException("Push speed must be finite");
         ProgramPowerScale.require(power);
         return () -> {
@@ -435,9 +514,9 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         if (pendingExtraction == null && pendingCaptureOperation == null) {
             var seed = requireLaunchSeed(host);
             var result = StructureProgramActions.execute(player, Skills.HIGH_SPEED_JET.get(),
-                STRUCTURE_EXTRACT_COST * costMultiplier,
-                () -> HighSpeedJetStructureService.programExtract(player, seed, radius, budget),
-                value -> value.status() == HighSpeedJetStructureService.ProgramStatus.COMPLETED
+                    STRUCTURE_EXTRACT_COST * costMultiplier,
+                    () -> HighSpeedJetStructureService.programExtract(player, seed, radius, budget),
+                    value -> value.status() == HighSpeedJetStructureService.ProgramStatus.COMPLETED
                             || value.status() == HighSpeedJetStructureService.ProgramStatus.PENDING);
             if (result.status() != HighSpeedJetStructureService.ProgramStatus.COMPLETED
                     && result.status() != HighSpeedJetStructureService.ProgramStatus.PENDING) {
@@ -479,7 +558,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         var reference = pendingExtraction;
         if (state.stage() == HighSpeedJetStructureService.Stage.CAPTURING
                 || StructureDynamics.motion(
-                        player.level(), reference).isEmpty()) {
+                player.level(), reference).isEmpty()) {
             return StructureOperation.result(ProgramStructureOperationResult.pending("capture_pending"));
         }
         var extraction = ProgramStructureExtraction.poll(player, reference);
@@ -508,7 +587,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         var result = StructureProgramActions.execute(player, Skills.HIGH_SPEED_JET.get(),
                 STRUCTURE_CONTROL_COST * costMultiplier,
                 () -> HighSpeedJetStructureService.programControl(
-                player, structure.reference(), structure.runtimeId()),
+                        player, structure.reference(), structure.runtimeId()),
                 value -> value.status() == HighSpeedJetStructureService.ProgramStatus.COMPLETED);
         if (result.status() != HighSpeedJetStructureService.ProgramStatus.COMPLETED) {
             return StructureOperation.result(operationResult(result));
@@ -577,9 +656,9 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         var result = StructureProgramActions.execute(player, Skills.HIGH_SPEED_JET.get(),
                 STRUCTURE_MOVE_COST * costMultiplier,
                 () -> HighSpeedJetStructureService.programMove(player, control.reference(),
-                control.controlId(), moveTarget,
-                anchor == null ? null : anchor.localPosition(),
-                (long) Math.ceil(seconds * 20.0)),
+                        control.controlId(), moveTarget,
+                        anchor == null ? null : anchor.localPosition(),
+                        (long) Math.ceil(seconds * 20.0)),
                 value -> value.status() == HighSpeedJetStructureService.ProgramStatus.COMPLETED);
         return StructureOperation.result(operationResult(result));
     }
@@ -614,26 +693,41 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         return orientationControls.status(control, operationId);
     }
 
-    @Override public Optional<ProgramVector> defaultStructureDisplacement() {
+    @Override
+    public Optional<ProgramVector> defaultStructureDisplacement() {
         var look = player.getLookAngle().scale(3);
         return Optional.of(new ProgramVector(look.x, look.y, look.z));
     }
 
-    @Override public Operation moveStructures(List<ProgramStructureReference> structures, ProgramStructureMoveRequest request) {
+    @Override
+    public Operation moveStructures(List<ProgramStructureReference> structures, ProgramStructureMoveRequest request) {
         return groupControls.moveStructures(structures, request);
     }
 
-    @Override public Operation rotateStructures(List<ProgramStructureReference> structures, ProgramStructurePose pose) {
+    @Override
+    public Operation rotateStructures(List<ProgramStructureReference> structures, ProgramStructurePose pose) {
         return groupControls.rotateStructures(structures, pose);
     }
-    @Override public Operation resetStructures(List<ProgramStructureReference> structures, ResetRequest request) {
+
+    @Override
+    public Operation resetStructures(List<ProgramStructureReference> structures, ResetRequest request) {
         return groupControls.resetStructures(structures, request);
     }
-    @Override public Operation spinStructures(List<ProgramStructureReference> structures, SpinRequest request) {
+
+    @Override
+    public Operation spinStructures(List<ProgramStructureReference> structures, SpinRequest request) {
         return groupControls.spinStructures(structures, request);
     }
-    @Override public Operation structureGroupStatus(UUID receipt) { return groupControls.structureGroupStatus(receipt); }
-    @Override public void closeStructureGroups() { groupControls.closeStructureGroups(); }
+
+    @Override
+    public Operation structureGroupStatus(UUID receipt) {
+        return groupControls.structureGroupStatus(receipt);
+    }
+
+    @Override
+    public void closeStructureGroups() {
+        groupControls.closeStructureGroups();
+    }
 
     @Override
     public void closeOrientationCommands() {
@@ -645,7 +739,8 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         if (cancel) {
             if (pendingCaptureOperation != null) {
                 HighSpeedJetStructureService.cancelProgramCapture(player, pendingCaptureOperation);
-                if (extractionHost != null) StructureCaptureExtractions.cancel(extractionHost, player, pendingCaptureOperation);
+                if (extractionHost != null)
+                    StructureCaptureExtractions.cancel(extractionHost, player, pendingCaptureOperation);
             }
             if (pendingExtractionHandle != null) StructureCaptureExtractions.release(pendingExtractionHandle);
         }
@@ -677,7 +772,7 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         var result = StructureProgramActions.execute(player, Skills.HIGH_SPEED_JET.get(),
                 STRUCTURE_LAUNCH_COST * costMultiplier,
                 () -> HighSpeedJetStructureService.programLaunch(player, control.reference(),
-                control.controlId(), normalized, power, (long) Math.ceil(seconds * 20.0)),
+                        control.controlId(), normalized, power, (long) Math.ceil(seconds * 20.0)),
                 value -> value.status() == HighSpeedJetStructureService.ProgramStatus.COMPLETED);
         return StructureOperation.result(operationResult(result));
     }
@@ -727,9 +822,9 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
     }
 
     private StructureOperation moveSubLevelStructure(ProgramStructureControl control,
-                                                      @Nullable ProgramWorldPosition target,
-                                                      @Nullable ProgramStructureAnchor anchor,
-                                                      double seconds) {
+                                                     @Nullable ProgramWorldPosition target,
+                                                     @Nullable ProgramStructureAnchor anchor,
+                                                     double seconds) {
         return StructureOperation.result(subLevelControls.moveJet(control, target, anchor, seconds));
     }
 
@@ -823,21 +918,6 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         }
     }
 
-    private static float requireCostMultiplier(float multiplier) {
-        if (!Float.isFinite(multiplier) || multiplier <= 0.0f) {
-            throw new IllegalArgumentException("Program cost multiplier must be positive");
-        }
-        return multiplier;
-    }
-
-    private static float requireChargeCostMultiplier(float multiplier) {
-        if (!Float.isFinite(multiplier) || multiplier < 1.0f || multiplier > 2.0f) {
-            throw new IllegalArgumentException(
-                    "Laminar charge cost multiplier must be between 1 and 2");
-        }
-        return multiplier;
-    }
-
     private Vec3 requireLaminarOrigin(@Nullable ProgramWorldPosition origin) {
         var value = origin == null ? player.getEyePosition() : targets.requireSameDimensionPosition(origin);
         if (!actionReach.contains(value)) {
@@ -879,23 +959,6 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         var center = target.getBoundingBox().getCenter();
         AeromanipVfx.burst((ServerLevel) target.level(), center,
                 Math.max(0.35, target.getBbWidth() * 0.55));
-    }
-
-    private static void restoreVelocity(@Nullable Entity entity, Vec3 velocity) {
-        if (entity == null || entity.isRemoved()) return;
-        EntityMotionGuard.runInternalCorrection(
-                entity,
-                () -> entity.setDeltaMovement(velocity)
-        );
-        entity.syncVelocity = true;
-        if (entity instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
-            targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
-        }
-    }
-
-    private static Vec3 vector(ProgramDirection direction) {
-        Objects.requireNonNull(direction, "direction");
-        return new Vec3(direction.x(), direction.y(), direction.z());
     }
 
     private Object requireNozzleTarget(
@@ -945,29 +1008,10 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         return position;
     }
 
-    private static int requireJetDuration(int durationSeconds) {
-        if (durationSeconds < 1 || durationSeconds > 60) {
-            throw new IllegalArgumentException("Jet duration must be between 1 and 60 seconds");
-        }
-        return durationSeconds * 20;
-    }
-
     private ProgramStructureReference programReference(StructureRef reference) {
         var handle = StructureSpaces.resolve(player.level().getServer(), reference).orElseThrow(() ->
                 new IllegalStateException("Committed structure handle is unavailable"));
         return new ProgramStructureReference(reference, handle.runtimeId());
-    }
-
-    private static ProgramStructureOperationResult operationResult(
-            HighSpeedJetStructureService.ProgramResult result) {
-        return switch (result.status()) {
-            case COMPLETED -> result.reference() == null
-                    ? ProgramStructureOperationResult.completed(result.detail())
-                    : ProgramStructureOperationResult.completed(result.detail(), result.reference());
-            case PENDING -> ProgramStructureOperationResult.pending(result.detail());
-            case REJECTED -> ProgramStructureOperationResult.rejected(result.detail());
-            case UNAVAILABLE -> ProgramStructureOperationResult.unavailable(result.detail());
-        };
     }
 
     private @Nullable String validateOrientationControl(ProgramStructureControl control) {
@@ -994,33 +1038,5 @@ public final class ServerAeromanipProgramRuntime implements AeromanipProgramRunt
         var state = StructureDynamics.motion(targets.level(), control.reference()).orElse(null);
         if (state == null) return null;
         return state.pose().localToWorldPoint(Vec3.atCenterOf(anchor.localPosition()));
-    }
-
-    private static Vec3 normalizedVector(ProgramDirection direction) {
-        var value = vector(direction);
-        if (!Double.isFinite(value.x)
-                || !Double.isFinite(value.y)
-                || !Double.isFinite(value.z)
-                || value.lengthSqr() <= 1.0e-12) {
-            throw new IllegalArgumentException("Direction is invalid");
-        }
-        return value.normalize();
-    }
-
-    private static double airflowPushSpeed(float power) {
-        return ProgramPowerScale.interpolate(power, 0.45, 0.85, 1.35);
-    }
-
-    private static float airflowPushCost(float power) {
-        return ProgramPowerScale.cost(10.0f, power);
-    }
-
-    private static float laminarDamageScale(float power) {
-        ProgramPowerScale.require(power);
-        return ProgramPowerScale.damageMultiplier(power);
-    }
-
-    private static float laminarCost(float power) {
-        return ProgramPowerScale.cost(20.0f, power);
     }
 }

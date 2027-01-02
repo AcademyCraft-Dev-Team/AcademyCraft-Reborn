@@ -21,6 +21,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramEditorPresentationTest {
 
+    private static ProgramEditorNodeCatalog.Entry visibleCopyWithId(
+            ProgramEditorNodeCatalog.Entry entry, Identifier id
+    ) {
+        return new ProgramEditorNodeCatalog.Entry(id, entry.type(), entry.defaultConfiguration(), entry.defaultSchema(),
+                entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(), true, entry.metadata());
+    }
+
+    private static ProgramGraph.Endpoint endpoint(int nodeId, String port) {
+        return new ProgramGraph.Endpoint(nodeId, port);
+    }
+
     @Test
     void hiddenCompatibilityNodesStillLoadEditRoundTripAndCompile() {
         var definition = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator"));
@@ -71,16 +82,5 @@ class ProgramEditorPresentationTest {
         assertSame(entry.type(), visible.type());
         assertEquals(entry.defaultConfiguration(), visible.defaultConfiguration());
         assertEquals(entry.defaultSchema(), visible.defaultSchema());
-    }
-
-    private static ProgramEditorNodeCatalog.Entry visibleCopyWithId(
-            ProgramEditorNodeCatalog.Entry entry, Identifier id
-    ) {
-        return new ProgramEditorNodeCatalog.Entry(id, entry.type(), entry.defaultConfiguration(), entry.defaultSchema(),
-                entry.group(), entry.displayName(), entry.translationKey(), entry.portTranslationPrefix(), true, entry.metadata());
-    }
-
-    private static ProgramGraph.Endpoint endpoint(int nodeId, String port) {
-        return new ProgramGraph.Endpoint(nodeId, port);
     }
 }

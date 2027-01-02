@@ -51,11 +51,13 @@ public final class PhasedIronRenderer {
             var section = sections[index];
             if (!section.maybeHas(PhasedIronRenderer::isIron)) continue;
             int minY = SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(index));
-            for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
-                if (isIron(section.getBlockState(x, y, z))) {
-                    positions.add(new BlockPos(chunkPos.getMinBlockX() + x, minY + y, chunkPos.getMinBlockZ() + z));
-                }
-            }
+            for (int y = 0; y < 16; y++)
+                for (int z = 0; z < 16; z++)
+                    for (int x = 0; x < 16; x++) {
+                        if (isIron(section.getBlockState(x, y, z))) {
+                            positions.add(new BlockPos(chunkPos.getMinBlockX() + x, minY + y, chunkPos.getMinBlockZ() + z));
+                        }
+                    }
         }
         if (positions.isEmpty()) CHUNKS.remove(chunkPos);
         else CHUNKS.put(chunkPos, positions);

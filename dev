@@ -1,0 +1,579 @@
+#!/usr/bin/env python3
+import argparse
+import errno
+import fnmatch
+import json
+import os
+import re
+import runpy
+import shlex
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from contextlib import contextmanager
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parent
+WINDOWS = os.name == "nt"
+WINDOWS_JOB = ROOT / "scripts/windows-job"
+LOCK = Path(tempfile.gettempdir() if WINDOWS else "/tmp") / "academycraft-render-gradle.lock"
+DEVRUN = Path.home() / ".config/academycraft/devrun"
+MODULES = ("mod", "addon", "editor", "hack", "native")
+API = [":mod:verifyApiBoundary", ":addon:verifyPublicApi"]
+DESKTOP = ("failure", "slider", "empty")
+UI = ("terminal", "text", "glyphs", "pixels", "upload", "reload", "hud", "screen", "inventory", "addon", *DESKTOP)
+SAMPLES = ("sample", "strikes", "scroll")
+SCENES = (*UI, "choices", "cover", "wheel", "avatar", "vfx", "vfx-world", "structure-lighting", "network", *SAMPLES)
+MARKERS = {
+    "hud": ("UI_HUD_SMOKE_PASSED", "UI_HUD_INSERTION_SMOKE_PASSED"),
+    "addon": ("ADDON_SCREEN_SMOKE_PASSED", "ADDON_HUD_SMOKE_PASSED"),
+    "failure": ("DESKTOP_FAILURE_SMOKE_PASSED",),
+    "slider": ("DESKTOP_UI_SMOKE_PASSED empty=false",),
+    "empty": ("DESKTOP_UI_SMOKE_PASSED empty=true",),
+    "vfx": ("VFX_SMOKE_PASSED",),
+    "vfx-world": ("VFX_WORLD_PASSED",),
+    "structure-lighting": ("STRUCTURE_LIGHTING_PASSED",),
+    "network": ("NETWORK_SYNC_PASSED", "NETWORK_BATCH_PASSED", "NETWORK_RPC_PASSED"),
+    **{name: ("UI_SAMPLE_PASSED",) for name in SAMPLES},
+}
+DEVICE = "OpenAL initialized on device"
+
+
+def gradle_command():
+    wrapper = [r".\gradlew.bat", "--no-daemon"] if WINDOWS else ["./gradlew"]
+    return [*wrapper, "--offline", "--no-parallel", "--max-workers=1", "--console=plain"]
+
+
+def format_command(cmd):
+    return subprocess.list2cmdline(cmd) if WINDOWS else shlex.join(cmd)
+
+
+def smoke_task(name):
+    if name in DESKTOP:
+        return "editor", name, [":editor:runDesktopUiSmoke", f"-PacademyDesktopSmoke={name}"]
+    if name == "addon":
+        return "addon", "screen", [":addon:runClientUiSmoke"]
+    flags = ["--no-configuration-cache"] if name in ("vfx", "vfx-world", "structure-lighting", "network") else []
+    return "mod", name, [*flags, ":mod:prepareClientUiSmokeRun", "--rerun",
+                         ":mod:runClientUiSmoke", f"-PacademyUiSmoke={name}"]
+
+
+def parse(argv):
+    program = r".\dev.cmd" if WINDOWS else "./dev"
+    parser = argparse.ArgumentParser(prog=program, formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     description=f"""本地增量验证，默认 fast。按顺序执行，失败时保留日志并停止。
+  fast [模块 ...]         快速测试，默认全部模块
+  test 模块 [模式 ...]    完整测试或定向测试，如 {program} test mod "*WheelPickerWidgetTest"
+  full                   五模块完整测试和两项 API 检查
+  compile [模块 ...]      编译，默认 mod
+  api                    两项 API 检查
+  smoke 场景 ...          静音验证，ui 展开为整合验收的 13 个场景
+  status [路径 ...]       简短状态及暂存区、工作区空白检查
+  guide                  一次读取开发索引和所有加粗的必读文档
+  view 路径[:行-行] ...   批量读片段，或重复 -m 正则 [-g 文件模式] [-C 行数 | -l] 一次搜索
+  stats [份数]           统计近期验证耗时、排队、合并和测试复用情况，默认 30 份
+  io [秒数]              Linux 只读采样整机磁盘与交换分区写入，默认 5 秒
+
+模块  """ + " ".join(MODULES) + "\n场景  " + " ".join(SCENES))
+    parser.add_argument("action", nargs="?", default="fast",
+                        choices=("fast", "test", "full", "compile", "api", "smoke", "status"))
+    parser.add_argument("items", nargs="*")
+    parser.add_argument("--smoke", nargs="+", default=[], metavar="场景", help="前面的验证通过后再运行这些场景")
+    parser.add_argument("--rerun", action="store_true", help="只强制重新执行所选测试任务")
+    parser.add_argument("--solo", action="store_true", help="独立执行，不与同时排队的验证合并")
+    parser.add_argument("--timeout", type=int, default=900, help="单项执行超时秒数，不含排队，默认 900")
+    parser.add_argument("--dry-run", action="store_true", help="只列出命令")
+    args = parser.parse_intermixed_args(argv)
+    action, items = args.action, args.items
+    if args.timeout <= 0:
+        parser.error("--timeout 必须大于零")
+    if args.rerun and action not in ("fast", "test", "full"):
+        parser.error("--rerun 仅用于 fast、test 和 full")
+    if action in ("api", "full") and items:
+        parser.error(f"{action} 不接受位置参数")
+    if action == "status" and args.smoke:
+        parser.error("status 不启动客户端")
+    if action == "test" and not items:
+        parser.error("test 需要指定模块")
+    if action == "smoke" and not items:
+        parser.error("smoke 需要指定场景")
+    modules = items[:1] if action == "test" else items if action in ("fast", "compile") else []
+    if any(m not in MODULES for m in modules):
+        parser.error("模块可选 " + " ".join(MODULES))
+    scenes = (items if action == "smoke" else []) + args.smoke
+    for name in scenes:
+        if name not in (*SCENES, "ui"):
+            parser.error(f"未知场景 {name}")
+    args.scenes = list(dict.fromkeys(s for n in scenes for s in (UI if n == "ui" else [n])))
+    return args
+
+
+def plan(args):
+    action, items = args.action, args.items
+    if action == "status":
+        for cmd in (["status", "--short"], ["diff", "--check"], ["diff", "--cached", "--check"]):
+            yield ["git", *cmd, "--", *items], None
+        return
+    if action != "smoke":
+        tasks = []
+        if action == "compile":
+            tasks = [f":{m}:classes" for m in dict.fromkeys(items or ["mod"])]
+        elif action == "fast" and not items and not args.rerun:
+            tasks = ["fastTest"]
+        elif action in ("fast", "test", "full"):
+            test = "fastTest" if action == "fast" else "test"
+            modules = items[:1] if action == "test" else items or MODULES
+            for module in dict.fromkeys(modules):
+                tasks.append(f":{module}:{test}")
+                if args.rerun:
+                    tasks.append("--rerun")
+            if action == "test":
+                for pattern in dict.fromkeys(items[1:]):
+                    tasks.extend(["--tests", pattern])
+        if action in ("full", "api"):
+            tasks.extend(API)
+        yield [*gradle_command(), *tasks], None
+    display = [] if WINDOWS else ["xvfb-run", "-a", "-s", "-screen 0 1920x1080x24"]
+    for name in args.scenes:
+        module, folder, tasks = smoke_task(name)
+        game = ROOT / module / "build/ui-smoke" / folder
+        yield [*display, *gradle_command(), *tasks], (name, game)
+
+
+def environment():
+    env = dict(os.environ, ALSOFT_DRIVERS="null", SDL_AUDIO_DRIVER="dummy")
+    if not any(env.get(k) for k in ("JAVA_OPTS", "GRADLE_OPTS", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS")):
+        env["JAVA_OPTS"] = "-Xms16m -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"
+    env.setdefault("ACADEMY_DEV_REPORTS", "xml")
+    if "JAVA_HOME" not in env:
+        home = os.path.expanduser("~")
+        if home != "~":
+            jbr = Path(home) / ".jdks/jbr-25.0.5.1"
+            if (jbr / "bin" / ("java.exe" if WINDOWS else "java")).is_file():
+                env["JAVA_HOME"] = str(jbr)
+    if WINDOWS:
+        for key in ("SDL_VIDEODRIVER", "SDL_VIDEO_DRIVER"):
+            if env.get(key) == "x11":
+                del env[key]
+    else:
+        env["SDL_VIDEODRIVER"] = "x11"
+        env.setdefault("LP_NUM_THREADS", str(min(2, os.cpu_count() or 1)))
+        driver = Path("/usr/share/vulkan/icd.d/lvp_icd.json")
+        if driver.exists():
+            env.setdefault("VK_DRIVER_FILES", str(driver))
+    return env
+
+
+def check_audio(log):
+    devices = [line.split(DEVICE, 1)[1].strip() for line in log.splitlines() if DEVICE in line]
+    for device in devices:
+        if device not in ("No Output", "OpenAL Soft on No Output"):
+            raise ValueError(f"OpenAL 设备异常，已停止验证 {device!r}")
+    return len(devices)
+
+
+def markers(name):
+    return MARKERS.get(name, (f"UI_{name.upper()}_SMOKE_PASSED",))
+
+
+def verify_log(name, log):
+    count = check_audio(log)
+    if name not in DESKTOP and not count:
+        raise ValueError("当次日志缺少 OpenAL 静音记录")
+    for marker in markers(name):
+        if len(re.findall(r"\b" + re.escape(marker) + r"\b", log)) != 1:
+            raise ValueError(f"当次日志缺少或重复出现 {marker}")
+    return count
+
+
+def samples(name, log):
+    if name in SAMPLES:
+        runs = re.findall(r"\bUI_SAMPLE_TRIAL ([\w-]+) ", log)
+        expected = {"sample": 1, "strikes": 12, "scroll": 24}[name]
+        if len(runs) != expected or len(set(runs)) != expected:
+            raise ValueError(f"采样批次异常，预期 {expected} 份")
+        return runs
+    if name in ("terminal", "text", "glyphs", "hud", "reload", "inventory", "choices", "wheel", "cover", "avatar"):
+        return [name]
+    return []
+
+
+def verify_samples(name, path, log):
+    data = json.loads(path.read_bytes())
+    if name == "text":
+        data = list(data.values())
+    elif name == "terminal" or name in SAMPLES:
+        data = data["samples"]
+    if not isinstance(data, list) or not all(isinstance(row, dict) for row in data):
+        raise ValueError(f"{path.name} 采样格式异常")
+    frames = [row.get("frame", row.get("frameId")) for row in data]
+    if not frames or any(type(frame) is not int for frame in frames):
+        raise ValueError(f"{path.name} 缺少帧号")
+    gaps = (b - a for a, b in zip(frames, frames[1:]))
+    if any(gap < 0 or (gap > 1 and name not in ("reload", "wheel")) for gap in gaps):
+        raise ValueError(f"{path.name} 帧顺序异常")
+    if name in ("terminal", "reload", "inventory", "hud", *SAMPLES) and len(set(frames)) != len(frames):
+        raise ValueError(f"{path.name} 有重复帧")
+    field = {"terminal": "samples", "hud": "frames", "reload": "rounds"}.get(name, "readbacks")
+    if name in SAMPLES:
+        field = "frames"
+    marker = markers(name)[0]
+    count = re.search(rf"\b{marker}\b[^\n]*?\b{field}=(\d+)\b", log)
+    initial_frame = 1 if name == "reload" else 0
+    if not count or len(frames) != int(count[1]) + initial_frame:
+        raise ValueError(f"{path.name} 的 {len(frames)} 条采样与日志 {field} 不符")
+    return len(frames)
+
+
+def summarize_tests(console, since, filters=()):
+    results = {}
+    missing = set(filters)
+    for module, task, state in re.findall(r"^> Task :(\w+):(fastTest|test)\b(.*)$", console, re.M):
+        state = state.strip() or "EXECUTED"
+        if state not in ("EXECUTED", "UP-TO-DATE", "FROM-CACHE"):
+            raise ValueError(f"{module}:{task} {state}")
+        totals = dict.fromkeys(("tests", "failures", "errors", "skipped"), 0)
+        for xml in (ROOT / module / "build/test-results" / task).glob("TEST-*.xml"):
+            if state == "EXECUTED" and xml.stat().st_mtime_ns < since:
+                raise ValueError(f"{module}:{task} 存在旧报告 {xml.name}")
+            suite = ET.parse(xml).getroot()
+            if missing:
+                classes = {case.get("classname", "") for case in suite.iter("testcase")}
+                missing = {p for p in missing if not any(fnmatch.fnmatchcase(c, p) for c in classes)}
+            for key in totals:
+                totals[key] += int(suite.attrib[key])
+        if not totals["tests"] or totals["failures"] or totals["errors"]:
+            raise ValueError(f"{module}:{task} 测试报告异常 {totals}")
+        results[module] = dict(totals, state=state)
+    if missing:
+        raise ValueError(f"合并验证缺少对应测试类 {sorted(missing)}，请用 --solo 核对")
+    return results
+
+
+def first_error(console, game_log=""):
+    if "/FATAL]" in game_log:
+        fatal = game_log.split("/FATAL]", 1)[1].split("\n[", 1)[0]
+        cause = re.search(r"^Caused by: .+(?:\n\s+at .+)?", fatal, re.M)
+        if cause:
+            return "\n".join(line[:320] for line in cause[0].splitlines())
+    lines = console.splitlines()
+    for pattern in (r"^#\s+(SIG\w+|EXCEPTION_\w+) |^e: |\.java:\d+: error:|^\S.+ > .+ FAILED$|^> No tests found|AssertionError:",
+                    r"^Execution failed for task|^Caused by:", r"^\* What went wrong:|^FAILURE:"):
+        for i, line in enumerate(lines):
+            if re.search(pattern, line):
+                if line.startswith("#"):
+                    frame = next((s for s in lines[i:] if s.startswith("# C  ")), "")
+                    return (line + " " + frame).strip()[:320]
+                return "\n".join(s[:320] for s in lines[i:i+3] if s)
+    return "\n".join(s[:320] for s in lines[-4:]) or "Gradle 未输出结果"
+
+
+def read_log(path):
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return b""
+
+
+def log_version(path):
+    try:
+        info = path.stat()
+        return info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+    except FileNotFoundError:
+        return None
+
+
+def stop(process, game, run_id):
+    if WINDOWS:
+        process.kill()
+        process.wait()
+        return
+    if game:
+        token = f"ACADEMY_DEV_RUN={run_id}".encode()
+        for proc in Path("/proc").glob("[0-9]*"):
+            try:
+                if (proc / "cwd").readlink() == game and token in (proc / "environ").read_bytes().split(b"\0"):
+                    os.kill(int(proc.name), signal.SIGKILL)
+            except OSError:
+                continue
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    process.wait()
+
+
+def launch(cmd, game, dest, timeout):
+    env = environment()
+    env["ACADEMY_DEV_RUN"] = str(dest)
+    latest = game / "logs/latest.log" if game else None
+    version = log_version(latest) if game else None
+    previous = read_log(latest) if game else b""
+    deadline = time.monotonic() + timeout
+    with (dest / "gradle.log").open("wb") as out:
+        if WINDOWS:
+            cmd = [sys.executable, "-X", "utf8", str(WINDOWS_JOB), *cmd]
+            options = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+        else:
+            options = {"start_new_session": True}
+        process = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT, **options)
+        try:
+            while process.poll() is None:
+                if game:
+                    current = log_version(latest)
+                    if current != version:
+                        lines = read_log(latest).removeprefix(previous).rpartition(b"\n")[0]
+                        check_audio(lines.decode(errors="replace"))
+                        version = current
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError(f"执行超过 {timeout} 秒")
+                if game:
+                    time.sleep(min(0.2, remaining))
+                else:
+                    try:
+                        process.wait(timeout=min(1, remaining) if WINDOWS else remaining)
+                    except subprocess.TimeoutExpired:
+                        pass
+        except BaseException:
+            stop(process, game, dest)
+            raise
+        finally:
+            if game:
+                (dest / "latest.log").write_bytes(read_log(latest).removeprefix(previous))
+    return process.returncode
+
+
+def try_lock(lock):
+    if WINDOWS:
+        import msvcrt
+        lock.seek(0)
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                raise
+            return False
+    else:
+        import fcntl
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+    return True
+
+
+def wait_for_lock(lock):
+    if WINDOWS:
+        delay = 0.05
+        while not try_lock(lock):
+            time.sleep(delay)
+            delay = min(delay * 2, 0.5)
+    else:
+        import fcntl
+        fcntl.flock(lock, fcntl.LOCK_EX)
+
+
+def memory_status():
+    try:
+        if WINDOWS:
+            import ctypes
+            state = (ctypes.c_ulonglong * 8)()
+            state[0] = ctypes.sizeof(state)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(state)):
+                return state[2] // 1048576, 0.0
+            return None
+        info = Path("/proc/meminfo").read_text()
+        available = int(re.search(r"^MemAvailable:\s+(\d+)", info, re.M)[1]) // 1024
+        pressure = read_log(Path("/proc/pressure/memory"))
+        match = re.search(rb"^full avg10=([\d.]+)", pressure, re.M)
+        return available, float(match[1]) if match else 0.0
+    except (OSError, TypeError, ValueError):
+        return None
+
+
+def under_pressure(sample, client):
+    if sample is None:
+        return False
+    available, stalled = sample
+    return available < (3072 if client else 1536) or (available < 4096 and stalled >= 2)
+
+
+@contextmanager
+def resource_slot(result):
+    if WINDOWS or sys.platform != "linux" or not DEVRUN.is_file():
+        yield
+        return
+    start = time.monotonic()
+    cmd = [str(DEVRUN), "heavy", "--group", "academycraft", "--lease"]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=ROOT) as lease:
+        try:
+            if lease.stdout.readline() != b"READY\n":
+                raise ValueError("devrun 未分配资源，验证未启动")
+        finally:
+            result["devrun_wait_s"] = round(result.get("devrun_wait_s", 0) + time.monotonic() - start, 2)
+        yield
+
+
+@contextmanager
+def validation_lock(name, client, result, queued, seal):
+    delay = 2
+    waiting = False
+    result["memory_wait_s"] = 0
+    try:
+        while True:
+            with resource_slot(result), LOCK.open("a+b") as lock:
+                if not try_lock(lock):
+                    if not waiting:
+                        print(f"排队 {name}，等待共享 Gradle 锁", flush=True)
+                        waiting = True
+                    wait_for_lock(lock)
+                sample = memory_status()
+                if not under_pressure(sample, client):
+                    if seal:
+                        seal()
+                    start = time.monotonic()
+                    result["queue_s"] = round(start - queued, 2)
+                    if sample:
+                        result["available_mib"] = sample[0]
+                    yield start
+                    return
+            if not result["memory_wait_s"]:
+                print(f"内存紧张，已释放锁，暂缓 {name}。可用 {sample[0]} MiB，停顿 {sample[1]}%", flush=True)
+            while under_pressure(sample, client):
+                before = time.monotonic()
+                try:
+                    time.sleep(delay)
+                finally:
+                    result["memory_wait_s"] += round(time.monotonic() - before, 2)
+                delay = min(delay * 2, 10)
+                sample = memory_status()
+    finally:
+        result.setdefault("queue_s", round(time.monotonic() - queued, 2))
+
+
+def require_tasks(console, expected):
+    tasks = set(re.findall(r"^> Task (:\S+)(?: UP-TO-DATE| FROM-CACHE)?\s*$", console, re.M))
+    missing = set(expected) - tasks
+    if missing:
+        raise ValueError(f"任务缺失或未验证 {sorted(missing)}")
+
+
+def execute(cmd, scene, dest, result, args, seal=None, queued=None):
+    name, game = scene or (args.action, None)
+    if queued is None:
+        queued = time.monotonic()
+    with validation_lock(name, bool(game), result, queued, seal) as start:
+        since = time.time_ns()
+        batch = f"，合并 {result['batch_size']} 个请求" if result.get("batch_size", 1) > 1 else ""
+        print(f"开始 {name}，排队 {result['queue_s']}s{batch}", flush=True)
+        try:
+            code = launch(cmd, game, dest, args.timeout)
+            result["exit_code"] = code
+            console = (dest / "gradle.log").read_text(encoding="utf-8", errors="replace")
+            log = ""
+            if game:
+                log = (dest / "latest.log").read_text(encoding="utf-8", errors="replace")
+                check_audio(log)
+            if code or not re.search(r"^BUILD SUCCESSFUL\b", console, re.M):
+                raise ValueError(first_error(console, log))
+            if game:
+                count = verify_log(name, log)
+                result["no_output"] = count
+                rows = {}
+                for stem in samples(name, log):
+                    file = game / (stem + ".json")
+                    if not file.exists() or file.stat().st_mtime_ns < since:
+                        raise ValueError(f"缺少当次采样 {file.name}")
+                    shutil.copy2(file, dest / file.name)
+                    rows[stem] = verify_samples(name, dest / file.name, log)
+                result["samples"] = rows
+                return (f"OpenAL No Output × {count}" if count else "未初始化 OpenAL") + (
+                    f"，采样 {sum(rows.values())} 条" if rows else "")
+            if name in ("full", "api"):
+                require_tasks(console, API)
+            if name in ("fast", "test", "full"):
+                tests = summarize_tests(console, since, result.get("combined_filters", ()))
+                expected = args.items[:1] if name == "test" else args.items or MODULES
+                if set(tests) != set(expected):
+                    raise ValueError(f"测试任务不完整，预期 {expected}，实际 {list(tests)}")
+                if args.rerun and any(t["state"] != "EXECUTED" for t in tests.values()):
+                    raise ValueError("强制复跑时有测试任务未执行")
+                result["modules"] = tests
+                total = sum(t["tests"] for t in tests.values())
+                skipped = sum(t["skipped"] for t in tests.values())
+                states = " ".join(f"{m}={t['tests']}({t['state']})" for m, t in tests.items())
+                return f"测试 {total} 项，跳过 {skipped} 项，{states}"
+            return next((line for line in console.splitlines() if "actionable task" in line), "")
+        finally:
+            result["elapsed_s"] = round(time.monotonic() - start, 2)
+
+
+def main(argv):
+    if argv and argv[0] in ("guide", "view", "io", "stats"):
+        return runpy.run_path(str(Path(__file__).resolve().parent / "scripts/dev-context"))["main"](ROOT, argv)
+    args = parse(argv)
+    steps = list(plan(args))
+    if args.dry_run:
+        for cmd, _ in steps:
+            print(format_command(cmd))
+        return 0
+    if args.action == "status":
+        failed = False
+        for cmd, _ in steps:
+            git = subprocess.run(cmd, cwd=ROOT, encoding="utf-8", stdout=subprocess.PIPE, errors="replace")
+            failed |= git.returncode != 0
+            lines = git.stdout.splitlines()
+            if cmd[1] == "status":
+                print(f"变更 {len(lines)} 项")
+            if lines:
+                print("\n".join(lines[:12]))
+                if len(lines) > 12:
+                    print(f"另有 {len(lines) - 12} 行，完整输出请运行 {format_command(cmd)}")
+        return int(failed)
+    reports = ROOT / "build/reports/dev"
+    reports.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix=time.strftime("%Y%m%d-%H%M%S-"), dir=reports))
+    submit = None
+    if not args.solo and not args.rerun:
+        submit = runpy.run_path(str(Path(__file__).resolve().parent / "scripts/dev-batch"))["submit"]
+    print(f"记录 {folder}", flush=True)
+    results = []
+    for cmd, scene in steps:
+        name = scene[0] if scene else args.action
+        dest = folder / name
+        dest.mkdir()
+        result = dict(name=name, command=cmd, passed=False)
+        results.append(result)
+        submitted = time.monotonic()
+        try:
+            if submit:
+                detail = submit(cmd, scene, dest, result, args, environment(), execute, try_lock, wait_for_lock)
+            else:
+                detail = execute(cmd, scene, dest, result, args)
+            result["passed"] = True
+            timing = f"共用 {result['shared_s']}s，证据 {result['shared_from']}" if "shared_from" in result else (
+                f"{result['elapsed_s']}s")
+            print(f"通过 {name} {timing}  {detail}", flush=True)
+        except (OSError, ValueError, ET.ParseError, KeyError, TypeError, AttributeError, KeyboardInterrupt) as error:
+            result.setdefault("queue_s", round(time.monotonic() - submitted, 2))
+            result["error"] = str(error) or "已中断"
+            print(f"失败 {name}  {result['error']}\n记录 {result.get('shared_from', dest)}", file=sys.stderr)
+            return 130 if isinstance(error, KeyboardInterrupt) else 1
+        finally:
+            (folder / "summary.json").write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n",
+                                                encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    sys.exit(main(sys.argv[1:]))

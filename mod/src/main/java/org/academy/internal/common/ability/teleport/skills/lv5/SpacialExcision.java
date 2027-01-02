@@ -19,7 +19,6 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.core.registries.Registries;
@@ -30,7 +29,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Continuation;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
@@ -77,7 +75,6 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.effect.SpacialExcisionMath;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -90,11 +87,10 @@ import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryStack;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.lang.Math;
 import java.nio.ByteBuffer;
@@ -119,6 +115,19 @@ public final class SpacialExcision extends Skill {
                 .maxStacks(1)
                 .dependsOn(Skills.AREA_TELEPORT_SELECT)
         );
+    }
+
+    private static void writeUuid(ByteBuf buffer, UUID uuid) {
+        buffer.writeLong(uuid.getMostSignificantBits());
+        buffer.writeLong(uuid.getLeastSignificantBits());
+    }
+
+    private static UUID readUuid(ByteBuf buffer) {
+        return new UUID(buffer.readLong(), buffer.readLong());
+    }
+
+    private static @Nullable Identifier parseIdentifier(String value) {
+        return Identifier.tryParse(value);
     }
 
     @Override
@@ -205,14 +214,14 @@ public final class SpacialExcision extends Skill {
         }
 
         public static final class RenderMath {
-            private static final float SCREEN_DIRECTION_EPSILON = 1.0e-6f;
-            private static final float FALLOFF_DISTANCE_FACTOR = 2.5f;
             static final float MAX_NEAR_FALLOFF_SHORT_SIDE_FRACTION = 0.04f;
             static final float MIN_NEAR_FALLOFF_WORLD_WIDTH = 0.05f;
             static final float AFFINE_SOURCE_W_MINIMUM = 1.0e-1f;
             static final float AFFINE_MAX_SHIFT_SHORT_SIDE = 1.8e-1f;
             static final float AFFINE_MAX_SUPPORT_SCALE = 4096.0f;
             static final int AFFINE_SUPPORT_SEARCH_STEPS = 24;
+            private static final float SCREEN_DIRECTION_EPSILON = 1.0e-6f;
+            private static final float FALLOFF_DISTANCE_FACTOR = 2.5f;
             private static final float MIN_FLOW_SPEED = 0.035f;
             private static final float MAX_FLOW_SPEED = 0.085f;
             private static final float MIN_BREATH_SPEED = 0.012f;
@@ -628,14 +637,33 @@ public final class SpacialExcision extends Skill {
         }
 
         public static final class CutPipelines {
-            private static final RenderPassLayout MASK_LAYOUT = RenderPassLayout.simple(
-                    "Spatial Cut Mask", GpuFormat.RGBA16_FLOAT, GpuFormat.D32_FLOAT);
-            private static final VertexFormat MASK_FORMAT = VertexFormat.builder(0)
-                    .addAttribute("Position", GpuFormat.RGB32_FLOAT)
-                    .addAttribute("WorldDisplacement", GpuFormat.RGB32_FLOAT)
-                    .addAttribute("Coverage", GpuFormat.R32_FLOAT)
+            public static final RenderPipeline SPATIAL_CUT_POST = builder()
+                    .withLocation(academy("pipeline/spatial_cut_post"))
+                    .withVertexShader(R.shaders.core.screen_blit)
+                    .withFragmentShader(R.shaders.core.spatial_cut)
+                    .withBindGroupLayout(BindGroupLayout.builder()
+                            .withUniform("Sampler0", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler3", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler4", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler5", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler6", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler7", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler8", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler9", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler10", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler11", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler12", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("Sampler13", UniformType.COMBINED_IMAGE_SAMPLER)
+                            .withUniform("SpatialCutPost", UniformType.UNIFORM_BUFFER)
+                            .build())
+                    .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+                    .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+                    .withCull(false)
+                    .withColorTargetState(new ColorTargetState(
+                            Optional.empty(), ColorTargetState.WRITE_ALL))
+                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                    .withVertexBinding(0, DefaultVertexFormat.POSITION)
                     .build();
-
             static final VertexFormat LINE_FORMAT = VertexFormat.builder(0)
                     .addAttribute("Position", GpuFormat.RGB32_FLOAT)
                     .addAttribute("Color", GpuFormat.RGBA32_FLOAT)
@@ -682,7 +710,13 @@ public final class SpacialExcision extends Skill {
                     .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                     .withVertexBinding(0, LINE_FORMAT)
                     .build();
-
+            private static final RenderPassLayout MASK_LAYOUT = RenderPassLayout.simple(
+                    "Spatial Cut Mask", GpuFormat.RGBA16_FLOAT, GpuFormat.D32_FLOAT);
+            private static final VertexFormat MASK_FORMAT = VertexFormat.builder(0)
+                    .addAttribute("Position", GpuFormat.RGB32_FLOAT)
+                    .addAttribute("WorldDisplacement", GpuFormat.RGB32_FLOAT)
+                    .addAttribute("Coverage", GpuFormat.R32_FLOAT)
+                    .build();
             public static final RenderPipeline SPATIAL_CUT_MASK = builder()
                     .withLocation(academy("pipeline/spatial_cut_mask"))
                     .withVertexShader(R.shaders.core.spatial_cut_mask)
@@ -697,7 +731,6 @@ public final class SpacialExcision extends Skill {
                     .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
                     .withVertexBinding(0, MASK_FORMAT)
                     .build();
-
             public static final RenderPipeline SPATIAL_CUT_DEPTH = builder()
                     .withLocation(academy("pipeline/spatial_cut_depth"))
                     .withVertexShader(R.shaders.core.spatial_cut_mask)
@@ -713,46 +746,22 @@ public final class SpacialExcision extends Skill {
                     .withVertexBinding(0, MASK_FORMAT)
                     .build();
 
-            public static final RenderPipeline SPATIAL_CUT_POST = builder()
-                    .withLocation(academy("pipeline/spatial_cut_post"))
-                    .withVertexShader(R.shaders.core.screen_blit)
-                    .withFragmentShader(R.shaders.core.spatial_cut)
-                    .withBindGroupLayout(BindGroupLayout.builder()
-                            .withUniform("Sampler0", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler3", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler4", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler5", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler6", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler7", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler8", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler9", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler10", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler11", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler12", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("Sampler13", UniformType.COMBINED_IMAGE_SAMPLER)
-                            .withUniform("SpatialCutPost", UniformType.UNIFORM_BUFFER)
-                            .build())
-                    .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-                    .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-                    .withCull(false)
-                    .withColorTargetState(new ColorTargetState(
-                            Optional.empty(), ColorTargetState.WRITE_ALL))
-                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                    .withVertexBinding(0, DefaultVertexFormat.POSITION)
-                    .build();
-
             private CutPipelines() {
             }
         }
 
         public static final class Vfx {
+            static final int MAX_SOURCE_VALIDATION_CUTS = 5;
+            static final int LINE_CLIP_VERTEX_COMPONENTS = 8;
+            static final int LINE_CLIP_MAX_VERTICES = 4;
+            static final int LINE_CLIP_SCRATCH_COMPONENTS =
+                    LINE_CLIP_VERTEX_COMPONENTS * LINE_CLIP_MAX_VERTICES;
             private static final int VERTEX_STRIDE = 7 * Float.BYTES;
             private static final int LINE_VERTEX_STRIDE = CutPipelines.LINE_FORMAT.getVertexSize();
             private static final float DISPLACEMENT_RIGID_HALF_WIDTH = 12.0f;
             private static final float MIN_DISPLACEMENT_FALLOFF_WIDTH = 6.0f;
             private static final float HORIZONTAL_SLIDE_DISTANCE_BLOCKS = 6.0f;
             private static final float VERTICAL_CONVERGENCE_DISTANCE_BLOCKS = 0.5f;
-            static final int MAX_SOURCE_VALIDATION_CUTS = 5;
             private static final float PORTAL_MAX_HALF_WIDTH = 0.32f;
             private static final double MAX_RENDER_DISTANCE = 512.0;
             private static final double TOMBSTONE_TICKS = 1200.0;
@@ -769,10 +778,6 @@ public final class SpacialExcision extends Skill {
             private static final int LINE_MAX_VERTICES_PER_SEGMENT =
                     LINE_LONGITUDINAL_SECTIONS * 2 * 6;
             private static final float NEAR_CLIP_MIN_W = 5.0e-2f;
-            static final int LINE_CLIP_VERTEX_COMPONENTS = 8;
-            static final int LINE_CLIP_MAX_VERTICES = 4;
-            static final int LINE_CLIP_SCRATCH_COMPONENTS =
-                    LINE_CLIP_VERTEX_COMPONENTS * LINE_CLIP_MAX_VERTICES;
             private static final int SOURCE_VALIDATION_IDLE_FRAME_LIMIT = 120;
             private static final int FLOW_UNIFORM_SIZE = new Std140SizeCalculator().putVec4().get();
             private static final int POST_UNIFORM_SIZE = postUniformSize();
@@ -806,6 +811,9 @@ public final class SpacialExcision extends Skill {
             private static final Matrix4f sourceValidationInverseProjection = new Matrix4f();
             private static @Nullable GpuBuffer postUniforms;
 
+            private Vfx() {
+            }
+
             private static Vector4f[] newVector4Array() {
                 var values = new Vector4f[MAX_SOURCE_VALIDATION_CUTS];
                 for (var i = 0; i < values.length; i++) values[i] = new Vector4f();
@@ -818,9 +826,6 @@ public final class SpacialExcision extends Skill {
                     calculator.putVec4();
                 }
                 return calculator.putMat4f().get();
-            }
-
-            private Vfx() {
             }
 
             static double localSessionStartTick(
@@ -1410,6 +1415,11 @@ public final class SpacialExcision extends Skill {
                         : Render.Buffers.getInstance().getProjectionUB(camera.projectionMatrix()).slice();
             }
 
+            private enum LineKind {
+                MATERIAL,
+                GLOW
+            }
+
             private static final class Session {
                 private final long startTick;
                 private final long endTick;
@@ -1458,111 +1468,15 @@ public final class SpacialExcision extends Skill {
             }
 
             private static final class CutSimulation {
-                private ByteBuffer lineVertexData = BufferUtils.createByteBuffer(
-                        INITIAL_VERTICES * LINE_VERTEX_STRIDE);
                 private final double[] lineClipScratchA = new double[LINE_CLIP_SCRATCH_COMPONENTS];
                 private final double[] lineClipScratchB = new double[LINE_CLIP_SCRATCH_COMPONENTS];
+                private ByteBuffer lineVertexData = BufferUtils.createByteBuffer(
+                        INITIAL_VERTICES * LINE_VERTEX_STRIDE);
                 private @Nullable ByteBuffer latestLineVertices;
                 private int latestLineVertexCount;
                 private @Nullable CutCamera latestCamera;
                 private float latestGameTime;
                 private List<VisibleCut> latestVisibleCuts = List.of();
-
-                private void clearLatestFrame() {
-                    latestLineVertices = null;
-                    latestLineVertexCount = 0;
-                    latestCamera = null;
-                    latestGameTime = 0.0f;
-                    latestVisibleCuts = List.of();
-                    sourceValidationSides.clear();
-                }
-
-                private void sample(CutCamera camera, float gameTime) {
-                    var level = Minecraft.getInstance().level;
-                    if (level == null) {
-                        clearLatestFrame();
-                        return;
-                    }
-                    var dimension = level.dimension().identifier();
-                    List<Session> snapshot;
-                    pruneEndedSessions(gameTime);
-                    var iterator = SESSIONS.entrySet().iterator();
-                    while (iterator.hasNext()) {
-                        var entry = iterator.next();
-                        if (gameTime < entry.getValue().localEndTick) continue;
-                        rememberEndedSession(entry.getKey(), gameTime + TOMBSTONE_TICKS);
-                        iterator.remove();
-                    }
-                    snapshot = List.copyOf(SESSIONS.values());
-                    if (snapshot.isEmpty()) {
-                        clearLatestFrame();
-                        return;
-                    }
-
-                    lineVertexData.clear();
-                    var lineData = lineVertexData;
-                    var lineVertices = 0;
-                    var mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-                    var visibleCuts = new ArrayList<VisibleCut>();
-                    for (var session : snapshot) {
-                        for (var segment : session.segments) {
-                            if (!dimension.equals(segment.dimension)) continue;
-                            var progress = SpacialExcisionMath.transitionProgress(
-                                    gameTime, segment.localCreatedTick, session.localEndTick);
-                            if (progress <= 0.0f) continue;
-                            var basis = segment.basis;
-                            var falloffWidth = effectiveFalloffWidth(
-                                    camera, segment, basis, mainTarget.width, mainTarget.height);
-                            if (!isPotentiallyVisible(camera, segment, basis, falloffWidth)) continue;
-                            var proxy = nearMaskProxy(camera, segment, basis, falloffWidth);
-                            var visible = new VisibleCut(
-                                    segment, progress,
-                                    RenderMath.breathScale(segment.breathParams, gameTime),
-                                    basis, requestedWorldDisplacement(basis, progress),
-                                    falloffWidth,
-                                    proxy.offset(), proxy.clipOriginalToCameraFront());
-                            visibleCuts.add(visible);
-                            var lineGrowthRequirement = lineGrowthVertexRequirement(lineVertices);
-                            if (lineGrowthRequirement < 0) {
-                                clearLatestFrame();
-                                return;
-                            }
-                            if (lineData.remaining() < (long) LINE_MAX_VERTICES_PER_SEGMENT * LINE_VERTEX_STRIDE) {
-                                var grown = grow(lineData, lineGrowthRequirement);
-                                if (grown == null) {
-                                    clearLatestFrame();
-                                    return;
-                                }
-                                lineData = grown;
-                                lineVertexData = grown;
-                            }
-                            lineVertices += appendLine(lineData, visible, camera);
-                        }
-                    }
-                    if (!visibleCuts.isEmpty()) {
-                        latestCamera = camera;
-                        latestGameTime = gameTime;
-                        latestVisibleCuts = List.copyOf(visibleCuts);
-                    } else {
-                        clearLatestFrame();
-                    }
-                    if (lineVertices > 0) {
-                        lineData.flip();
-                        latestLineVertices = lineData.asReadOnlyBuffer();
-                        latestLineVertexCount = lineVertices;
-                    } else {
-                        latestLineVertices = null;
-                        latestLineVertexCount = 0;
-                    }
-                }
-
-                private void renderVisibleLines() {
-                    var vertices = latestLineVertices;
-                    var camera = latestCamera;
-                    if (vertices == null || camera == null || latestLineVertexCount <= 0) return;
-                    MATERIAL_RENDERER.renderAfterPost(
-                            camera, latestGameTime, vertices.duplicate(), latestLineVertexCount);
-                }
 
                 private static int appendSegment(
                         ByteBuffer target,
@@ -1833,57 +1747,6 @@ public final class SpacialExcision extends Skill {
                         previousStart = nextStart;
                         previousEnd = nextEnd;
                         previousCoverage = nextCoverage;
-                    }
-                    return count;
-                }
-
-                private int appendLine(
-                        ByteBuffer target,
-                        VisibleCut visible,
-                        CutCamera camera
-                ) {
-                    var segment = visible.segment();
-                    var progress = visible.progress();
-                    var basis = visible.basis();
-                    var length = segment.length;
-                    if (!Double.isFinite(length) || length <= 0.001) return 0;
-
-                    var flowParams = segment.flowParams;
-                    var center = segment.center;
-                    var breathScale = visible.breathScale();
-                    var count = 0;
-                    for (var i = 0; i < LINE_LONGITUDINAL_SECTIONS; i++) {
-                        var t0 = (double) i / LINE_LONGITUDINAL_SECTIONS;
-                        var t1 = (double) (i + 1) / LINE_LONGITUDINAL_SECTIONS;
-                        var start = segment.start.lerp(segment.end, t0);
-                        var end = segment.start.lerp(segment.end, t1);
-                        var width0 = PORTAL_MAX_HALF_WIDTH * centeredSpindleProfile(t0);
-                        var width1 = PORTAL_MAX_HALF_WIDTH * centeredSpindleProfile(t1);
-                        var left0 = scaleAround(
-                                start.subtract(basis.planeUp().scale(width0)), center, breathScale);
-                        var right0 = scaleAround(
-                                start.add(basis.planeUp().scale(width0)), center, breathScale);
-                        var left1 = scaleAround(
-                                end.subtract(basis.planeUp().scale(width1)), center, breathScale);
-                        var right1 = scaleAround(
-                                end.add(basis.planeUp().scale(width1)), center, breathScale);
-                        var flow0 = (float) t0 + flowParams.phase();
-                        var flow1 = (float) t1 + flowParams.phase();
-                        var materialU0 = flowParams.speed();
-                        var materialU1 = flowParams.speed();
-
-                        count += putLineTriangle(
-                                target, left0, right0, right1,
-                                flow0, flow0, flow1,
-                                materialU0, materialU0, materialU1,
-                                1.0f,
-                                progress, progress, progress, visible, camera);
-                        count += putLineTriangle(
-                                target, left0, right1, left1,
-                                flow0, flow1, flow1,
-                                materialU0, materialU1, materialU1,
-                                0.0f,
-                                progress, progress, progress, visible, camera);
                     }
                     return count;
                 }
@@ -2178,44 +2041,6 @@ public final class SpacialExcision extends Skill {
                     target.putFloat(clampSigned(vertex.coverage()));
                 }
 
-                private int putLineTriangle(
-                        ByteBuffer target,
-                        Vec3 a,
-                        Vec3 b,
-                        Vec3 c,
-                        float flowA,
-                        float flowB,
-                        float flowC,
-                        float materialUA,
-                        float materialUB,
-                        float materialUC,
-                        float materialVC,
-                        float alphaA,
-                        float alphaB,
-                        float alphaC,
-                        VisibleCut visible,
-                        CutCamera camera
-                ) {
-                    var verticesReady = putLineClipVertex(lineClipScratchA, 0, a, flowA, materialUA, 0.0f, alphaA, camera)
-                            && putLineClipVertex(lineClipScratchA, 1, b, flowB, materialUB, 1.0f, alphaB, camera)
-                            && putLineClipVertex(lineClipScratchA, 2, c, flowC, materialUC, materialVC, alphaC, camera);
-                    if (!verticesReady) return 0;
-                    var clippedCount = prepareLineVertices(visible, camera);
-                    if (clippedCount < 3) return 0;
-                    var clipped = visible.clipOriginalToCameraFront()
-                            ? lineClipScratchA : lineClipScratchB;
-
-                    var cameraPos = camera.pos();
-                    var count = 0;
-                    for (var i = 1; i + 1 < clippedCount; i++) {
-                        putLineVertex(target, clipped, 0, cameraPos);
-                        putLineVertex(target, clipped, i, cameraPos);
-                        putLineVertex(target, clipped, i + 1, cameraPos);
-                        count += 3;
-                    }
-                    return count;
-                }
-
                 private static boolean putLineClipVertex(
                         double[] target,
                         int vertex,
@@ -2238,27 +2063,6 @@ public final class SpacialExcision extends Skill {
                     target[offset + 6] = clamp01(alpha);
                     target[offset + 7] = clipW;
                     return true;
-                }
-
-                private int prepareLineVertices(
-                        VisibleCut visible,
-                        CutCamera camera
-                ) {
-                    var moved = lineClipScratchA;
-                    var movedCount = 3;
-                    if (visible.clipOriginalToCameraFront()) {
-                        movedCount = clipLineVertices(
-                                lineClipScratchA, 3, 0.0f, lineClipScratchB);
-                        if (movedCount < 3) return 0;
-                        moved = lineClipScratchB;
-                    }
-                    if (!moveAndProjectLineVertices(
-                            moved, movedCount, visible.proxyOffset(), camera)) {
-                        return 0;
-                    }
-                    var nearOutput = visible.clipOriginalToCameraFront()
-                            ? lineClipScratchA : lineClipScratchB;
-                    return clipLineVertices(moved, movedCount, NEAR_CLIP_MIN_W, nearOutput);
                 }
 
                 private static boolean moveAndProjectLineVertices(
@@ -2349,17 +2153,6 @@ public final class SpacialExcision extends Skill {
                     return from + (to - from) * t;
                 }
 
-                private record MaskClipVertex(
-                        Vec3 point,
-                        Vec3 worldDisplacement,
-                        float coverage,
-                        float clipW
-                ) {
-                }
-
-                private record WorldClipVertex(Vec3 point, float clipW) {
-                }
-
                 private static @Nullable Vector4f project(CutCamera camera, Vec3 point) {
                     var relative = projectClip(camera, point);
                     return relative != null && Math.abs(relative.w) > 1.0e-5f ? relative : null;
@@ -2377,12 +2170,229 @@ public final class SpacialExcision extends Skill {
                             && Float.isFinite(relative.z) && Float.isFinite(relative.w)
                             ? relative : null;
                 }
+
+                private void clearLatestFrame() {
+                    latestLineVertices = null;
+                    latestLineVertexCount = 0;
+                    latestCamera = null;
+                    latestGameTime = 0.0f;
+                    latestVisibleCuts = List.of();
+                    sourceValidationSides.clear();
+                }
+
+                private void sample(CutCamera camera, float gameTime) {
+                    var level = Minecraft.getInstance().level;
+                    if (level == null) {
+                        clearLatestFrame();
+                        return;
+                    }
+                    var dimension = level.dimension().identifier();
+                    List<Session> snapshot;
+                    pruneEndedSessions(gameTime);
+                    var iterator = SESSIONS.entrySet().iterator();
+                    while (iterator.hasNext()) {
+                        var entry = iterator.next();
+                        if (gameTime < entry.getValue().localEndTick) continue;
+                        rememberEndedSession(entry.getKey(), gameTime + TOMBSTONE_TICKS);
+                        iterator.remove();
+                    }
+                    snapshot = List.copyOf(SESSIONS.values());
+                    if (snapshot.isEmpty()) {
+                        clearLatestFrame();
+                        return;
+                    }
+
+                    lineVertexData.clear();
+                    var lineData = lineVertexData;
+                    var lineVertices = 0;
+                    var mainTarget = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+                    var visibleCuts = new ArrayList<VisibleCut>();
+                    for (var session : snapshot) {
+                        for (var segment : session.segments) {
+                            if (!dimension.equals(segment.dimension)) continue;
+                            var progress = SpacialExcisionMath.transitionProgress(
+                                    gameTime, segment.localCreatedTick, session.localEndTick);
+                            if (progress <= 0.0f) continue;
+                            var basis = segment.basis;
+                            var falloffWidth = effectiveFalloffWidth(
+                                    camera, segment, basis, mainTarget.width, mainTarget.height);
+                            if (!isPotentiallyVisible(camera, segment, basis, falloffWidth)) continue;
+                            var proxy = nearMaskProxy(camera, segment, basis, falloffWidth);
+                            var visible = new VisibleCut(
+                                    segment, progress,
+                                    RenderMath.breathScale(segment.breathParams, gameTime),
+                                    basis, requestedWorldDisplacement(basis, progress),
+                                    falloffWidth,
+                                    proxy.offset(), proxy.clipOriginalToCameraFront());
+                            visibleCuts.add(visible);
+                            var lineGrowthRequirement = lineGrowthVertexRequirement(lineVertices);
+                            if (lineGrowthRequirement < 0) {
+                                clearLatestFrame();
+                                return;
+                            }
+                            if (lineData.remaining() < (long) LINE_MAX_VERTICES_PER_SEGMENT * LINE_VERTEX_STRIDE) {
+                                var grown = grow(lineData, lineGrowthRequirement);
+                                if (grown == null) {
+                                    clearLatestFrame();
+                                    return;
+                                }
+                                lineData = grown;
+                                lineVertexData = grown;
+                            }
+                            lineVertices += appendLine(lineData, visible, camera);
+                        }
+                    }
+                    if (!visibleCuts.isEmpty()) {
+                        latestCamera = camera;
+                        latestGameTime = gameTime;
+                        latestVisibleCuts = List.copyOf(visibleCuts);
+                    } else {
+                        clearLatestFrame();
+                    }
+                    if (lineVertices > 0) {
+                        lineData.flip();
+                        latestLineVertices = lineData.asReadOnlyBuffer();
+                        latestLineVertexCount = lineVertices;
+                    } else {
+                        latestLineVertices = null;
+                        latestLineVertexCount = 0;
+                    }
+                }
+
+                private void renderVisibleLines() {
+                    var vertices = latestLineVertices;
+                    var camera = latestCamera;
+                    if (vertices == null || camera == null || latestLineVertexCount <= 0) return;
+                    MATERIAL_RENDERER.renderAfterPost(
+                            camera, latestGameTime, vertices.duplicate(), latestLineVertexCount);
+                }
+
+                private int appendLine(
+                        ByteBuffer target,
+                        VisibleCut visible,
+                        CutCamera camera
+                ) {
+                    var segment = visible.segment();
+                    var progress = visible.progress();
+                    var basis = visible.basis();
+                    var length = segment.length;
+                    if (!Double.isFinite(length) || length <= 0.001) return 0;
+
+                    var flowParams = segment.flowParams;
+                    var center = segment.center;
+                    var breathScale = visible.breathScale();
+                    var count = 0;
+                    for (var i = 0; i < LINE_LONGITUDINAL_SECTIONS; i++) {
+                        var t0 = (double) i / LINE_LONGITUDINAL_SECTIONS;
+                        var t1 = (double) (i + 1) / LINE_LONGITUDINAL_SECTIONS;
+                        var start = segment.start.lerp(segment.end, t0);
+                        var end = segment.start.lerp(segment.end, t1);
+                        var width0 = PORTAL_MAX_HALF_WIDTH * centeredSpindleProfile(t0);
+                        var width1 = PORTAL_MAX_HALF_WIDTH * centeredSpindleProfile(t1);
+                        var left0 = scaleAround(
+                                start.subtract(basis.planeUp().scale(width0)), center, breathScale);
+                        var right0 = scaleAround(
+                                start.add(basis.planeUp().scale(width0)), center, breathScale);
+                        var left1 = scaleAround(
+                                end.subtract(basis.planeUp().scale(width1)), center, breathScale);
+                        var right1 = scaleAround(
+                                end.add(basis.planeUp().scale(width1)), center, breathScale);
+                        var flow0 = (float) t0 + flowParams.phase();
+                        var flow1 = (float) t1 + flowParams.phase();
+                        var materialU0 = flowParams.speed();
+                        var materialU1 = flowParams.speed();
+
+                        count += putLineTriangle(
+                                target, left0, right0, right1,
+                                flow0, flow0, flow1,
+                                materialU0, materialU0, materialU1,
+                                1.0f,
+                                progress, progress, progress, visible, camera);
+                        count += putLineTriangle(
+                                target, left0, right1, left1,
+                                flow0, flow1, flow1,
+                                materialU0, materialU1, materialU1,
+                                0.0f,
+                                progress, progress, progress, visible, camera);
+                    }
+                    return count;
+                }
+
+                private int putLineTriangle(
+                        ByteBuffer target,
+                        Vec3 a,
+                        Vec3 b,
+                        Vec3 c,
+                        float flowA,
+                        float flowB,
+                        float flowC,
+                        float materialUA,
+                        float materialUB,
+                        float materialUC,
+                        float materialVC,
+                        float alphaA,
+                        float alphaB,
+                        float alphaC,
+                        VisibleCut visible,
+                        CutCamera camera
+                ) {
+                    var verticesReady = putLineClipVertex(lineClipScratchA, 0, a, flowA, materialUA, 0.0f, alphaA, camera)
+                            && putLineClipVertex(lineClipScratchA, 1, b, flowB, materialUB, 1.0f, alphaB, camera)
+                            && putLineClipVertex(lineClipScratchA, 2, c, flowC, materialUC, materialVC, alphaC, camera);
+                    if (!verticesReady) return 0;
+                    var clippedCount = prepareLineVertices(visible, camera);
+                    if (clippedCount < 3) return 0;
+                    var clipped = visible.clipOriginalToCameraFront()
+                            ? lineClipScratchA : lineClipScratchB;
+
+                    var cameraPos = camera.pos();
+                    var count = 0;
+                    for (var i = 1; i + 1 < clippedCount; i++) {
+                        putLineVertex(target, clipped, 0, cameraPos);
+                        putLineVertex(target, clipped, i, cameraPos);
+                        putLineVertex(target, clipped, i + 1, cameraPos);
+                        count += 3;
+                    }
+                    return count;
+                }
+
+                private int prepareLineVertices(
+                        VisibleCut visible,
+                        CutCamera camera
+                ) {
+                    var moved = lineClipScratchA;
+                    var movedCount = 3;
+                    if (visible.clipOriginalToCameraFront()) {
+                        movedCount = clipLineVertices(
+                                lineClipScratchA, 3, 0.0f, lineClipScratchB);
+                        if (movedCount < 3) return 0;
+                        moved = lineClipScratchB;
+                    }
+                    if (!moveAndProjectLineVertices(
+                            moved, movedCount, visible.proxyOffset(), camera)) {
+                        return 0;
+                    }
+                    var nearOutput = visible.clipOriginalToCameraFront()
+                            ? lineClipScratchA : lineClipScratchB;
+                    return clipLineVertices(moved, movedCount, NEAR_CLIP_MIN_W, nearOutput);
+                }
+
+                private record MaskClipVertex(
+                        Vec3 point,
+                        Vec3 worldDisplacement,
+                        float coverage,
+                        float clipW
+                ) {
+                }
+
+                private record WorldClipVertex(Vec3 point, float clipW) {
+                }
             }
 
             private static final class CutRenderer {
-                private @Nullable GpuBuffer vertexBuffer;
                 private final @Nullable ByteBuffer[] selectedVertexData =
                         new ByteBuffer[MAX_SOURCE_VALIDATION_CUTS];
+                private @Nullable GpuBuffer vertexBuffer;
                 private int capacityVertices;
 
                 public void init(GpuDevice device) {
@@ -2491,11 +2501,6 @@ public final class SpacialExcision extends Skill {
                     Arrays.fill(selectedVertexData, null);
                     capacityVertices = 0;
                 }
-            }
-
-            private enum LineKind {
-                MATERIAL,
-                GLOW
             }
 
             private static final class CutLineRenderer {
@@ -2674,8 +2679,8 @@ public final class SpacialExcision extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(ActivatePacket packet) {
-            tryActivate(packet.getPacketListener().getPlayer());
+        public static void handle(ActivatePacket packet, ServerReceiveContext received) {
+            tryActivate(received.player());
         }
 
         public static boolean tryActivate(ServerPlayer player) {
@@ -3197,22 +3202,15 @@ public final class SpacialExcision extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActivatePacket extends Packet<ServerGamePacketListenerImpl, ActivatePacket> {
+    public static final class ActivatePacket implements Serverbound {
         public static final ActivatePacket INSTANCE = new ActivatePacket();
         public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ActivatePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActivatePacket> getPacketType() {
-            return PacketTypes.SPACIAL_EXCISION_ACTIVATE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SegmentPacket extends Packet<ClientPacketListener, SegmentPacket> {
+    public static final class SegmentPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SegmentPacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
                     writeUuid(buffer, packet.sessionId);
@@ -3296,15 +3294,9 @@ public final class SpacialExcision extends Skill {
         public long seed() {
             return seed;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, SegmentPacket> getPacketType() {
-            return PacketTypes.SPACIAL_EXCISION_SEGMENT.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class EndPacket extends Packet<ClientPacketListener, EndPacket> {
+    public static final class EndPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, EndPacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> writeUuid(buffer, packet.sessionId),
                 buffer -> new EndPacket(readUuid(buffer))
@@ -3319,23 +3311,5 @@ public final class SpacialExcision extends Skill {
         public UUID sessionId() {
             return sessionId;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, EndPacket> getPacketType() {
-            return PacketTypes.SPACIAL_EXCISION_END.get();
-        }
-    }
-
-    private static void writeUuid(ByteBuf buffer, UUID uuid) {
-        buffer.writeLong(uuid.getMostSignificantBits());
-        buffer.writeLong(uuid.getLeastSignificantBits());
-    }
-
-    private static UUID readUuid(ByteBuf buffer) {
-        return new UUID(buffer.readLong(), buffer.readLong());
-    }
-
-    private static @Nullable Identifier parseIdentifier(String value) {
-        return Identifier.tryParse(value);
     }
 }

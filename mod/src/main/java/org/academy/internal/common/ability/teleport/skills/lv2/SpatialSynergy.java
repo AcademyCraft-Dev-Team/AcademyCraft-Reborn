@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
@@ -32,7 +31,6 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
@@ -40,11 +38,9 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.team.TeamRelations;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.List;
 
@@ -116,12 +112,13 @@ public class SpatialSynergy extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.SPATIAL_SYNERGY.get();
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
-            if (wasEnabled != skill.isEnabled(player)) (wasEnabled ? SkillSounds.SPATIAL_SYNERGY_OFF : SkillSounds.SPATIAL_SYNERGY_ON).play(player);
+            if (wasEnabled != skill.isEnabled(player))
+                (wasEnabled ? SkillSounds.SPATIAL_SYNERGY_OFF : SkillSounds.SPATIAL_SYNERGY_ON).play(player);
             if (!wasEnabled && skill.isEnabled(player)) {
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.TELEPORT_COOP_LINK, 11);
             }
@@ -145,7 +142,8 @@ public class SpatialSynergy extends Skill {
                 var desired = ownerDestination.add(teammate.position().subtract(origin));
                 var safe = TeleportSafety.findSafe(teammate, destinationLevel, desired);
                 if (safe == null) continue;
-                if (TeleportSync.teleportInstantly(teammate, destinationLevel, safe)) SkillSounds.SPATIAL_SYNERGY_CARRY.play(teammate);
+                if (TeleportSync.teleportInstantly(teammate, destinationLevel, safe))
+                    SkillSounds.SPATIAL_SYNERGY_CARRY.play(teammate);
                 teammate.resetFallDistance();
             }
             if (milestone < 3) return;
@@ -171,10 +169,14 @@ public class SpatialSynergy extends Skill {
                 entity.resetFallDistance();
                 processed++;
             }
-            if (destinationLevel != owner.level() || !LiveStructureProvenance.healthy(owner.level().getServer())) return;
+            if (destinationLevel != owner.level() || !LiveStructureProvenance.healthy(owner.level().getServer()))
+                return;
             final List<OrientationBackendAccess.Body> structures;
-            try { structures = TeleportStructures.intersecting(owner.level(), owner.getBoundingBox().inflate(radius)); }
-            catch (IllegalArgumentException unavailable) { return; }
+            try {
+                structures = TeleportStructures.intersecting(owner.level(), owner.getBoundingBox().inflate(radius));
+            } catch (IllegalArgumentException unavailable) {
+                return;
+            }
             for (var body : structures) {
                 if (processed >= 96) break;
                 var metadata = LiveStructureProvenance.metadata(owner.level().getServer(), body.reference()).orElse(null);
@@ -182,14 +184,17 @@ public class SpatialSynergy extends Skill {
                 var center = body.motion().pose().localToWorldPoint(body.motion().localCenterOfMass());
                 if (center.distanceToSqr(origin) > radius * radius) continue;
                 var request = new StructureTeleports.Request(body.reference(), body.runtimeId(), ownerDestination.add(center.subtract(origin)), null);
-                if (StructureTeleports.check(owner.level(), owner, request) != StructureTeleports.Result.READY) continue;
+                if (StructureTeleports.check(owner.level(), owner, request) != StructureTeleports.Result.READY)
+                    continue;
                 if (!system.tryTimedOccupation(owner.getUUID(), 10.0f, skill, skill.getIterationTicks(owner))) break;
-                if (StructureTeleports.teleport(owner.level(), owner, request) == StructureTeleports.Result.TELEPORTED) processed++;
+                if (StructureTeleports.teleport(owner.level(), owner, request) == StructureTeleports.Result.TELEPORTED)
+                    processed++;
             }
         }
 
         private static void teleportEntity(Entity entity, ServerLevel destinationLevel, Vec3 safe) {
-            if (TeleportSync.teleportInstantly(entity, destinationLevel, safe)) SkillSounds.SPATIAL_SYNERGY_CARRY.play(destinationLevel, safe);
+            if (TeleportSync.teleportInstantly(entity, destinationLevel, safe))
+                SkillSounds.SPATIAL_SYNERGY_CARRY.play(destinationLevel, safe);
         }
     }
 
@@ -213,17 +218,11 @@ public class SpatialSynergy extends Skill {
 
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.SPATIAL_SYNERGY_TOGGLE.get();
         }
     }
 }

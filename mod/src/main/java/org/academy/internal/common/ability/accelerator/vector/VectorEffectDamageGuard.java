@@ -11,19 +11,28 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 @EventBusSubscriber
 public final class VectorEffectDamageGuard {
-    private VectorEffectDamageGuard() {}
+    private VectorEffectDamageGuard() {
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
-    public static void protectIncoming(LivingIncomingDamageEvent event) { cancelRejected(event); }
+    public static void protectIncoming(LivingIncomingDamageEvent event) {
+        cancelRejected(event);
+    }
 
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
-    public static void enforceIncoming(LivingIncomingDamageEvent event) { cancelRejected(event); }
+    public static void enforceIncoming(LivingIncomingDamageEvent event) {
+        cancelRejected(event);
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void protectApplied(LivingDamageEvent.Pre event) { neutralizeRejected(event); }
+    public static void protectApplied(LivingDamageEvent.Pre event) {
+        neutralizeRejected(event);
+    }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void enforceApplied(LivingDamageEvent.Pre event) { neutralizeRejected(event); }
+    public static void enforceApplied(LivingDamageEvent.Pre event) {
+        neutralizeRejected(event);
+    }
 
     private static void cancelRejected(LivingIncomingDamageEvent event) {
         if (allowsHit(event.getSource(), event.getEntity())) return;

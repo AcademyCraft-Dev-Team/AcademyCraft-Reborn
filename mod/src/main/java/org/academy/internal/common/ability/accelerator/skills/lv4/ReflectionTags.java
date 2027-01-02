@@ -2,30 +2,20 @@ package org.academy.internal.common.ability.accelerator.skills.lv4;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.WeakHashMap;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 
@@ -34,22 +24,7 @@ public final class ReflectionTags {
     private static final AtomicLong REVISIONS = new AtomicLong();
     private static final Map<ServerPlayer, Session> SESSIONS = new WeakHashMap<>();
 
-    private ReflectionTags() {}
-
-    public enum Result {
-        READY, REMOVED, RESTORED, STALE, FULL, COOLDOWN, DISABLED, TOO_LONG;
-
-        private static Result decode(int id) {
-            if (id < 0 || id >= values().length) throw new DecoderException("Invalid tag result");
-            return values()[id];
-        }
-    }
-
-    public record Snapshot(long revision, List<String> current, List<String> removed, Result result) {
-        public Snapshot {
-            current = List.copyOf(current);
-            removed = List.copyOf(removed);
-        }
+    private ReflectionTags() {
     }
 
     static void handle(ServerPlayer player, ActionPacket action) {
@@ -79,6 +54,45 @@ public final class ReflectionTags {
             player.setData(type, List.copyOf(history));
         }
         MisakaNetworkServer.send(player, new SyncPacket(view));
+    }
+
+    private static Result removeTag(String tag, Set<String> live, List<String> history, Predicate<String> remove) {
+        if (history.size() >= Entity.MAX_ENTITY_TAG_COUNT) return Result.FULL;
+        if (!live.contains(tag) || !remove.test(tag)) return Result.STALE;
+        history.add(tag);
+        return Result.REMOVED;
+    }
+
+    private static Result restoreTag(String tag, Set<String> live, List<String> history, Predicate<String> restore) {
+        if (!history.contains(tag) || live.contains(tag)) return Result.STALE;
+        if (live.size() >= Entity.MAX_ENTITY_TAG_COUNT) return Result.FULL;
+        if (!restore.test(tag)) return Result.STALE;
+        history.remove(tag);
+        return Result.RESTORED;
+    }
+
+    private static List<String> catalog(Collection<String> values, Predicate<String> visible) {
+        return values.stream().filter(visible).filter(ReflectionTags::fits).sorted().limit(Entity.MAX_ENTITY_TAG_COUNT).toList();
+    }
+
+    private static boolean fits(String value) {
+        return value.length() <= MAX_TAG_BYTES && value.getBytes(StandardCharsets.UTF_8).length <= MAX_TAG_BYTES;
+    }
+
+    public enum Result {
+        READY, REMOVED, RESTORED, STALE, FULL, COOLDOWN, DISABLED, TOO_LONG;
+
+        private static Result decode(int id) {
+            if (id < 0 || id >= values().length) throw new DecoderException("Invalid tag result");
+            return values()[id];
+        }
+    }
+
+    public record Snapshot(long revision, List<String> current, List<String> removed, Result result) {
+        public Snapshot {
+            current = List.copyOf(current);
+            removed = List.copyOf(removed);
+        }
     }
 
     static final class Session {
@@ -123,31 +137,7 @@ public final class ReflectionTags {
         }
     }
 
-    private static Result removeTag(String tag, Set<String> live, List<String> history, Predicate<String> remove) {
-        if (history.size() >= Entity.MAX_ENTITY_TAG_COUNT) return Result.FULL;
-        if (!live.contains(tag) || !remove.test(tag)) return Result.STALE;
-        history.add(tag);
-        return Result.REMOVED;
-    }
-
-    private static Result restoreTag(String tag, Set<String> live, List<String> history, Predicate<String> restore) {
-        if (!history.contains(tag) || live.contains(tag)) return Result.STALE;
-        if (live.size() >= Entity.MAX_ENTITY_TAG_COUNT) return Result.FULL;
-        if (!restore.test(tag)) return Result.STALE;
-        history.remove(tag);
-        return Result.RESTORED;
-    }
-
-    private static List<String> catalog(Collection<String> values, Predicate<String> visible) {
-        return values.stream().filter(visible).filter(ReflectionTags::fits).sorted().limit(Entity.MAX_ENTITY_TAG_COUNT).toList();
-    }
-
-    private static boolean fits(String value) {
-        return value.length() <= MAX_TAG_BYTES && value.getBytes(StandardCharsets.UTF_8).length <= MAX_TAG_BYTES;
-    }
-
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActionPacket extends Packet<ServerGamePacketListenerImpl, ActionPacket> {
+    public static final class ActionPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ActionPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.LONG, p -> p.revision,
                 ByteBufCodecs.VAR_INT, p -> p.index,
@@ -166,15 +156,9 @@ public final class ReflectionTags {
         public static ActionPacket request() {
             return new ActionPacket(0, -1, false);
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActionPacket> getPacketType() {
-            return PacketTypes.REFLECTION_TAG_ACTION.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         private static final StreamCodec<ByteBuf, List<String>> TAGS =
                 ByteBufCodecs.stringUtf8(MAX_TAG_BYTES).apply(ByteBufCodecs.list(Entity.MAX_ENTITY_TAG_COUNT));
         private static final StreamCodec<ByteBuf, Snapshot> VIEW = StreamCodec.composite(
@@ -188,11 +172,6 @@ public final class ReflectionTags {
 
         SyncPacket(Snapshot view) {
             this.view = view;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.REFLECTION_TAG_SYNC.get();
         }
     }
 }

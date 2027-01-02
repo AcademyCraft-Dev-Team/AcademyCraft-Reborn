@@ -8,9 +8,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class MachineBlockMiningPropertiesTest {
     private static final List<String> MACHINE_BLOCKS = List.of(
@@ -23,6 +21,14 @@ class MachineBlockMiningPropertiesTest {
             "wind_gen_top",
             "wireless_node"
     );
+
+    private static JsonObject resourceJson(String path) throws Exception {
+        var stream = MachineBlockMiningPropertiesTest.class.getResourceAsStream(path);
+        assertNotNull(stream, path);
+        try (stream; var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        }
+    }
 
     @Test
     void everyMachineIsPickaxeMineableAndDropsItself() throws Exception {
@@ -38,14 +44,6 @@ class MachineBlockMiningPropertiesTest {
                     .getAsJsonArray("entries")
                     .get(0).getAsJsonObject();
             assertEquals("academy:" + block, entry.get("name").getAsString());
-        }
-    }
-
-    private static JsonObject resourceJson(String path) throws Exception {
-        var stream = MachineBlockMiningPropertiesTest.class.getResourceAsStream(path);
-        assertNotNull(stream, path);
-        try (stream; var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-            return JsonParser.parseReader(reader).getAsJsonObject();
         }
     }
 }

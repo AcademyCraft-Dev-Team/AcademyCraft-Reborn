@@ -10,10 +10,10 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
-import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.BlockStructureCollisionRuntime;
 import org.academy.internal.common.structure.BlockStructureSettlementMotion;
 import org.academy.internal.common.structure.NativeStructureRuntime;
+import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.jspecify.annotations.Nullable;
@@ -46,13 +46,19 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
         var bounds = AABB.ofSize(center, radius * 2, radius * 2, radius * 2)
                 .expandTowards(controlled.freeStepDisplacement(seconds)).inflate(controlled.freeStepMargin(seconds) + 1.0E-6);
         sweptBodyBounds = bounds;
-        if (!legacyClear(host, bounds)) { complete = false; return; }
+        if (!legacyClear(host, bounds)) {
+            complete = false;
+            return;
+        }
         for (var backend : StructureBackendRouter.orientationBackends(host)) {
             var nearby = backend.nearby(host, bounds, MAX_NEARBY - bodies.size());
             complete &= nearby.complete();
             for (var body : nearby.bodies()) {
                 if (body.reference().equals(controlled.reference())) continue;
-                if (bodies.size() >= MAX_NEARBY) { complete = false; break; }
+                if (bodies.size() >= MAX_NEARBY) {
+                    complete = false;
+                    break;
+                }
                 bodies.add(new OtherBody(backend, body));
                 var pose = body.motion().pose();
                 var middle = OrientationTargets.integrateRotation(pose, body.motion().localCenterOfMass(),
@@ -62,7 +68,10 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
                 double halfAngle = body.motion().angularVelocity().length() * seconds / 2;
                 double movement = displacement.length() / 2 + body.freeStepMargin(seconds);
                 for (var local : body.localBoxes()) {
-                    if (movingObstacles.size() >= ExtractionPlanner.MAX_OBSTACLE_SHAPES) { complete = false; break; }
+                    if (movingObstacles.size() >= ExtractionPlanner.MAX_OBSTACLE_SHAPES) {
+                        complete = false;
+                        break;
+                    }
                     double r = radius(List.of(local), body.motion().localCenterOfMass());
                     double margin = 2 * r * Math.sin(Math.min(Math.PI, halfAngle) / 2) + movement;
                     movingObstacles.add(new ExtractionPlanner.Obstacle(body.reference().id().toString(),
@@ -70,57 +79,6 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
                 }
             }
         }
-    }
-
-    @Override
-    public ExtractionPlanner.Query query(AABB bounds, int maximumShapes) {
-        if (!complete) return unknown();
-        var result = new ArrayList<ExtractionPlanner.Obstacle>();
-
-        int minX = (int) Math.floor(bounds.minX) - 1, minY = (int) Math.floor(bounds.minY) - 1;
-        int minZ = (int) Math.floor(bounds.minZ) - 1, maxX = (int) Math.floor(bounds.maxX) + 1;
-        int maxY = (int) Math.floor(bounds.maxY) + 1, maxZ = (int) Math.floor(bounds.maxZ) + 1;
-        long volume = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
-        if (volume <= 0 || volume > MAX_CELLS) return truncated(result);
-        try {
-            for (var mutable : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
-                var cell = read(mutable);
-                if (cell.shapes == null) {
-                    var position = mutable.immutable();
-
-                    cell.shapes = cell.state.getCollisionShape(loadedView, position).toAabbs().stream()
-                            .map(box -> TranslationSweep.Box.axisAligned(box.move(position))).toList();
-                }
-                for (var shape : cell.shapes) {
-                    if (!shape.bounds().intersects(bounds)) continue;
-                    if (result.size() >= maximumShapes) return truncated(result);
-                    result.add(new ExtractionPlanner.Obstacle("host:" + mutable.asLong(), ExtractionPlanner.ObstacleKind.HARD, shape));
-                }
-            }
-        } catch (Unavailable unavailable) {
-            return unavailable.budget ? truncated(result) : unknown();
-        }
-        for (var shape : movingObstacles) {
-            if (!shape.box().bounds().intersects(bounds)) continue;
-            if (result.size() >= maximumShapes) return truncated(result);
-            result.add(shape);
-        }
-        return new ExtractionPlanner.Query(revision, ExtractionPlanner.Coverage.COMPLETE, false, result);
-    }
-
-    boolean current() {
-        if (!complete || !legacyClear(host, sweptBodyBounds)) return false;
-        for (var cell : cells.entrySet()) {
-            var position = cell.getKey();
-            var observed = cell.getValue();
-            var chunk = host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4);
-            if (chunk != observed.chunk || chunk.getBlockState(position) != observed.state
-                    || chunk.getBlockEntities().get(position) != observed.entity) return false;
-        }
-        for (var other : bodies) {
-            if (!other.body.sameObservation(other.backend.observe(host, other.body.reference()).orElse(null))) return false;
-        }
-        return true;
     }
 
     static boolean legacyClear(ServerLevel host, AABB bounds) {
@@ -173,6 +131,58 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
         return radius;
     }
 
+    @Override
+    public ExtractionPlanner.Query query(AABB bounds, int maximumShapes) {
+        if (!complete) return unknown();
+        var result = new ArrayList<ExtractionPlanner.Obstacle>();
+
+        int minX = (int) Math.floor(bounds.minX) - 1, minY = (int) Math.floor(bounds.minY) - 1;
+        int minZ = (int) Math.floor(bounds.minZ) - 1, maxX = (int) Math.floor(bounds.maxX) + 1;
+        int maxY = (int) Math.floor(bounds.maxY) + 1, maxZ = (int) Math.floor(bounds.maxZ) + 1;
+        long volume = (long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1);
+        if (volume <= 0 || volume > MAX_CELLS) return truncated(result);
+        try {
+            for (var mutable : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
+                var cell = read(mutable);
+                if (cell.shapes == null) {
+                    var position = mutable.immutable();
+
+                    cell.shapes = cell.state.getCollisionShape(loadedView, position).toAabbs().stream()
+                            .map(box -> TranslationSweep.Box.axisAligned(box.move(position))).toList();
+                }
+                for (var shape : cell.shapes) {
+                    if (!shape.bounds().intersects(bounds)) continue;
+                    if (result.size() >= maximumShapes) return truncated(result);
+                    result.add(new ExtractionPlanner.Obstacle("host:" + mutable.asLong(), ExtractionPlanner.ObstacleKind.HARD, shape));
+                }
+            }
+        } catch (Unavailable unavailable) {
+            return unavailable.budget ? truncated(result) : unknown();
+        }
+        for (var shape : movingObstacles) {
+            if (!shape.box().bounds().intersects(bounds)) continue;
+            if (result.size() >= maximumShapes) return truncated(result);
+            result.add(shape);
+        }
+        return new ExtractionPlanner.Query(revision, ExtractionPlanner.Coverage.COMPLETE, false, result);
+    }
+
+    boolean current() {
+        if (!complete || !legacyClear(host, sweptBodyBounds)) return false;
+        for (var cell : cells.entrySet()) {
+            var position = cell.getKey();
+            var observed = cell.getValue();
+            var chunk = host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4);
+            if (chunk != observed.chunk || chunk.getBlockState(position) != observed.state
+                    || chunk.getBlockEntities().get(position) != observed.entity) return false;
+        }
+        for (var other : bodies) {
+            if (!other.body.sameObservation(other.backend.observe(host, other.body.reference()).orElse(null)))
+                return false;
+        }
+        return true;
+    }
+
     private ExtractionPlanner.Query unknown() {
         return new ExtractionPlanner.Query(revision, ExtractionPlanner.Coverage.UNKNOWN, false, List.of());
     }
@@ -196,14 +206,6 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
         return cell;
     }
 
-    private final class LoadedView implements BlockGetter {
-        @Override public BlockState getBlockState(BlockPos position) { return read(position).state; }
-        @Override public FluidState getFluidState(BlockPos position) { return read(position).state.getFluidState(); }
-        @Override public @Nullable BlockEntity getBlockEntity(BlockPos position) { return read(position).entity; }
-        @Override public int getHeight() { return host.getHeight(); }
-        @Override public int getMinY() { return host.getMinY(); }
-    }
-
     private static final class Cell {
         final LevelChunk chunk;
         final BlockState state;
@@ -211,14 +213,48 @@ final class OrientationWorldSnapshot implements ExtractionPlanner.ObstacleSnapsh
         @Nullable List<TranslationSweep.Box> shapes;
 
         Cell(LevelChunk chunk, BlockState state, @Nullable BlockEntity entity) {
-            this.chunk = chunk; this.state = state; this.entity = entity;
+            this.chunk = chunk;
+            this.state = state;
+            this.entity = entity;
         }
     }
 
     private static final class Unavailable extends RuntimeException {
         final boolean budget;
-        Unavailable(boolean budget) { super(null, null, false, false); this.budget = budget; }
+
+        Unavailable(boolean budget) {
+            super(null, null, false, false);
+            this.budget = budget;
+        }
     }
 
-    private record OtherBody(OrientationBackendAccess backend, OrientationBackendAccess.Body body) {}
+    private record OtherBody(OrientationBackendAccess backend, OrientationBackendAccess.Body body) {
+    }
+
+    private final class LoadedView implements BlockGetter {
+        @Override
+        public BlockState getBlockState(BlockPos position) {
+            return read(position).state;
+        }
+
+        @Override
+        public FluidState getFluidState(BlockPos position) {
+            return read(position).state.getFluidState();
+        }
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos position) {
+            return read(position).entity;
+        }
+
+        @Override
+        public int getHeight() {
+            return host.getHeight();
+        }
+
+        @Override
+        public int getMinY() {
+            return host.getMinY();
+        }
+    }
 }

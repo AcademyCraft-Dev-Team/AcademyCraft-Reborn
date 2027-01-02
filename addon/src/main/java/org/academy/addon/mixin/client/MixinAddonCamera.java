@@ -27,6 +27,9 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
     @Shadow
     private float oldFovModifier;
 
+    @Shadow
+    protected abstract void setRotation(float yRot, float xRot, float roll);
+
     @Override
     public CameraSmoothingState academy$captureSmoothingState() {
         return new CameraSmoothingState(eyeHeight, eyeHeightOld, fovModifier, oldFovModifier);
@@ -48,7 +51,7 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
                     shift = At.Shift.AFTER
             )
     )
-    private void academy$applyControlledPlayerView(DeltaTracker ignoredDeltaTracker, CallbackInfo ignoredCi) {
+    private void academy$applyControlledPlayerView(DeltaTracker deltaTracker, CallbackInfo ignoredCi) {
         academy$applyAddonView();
     }
 
@@ -60,9 +63,9 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
     @Override
     public void academy$applyAddonView() {
         if (PlayerControlClientState.hasControllerView()) {
-            Camera.class.cast(this).setRotation(
+            setRotation(
                     PlayerControlClientState.controllerViewYaw(),
-                    PlayerControlClientState.controllerViewPitch()
+                    PlayerControlClientState.controllerViewPitch(), 0.0F
             );
         }
         if (!WideAreaInterferenceClientState.hasCameraOverride()) return;
@@ -71,11 +74,12 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
             depthFar = Math.max(depthFar, (float) WideAreaInterferenceClientState.pickDistance());
         }
         Camera.class.cast(this).setPosition(WideAreaInterferenceClientState.cameraPosition());
-        Camera.class.cast(this).setRotation(
+        setRotation(
                 WideAreaInterferenceClientState.cameraYaw(),
-                WideAreaInterferenceClientState.cameraPitch()
+                WideAreaInterferenceClientState.cameraPitch(), 0.0F
         );
     }
+
     @Inject(method = "getMaxZoom", at = @At("HEAD"), cancellable = true)
     private void academy$ignoreInterferenceViewCollision(
             float cameraDist,
@@ -89,7 +93,7 @@ public abstract class MixinAddonCamera implements CameraSmoothingBridge, ClientA
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void academy$disableInterferenceViewOcclusion(
             CameraRenderState cameraState,
-            DeltaTracker ignoredDeltaTracker,
+            DeltaTracker deltaTracker,
             CallbackInfo ignoredCi
     ) {
         if (WideAreaInterferenceClientState.hasCameraOverride()) {

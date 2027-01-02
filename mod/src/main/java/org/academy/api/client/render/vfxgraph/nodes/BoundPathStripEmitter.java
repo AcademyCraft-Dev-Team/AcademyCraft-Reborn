@@ -1,22 +1,24 @@
 package org.academy.api.client.render.vfxgraph.nodes;
 
-import java.util.List;
 import org.academy.api.client.render.graph.registry.PropertySpec;
 import org.academy.api.client.render.graph.type.CurveSampler;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.graph.type.ValueType;
+import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
+import org.academy.api.client.render.vfxgraph.curve.CurveEmission;
 import org.academy.api.client.render.vfxgraph.model.VfxBlock;
 import org.academy.api.client.render.vfxgraph.sim.CurveStripBuffer;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
-import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
-import org.academy.api.client.render.vfxgraph.curve.CurveEmission;
 import org.joml.Vector3f;
+
+import java.util.List;
 import java.util.Optional;
 
 import static org.academy.api.client.render.vfxgraph.nodes.FeatherArrayEmitter.*;
 
 public final class BoundPathStripEmitter {
-    private BoundPathStripEmitter() {}
+    private BoundPathStripEmitter() {
+    }
 
     public static List<PropertySpec> properties() {
         return List.of(new PropertySpec("source", "source", ValueType.STRING, Value.string("paths"), Optional.empty()),
@@ -103,7 +105,8 @@ public final class BoundPathStripEmitter {
                 float value = Float.parseFloat(values[i].trim());
                 if (Float.isFinite(value)) result[i] = Math.clamp(value, 0, 16);
             }
-        } catch (NumberFormatException ignored) { }
+        } catch (NumberFormatException ignored) {
+        }
         return result;
     }
 }

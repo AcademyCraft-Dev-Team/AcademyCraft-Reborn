@@ -31,7 +31,8 @@ final class ProjectedQuery {
     static final double SEARCH_LIMIT = 128;
     static final double RAY_LIMIT = 4095;
 
-    private ProjectedQuery() {}
+    private ProjectedQuery() {
+    }
 
     static ProgramFactor block(ProgramVmContext context, ServerPlayer actor, ServerLevel level,
                                ProgramVector vector, ProgramReach.Area area) {
@@ -80,7 +81,7 @@ final class ProjectedQuery {
     }
 
     private static List<ProgramFactor> players(ProgramVmContext context, ServerPlayer actor, ServerLevel level,
-                                                ProgramReach.Area area, Predicate<Entity> filter) {
+                                               ProgramReach.Area area, Predicate<Entity> filter) {
         var results = new ArrayList<ProgramFactor>();
         for (var player : level.players()) {
             if (!ProgramProjectionIndex.take(actor)) break;

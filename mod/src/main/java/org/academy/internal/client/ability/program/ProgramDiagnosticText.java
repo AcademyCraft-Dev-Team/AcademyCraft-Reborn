@@ -60,8 +60,7 @@ public final class ProgramDiagnosticText {
                                 : Component.translatable(key + "_values", values[0], values[1], values[2]);
                     }
                 }
-                case CONTROL_DESTINATION_OUT_OF_RANGE ->
-                        reason = Component.translatable(key + "_limit", detail);
+                case CONTROL_DESTINATION_OUT_OF_RANGE -> reason = Component.translatable(key + "_limit", detail);
                 case FACTOR_TYPE_MISMATCH -> reason = Component.translatable(key + "_expected", factorType(detail));
                 case NO_MAGNETIC_PARTICIPATION, SUPPORT_UNRESOLVED -> {
 

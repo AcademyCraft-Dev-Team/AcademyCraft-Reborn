@@ -12,6 +12,13 @@ final class NativeStructureControlSlot {
     private @Nullable StructurePhysicsControl control;
     private @Nullable Ticket lease;
 
+    private static void requireDuration(int durationTicks) {
+        if (durationTicks < 1 || durationTicks > StructurePhysicsLease.MAX_DURATION_TICKS) {
+            throw new IllegalArgumentException("Lease duration must be in [1, "
+                    + StructurePhysicsLease.MAX_DURATION_TICKS + "] server ticks");
+        }
+    }
+
     Optional<StructurePhysicsControl> control() {
         return Optional.ofNullable(control);
     }
@@ -63,13 +70,6 @@ final class NativeStructureControlSlot {
 
     void tick() {
         if (lease != null && --lease.remainingTicks == 0) lease.finish(StructurePhysicsLease.State.EXPIRED);
-    }
-
-    private static void requireDuration(int durationTicks) {
-        if (durationTicks < 1 || durationTicks > StructurePhysicsLease.MAX_DURATION_TICKS) {
-            throw new IllegalArgumentException("Lease duration must be in [1, "
-                    + StructurePhysicsLease.MAX_DURATION_TICKS + "] server ticks");
-        }
     }
 
     final class Ticket {

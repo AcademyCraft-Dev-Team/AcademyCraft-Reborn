@@ -14,7 +14,8 @@ import java.util.Objects;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class NativeStructurePlayerTarget {
-    private NativeStructurePlayerTarget() {}
+    private NativeStructurePlayerTarget() {
+    }
 
     public static @Nullable Observation capture(ServerPlayer player, StructureHit proposed) {
         Objects.requireNonNull(proposed, "proposed");
@@ -53,10 +54,11 @@ public final class NativeStructurePlayerTarget {
     }
 
     private static boolean blockedByEntity(ServerPlayer player, ServerLevel host, Vec3 from, Vec3 to,
-                                         double maximumDistanceSquared) {
+                                           double maximumDistanceSquared) {
         for (var entity : host.getEntities(player, new AABB(from, to).inflate(1),
                 candidate -> !candidate.isSpectator() && candidate.isPickable())) {
-            if (occludes(entity.getBoundingBox(), entity.getPickRadius(), from, to, maximumDistanceSquared)) return true;
+            if (occludes(entity.getBoundingBox(), entity.getPickRadius(), from, to, maximumDistanceSquared))
+                return true;
         }
         return false;
     }
@@ -87,7 +89,9 @@ public final class NativeStructurePlayerTarget {
             this.hit = hit;
         }
 
-        public StructureHit hit() { return hit; }
+        public StructureHit hit() {
+            return hit;
+        }
 
         public @Nullable StructureHit revalidate() {
             actor.requireThread();
@@ -101,7 +105,8 @@ public final class NativeStructurePlayerTarget {
         private static @Nullable Actor capture(ServerPlayer player) {
             Objects.requireNonNull(player, "player");
             var host = player.level();
-            if (!host.getServer().isSameThread()) throw new IllegalStateException("Structure targeting requires server thread");
+            if (!host.getServer().isSameThread())
+                throw new IllegalStateException("Structure targeting requires server thread");
             if (NativeStructureDimensions.isStorageLevel(host.dimension())) return null;
             var position = player.position();
             var eye = player.getEyePosition();
@@ -114,18 +119,19 @@ public final class NativeStructurePlayerTarget {
             return actor.matches(player) ? actor : null;
         }
 
+        private static boolean isNonFinite(Vec3 value) {
+            return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
+        }
+
         private void requireThread() {
-            if (!host.getServer().isSameThread()) throw new IllegalStateException("Structure targeting requires server thread");
+            if (!host.getServer().isSameThread())
+                throw new IllegalStateException("Structure targeting requires server thread");
         }
 
         private boolean matches(ServerPlayer player) {
             return player.level() == host && host.getServer().getLevel(host.dimension()) == host
                     && position.equals(player.position()) && eye.equals(player.getEyePosition())
                     && look.equals(player.getLookAngle()) && range == player.blockInteractionRange();
-        }
-
-        private static boolean isNonFinite(Vec3 value) {
-            return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
         }
     }
 }

@@ -5,39 +5,22 @@ import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
 public final class ProgramTaskPreview {
-    private ProgramTaskPreview() {}
-
     private static final String PREFIX = "screen.academy.program.preview.";
     private static final int MAX_NODES = 128, MAX_EDGES = 256, MAX_FIELDS = 16, MAX_TEXT = 160;
-
-    public enum Source { CONNECTED, LITERAL, DEFAULT, REQUIRED_MISSING, UNSPECIFIED }
-
-    public record Parameter(String name, String value) {}
-    public record InputPreview(String port, ProgramValueType valueType, Source source,
-                               List<ProgramGraph.Endpoint> from, String literal, String defaultKey) {
-        public InputPreview { from = List.copyOf(from); }
-    }
-    public record NodePreview(int nodeId, Identifier nodeType, String titleKey, ProgramNodeRole role,
-                              List<InputPreview> inputs, List<Parameter> configuration) {
-        public NodePreview { inputs = List.copyOf(inputs); configuration = List.copyOf(configuration); }
-    }
-    public record Notice(String translationKey, int nodeId, List<String> arguments) {
-        public Notice { arguments = List.copyOf(arguments); }
-    }
-    public record Preview(List<NodePreview> nodes, List<Notice> notices, int omittedNodes) {
-        public Preview { nodes = List.copyOf(nodes); notices = List.copyOf(notices); }
+    private ProgramTaskPreview() {
     }
 
     public static Preview inspect(AbilityProgram program, AbilityProgramDefinition definition,
                                   Set<Identifier> capabilities) {
-        Objects.requireNonNull(program, "program"); Objects.requireNonNull(definition, "definition");
+        Objects.requireNonNull(program, "program");
+        Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(capabilities, "capabilities");
         var graph = program.graph();
         var nodes = new LinkedHashMap<Integer, ProgramGraph.Node>();
@@ -67,10 +50,14 @@ public final class ProgramTaskPreview {
                 continue;
             }
             var decoded = decode(entry.type(), node.configuration());
-            if (decoded == null) { notice(notices, "invalid_configuration", node.id()); continue; }
+            if (decoded == null) {
+                notice(notices, "invalid_configuration", node.id());
+                continue;
+            }
             if (!entry.type().scope().allowsCategory(program.category())) notice(notices, "wrong_category", node.id());
             for (var capability : entry.type().scope().requiredCapabilities()) {
-                if (!capabilities.contains(capability)) notice(notices, "missing_capability", node.id(), capability.toString());
+                if (!capabilities.contains(capability))
+                    notice(notices, "missing_capability", node.id(), capability.toString());
             }
             if (entry.presentationStatus() == ProgramCatalogs.PresentationStatus.UNRELEASED) {
                 notice(notices, "unreleased", node.id());
@@ -105,7 +92,10 @@ public final class ProgramTaskPreview {
             samples |= node.type().equals(CommonProgramNodeIds.SAMPLE_VALUE);
             look |= node.type().equals(CommonProgramNodeIds.LOOK_TARGET) || node.type().equals(CommonProgramNodeIds.LOOK_STRUCTURE);
         }
-        if (actions) { notice(notices, "server_checks", -1); notice(notices, "cost_runtime", -1); }
+        if (actions) {
+            notice(notices, "server_checks", -1);
+            notice(notices, "cost_runtime", -1);
+        }
         if (structures) notice(notices, "structure_motion", -1);
         if (mental) notice(notices, "committed_mental_control", -1);
         if (samples) notice(notices, "sample_identity", -1);
@@ -113,7 +103,6 @@ public final class ProgramTaskPreview {
         return new Preview(result, notices, graph.nodes().size() - count);
     }
 
-    private record Decoded(ProgramNodeSchema schema, Set<String> configurationFields) {}
     private static <C> @Nullable Decoded decode(ProgramNodeType<C> type, JsonElement json) {
         try {
             var config = type.configurationCodec().parse(JsonOps.INSTANCE, json).result().orElse(null);
@@ -121,7 +110,9 @@ public final class ProgramTaskPreview {
             var fields = new HashSet<String>();
             type.configurationPorts(config).forEach(port -> fields.add(port.field()));
             return new Decoded(type.resolvedSchema(config), Set.copyOf(fields));
-        } catch (RuntimeException invalid) { return null; }
+        } catch (RuntimeException invalid) {
+            return null;
+        }
     }
 
     private static String literal(ProgramGraph.@Nullable Node node, String output,
@@ -140,7 +131,6 @@ public final class ProgramTaskPreview {
                 ? text(config.getAsJsonObject().get("value")) : "";
     }
 
-    private record Fallback(String key, String literal) {}
     private static Fallback fallback(ProgramGraph.Node node, JsonObject config, String port,
                                      Map<ProgramGraph.Endpoint, List<ProgramGraph.Endpoint>> inputs) {
         var id = node.type();
@@ -165,19 +155,66 @@ public final class ProgramTaskPreview {
         return new Fallback("", "");
     }
 
-    private static Fallback defaultValue(String suffix, String literal) { return new Fallback(PREFIX + "default." + suffix, literal); }
-    private static boolean exactPath(Identifier id, String path) { return id.getNamespace().equals("academy") && id.getPath().equals(path); }
+    private static Fallback defaultValue(String suffix, String literal) {
+        return new Fallback(PREFIX + "default." + suffix, literal);
+    }
+
+    private static boolean exactPath(Identifier id, String path) {
+        return id.getNamespace().equals("academy") && id.getPath().equals(path);
+    }
+
     private static boolean structureAction(Identifier id) {
         return id.getNamespace().equals("academy") && (id.getPath().startsWith("program/accelerator/action/structure/")
                 || id.getPath().startsWith("program/electromaster/action/structure/")
                 || id.getPath().startsWith("program/aeromanip/action/structure/"));
     }
+
     private static String text(JsonElement value) {
         String text = value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() ? value.getAsString() : value.toString();
         return text.codePointCount(0, text.length()) <= MAX_TEXT ? text
                 : text.substring(0, text.offsetByCodePoints(0, MAX_TEXT)) + "…";
     }
+
     private static void notice(List<Notice> target, String suffix, int nodeId, String... args) {
         target.add(new Notice(PREFIX + suffix, nodeId, List.of(args)));
+    }
+
+    public enum Source {CONNECTED, LITERAL, DEFAULT, REQUIRED_MISSING, UNSPECIFIED}
+
+    public record Parameter(String name, String value) {
+    }
+
+    public record InputPreview(String port, ProgramValueType valueType, Source source,
+                               List<ProgramGraph.Endpoint> from, String literal, String defaultKey) {
+        public InputPreview {
+            from = List.copyOf(from);
+        }
+    }
+
+    public record NodePreview(int nodeId, Identifier nodeType, String titleKey, ProgramNodeRole role,
+                              List<InputPreview> inputs, List<Parameter> configuration) {
+        public NodePreview {
+            inputs = List.copyOf(inputs);
+            configuration = List.copyOf(configuration);
+        }
+    }
+
+    public record Notice(String translationKey, int nodeId, List<String> arguments) {
+        public Notice {
+            arguments = List.copyOf(arguments);
+        }
+    }
+
+    public record Preview(List<NodePreview> nodes, List<Notice> notices, int omittedNodes) {
+        public Preview {
+            nodes = List.copyOf(nodes);
+            notices = List.copyOf(notices);
+        }
+    }
+
+    private record Decoded(ProgramNodeSchema schema, Set<String> configurationFields) {
+    }
+
+    private record Fallback(String key, String literal) {
     }
 }

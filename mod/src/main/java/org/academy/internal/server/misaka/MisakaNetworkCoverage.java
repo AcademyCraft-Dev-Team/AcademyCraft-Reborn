@@ -20,20 +20,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public final class MisakaNetworkCoverage {
-    public record Sphere(BlockPos nodePos, double radiusSqr) {
-        public Sphere {
-            nodePos = nodePos == null ? BlockPos.ZERO : nodePos.immutable();
-            radiusSqr = Math.max(0.0, radiusSqr);
-        }
-
-        public boolean contains(@Nullable BlockPos pos) {
-            return pos != null && nodePos.distSqr(pos) <= radiusSqr;
-        }
-    }
-
-    private record FootprintKey(ResourceKey<Level> dimension, UUID networkId) {
-    }
-
     private static final Map<FootprintKey, List<Sphere>> FOOTPRINT_CACHE = new HashMap<>();
 
     private MisakaNetworkCoverage() {
@@ -142,9 +128,9 @@ public final class MisakaNetworkCoverage {
         ResourceKey<Level> key = record != null && record.lastKnownDimension != null
                 ? record.lastKnownDimension
                 : ResourceKey.create(
-                        Registries.DIMENSION,
-                        Identifier.withDefaultNamespace("overworld")
-                );
+                Registries.DIMENSION,
+                Identifier.withDefaultNamespace("overworld")
+        );
         var level = server.getLevel(key);
         return level != null ? level : server.overworld();
     }
@@ -182,5 +168,19 @@ public final class MisakaNetworkCoverage {
             }
         }
         return map;
+    }
+
+    public record Sphere(BlockPos nodePos, double radiusSqr) {
+        public Sphere {
+            nodePos = nodePos == null ? BlockPos.ZERO : nodePos.immutable();
+            radiusSqr = Math.max(0.0, radiusSqr);
+        }
+
+        public boolean contains(@Nullable BlockPos pos) {
+            return pos != null && nodePos.distSqr(pos) <= radiusSqr;
+        }
+    }
+
+    private record FootprintKey(ResourceKey<Level> dimension, UUID networkId) {
     }
 }

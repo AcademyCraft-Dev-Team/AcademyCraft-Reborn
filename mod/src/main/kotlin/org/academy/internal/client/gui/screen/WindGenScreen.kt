@@ -4,9 +4,10 @@ import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
-import org.academy.api.client.gui.animation.EasingFunctions
-import org.academy.api.client.gui.animation.ObjectAnimator
-import org.academy.api.client.gui.dsl.*
+import org.academy.api.client.gui.dsl.frame
+import org.academy.api.client.gui.dsl.image
+import org.academy.api.client.gui.dsl.lp
+import org.academy.api.client.gui.dsl.text
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.ContainerUiScreen
@@ -40,45 +41,49 @@ class WindGenScreen(
         content: FrameLayoutWidget,
         pageInv: FrameLayoutWidget
     ) {
-        val duration = 600L
-        val childDuration = duration - 100
+        pageInv.apply {
+            image(R.textures.gui.element.ui_gen, "ui") {
+                lp {
+                    matchParent()
+                }
+            }
 
-        pageInv.image(R.textures.gui.element.ui_gen, "ui") {
-            matchParent()
-        }
+            frame("effect") {
+                lp {
+                    heightMode(SizeMode.MATCH_PARENT)
+                    width(24f)
+                    gravity(Gravity.CENTER_HORIZONTAL)
+                    padding(0f, 12f, 0f, 103f)
+                }
 
-        val effect = pageInv.frame("effect") {
-            lp {
-                heightMode(SizeMode.MATCH_PARENT)
-                width(24f)
-                gravity(Gravity.CENTER_HORIZONTAL)
-                padding(0f, 12f, 0f, 103f)
+                image(R.textures.gui.wind_gen.icon_wind_top, "icon_top") {
+                    lp {
+                        sizeMode(SizeMode.MATCH_PARENT)
+                        padding(0f, 0f, 0f, 48f)
+                    }
+
+                    topAlphaSetter = { alpha = it }
+                }
+
+                image(R.textures.gui.wind_gen.icon_wind_pillar, "icon_pillar") {
+                    lp {
+                        sizeMode(SizeMode.MATCH_PARENT)
+                        padding(0f, 18f, 0f, 30f)
+                    }
+
+                    pillarAlphaSetter = { alpha = it }
+                }
+
+                image(R.textures.gui.wind_gen.icon_wind_base, "icon_base") {
+                    lp {
+                        sizeMode(SizeMode.MATCH_PARENT)
+                        padding(0f, 36f, 0f, 12f)
+                    }
+
+                    baseAlphaSetter = { alpha = it }
+                }
             }
         }
-
-        val topIcon = effect.image(R.textures.gui.wind_gen.icon_wind_top, "icon_top") {
-            lp {
-                sizeMode(SizeMode.MATCH_PARENT)
-                padding(0f, 0f, 0f, 48f)
-            }
-        }
-        topAlphaSetter = { topIcon.alpha = it }
-
-        val pillarIcon = effect.image(R.textures.gui.wind_gen.icon_wind_pillar, "icon_pillar") {
-            lp {
-                sizeMode(SizeMode.MATCH_PARENT)
-                padding(0f, 18f, 0f, 30f)
-            }
-        }
-        pillarAlphaSetter = { pillarIcon.alpha = it }
-
-        val baseIcon = effect.image(R.textures.gui.wind_gen.icon_wind_base, "icon_base") {
-            lp {
-                sizeMode(SizeMode.MATCH_PARENT)
-                padding(0f, 36f, 0f, 12f)
-            }
-        }
-        baseAlphaSetter = { baseIcon.alpha = it }
 
         setupWirelessPage(
             buttonGroupPage,
@@ -106,19 +111,13 @@ class WindGenScreen(
                         gravity(Gravity.CENTER_RIGHT)
                         size(12f, 12f)
                     }
+
                     gravity = Gravity.CENTER_RIGHT
                 }
             }
         }
 
-        buttonGroupPage.startAnimation(
-            ObjectAnimator.ofFloat({ buttonGroupPage.alpha = it }, 0f, 1f).setDuration(childDuration)
-        )
-        buttonGroupPage.startAnimation(
-            ObjectAnimator.ofFloat(
-                { buttonGroupPage.translationY = it }, 20f, 0f
-            ).setDuration(duration).setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
-        )
+        buttonGroupPage.animatePageButtons()
 
         updateInfo()
     }

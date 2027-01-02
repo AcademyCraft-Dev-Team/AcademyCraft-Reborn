@@ -23,11 +23,10 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 public final class NativeStructureInteraction {
-    public enum Result { APPLIED, DENIED, STALE, UNSUPPORTED, BUSY }
     private static final WeakHashMap<ServerPlayer, Integer> LAST_USE = new WeakHashMap<>();
     private static final Set<StructureHandle> ACTING = Collections.newSetFromMap(new IdentityHashMap<>());
-
-    private NativeStructureInteraction() {}
+    private NativeStructureInteraction() {
+    }
 
     public static Result useLever(ServerPlayer player, StructureHit proposed) {
         return use(player, proposed, InteractionHand.MAIN_HAND, true);
@@ -53,7 +52,9 @@ public final class NativeStructureInteraction {
         var runtime = NativeStructureRuntime.backend(server);
         var handle = runtime.resolve(proposed.block().structure()).orElse(null);
         if (handle == null || !runtime.isPresented(handle.reference())) return Result.STALE;
-        synchronized (ACTING) { if (!ACTING.add(handle)) return Result.BUSY; }
+        synchronized (ACTING) {
+            if (!ACTING.add(handle)) return Result.BUSY;
+        }
         try {
             var observation = NativeStructurePlayerTarget.capture(player, proposed);
             if (observation == null) return Result.STALE;
@@ -83,7 +84,7 @@ public final class NativeStructureInteraction {
             if (!selection.equals(NativeStructurePlacementPolicy.selectAction(player.getMainHandItem(),
                     player.getOffhandItem(), player.isSecondaryUseActive(), state))) return Result.DENIED;
             if (action == StructureInteractionEvent.Action.OPEN_CONTAINER) {
-                boolean[] opened = { false };
+                boolean[] opened = {false};
                 boolean ran = runtime.runMenuInteraction(handle.reference(), () -> StructureContexts.run(handle,
                         context -> opened[0] = NativeStructureChestSessions.open(player, current)));
                 return ran && opened[0] ? Result.APPLIED : Result.DENIED;
@@ -97,7 +98,9 @@ public final class NativeStructureInteraction {
                     SoundSource.BLOCKS, 0.3F, state.getValue(LeverBlock.POWERED) ? 0.5F : 0.6F);
             return Result.APPLIED;
         } finally {
-            synchronized (ACTING) { ACTING.remove(handle); }
+            synchronized (ACTING) {
+                ACTING.remove(handle);
+            }
         }
     }
 
@@ -121,4 +124,6 @@ public final class NativeStructureInteraction {
         }
         return false;
     }
+
+    public enum Result {APPLIED, DENIED, STALE, UNSUPPORTED, BUSY}
 }

@@ -10,11 +10,13 @@ import org.academy.api.common.ability.WingFlightMotion;
 import java.util.Objects;
 
 public final class WingFlightService {
-    private WingFlightService() {}
+    private WingFlightService() {
+    }
 
     public static Session start(AbilityActorContext actor, Identifier source, double movementScale,
-                                 float remainingMomentum) {
-        if (!actor.level().getServer().isSameThread()) throw new IllegalStateException("Flight requires the server thread");
+                                float remainingMomentum) {
+        if (!actor.level().getServer().isSameThread())
+            throw new IllegalStateException("Flight requires the server thread");
         if (!Double.isFinite(movementScale) || movementScale <= 0) throw new IllegalArgumentException("movementScale");
         return new Session(actor, Objects.requireNonNull(source), movementScale,
                 WingFlightMotion.clampMomentum(remainingMomentum));
@@ -49,7 +51,8 @@ public final class WingFlightService {
             return mailbox.sample(System.nanoTime(), actor.subject().getYRot(), actor.subject().getXRot());
         }
 
-        @Override public boolean tick() {
+        @Override
+        public boolean tick() {
             var subject = actor.subject();
             if (stopped || !subject.isAlive() || subject.isRemoved() || subject.level() != level
                     || subject.isSpectator() || subject.isPassenger()
@@ -68,7 +71,8 @@ public final class WingFlightService {
             return true;
         }
 
-        @Override public void stop() {
+        @Override
+        public void stop() {
             if (stopped) return;
             stopped = true;
             GravityControl.set(actor.subject(), source, false);

@@ -42,5 +42,8 @@
   "flow": [],
   "blockFlows": [],
   "dataEdges": [],
-  "outputs": ["base", "glow"]
+  "outputs": [
+    "base",
+    "glow"
+  ]
 }

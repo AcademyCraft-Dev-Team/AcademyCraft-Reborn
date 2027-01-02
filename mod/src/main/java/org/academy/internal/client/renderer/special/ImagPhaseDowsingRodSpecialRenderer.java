@@ -75,44 +75,6 @@ public final class ImagPhaseDowsingRodSpecialRenderer
         else RENDER_QUEUE.set(queue);
     }
 
-    @Override
-    public ImagPhaseDowsingRodRenderState extractArgument(ItemStack stack) {
-        var queue = RENDER_QUEUE.get();
-        var invocation = queue == null ? null : queue.pollFirst();
-        if (queue == null || queue.isEmpty()) RENDER_QUEUE.remove();
-        return invocation == null
-                ? new ImagPhaseDowsingRodRenderState(false, ItemDisplayContext.GUI)
-                : new ImagPhaseDowsingRodRenderState(invocation.showMap(), invocation.displayContext());
-    }
-
-    @Override
-    public void submit(
-            @Nullable ImagPhaseDowsingRodRenderState renderState,
-            PoseStack poseStack,
-            SubmitNodeCollector collector,
-            int packedLight,
-            int packedOverlay,
-            boolean hasFoil,
-            int outlineColor
-    ) {
-        if (renderState == null) renderState = new ImagPhaseDowsingRodRenderState(false, ItemDisplayContext.GUI);
-        poseStack.pushPose();
-        applyModelTransform(renderState.displayContext(), poseStack);
-        collector.submitModel(
-                MODEL,
-                renderState,
-                poseStack,
-                RenderTypes.entityCutout(R.textures.IMAG_PHASE_DOWSING_ROD),
-                packedLight,
-                packedOverlay,
-                outlineColor
-        );
-        poseStack.popPose();
-
-        var targets = ImagPhaseDowsingRodClient.targetSections();
-        if (renderState.showMap() && !targets.isEmpty()) submitMap(collector, targets);
-    }
-
     private static void applyModelTransform(ItemDisplayContext displayContext, PoseStack poseStack) {
         if (isHeld(displayContext)) {
             poseStack.translate(0.5F, 0.5F, 0.5F);
@@ -155,9 +117,6 @@ public final class ImagPhaseDowsingRodSpecialRenderer
                 RenderTypes.debugFilledBox(),
                 (pose, consumer) -> renderMap(consumer, pose.pose(), targets, playerPosition)
         );
-    }
-
-    private record RenderInvocation(boolean showMap, ItemDisplayContext displayContext) {
     }
 
     private static void renderMap(
@@ -231,11 +190,52 @@ public final class ImagPhaseDowsingRodSpecialRenderer
     }
 
     @Override
+    public ImagPhaseDowsingRodRenderState extractArgument(ItemStack stack) {
+        var queue = RENDER_QUEUE.get();
+        var invocation = queue == null ? null : queue.pollFirst();
+        if (queue == null || queue.isEmpty()) RENDER_QUEUE.remove();
+        return invocation == null
+                ? new ImagPhaseDowsingRodRenderState(false, ItemDisplayContext.GUI)
+                : new ImagPhaseDowsingRodRenderState(invocation.showMap(), invocation.displayContext());
+    }
+
+    @Override
+    public void submit(
+            @Nullable ImagPhaseDowsingRodRenderState renderState,
+            PoseStack poseStack,
+            SubmitNodeCollector collector,
+            int packedLight,
+            int packedOverlay,
+            boolean hasFoil,
+            int outlineColor
+    ) {
+        if (renderState == null) renderState = new ImagPhaseDowsingRodRenderState(false, ItemDisplayContext.GUI);
+        poseStack.pushPose();
+        applyModelTransform(renderState.displayContext(), poseStack);
+        collector.submitModel(
+                MODEL,
+                renderState,
+                poseStack,
+                RenderTypes.entityCutout(R.textures.IMAG_PHASE_DOWSING_ROD),
+                packedLight,
+                packedOverlay,
+                outlineColor
+        );
+        poseStack.popPose();
+
+        var targets = ImagPhaseDowsingRodClient.targetSections();
+        if (renderState.showMap() && !targets.isEmpty()) submitMap(collector, targets);
+    }
+
+    @Override
     public void getExtents(Consumer<Vector3fc> output) {
         var poseStack = new PoseStack();
         poseStack.translate(0.5F, 1.5F, 0.5F);
         poseStack.scale(1.0F, -1.0F, -1.0F);
         MODEL.root().getExtentsForGui(poseStack, output);
+    }
+
+    private record RenderInvocation(boolean showMap, ItemDisplayContext displayContext) {
     }
 
     public record Unbaked() implements SpecialModelRenderer.Unbaked<ImagPhaseDowsingRodRenderState> {

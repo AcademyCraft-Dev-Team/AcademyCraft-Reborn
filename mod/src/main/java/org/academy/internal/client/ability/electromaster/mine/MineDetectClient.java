@@ -40,7 +40,6 @@ public final class MineDetectClient {
     private static final TagKey<Block> FORGE_ORES = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("forge", "ores"));
     private static @Nullable MineDetectClient instance;
     private final ClientLevel level;
-    private boolean signaledOre;
     private final OreScanCache scan = new OreScanCache();
     private final MineDetectRenderer renderer = new MineDetectRenderer();
     private final Map<BlockState, Boolean> oreTypes = new IdentityHashMap<>();
@@ -52,27 +51,31 @@ public final class MineDetectClient {
         return thread;
     });
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-    private long lastTickNanos;
-    private record Job(long revision, Future<OreMesh> future) { }
-
     private final OreScanCache.Source source = new OreScanCache.Source() {
-        @Override public boolean loaded(OreScanCache.CellPos pos) {
+        @Override
+        public boolean loaded(OreScanCache.CellPos pos) {
             return pos.y() >= level.getMinY() && pos.y() < level.getMaxY()
                     && level.getChunkSource().getChunk(pos.x() >> 4, pos.z() >> 4, ChunkStatus.FULL, false) != null;
         }
 
-        @Override public boolean empty(OreScanCache.CellPos pos) {
+        @Override
+        public boolean empty(OreScanCache.CellPos pos) {
             var chunk = level.getChunkSource().getChunk(pos.x() >> 4, pos.z() >> 4, ChunkStatus.FULL, false);
             return chunk == null || !chunk.getSection(level.getSectionIndex(pos.y())).maybeHas(MineDetectClient.this::isOre);
         }
 
-        @Override public @Nullable OreGeometry read(int x, int y, int z) {
+        @Override
+        public @Nullable OreGeometry read(int x, int y, int z) {
             cursor.set(x, y, z);
             return describe(level.getBlockState(cursor), cursor);
         }
     };
+    private boolean signaledOre;
+    private long lastTickNanos;
 
-    private MineDetectClient(ClientLevel level) { this.level = level; }
+    private MineDetectClient(ClientLevel level) {
+        this.level = level;
+    }
 
     public static void tick(ClientLevel level, BlockPos center, int radius) {
         long start = System.nanoTime();
@@ -84,40 +87,11 @@ public final class MineDetectClient {
         instance.collectMeshes();
         instance.scan.scan(instance.source, level.getGameTime(), start + 1_250_000, System::nanoTime);
         if (!instance.signaledOre && instance.scan.cells().stream().anyMatch(cell -> cell.count() > 0)) {
-                instance.signaledOre = true;
-                level.playLocalSound(center, SkillSounds.MINE_DETECT_ORE.event(), SoundSource.PLAYERS, 0.8f, 1.0f, false);
-            }
+            instance.signaledOre = true;
+            level.playLocalSound(center, SkillSounds.MINE_DETECT_ORE.event(), SoundSource.PLAYERS, 0.8f, 1.0f, false);
+        }
         instance.submitMeshes();
         instance.lastTickNanos = System.nanoTime() - start;
-    }
-
-    private void collectMeshes() {
-        jobs.entrySet().removeIf(entry -> {
-            var cell = entry.getKey();
-            var job = entry.getValue();
-            if (!scan.contains(cell)) { job.future.cancel(false); return true; }
-            if (!job.future.isDone()) return false;
-            try {
-                cell.accept(job.revision, job.future.get());
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-            } catch (ExecutionException exception) {
-                cell.meshRevision = job.revision;
-                AcademyCraft.LOGGER.warn("Mine detect mesh failed for {}", cell.pos, exception.getCause());
-            }
-            return true;
-        });
-    }
-
-    private void submitMeshes() {
-        int available = 8 - jobs.size();
-        if (available <= 0) return;
-        scan.cells().stream().filter(cell -> cell.revision != cell.meshRevision && !jobs.containsKey(cell))
-                .sorted(Comparator.comparingLong(cell -> cell.pos.distanceSquared(scan.x(), scan.y(), scan.z())))
-                .limit(available).forEach(cell -> {
-                    var snapshot = cell.snapshot();
-                    jobs.put(cell, new Job(cell.revision, workers.submit(() -> OreMesh.build(snapshot))));
-                });
     }
 
     public static void render(Vec3 camera, Matrix4fc view, Matrix4fc projection) {
@@ -127,9 +101,17 @@ public final class MineDetectClient {
         instance.renderer.render(instance.scan, camera, view, projection);
     }
 
-    public static @Nullable OreScanCache scan() { return instance == null ? null : instance.scan; }
-    public static @Nullable MineDetectRenderer renderer() { return instance == null ? null : instance.renderer; }
-    public static long lastTickNanos() { return instance == null ? 0 : instance.lastTickNanos; }
+    public static @Nullable OreScanCache scan() {
+        return instance == null ? null : instance.scan;
+    }
+
+    public static @Nullable MineDetectRenderer renderer() {
+        return instance == null ? null : instance.renderer;
+    }
+
+    public static long lastTickNanos() {
+        return instance == null ? 0 : instance.lastTickNanos;
+    }
 
     public static void blockChanged(ClientLevel level, BlockPos pos, BlockState state) {
         if (instance != null && instance.level == level
@@ -138,27 +120,8 @@ public final class MineDetectClient {
             instance.scan.update(pos.getX(), pos.getY(), pos.getZ(), instance.describe(state, pos));
     }
 
-    private boolean isOre(BlockState state) {
-        return oreTypes.computeIfAbsent(state, key -> {
-            if (key.is(COMMON_ORES) || key.is(FORGE_ORES)) return true;
-            return isOrePath(BuiltInRegistries.BLOCK.getKey(key.getBlock()).getPath());
-        });
-    }
-
     public static boolean isOrePath(String path) {
         return path.endsWith("_ore") || path.contains("ore_") || path.contains("_ore_");
-    }
-
-    private @Nullable OreGeometry describe(BlockState state, BlockPos pos) {
-        if (!isOre(state)) return null;
-        var cached = geometry.get(state);
-        if (cached != null && !state.getBlock().hasDynamicShape()) return cached;
-        var boxes = state.getShape(level, pos).toAabbs().stream().map(box -> new OreGeometry.Box(
-                (float) box.minX, (float) box.minY, (float) box.minZ,
-                (float) box.maxX, (float) box.maxY, (float) box.maxZ)).toList();
-        var value = new OreGeometry(color(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath()), boxes);
-        geometry.put(state, value);
-        return value;
     }
 
     private static int color(String path) {
@@ -183,18 +146,94 @@ public final class MineDetectClient {
         instance = null;
     }
 
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { reset(); }
-    @SubscribeEvent public static void stopped(ClientStoppedEvent ignored) { reset(); }
-    @SubscribeEvent public static void resources(ClientResourceLoadFinishedEvent ignored) { reset(); }
-    @SubscribeEvent public static void tags(TagsUpdatedEvent ignored) {
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
+        reset();
+    }
+
+    @SubscribeEvent
+    public static void stopped(ClientStoppedEvent ignored) {
+        reset();
+    }
+
+    @SubscribeEvent
+    public static void resources(ClientResourceLoadFinishedEvent ignored) {
+        reset();
+    }
+
+    @SubscribeEvent
+    public static void tags(TagsUpdatedEvent ignored) {
         Minecraft.getInstance().execute(MineDetectClient::reset);
     }
-    @SubscribeEvent public static void chunkLoad(ChunkEvent.Load event) { chunkChanged(event); }
-    @SubscribeEvent public static void chunkUnload(ChunkEvent.Unload event) { chunkChanged(event); }
+
+    @SubscribeEvent
+    public static void chunkLoad(ChunkEvent.Load event) {
+        chunkChanged(event);
+    }
+
+    @SubscribeEvent
+    public static void chunkUnload(ChunkEvent.Unload event) {
+        chunkChanged(event);
+    }
+
     private static void chunkChanged(ChunkEvent<?> event) {
         if (instance != null && event.getLevel() == instance.level) {
             var pos = event.getChunk().getPos();
             instance.scan.invalidateChunk(pos.x(), pos.z());
         }
+    }
+
+    private void collectMeshes() {
+        jobs.entrySet().removeIf(entry -> {
+            var cell = entry.getKey();
+            var job = entry.getValue();
+            if (!scan.contains(cell)) {
+                job.future.cancel(false);
+                return true;
+            }
+            if (!job.future.isDone()) return false;
+            try {
+                cell.accept(job.revision, job.future.get());
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException exception) {
+                cell.meshRevision = job.revision;
+                AcademyCraft.LOGGER.warn("Mine detect mesh failed for {}", cell.pos, exception.getCause());
+            }
+            return true;
+        });
+    }
+
+    private void submitMeshes() {
+        int available = 8 - jobs.size();
+        if (available <= 0) return;
+        scan.cells().stream().filter(cell -> cell.revision != cell.meshRevision && !jobs.containsKey(cell))
+                .sorted(Comparator.comparingLong(cell -> cell.pos.distanceSquared(scan.x(), scan.y(), scan.z())))
+                .limit(available).forEach(cell -> {
+                    var snapshot = cell.snapshot();
+                    jobs.put(cell, new Job(cell.revision, workers.submit(() -> OreMesh.build(snapshot))));
+                });
+    }
+
+    private boolean isOre(BlockState state) {
+        return oreTypes.computeIfAbsent(state, key -> {
+            if (key.is(COMMON_ORES) || key.is(FORGE_ORES)) return true;
+            return isOrePath(BuiltInRegistries.BLOCK.getKey(key.getBlock()).getPath());
+        });
+    }
+
+    private @Nullable OreGeometry describe(BlockState state, BlockPos pos) {
+        if (!isOre(state)) return null;
+        var cached = geometry.get(state);
+        if (cached != null && !state.getBlock().hasDynamicShape()) return cached;
+        var boxes = state.getShape(level, pos).toAabbs().stream().map(box -> new OreGeometry.Box(
+                (float) box.minX, (float) box.minY, (float) box.minZ,
+                (float) box.maxX, (float) box.maxY, (float) box.maxZ)).toList();
+        var value = new OreGeometry(color(BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath()), boxes);
+        geometry.put(state, value);
+        return value;
+    }
+
+    private record Job(long revision, Future<OreMesh> future) {
     }
 }

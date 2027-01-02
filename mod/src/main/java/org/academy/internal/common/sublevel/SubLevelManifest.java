@@ -39,45 +39,6 @@ public final class SubLevelManifest {
         entries.putAll(decode(NbtIo.readCompressed(file, NbtAccounter.create(MAX_PAYLOAD_BYTES))));
     }
 
-    public Optional<Entry> get(SubLevelId id) {
-        return Optional.ofNullable(entries.get(Objects.requireNonNull(id, "id")));
-    }
-
-    public void put(Entry entry) {
-        Objects.requireNonNull(entry, "entry");
-        if (!entries.containsKey(entry.id()) && entries.size() >= MAX_ENTRIES) {
-            throw new IllegalStateException("SubLevel manifest capacity reached");
-        }
-        dirty |= !entry.equals(entries.put(entry.id(), entry));
-    }
-
-    public boolean remove(SubLevelId id) {
-        boolean removed = entries.remove(Objects.requireNonNull(id, "id")) != null;
-        dirty |= removed;
-        return removed;
-    }
-
-    public int size() {
-        return entries.size();
-    }
-
-    public Collection<Entry> entries() {
-        return List.copyOf(entries.values());
-    }
-
-    public void persist() throws IOException {
-        var encoded = encode(entries.values());
-        var bytes = writeCompressed(encoded);
-        DurableFile.writeAtomically(file, bytes, DurableFile.FileOperations.DEFAULT);
-        dirty = false;
-    }
-
-    boolean needsCheckpoint() { return dirty; }
-
-    public Path file() {
-        return file;
-    }
-
     public static Path directoryForHost(Path root, Identifier host) {
         Objects.requireNonNull(root, "root");
         Objects.requireNonNull(host, "host");
@@ -122,11 +83,14 @@ public final class SubLevelManifest {
     static void validateOwnership(Collection<SubLevelManifest> manifests) throws IOException {
         var plots = new HashSet<PlotPos>();
         var identities = new HashSet<SubLevelId>();
-        for (var manifest : manifests) for (var entry : manifest.entries()) {
-            if (entry.state() == SubLevelState.REMOVED) continue;
-            if (!plots.add(entry.plot())) throw new IOException("SubLevel plot is owned by multiple manifests: " + entry.plot());
-            if (!identities.add(entry.id())) throw new IOException("SubLevel identity is owned by multiple hosts: " + entry.id());
-        }
+        for (var manifest : manifests)
+            for (var entry : manifest.entries()) {
+                if (entry.state() == SubLevelState.REMOVED) continue;
+                if (!plots.add(entry.plot()))
+                    throw new IOException("SubLevel plot is owned by multiple manifests: " + entry.plot());
+                if (!identities.add(entry.id()))
+                    throw new IOException("SubLevel identity is owned by multiple hosts: " + entry.id());
+            }
     }
 
     public static CompoundTag encode(Collection<Entry> values) {
@@ -179,8 +143,11 @@ public final class SubLevelManifest {
             requireType(tag, "state", Tag.TAG_STRING);
             requireType(tag, "revision", Tag.TAG_LONG);
             SubLevelId id;
-            try { id = new SubLevelId(UUID.fromString(tag.getString("id").orElseThrow())); }
-            catch (IllegalArgumentException invalid) { throw new IOException("Invalid SubLevel UUID", invalid); }
+            try {
+                id = new SubLevelId(UUID.fromString(tag.getString("id").orElseThrow()));
+            } catch (IllegalArgumentException invalid) {
+                throw new IOException("Invalid SubLevel UUID", invalid);
+            }
             var plot = new PlotPos(tag.getInt("plot_x").orElseThrow(), tag.getInt("plot_z").orElseThrow());
             var bounds = new AABB(tag.getDouble("min_x").orElseThrow(), tag.getDouble("min_y").orElseThrow(),
                     tag.getDouble("min_z").orElseThrow(), tag.getDouble("max_x").orElseThrow(),
@@ -190,8 +157,11 @@ public final class SubLevelManifest {
                     tag.getDouble("rotation_x").orElseThrow(), tag.getDouble("rotation_y").orElseThrow(),
                     tag.getDouble("rotation_z").orElseThrow(), tag.getDouble("rotation_w").orElseThrow());
             SubLevelState state;
-            try { state = SubLevelState.valueOf(tag.getString("state").orElseThrow()); }
-            catch (IllegalArgumentException invalid) { throw new IOException("Unknown SubLevel state", invalid); }
+            try {
+                state = SubLevelState.valueOf(tag.getString("state").orElseThrow());
+            } catch (IllegalArgumentException invalid) {
+                throw new IOException("Unknown SubLevel state", invalid);
+            }
             var entry = new Entry(id, plot, bounds, pose, state, tag.getLong("revision").orElseThrow());
             if (decoded.putIfAbsent(id, entry) != null) throw new IOException("Duplicate SubLevel identity");
         }
@@ -217,6 +187,47 @@ public final class SubLevelManifest {
     private static void requireType(CompoundTag tag, String key, byte type) throws IOException {
         var value = tag.get(key);
         if (value == null || value.getId() != type) throw new IOException("Missing or invalid SubLevel field: " + key);
+    }
+
+    public Optional<Entry> get(SubLevelId id) {
+        return Optional.ofNullable(entries.get(Objects.requireNonNull(id, "id")));
+    }
+
+    public void put(Entry entry) {
+        Objects.requireNonNull(entry, "entry");
+        if (!entries.containsKey(entry.id()) && entries.size() >= MAX_ENTRIES) {
+            throw new IllegalStateException("SubLevel manifest capacity reached");
+        }
+        dirty |= !entry.equals(entries.put(entry.id(), entry));
+    }
+
+    public boolean remove(SubLevelId id) {
+        boolean removed = entries.remove(Objects.requireNonNull(id, "id")) != null;
+        dirty |= removed;
+        return removed;
+    }
+
+    public int size() {
+        return entries.size();
+    }
+
+    public Collection<Entry> entries() {
+        return List.copyOf(entries.values());
+    }
+
+    public void persist() throws IOException {
+        var encoded = encode(entries.values());
+        var bytes = writeCompressed(encoded);
+        DurableFile.writeAtomically(file, bytes, DurableFile.FileOperations.DEFAULT);
+        dirty = false;
+    }
+
+    boolean needsCheckpoint() {
+        return dirty;
+    }
+
+    public Path file() {
+        return file;
     }
 
     public record Entry(SubLevelId id, PlotPos plot, AABB localBounds, StructurePose pose,

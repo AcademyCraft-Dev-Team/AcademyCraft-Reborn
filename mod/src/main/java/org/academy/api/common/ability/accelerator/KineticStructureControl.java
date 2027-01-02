@@ -7,10 +7,8 @@ import org.academy.api.common.structure.StructureTraction;
 public final class KineticStructureControl {
 
     public static final int BASE_MASS_BUDGET = 128;
-
-    private static final double REFERENCE_MASS = 2.25;
-
     public static final double GRAVITY = 9.81;
+    private static final double REFERENCE_MASS = 2.25;
 
     private KineticStructureControl() {
     }

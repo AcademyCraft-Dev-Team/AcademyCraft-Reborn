@@ -4,76 +4,68 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.academy.api.common.structure.BlockStructureSnapshot;
 import org.academy.api.common.structure.StructureBlockData;
-import org.jspecify.annotations.Nullable;
+import org.academy.api.common.structure.StructurePose;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Frame state with a snapshot-stable moving-block cache and neighbor-aware block view.
  */
 public final class BlockStructureRenderState extends EntityRenderState {
     public final List<BlockRenderData> blocks = new ArrayList<>();
+    private final Long2ObjectMap<BlockState> localStates = new Long2ObjectOpenHashMap<>();
     public float yawDegrees;
     public double pivotX;
     public double pivotZ;
-
-    private final Long2ObjectMap<BlockState> localStates = new Long2ObjectOpenHashMap<>();
     private BlockStructureSnapshot cachedSnapshot = BlockStructureSnapshot.EMPTY;
-    private @Nullable BlockPos sampleOrigin;
 
-    public void updateBlocks(
-            BlockStructureSnapshot snapshot,
-            ClientLevel level,
-            BlockPos currentSampleOrigin
-    ) {
-        if (cachedSnapshot != snapshot) rebuild(snapshot, level);
-        if (currentSampleOrigin.equals(sampleOrigin)) return;
-        sampleOrigin = currentSampleOrigin.immutable();
+    public static BlockState modelState(BlockStructureSnapshot.BlockData block, Optional<UUID> observer) {
+        var state = block.state();
+        if (state.getRenderShape() == RenderShape.INVISIBLE && state.getBlock() instanceof StructureBlockData.MovableBlock model) {
+            return block.blockEntityData().flatMap(data -> model.structureModel(state, data, observer))
+                    .orElse(Blocks.AIR.defaultBlockState());
+        }
+        return state;
+    }
+
+    public void updateBlocks(BlockStructureSnapshot snapshot, ClientLevel level) {
+        if (cachedSnapshot != snapshot) rebuild(snapshot);
+        pivotX = snapshot.pivotX();
+        pivotZ = snapshot.pivotZ();
+        var pose = StructurePose.fromYawAroundPivot(new Vec3(x, y, z), yawDegrees, new Vec3(pivotX, 0, pivotZ));
+        var lighting = StructureMovingBlockRenderState.rotatedLighting(level.cardinalLighting(), pose);
         for (var block : blocks) {
-            block.renderState.updateSamplePosition(level, sampleOrigin);
+            block.renderState.updateFrame(level, pose, lighting);
         }
     }
 
-    private void rebuild(BlockStructureSnapshot snapshot, ClientLevel level) {
+    private void rebuild(BlockStructureSnapshot snapshot) {
         cachedSnapshot = snapshot;
-        sampleOrigin = null;
         blocks.clear();
         localStates.clear();
         var observer = Optional.ofNullable(Minecraft.getInstance().player).map(player -> player.getUUID());
         for (var block : snapshot.blocks()) {
-            var state = block.state();
-            if (state.getRenderShape() == RenderShape.INVISIBLE && state.getBlock() instanceof StructureBlockData.MovableBlock model) {
-                state = block.blockEntityData().flatMap(data -> model.structureModel(block.state(), data, observer))
-                        .orElse(Blocks.AIR.defaultBlockState());
-            }
-            localStates.put(block.relativePosition().asLong(), state);
+            localStates.put(block.relativePosition().asLong(), modelState(block, observer));
         }
         for (var block : snapshot.blocks()) {
             var state = localStates.get(block.relativePosition().asLong());
             if (state.getRenderShape() != RenderShape.MODEL || fullyOccluded(block.relativePosition())) {
                 continue;
             }
-            var movingState = new StructureMovingBlockRenderState(
-                    localStates,
-                    block.relativePosition()
-            );
-            movingState.blockState = state;
-            movingState.randomSeedPos = block.relativePosition();
-            movingState.cardinalLighting = level.cardinalLighting();
-            movingState.lightEngine = level.getLightEngine();
+            var movingState = new SnapshotBlockRenderState(localStates, block.relativePosition(), state);
             blocks.add(new BlockRenderData(block.relativePosition(), movingState));
         }
     }
@@ -92,46 +84,24 @@ public final class BlockStructureRenderState extends EntityRenderState {
 
     public record BlockRenderData(
             BlockPos relativePosition,
-            StructureMovingBlockRenderState renderState
+            SnapshotBlockRenderState renderState
     ) {
     }
 
     /**
      * Makes each model see adjacent structure cells while retaining world light sampling.
      */
-    public static final class StructureMovingBlockRenderState extends MovingBlockRenderState {
+    public static final class SnapshotBlockRenderState extends StructureMovingBlockRenderState {
         private final Long2ObjectMap<BlockState> localStates;
-        private final BlockPos relativePosition;
-        private BlockPos sampleOrigin = BlockPos.ZERO;
 
-        private StructureMovingBlockRenderState(
-                Long2ObjectMap<BlockState> localStates,
-                BlockPos relativePosition
-        ) {
+        private SnapshotBlockRenderState(Long2ObjectMap<BlockState> localStates, BlockPos position, BlockState state) {
+            super(position, state);
             this.localStates = localStates;
-            this.relativePosition = relativePosition.immutable();
-        }
-
-        private void updateSamplePosition(ClientLevel level, BlockPos origin) {
-            sampleOrigin = origin;
-            blockPos = origin.offset(relativePosition);
-            biome = level.getBiome(blockPos);
         }
 
         @Override
-        public BlockState getBlockState(BlockPos position) {
-            var relativeX = position.getX() - sampleOrigin.getX();
-            var relativeY = position.getY() - sampleOrigin.getY();
-            var relativeZ = position.getZ() - sampleOrigin.getZ();
-            return localStates.getOrDefault(
-                    BlockPos.asLong(relativeX, relativeY, relativeZ),
-                    Blocks.AIR.defaultBlockState()
-            );
-        }
-
-        @Override
-        public FluidState getFluidState(BlockPos position) {
-            return getBlockState(position).getFluidState();
+        BlockState localState(BlockPos position) {
+            return localStates.getOrDefault(position.asLong(), Blocks.AIR.defaultBlockState());
         }
     }
 }

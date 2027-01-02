@@ -17,11 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class SubLevelMiningRecovery {
@@ -31,7 +27,7 @@ public final class SubLevelMiningRecovery {
     }
 
     public static synchronized void retain(MinecraftServer server, NativeStructureBreakDrops.Scope scope,
-                                    Throwable failure) {
+                                           Throwable failure) {
         var pending = new Pending(UUID.randomUUID(), scope, failure.toString());
         try {
             persist(server, pending);

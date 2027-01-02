@@ -1,7 +1,7 @@
 {
   "type": "minecraft:crafting_shaped",
   "key": {
-    "G": "minecraft:gray_stained_glass_pane",
+    "G": "#c:glass_panes",
     "I": "academy:imag_phase_ingot",
     "P": "academy:imag_phase_polymer",
     "R": "minecraft:redstone"

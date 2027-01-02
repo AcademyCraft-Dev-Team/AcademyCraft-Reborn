@@ -22,6 +22,14 @@ class NativeStructurePhysicsRegionsTest {
     private static final AABB FIRST_BOUNDS = new AABB(0, 64, 0, 24, 88, 24);
     private static final AABB SECOND_BOUNDS = new AABB(25, 64, 0, 49, 88, 24);
 
+    private static NativeStructureManifest.Entry entry(int owner, UUID region, AABB bounds,
+                                                       boolean active, boolean resumeAllowed) {
+        return new NativeStructureManifest.Entry(new StructureRef(new UUID(0, owner), HOST,
+                Identifier.parse("academy:native_level"), 0), owner - 1,
+                StructurePose.identity(Vec3.ZERO), active, false,
+                new NativeStructurePhysicsAttachment(region, bounds, null, resumeAllowed));
+    }
+
     @Test
     void parkedMemberNeedsAPublishedPoseToRebind() {
         assertTrue(NativeStructurePhysics.rebindPose(null, null).isEmpty());
@@ -74,13 +82,5 @@ class NativeStructurePhysicsRegionsTest {
                 original.pose(), false, false, original.physicsAttachment());
         assertThrows(IllegalArgumentException.class,
                 () -> NativeStructurePhysics.describeSaved(List.of(original, otherHost)));
-    }
-
-    private static NativeStructureManifest.Entry entry(int owner, UUID region, AABB bounds,
-                                                      boolean active, boolean resumeAllowed) {
-        return new NativeStructureManifest.Entry(new StructureRef(new UUID(0, owner), HOST,
-                Identifier.parse("academy:native_level"), 0), owner - 1,
-                StructurePose.identity(Vec3.ZERO), active, false,
-                new NativeStructurePhysicsAttachment(region, bounds, null, resumeAllowed));
     }
 }

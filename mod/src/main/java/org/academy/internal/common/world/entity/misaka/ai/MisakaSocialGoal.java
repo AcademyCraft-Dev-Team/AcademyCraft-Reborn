@@ -21,6 +21,20 @@ public final class MisakaSocialGoal extends Goal {
         setFlags(EnumSet.of(Flag.LOOK, Flag.MOVE));
     }
 
+    private static void grantSocialPerception(MisakaSisterEntity participant) {
+        participant.rosterRecord().ifPresent(record -> {
+            if (record.dailySocial) {
+                return;
+            }
+            record.dailySocial = true;
+            var server = participant.level().getServer();
+            if (server != null) {
+                PerceptionService.gain(server, record, 2);
+                MisakaSisterRoster.get(server).setDirty();
+            }
+        });
+    }
+
     @Override
     public boolean canUse() {
         if (!sister.isAwakened() || sister.getWanderStyle() == WanderStyle.WAITING) {
@@ -55,20 +69,6 @@ public final class MisakaSocialGoal extends Goal {
             grantSocialPerception(partner);
             partner = null;
         }
-    }
-
-    private static void grantSocialPerception(MisakaSisterEntity participant) {
-        participant.rosterRecord().ifPresent(record -> {
-            if (record.dailySocial) {
-                return;
-            }
-            record.dailySocial = true;
-            var server = participant.level().getServer();
-            if (server != null) {
-                PerceptionService.gain(server, record, 2);
-                MisakaSisterRoster.get(server).setDirty();
-            }
-        });
     }
 
     @Override

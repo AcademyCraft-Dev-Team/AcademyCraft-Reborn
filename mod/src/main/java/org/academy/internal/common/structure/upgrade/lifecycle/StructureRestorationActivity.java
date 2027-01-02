@@ -15,7 +15,8 @@ import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import java.util.UUID;
 
 public final class StructureRestorationActivity {
-    private StructureRestorationActivity() {}
+    private StructureRestorationActivity() {
+    }
 
     public static boolean isBusy(ServerLevel host, StructureRef reference) {
         var body = StructureBackendRouter.orientationAccess(host, reference)

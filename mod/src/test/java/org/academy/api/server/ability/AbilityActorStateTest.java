@@ -7,12 +7,15 @@ import org.academy.api.common.ability.AbilityActorState;
 import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
 import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.junit.jupiter.api.Test;
+
 import java.util.List;
 import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class AbilityActorStateTest {
     private static final Identifier ARC = Identifier.parse("academy:arc_generate");
+
     private static AbilityActorState state() {
         return new AbilityActorState(new AbilityActorProfile(Identifier.parse("academy:test"),
                 Identifier.parse("academy:electromaster"), 2, 100, 1, 1, List.of(ARC)));

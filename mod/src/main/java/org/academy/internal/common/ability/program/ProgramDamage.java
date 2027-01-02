@@ -43,7 +43,8 @@ public final class ProgramDamage {
     private static final int MAX_SUPPRESSIONS = 4096;
     private static final Map<Key, Suppression> SUPPRESSIONS = new HashMap<>();
 
-    private ProgramDamage() {}
+    private ProgramDamage() {
+    }
 
     private static ProgramSpacePolicy.@Nullable Mode captureMode(ServerPlayer actor) {
         if (actor.getExistingData(AttachmentTypes.CROSSING_THE_ABYSS_ACTIVE.get()).orElse(false)
@@ -59,16 +60,18 @@ public final class ProgramDamage {
     }
 
     static ProgramActionTransaction.ProgramAction bind(ProgramActionTransaction.ProgramAction action,
-            ServerPlayer actor, UUID invocation, int node, Identifier nodeType) {
+                                                       ServerPlayer actor, UUID invocation, int node, Identifier nodeType) {
         var mode = captureMode(actor);
         if (mode == null) return action;
         var origin = new Origin(actor, invocation, node, nodeType, mode);
         return new ProgramActionTransaction.ProgramAction() {
-            @Override public void validate() throws Exception {
+            @Override
+            public void validate() throws Exception {
                 action.validate();
             }
 
-            @Override public ProgramActionTransaction.Undo apply() throws Exception {
+            @Override
+            public ProgramActionTransaction.Undo apply() throws Exception {
                 return ScopedValue.where(ACTION, origin).call(action::apply);
             }
         };
@@ -85,7 +88,8 @@ public final class ProgramDamage {
         if (projection != null) {
             if (origin == null || origin.actor != actor || !projection.permits(actor, target, true)) return false;
         } else if (actor.level() != target.level()) return false;
-        if (origin == null || origin.actor != actor || !stillEnabled(actor, origin.mode)) return ordinary.getAsBoolean();
+        if (origin == null || origin.actor != actor || !stillEnabled(actor, origin.mode))
+            return ordinary.getAsBoolean();
         return DamageComposition.withMaximumHealthPart(target, original, percentage,
                 () -> reduce(actor, origin.mode, target, original, amount, projection));
     }
@@ -187,7 +191,8 @@ public final class ProgramDamage {
             amount = target instanceof ServerPlayer defender
                     ? VectorReflection.Server.hurtServer(defender, level, original, amount).getRight()
                     : ActorVectorReflection.intercept(target, original, amount);
-            if (!(amount > 0) || !Float.isFinite(amount) || ActorVectorReflection.protectedInstance(target)) return false;
+            if (!(amount > 0) || !Float.isFinite(amount) || ActorVectorReflection.protectedInstance(target))
+                return false;
         }
         var key = new Key(actor.getUUID(), target.getUUID());
         if (!SUPPRESSIONS.containsKey(key) && SUPPRESSIONS.size() >= MAX_SUPPRESSIONS) return false;
@@ -267,9 +272,12 @@ public final class ProgramDamage {
         SUPPRESSIONS.clear();
     }
 
-    private record Key(UUID actor, UUID target) {}
+    private record Key(UUID actor, UUID target) {
+    }
+
     private record Suppression(ServerPlayer actor, LivingEntity target, ServerLevel level, ProgramSpacePolicy.Mode mode,
-                               VitalSuppressionLease lease) {}
+                               VitalSuppressionLease lease) {
+    }
 
     public static final class Origin {
         private final ServerPlayer actor;
@@ -309,7 +317,8 @@ public final class ProgramDamage {
             this.hostility = source.canMarkHostility();
         }
 
-        @Override public boolean canMarkHostility() {
+        @Override
+        public boolean canMarkHostility() {
             return hostility;
         }
 

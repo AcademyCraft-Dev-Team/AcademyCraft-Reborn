@@ -11,6 +11,7 @@ public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
     default ProgramActionTransaction.ProgramAction destroyProjectile(Object projectile) {
         throw new UnsupportedOperationException("Projectile destruction is unavailable");
     }
+
     default SpatialTransferOperations.@Nullable Handle prepareTransfer(
             boolean blocks, ProgramWorldPosition source, ProgramWorldPosition destination, @Nullable Object entity,
             @Nullable ProgramWorldPosition secondCorner,
@@ -29,7 +30,7 @@ public interface MeltdownerProgramRuntime extends ProgramTargetResolver {
     ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction, @Nullable ProgramDirection planeNormal);
 
     default ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction,
-            @Nullable ProgramDirection planeNormal, float power) {
+                                                                @Nullable ProgramDirection planeNormal, float power) {
         return dimensionCut(direction, planeNormal);
     }
 

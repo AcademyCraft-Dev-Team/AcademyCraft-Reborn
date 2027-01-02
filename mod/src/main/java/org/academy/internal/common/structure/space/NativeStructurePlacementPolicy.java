@@ -11,16 +11,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class NativeStructurePlacementPolicy {
-    public enum Action { INTERACT, PLACE }
-    public record Selection(Action action, InteractionHand hand) {
-        public Selection {
-            Objects.requireNonNull(action, "action");
-            Objects.requireNonNull(hand, "hand");
-        }
+    private NativeStructurePlacementPolicy() {
     }
-    enum HandKind { EMPTY, PLACEABLE, UNSUPPORTED }
-
-    private NativeStructurePlacementPolicy() {}
 
     public static boolean canPlace(ItemStack stack) {
         Objects.requireNonNull(stack, "stack");
@@ -54,5 +46,16 @@ public final class NativeStructurePlacementPolicy {
         if (main == HandKind.PLACEABLE) return new Selection(Action.PLACE, InteractionHand.MAIN_HAND);
         if (off == HandKind.PLACEABLE) return new Selection(Action.PLACE, InteractionHand.OFF_HAND);
         return null;
+    }
+
+    public enum Action {INTERACT, PLACE}
+
+    enum HandKind {EMPTY, PLACEABLE, UNSUPPORTED}
+
+    public record Selection(Action action, InteractionHand hand) {
+        public Selection {
+            Objects.requireNonNull(action, "action");
+            Objects.requireNonNull(hand, "hand");
+        }
     }
 }

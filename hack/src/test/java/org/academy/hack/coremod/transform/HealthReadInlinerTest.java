@@ -13,7 +13,8 @@ import java.util.Objects;
 import static org.junit.jupiter.api.Assertions.*;
 
 class HealthReadInlinerTest {
-    @Test void inlinedClassVerifiesAndKeepsAllBranchesWithoutAHelperCall() throws Throwable {
+    @Test
+    void inlinedClassVerifiesAndKeepsAllBranchesWithoutAHelperCall() throws Throwable {
         var name = Sample.class.getName().replace('.', '/') + ".class";
         var node = new ClassNode();
         try (var input = Objects.requireNonNull(Sample.class.getClassLoader().getResourceAsStream(name))) {
@@ -42,8 +43,14 @@ class HealthReadInlinerTest {
 
     public static class Sample {
         private long encoded = Double.doubleToRawLongBits(30) ^ 0x234ABCL;
-        public Sample() {}
-        public float getHealth(float raw) { return academy$inlineOffsetRead(raw); }
+
+        public Sample() {
+        }
+
+        public float getHealth(float raw) {
+            return academy$inlineOffsetRead(raw);
+        }
+
         private float academy$inlineOffsetRead(float raw) {
             if (raw < 0) return raw;
             double offset = Double.longBitsToDouble(encoded ^ 0x234ABCL);

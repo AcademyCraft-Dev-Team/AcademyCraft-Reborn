@@ -7,26 +7,21 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.common.misaka.MisakaNAT;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.InteractionGate;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.UUID;
 
-@PacketTarget(ThreadType.SERVER)
 public final class SetMisakaNetworkNodePacket
-        extends Packet<ServerGamePacketListenerImpl, SetMisakaNetworkNodePacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, SetMisakaNetworkNodePacket> CODEC = StreamCodec.composite(
             MisakaPacketCodecs.UUID_STREAM_CODEC,
             SetMisakaNetworkNodePacket::entityUuid,
@@ -44,14 +39,6 @@ public final class SetMisakaNetworkNodePacket
         this.nodeName = nodeName;
     }
 
-    public UUID entityUuid() {
-        return entityUuid;
-    }
-
-    public String nodeName() {
-        return nodeName;
-    }
-
     public static synchronized void initServer() {
         if (serverInitialized) {
             return;
@@ -60,9 +47,12 @@ public final class SetMisakaNetworkNodePacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, SetMisakaNetworkNodePacket> getPacketType() {
-        return PacketTypes.SET_MISAKA_NETWORK_NODE.get();
+    public UUID entityUuid() {
+        return entityUuid;
+    }
+
+    public String nodeName() {
+        return nodeName;
     }
 
     public static final class Server {
@@ -70,8 +60,8 @@ public final class SetMisakaNetworkNodePacket
         }
 
         @SubscribePacket
-        public static void handle(SetMisakaNetworkNodePacket packet) {
-            var session = MisakaPanelSupport.load(packet.getPacketListener().getPlayer(), packet.entityUuid());
+        public static void handle(SetMisakaNetworkNodePacket packet, ServerReceiveContext received) {
+            var session = MisakaPanelSupport.load(received.player(), packet.entityUuid());
             if (session == null) {
                 return;
             }

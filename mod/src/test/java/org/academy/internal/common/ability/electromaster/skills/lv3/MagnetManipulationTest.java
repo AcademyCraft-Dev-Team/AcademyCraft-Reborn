@@ -11,6 +11,13 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MagnetManipulationTest {
+    private static CurveBuffer supportArcs(long seed) {
+        var buffer = new CurveBuffer();
+        MagnetManipulation.Client.MagneticLevitationVfxClient.emitSupport(
+                new CurveEmission(buffer, 1, 4, 96, "electricity"), new Vec3(0, -1.25, 0), 0, 0.6f, seed);
+        return buffer;
+    }
+
     @Test
     void hoveringConnectsBothFeetToTheSameSupportWithAlignedHalosAndCores() {
         var previous = CurveFactories.get();
@@ -44,13 +51,6 @@ class MagnetManipulationTest {
         } finally {
             CurveFactories.register(previous);
         }
-    }
-
-    private static CurveBuffer supportArcs(long seed) {
-        var buffer = new CurveBuffer();
-        MagnetManipulation.Client.MagneticLevitationVfxClient.emitSupport(
-                new CurveEmission(buffer, 1, 4, 96, "electricity"), new Vec3(0, -1.25, 0), 0, 0.6f, seed);
-        return buffer;
     }
 
     @Test

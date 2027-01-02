@@ -102,7 +102,7 @@ public final class MisakaTransferGameTests {
         helper.assertTrue(destination.getEntity(sister.getUUID()) == null, "cancelled destination has no duplicate");
         helper.assertTrue(sister.getHealth() == 13.0f, "failed transfer preserves non-full health");
         helper.assertTrue(sister.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.DIAMOND_SWORD)
-                && sister.getItemBySlot(EquipmentSlot.MAINHAND).getCount() == 1,
+                        && sister.getItemBySlot(EquipmentSlot.MAINHAND).getCount() == 1,
                 "failed transfer restores equipment cleared by vanilla Mob handoff");
         helper.assertTrue(MisakaLoadedSisterIndex.get(Objects.requireNonNull(sister.getMisakaUuid()), sister.getSerial()) == sister,
                 "roster identity remains attached to the unique source instance");
@@ -126,9 +126,13 @@ public final class MisakaTransferGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
 
-        @Override public void run(GameTestHelper helper) {
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
             var destination = helper.getLevel().getServer().getLevel(Level.NETHER);
             if (destination == null) {
                 throw helper.assertionException(Component.literal("destination dimension exists"));
@@ -147,8 +151,15 @@ public final class MisakaTransferGameTests {
             });
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka transfer rollback"); }
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Misaka transfer rollback");
+        }
     }
 
     private static final class Failure {
@@ -156,6 +167,7 @@ public final class MisakaTransferGameTests {
         private final ServerLevel destination;
         private final boolean throwInstead;
         private boolean observed;
+
         private Failure(UUID uuid, ServerLevel destination, boolean throwInstead) {
             this.uuid = uuid;
             this.destination = destination;
@@ -164,6 +176,8 @@ public final class MisakaTransferGameTests {
     }
 
     private static final class DestinationFailure extends RuntimeException {
-        private DestinationFailure() { super("Expected GameTest destination admission failure"); }
+        private DestinationFailure() {
+            super("Expected GameTest destination admission failure");
+        }
     }
 }

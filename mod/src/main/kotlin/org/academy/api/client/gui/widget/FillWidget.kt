@@ -7,7 +7,10 @@ import org.academy.api.client.gui.render.Canvas
 class FillWidget(color: Int) : AbstractWidget() {
     override var background: Drawable? = null
         set(background) {
-            if (background is ColorDrawable) field = background
+            if (background is ColorDrawable && field !== background) {
+                field = background
+                invalidate()
+            }
         }
 
     init {

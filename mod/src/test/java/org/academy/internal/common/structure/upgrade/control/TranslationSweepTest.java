@@ -6,10 +6,7 @@ import org.academy.api.common.structure.StructurePose;
 import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class TranslationSweepTest {
     private static final AABB UNIT = new AABB(0, 0, 0, 1, 1, 1);

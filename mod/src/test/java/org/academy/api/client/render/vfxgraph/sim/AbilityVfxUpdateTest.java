@@ -17,6 +17,18 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AbilityVfxUpdateTest {
+    private static float size(VfxSystemSimulator sim, String layer) {
+        for (var i = 0; i < sim.buffer().count(); i++) {
+            if (sim.buffer().layer(i) == ParticleBuffer.layerByte(layer)) return sim.buffer().size(i);
+        }
+        throw new AssertionError("Missing " + layer);
+    }
+
+    private static void at(VfxSystemSimulator sim, float time) {
+        sim.setLiveParam("time", Value.of(time));
+        sim.step(0);
+    }
+
     @Test
     void blastLeavesAClearEyeEvenAfterAccountingForCloudBillboardSize() throws Exception {
         var sim = load("vector_blast");
@@ -191,13 +203,6 @@ class AbilityVfxUpdateTest {
         }
     }
 
-    private static float size(VfxSystemSimulator sim, String layer) {
-        for (var i = 0; i < sim.buffer().count(); i++) {
-            if (sim.buffer().layer(i) == ParticleBuffer.layerByte(layer)) return sim.buffer().size(i);
-        }
-        throw new AssertionError("Missing " + layer);
-    }
-
     private VfxSystemSimulator load(String name) throws Exception {
         var metadata = new SimpleNodeRegistry();
         var blocks = new VfxBlockRegistry();
@@ -208,10 +213,5 @@ class AbilityVfxUpdateTest {
                     new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject());
             return new VfxSystemSimulator(graph, blocks, 42, graph.parameters());
         }
-    }
-
-    private static void at(VfxSystemSimulator sim, float time) {
-        sim.setLiveParam("time", Value.of(time));
-        sim.step(0);
     }
 }

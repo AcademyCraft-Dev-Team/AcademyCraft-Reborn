@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class NativeStructureMiningPolicy {
-    private NativeStructureMiningPolicy() {}
+    private NativeStructureMiningPolicy() {
+    }
 
     public static boolean canMine(ItemStack tool, BlockState state) {
         return canUseTool(tool) && supportedState(state);

@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -14,7 +15,9 @@ import java.util.function.Supplier;
 public final class ProgramNodePalette {
     private static final Map<Identifier, Supplier<List<Preset>>> PROVIDERS = new ConcurrentHashMap<>();
     private static final AtomicLong REGISTRATION_REVISION = new AtomicLong();
-    private ProgramNodePalette() { }
+
+    private ProgramNodePalette() {
+    }
 
     public static void register(Identifier id, Supplier<List<Preset>> provider) {
         if (PROVIDERS.putIfAbsent(Objects.requireNonNull(id), Objects.requireNonNull(provider)) != null)
@@ -22,8 +25,14 @@ public final class ProgramNodePalette {
         REGISTRATION_REVISION.incrementAndGet();
     }
 
-    public static long registrationRevision() { return REGISTRATION_REVISION.get(); }
-    public static boolean hasProvider(Identifier id) { return PROVIDERS.containsKey(id); }
+    public static long registrationRevision() {
+        return REGISTRATION_REVISION.get();
+    }
+
+    public static boolean hasProvider(Identifier id) {
+        return PROVIDERS.containsKey(id);
+    }
+
     public static List<Preset> presets(Identifier id) {
         var provider = PROVIDERS.get(id);
         if (provider == null) return List.of();
@@ -31,17 +40,27 @@ public final class ProgramNodePalette {
         if (values.size() > 512) throw new IllegalArgumentException("Too many node presets");
         return values;
     }
+
     @Nullable
     public static Component label(Identifier id, JsonElement configuration) {
         return presets(id).stream().filter(p -> p.configuration().equals(configuration))
                 .map(Preset::label).findFirst().orElse(null);
     }
+
     public record Preset(JsonElement configuration, Component label) {
         public Preset {
             configuration = Objects.requireNonNull(configuration).deepCopy();
             label = Objects.requireNonNull(label).copy();
         }
-        @Override public JsonElement configuration() { return configuration.deepCopy(); }
-        @Override public Component label() { return label.copy(); }
+
+        @Override
+        public JsonElement configuration() {
+            return configuration.deepCopy();
+        }
+
+        @Override
+        public Component label() {
+            return label.copy();
+        }
     }
 }

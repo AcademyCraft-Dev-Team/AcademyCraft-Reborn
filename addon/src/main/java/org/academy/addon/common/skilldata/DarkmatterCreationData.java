@@ -1,10 +1,10 @@
 package org.academy.addon.common.skilldata;
 
-import org.academy.api.common.ability.data.SkillData;
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
+import org.academy.api.common.ability.data.SkillData;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -28,6 +28,14 @@ public final class DarkmatterCreationData extends SkillData {
     private @Nullable List<DarkmatterCreatureBlueprint> blueprints = new ArrayList<>();
     @SerializedName("summons")
     private @Nullable List<SummonRecord> summons = new ArrayList<>();
+
+    private static double finite(double value) {
+        return Double.isFinite(value) ? value : 0.0;
+    }
+
+    private static float finiteNonNegative(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
 
     @Override
     public Identifier getType() {
@@ -89,7 +97,8 @@ public final class DarkmatterCreationData extends SkillData {
     public void addSummon(UUID uuid, String name, int investment, int slot,
                           String dimension, double x, double y, double z) {
         if (summons == null) summons = new ArrayList<>();
-        if (uuid != null) summons.removeIf(record -> uuid.toString().equals(record.uuid));
+        var id = uuid.toString();
+        summons.removeIf(record -> id.equals(record.uuid));
         summons.add(new SummonRecord(uuid, name, investment, slot, dimension, x, y, z));
         revision++;
     }
@@ -149,20 +158,6 @@ public final class DarkmatterCreationData extends SkillData {
         return !legacyMigrated && legacyOwnedBeetles != null && !legacyOwnedBeetles.isEmpty();
     }
 
-    public List<UUID> consumeLegacyOwned() {
-        var ids = new ArrayList<UUID>();
-        if (legacyOwnedBeetles != null) for (var value : legacyOwnedBeetles) {
-            try {
-                ids.add(UUID.fromString(value));
-            } catch (IllegalArgumentException ignored) {
-            }
-        }
-        legacyOwnedBeetles = new ArrayList<>();
-        legacyMigrated = true;
-        revision++;
-        return ids;
-    }
-
     public List<UUID> drainOwnedEntities() {
         var owned = getOwnedBeetles().stream().distinct().toList();
         var changed = summons != null && !summons.isEmpty()
@@ -175,14 +170,6 @@ public final class DarkmatterCreationData extends SkillData {
         return owned;
     }
 
-    public void clear() {
-        if (summons == null) summons = new ArrayList<>();
-        summons.clear();
-        if (legacyOwnedBeetles == null) legacyOwnedBeetles = new ArrayList<>();
-        legacyOwnedBeetles.clear();
-        revision++;
-    }
-
     private List<DarkmatterCreatureBlueprint> normalizeBlueprints(int level) {
         if (blueprints == null) blueprints = new ArrayList<>();
         while (blueprints.size() < BLUEPRINT_SLOTS) {
@@ -192,14 +179,6 @@ public final class DarkmatterCreationData extends SkillData {
             blueprints = new ArrayList<>(blueprints.subList(0, BLUEPRINT_SLOTS));
         }
         return blueprints;
-    }
-
-    private static double finite(double value) {
-        return Double.isFinite(value) ? value : 0.0;
-    }
-
-    private static float finiteNonNegative(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
     }
 
     public static final class SummonRecord {

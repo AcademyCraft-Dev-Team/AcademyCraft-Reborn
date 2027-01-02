@@ -8,6 +8,10 @@ import java.io.InputStream
 import java.nio.file.Path
 
 interface UiEnvironment {
+    val dynamicTextures: DynamicUiTextures
+
+    val itemRenderer: UiItemRenderer? get() = null
+
     val guiScaledWidth: Int
 
     val guiScaledHeight: Int
@@ -59,9 +63,30 @@ interface UiEnvironment {
         @JvmStatic
         fun get(): UiEnvironment = delegate
 
+        private var bound = false
+
         @JvmStatic
-        fun set(environment: UiEnvironment) {
+        fun set(environment: UiEnvironment) = synchronized(this) {
+            check(!bound || delegate === environment) { "The UI device is already bound to another environment" }
             delegate = environment
+        }
+
+        @Synchronized
+        internal fun bind(environment: UiEnvironment): AutoCloseable {
+            check(!bound) { "The UI device already has an owner" }
+            val previous = delegate
+            bound = true
+            delegate = environment
+            var released = false
+            return AutoCloseable {
+                synchronized(this) {
+                    if (!released) {
+                        released = true
+                        delegate = previous
+                        bound = false
+                    }
+                }
+            }
         }
     }
 }

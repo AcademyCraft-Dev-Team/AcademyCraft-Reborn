@@ -27,7 +27,7 @@ public final class VectorOperationServiceBinding implements VectorOperationServi
 
     @Override
     public VectorOperationPreparation prepare(AbilityActorContext actor, VectorOperationAuthority authority,
-                                                     EffectHandle effect, VectorOperationRequest request) {
+                                              EffectHandle effect, VectorOperationRequest request) {
         return VectorOperationRuntime.prepare(actor, authority, effect, request);
     }
 

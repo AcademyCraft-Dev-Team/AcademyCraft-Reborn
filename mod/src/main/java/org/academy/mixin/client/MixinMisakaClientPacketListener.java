@@ -4,11 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
-import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
-import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket;
+import net.minecraft.network.protocol.game.*;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.client.DimensionTransitionScreenManager.ReceivingLevelScreenFactory;
@@ -24,7 +20,7 @@ public abstract class MixinMisakaClientPacketListener {
     @WrapOperation(method = "startWaitingForNewLevel(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/gui/screens/LevelLoadingScreen$Reason;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;)V",
             at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/DimensionTransitionScreenManager;getScreen(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/resources/ResourceKey;)Lnet/neoforged/neoforge/client/DimensionTransitionScreenManager$ReceivingLevelScreenFactory;"))
     private ReceivingLevelScreenFactory academy$chunkLeapScreen(@Nullable ResourceKey<Level> to,
-            @Nullable ResourceKey<Level> from, Operation<ReceivingLevelScreenFactory> original) {
+                                                                @Nullable ResourceKey<Level> from, Operation<ReceivingLevelScreenFactory> original) {
         if (ChunkLeapTransition.consume(to, from)) return ChunkLeapLoadingScreen::new;
         return original.call(to, from);
     }

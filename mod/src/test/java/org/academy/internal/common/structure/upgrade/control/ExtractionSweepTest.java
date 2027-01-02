@@ -14,28 +14,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ExtractionSweepTest {
-    @Test void upwardTranslationLeavesFloorAndDoesNotInventSidewaysSocketPenetration() {
-        var floor = obstacle(new AABB(-1, -1, -1, 2, 0, 2));
-        var wall = obstacle(new AABB(1, 0, -1, 2, 3, 2));
-        assertEquals(OrientationSweep.Status.CLEAR, LiveExtractionMotion.sweep(body(), new Vec3(0, .1, 0),
-                .05, 1, 100, obstacles(List.of(floor, wall))));
-    }
-
-    @Test void gravityEnvelopeIncludesCurvedPathAboveVelocityFirstEndpoint() {
-        var ceiling = obstacle(new AABB(-1, 1.005, -1, 2, 1.006, 2));
-        assertEquals(OrientationSweep.Status.BLOCKED, LiveExtractionMotion.sweep(body(), new Vec3(.1, 0, 0),
-                .05, 1, 100, obstacles(List.of(ceiling))));
-    }
-
-    @Test void unloadedAndBudgetLimitedCoverageNeverBecomesClear() {
-        assertEquals(OrientationSweep.Status.TERRAIN_PENDING, LiveExtractionMotion.sweep(body(), new Vec3(0, .1, 0),
-                .05, 1, 100, (bounds, budget) -> new ExtractionPlanner.Query(1,
-                        ExtractionPlanner.Coverage.UNKNOWN, false, List.of())));
-        assertEquals(OrientationSweep.Status.BUDGET_EXHAUSTED, LiveExtractionMotion.sweep(body(), new Vec3(0, .1, 0),
-                .05, 1, 100, (bounds, budget) -> new ExtractionPlanner.Query(1,
-                        ExtractionPlanner.Coverage.COMPLETE, true, List.of())));
-    }
-
     private static ExtractionPlanner.Obstacle obstacle(AABB bounds) {
         return new ExtractionPlanner.Obstacle("host", ExtractionPlanner.ObstacleKind.HARD, TranslationSweep.Box.axisAligned(bounds));
     }
@@ -52,5 +30,30 @@ class ExtractionSweepTest {
                 new OrientationController.State(pose, new Vec3(.5, .5, .5), Vec3.ZERO, 1),
                 Vec3.ZERO, new Vec3(0, -9.81, 0), List.of(new AABB(0, 0, 0, 1, 1, 1)),
                 new OrientationTargets.Baselines(Optional.empty(), Optional.empty()), true);
+    }
+
+    @Test
+    void upwardTranslationLeavesFloorAndDoesNotInventSidewaysSocketPenetration() {
+        var floor = obstacle(new AABB(-1, -1, -1, 2, 0, 2));
+        var wall = obstacle(new AABB(1, 0, -1, 2, 3, 2));
+        assertEquals(OrientationSweep.Status.CLEAR, LiveExtractionMotion.sweep(body(), new Vec3(0, .1, 0),
+                .05, 1, 100, obstacles(List.of(floor, wall))));
+    }
+
+    @Test
+    void gravityEnvelopeIncludesCurvedPathAboveVelocityFirstEndpoint() {
+        var ceiling = obstacle(new AABB(-1, 1.005, -1, 2, 1.006, 2));
+        assertEquals(OrientationSweep.Status.BLOCKED, LiveExtractionMotion.sweep(body(), new Vec3(.1, 0, 0),
+                .05, 1, 100, obstacles(List.of(ceiling))));
+    }
+
+    @Test
+    void unloadedAndBudgetLimitedCoverageNeverBecomesClear() {
+        assertEquals(OrientationSweep.Status.TERRAIN_PENDING, LiveExtractionMotion.sweep(body(), new Vec3(0, .1, 0),
+                .05, 1, 100, (bounds, budget) -> new ExtractionPlanner.Query(1,
+                        ExtractionPlanner.Coverage.UNKNOWN, false, List.of())));
+        assertEquals(OrientationSweep.Status.BUDGET_EXHAUSTED, LiveExtractionMotion.sweep(body(), new Vec3(0, .1, 0),
+                .05, 1, 100, (bounds, budget) -> new ExtractionPlanner.Query(1,
+                        ExtractionPlanner.Coverage.COMPLETE, true, List.of())));
     }
 }

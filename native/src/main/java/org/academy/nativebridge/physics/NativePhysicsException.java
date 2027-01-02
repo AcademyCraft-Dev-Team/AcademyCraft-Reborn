@@ -8,10 +8,6 @@ public final class NativePhysicsException extends IllegalStateException {
         this.status = status;
     }
 
-    public int status() {
-        return status;
-    }
-
     private static String description(int status) {
         return switch (status) {
             case 1 -> "invalid argument";
@@ -22,5 +18,9 @@ public final class NativePhysicsException extends IllegalStateException {
             case 6 -> "native panic";
             default -> "unknown ABI error";
         };
+    }
+
+    public int status() {
+        return status;
     }
 }

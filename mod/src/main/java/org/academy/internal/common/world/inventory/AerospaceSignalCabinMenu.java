@@ -3,10 +3,7 @@ package org.academy.internal.common.world.inventory;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerData;
-import net.minecraft.world.inventory.ContainerLevelAccess;
-import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.AerospaceSignalCabinBlockEntity;
@@ -39,10 +36,6 @@ public final class AerospaceSignalCabinMenu extends AbstractContainerMenu {
     private final @Nullable AerospaceSignalCabinBlockEntity blockEntity;
     private final ContainerData viewerData = new SimpleContainerData(2);
 
-    public @Nullable AerospaceSignalCabinBlockEntity getBlockEntity() {
-        return blockEntity;
-    }
-
     public AerospaceSignalCabinMenu(
             int containerId,
             Inventory playerInventory,
@@ -63,6 +56,10 @@ public final class AerospaceSignalCabinMenu extends AbstractContainerMenu {
 
     public AerospaceSignalCabinMenu(int id, Inventory playerInventory) {
         this(id, playerInventory, ContainerLevelAccess.NULL, null);
+    }
+
+    public @Nullable AerospaceSignalCabinBlockEntity getBlockEntity() {
+        return blockEntity;
     }
 
     private void refreshViewerPermissions(Player player) {

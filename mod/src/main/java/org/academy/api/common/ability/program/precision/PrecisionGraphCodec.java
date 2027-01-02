@@ -1,6 +1,7 @@
 package org.academy.api.common.ability.program.precision;
 
 import org.jspecify.annotations.Nullable;
+
 import java.io.*;
 import java.util.ArrayList;
 import java.util.Arrays;

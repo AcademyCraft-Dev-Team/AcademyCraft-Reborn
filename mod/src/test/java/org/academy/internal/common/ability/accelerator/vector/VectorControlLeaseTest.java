@@ -10,6 +10,19 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.*;
 
 class VectorControlLeaseTest {
+    private static AbilityExecutionHandle delegate(AtomicInteger ticks, AtomicInteger stops) {
+        return new AbilityExecutionHandle() {
+            public boolean tick() {
+                ticks.incrementAndGet();
+                return true;
+            }
+
+            public void stop() {
+                stops.incrementAndGet();
+            }
+        };
+    }
+
     @Test
     void programAndRuntimeTicksDoNotApplyTwiceInOneFrame() {
         var clock = new AtomicLong(30);
@@ -42,7 +55,8 @@ class VectorControlLeaseTest {
         var ticks = new AtomicInteger();
         var stops = new AtomicInteger();
         var lease = new VectorControlLease(10, 20, clock::get, allowed::get,
-                delegate(ticks, stops), () -> {});
+                delegate(ticks, stops), () -> {
+        });
         assertTrue(lease.tick());
         allowed.set(false);
         assertFalse(lease.tick());
@@ -57,7 +71,10 @@ class VectorControlLeaseTest {
         var stops = new AtomicInteger();
         var lease = new VectorControlLease(10, 20, () -> 10, () -> true,
                 new AbilityExecutionHandle() {
-                    public boolean tick() { throw new IllegalStateException("foreign tick"); }
+                    public boolean tick() {
+                        throw new IllegalStateException("foreign tick");
+                    }
+
                     public void stop() {
                         stops.incrementAndGet();
                         throw new IllegalStateException("foreign cleanup");
@@ -77,16 +94,23 @@ class VectorControlLeaseTest {
         var ticks = new AtomicInteger();
         var lease = new VectorControlLease(0, 20, () -> 0, () -> true,
                 new AbilityExecutionHandle() {
-                    public boolean tick() { ticks.incrementAndGet(); return false; }
-                    public void stop() {}
-                }, () -> {});
+                    public boolean tick() {
+                        ticks.incrementAndGet();
+                        return false;
+                    }
+
+                    public void stop() {
+                    }
+                }, () -> {
+        });
         assertFalse(lease.tick());
         assertFalse(lease.tick());
         assertEquals(1, ticks.get());
         assertEquals("provider_completed", lease.termination());
 
         var canceled = new VectorControlLease(0, 20, () -> 0, () -> true,
-                delegate(ticks, new AtomicInteger()), () -> {});
+                delegate(ticks, new AtomicInteger()), () -> {
+        });
         canceled.stop();
         assertFalse(canceled.tick());
         assertEquals(1, ticks.get());
@@ -97,17 +121,13 @@ class VectorControlLeaseTest {
         var ticks = new AtomicInteger();
         var stops = new AtomicInteger();
         var lease = new VectorControlLease(0, 20, () -> 0,
-                () -> { throw new IllegalArgumentException("unloaded provider state"); },
-                delegate(ticks, stops), () -> {});
+                () -> {
+                    throw new IllegalArgumentException("unloaded provider state");
+                },
+                delegate(ticks, stops), () -> {
+        });
         assertFalse(lease.tick());
         assertEquals(0, ticks.get());
         assertEquals(1, stops.get());
-    }
-
-    private static AbilityExecutionHandle delegate(AtomicInteger ticks, AtomicInteger stops) {
-        return new AbilityExecutionHandle() {
-            public boolean tick() { ticks.incrementAndGet(); return true; }
-            public void stop() { stops.incrementAndGet(); }
-        };
     }
 }

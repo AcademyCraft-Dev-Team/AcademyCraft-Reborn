@@ -19,13 +19,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemStackRenderState.class)
 public abstract class MixinItemStackRenderState {
     @Shadow
-    ItemDisplayContext displayContext;
-
-    @Shadow
     public int activeLayerCount;
-
     @Shadow
     public ItemStackRenderState.LayerRenderState[] layers;
+    @Shadow
+    ItemDisplayContext displayContext;
 
     @Inject(method = "submit", at = @At("HEAD"))
     private void academy$captureItem(

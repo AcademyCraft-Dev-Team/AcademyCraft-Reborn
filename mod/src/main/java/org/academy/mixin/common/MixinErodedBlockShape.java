@@ -22,18 +22,19 @@ abstract class MixinErodedBlockShape {
             at = @At("RETURN"), cancellable = true)
     private void academy$cachedCollision(BlockGetter level, BlockPos pos, CallbackInfoReturnable<VoxelShape> result) {
         var cell = ErodedBlocks.at(level, pos);
-        if (cell != null && cell.state() == (Object)this) result.setReturnValue(cell.solid().shape());
+        if (cell != null && cell.state() == (Object) this) result.setReturnValue(cell.solid().shape());
     }
+
     @Inject(method = {
             "getCollisionShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;",
             "getVisualShape",
             "getShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;"
     }, at = @At("RETURN"), cancellable = true)
     private void academy$remainingMaterial(BlockGetter level, BlockPos pos, CollisionContext context,
-                                          CallbackInfoReturnable<VoxelShape> result) {
+                                           CallbackInfoReturnable<VoxelShape> result) {
         if (result.getReturnValue().isEmpty()) return;
         var cell = ErodedBlocks.at(level, pos);
-        if (cell == null || cell.state() != (Object)this) return;
+        if (cell == null || cell.state() != (Object) this) return;
         if (context instanceof EntityCollisionContext actor
                 && actor.getEntity() instanceof Projectile projectile) {
             double radius = ProjectileClearance.radius(projectile);
@@ -52,6 +53,6 @@ abstract class MixinErodedBlockShape {
     private void academy$perforatedVolume(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> result) {
         if (!result.getReturnValueZ()) return;
         var cell = ErodedBlocks.at(level, pos);
-        if (cell != null && cell.state() == (Object)this) result.setReturnValue(false);
+        if (cell != null && cell.state() == (Object) this) result.setReturnValue(false);
     }
 }

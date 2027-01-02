@@ -11,6 +11,7 @@ import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.Dev;
 import org.academy.api.client.config.KeyBindingConfig;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.gui.imgui.ImGuiUtilApi;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.Skill;
@@ -201,6 +202,14 @@ public final class InputSystem {
 
     public static @Nullable KeyCombination getDefaultKeyBinding(String keyName) {
         return DEFAULT_BINDINGS.get(keyName);
+    }
+
+    public static boolean matchesUiKeyBinding(
+            String keyName, InputType eventType, int input, int action, int modifiers
+    ) {
+        var binding = KEY_BINDINGS.get(keyName);
+        return binding != null && binding.enabled
+                && matches(binding.combo, eventType, input, action, modifiers, false);
     }
 
     public static boolean matchesKeyBinding(
@@ -650,9 +659,14 @@ public final class InputSystem {
         var dispatchModifiers = modifiersForDispatch(InputType.KEYBOARD, key, action, event.modifiers());
 
         var inputEvent = new KeyInputEvent(key, event.keycode(), action, event.modifiers());
-        NeoForge.EVENT_BUS.post(inputEvent);
+        var terminal = TerminalHud.Companion.isActive();
+        if (terminal) {
+            TerminalHud.Companion.getINSTANCE().onKey(inputEvent);
+        } else {
+            NeoForge.EVENT_BUS.post(inputEvent);
+        }
 
-        if (inputEvent.isCanceled()) {
+        if (terminal || inputEvent.isCanceled()) {
             if (action == InputConstants.RELEASE) KeyMapping.set(InputConstants.getKey(event), false);
             ci.cancel();
             return;
@@ -727,7 +741,8 @@ public final class InputSystem {
             }
         }
         var currentScope = RAW_INPUT.get();
-        if (currentScope != null && currentScope.independentOnly && currentScope.matches(eventType, input, action)) return;
+        if (currentScope != null && currentScope.independentOnly && currentScope.matches(eventType, input, action))
+            return;
         for (var entry : KEY_BINDINGS.entrySet()) {
             var keyName = entry.getKey();
             var binding = entry.getValue();
@@ -1028,9 +1043,13 @@ public final class InputSystem {
     }
 
     private static boolean matches(KeyCombination combo, InputType eventType, int input, int action, int modifiers) {
-        if (combo.unbound) return false;
-        if (combo.type != eventType) return false;
-        if (!combo.availableWhenScreen && screenBlocksBindings()) return false;
+        return matches(combo, eventType, input, action, modifiers, true);
+    }
+
+    private static boolean matches(KeyCombination combo, InputType eventType, int input, int action,
+                                   int modifiers, boolean checkScreen) {
+        if (combo.unbound || combo.type != eventType) return false;
+        if (checkScreen && !combo.availableWhenScreen && screenBlocksBindings()) return false;
         if (combo.action != ANY_ACTION && combo.action != action) return false;
         if (combo.modifiers != ANY_MODIFIER
                 && !modifiersMatch(combo.modifiers, modifiers)) return false;
@@ -1077,7 +1096,8 @@ public final class InputSystem {
                 screenBlocksBindings, frozen && gameplayInput && !screenBlocksBindings && !UiInputContext.isActive());
         RAW_INPUT.set(scope);
         try {
-            if (!gameplayInput || screenBlocksBindings || UiInputContext.isActive() || rebindSession != null) return scope;
+            if (!gameplayInput || screenBlocksBindings || UiInputContext.isActive() || rebindSession != null)
+                return scope;
             for (var entry : EXCLUSIVE_BINDINGS.entrySet()) {
                 var binding = KEY_BINDINGS.get(entry.getKey());
                 if (binding != null && binding.enabled && entry.getValue().getAsBoolean()
@@ -1097,8 +1117,15 @@ public final class InputSystem {
         }
     }
 
+    public enum InputType {
+        MOUSE,
+        KEYBOARD
+    }
+
     public interface TemporalDispatchScope extends AutoCloseable {
-        @Override void close();
+        @Override
+        void close();
+
         void abort();
     }
 
@@ -1123,23 +1150,20 @@ public final class InputSystem {
             return context.type == type && context.input == input && context.action == action;
         }
 
-        @Override public void close() {
+        @Override
+        public void close() {
             if (closed) return;
             abort();
             afterInput.forEach(Runnable::run);
         }
 
-        @Override public void abort() {
+        @Override
+        public void abort() {
             if (closed) return;
             closed = true;
             if (previous == null) RAW_INPUT.remove();
             else RAW_INPUT.set(previous);
         }
-    }
-
-    public enum InputType {
-        MOUSE,
-        KEYBOARD
     }
 
     public record KeyCombination(

@@ -13,7 +13,10 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class VectorOperationService {
-    private VectorOperationService() {}
+    private static volatile @Nullable Provider provider;
+
+    private VectorOperationService() {
+    }
 
     public static void registerProvider(ExternalEffectProvider provider) {
         provider().registerProvider(provider);
@@ -52,18 +55,6 @@ public final class VectorOperationService {
         if (handle != null) handle.stop();
     }
 
-    public interface Provider {
-        void registerProvider(ExternalEffectProvider provider);
-        EffectDescriptor describe(Projectile projectile);
-        EffectObservation observe(Projectile projectile);
-        VectorOperationPreparation prepare(AbilityActorContext actor, VectorOperationAuthority authority,
-                                                     EffectHandle effect, VectorOperationRequest request);
-        VectorOperationResult apply(AbilityActorContext actor, VectorOperationPlan plan);
-        boolean mayAffect(Projectile projectile, Entity target);
-    }
-
-    private static volatile @Nullable Provider provider;
-
     private static Provider provider() {
         return Objects.requireNonNull(provider, "VectorOperationService has not been initialized");
     }
@@ -71,5 +62,20 @@ public final class VectorOperationService {
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VectorOperationService already initialized");
         provider = Objects.requireNonNull(implementation);
+    }
+
+    public interface Provider {
+        void registerProvider(ExternalEffectProvider provider);
+
+        EffectDescriptor describe(Projectile projectile);
+
+        EffectObservation observe(Projectile projectile);
+
+        VectorOperationPreparation prepare(AbilityActorContext actor, VectorOperationAuthority authority,
+                                           EffectHandle effect, VectorOperationRequest request);
+
+        VectorOperationResult apply(AbilityActorContext actor, VectorOperationPlan plan);
+
+        boolean mayAffect(Projectile projectile, Entity target);
     }
 }

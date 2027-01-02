@@ -146,28 +146,36 @@ public final class ArticulatedLimbDeformer {
             float midY;
             if (!swapWinding) {
                 deformLerp(a0, a1, t0, centerX, centerZ, field, p0);
-                u0 = lerp(a0.u(), a1.u(), t0); v0 = lerp(a0.v(), a1.v(), t0);
+                u0 = lerp(a0.u(), a1.u(), t0);
+                v0 = lerp(a0.v(), a1.v(), t0);
 
                 deformLerp(b0, b1, t0, centerX, centerZ, field, p1);
-                u1 = lerp(b0.u(), b1.u(), t0); v1 = lerp(b0.v(), b1.v(), t0);
+                u1 = lerp(b0.u(), b1.u(), t0);
+                v1 = lerp(b0.v(), b1.v(), t0);
 
                 deformLerp(b0, b1, t1, centerX, centerZ, field, p2);
-                u2 = lerp(b0.u(), b1.u(), t1); v2 = lerp(b0.v(), b1.v(), t1);
+                u2 = lerp(b0.u(), b1.u(), t1);
+                v2 = lerp(b0.v(), b1.v(), t1);
 
                 deformLerp(a0, a1, t1, centerX, centerZ, field, p3);
-                u3 = lerp(a0.u(), a1.u(), t1); v3 = lerp(a0.v(), a1.v(), t1);
+                u3 = lerp(a0.u(), a1.u(), t1);
+                v3 = lerp(a0.v(), a1.v(), t1);
             } else {
                 deformLerp(a0, a1, t0, centerX, centerZ, field, p0);
-                u0 = lerp(a0.u(), a1.u(), t0); v0 = lerp(a0.v(), a1.v(), t0);
+                u0 = lerp(a0.u(), a1.u(), t0);
+                v0 = lerp(a0.v(), a1.v(), t0);
 
                 deformLerp(a0, a1, t1, centerX, centerZ, field, p1);
-                u1 = lerp(a0.u(), a1.u(), t1); v1 = lerp(a0.v(), a1.v(), t1);
+                u1 = lerp(a0.u(), a1.u(), t1);
+                v1 = lerp(a0.v(), a1.v(), t1);
 
                 deformLerp(b0, b1, t1, centerX, centerZ, field, p2);
-                u2 = lerp(b0.u(), b1.u(), t1); v2 = lerp(b0.v(), b1.v(), t1);
+                u2 = lerp(b0.u(), b1.u(), t1);
+                v2 = lerp(b0.v(), b1.v(), t1);
 
                 deformLerp(b0, b1, t0, centerX, centerZ, field, p3);
-                u3 = lerp(b0.u(), b1.u(), t0); v3 = lerp(b0.v(), b1.v(), t0);
+                u3 = lerp(b0.u(), b1.u(), t0);
+                v3 = lerp(b0.v(), b1.v(), t0);
             }
             midY = lerp(a0.y(), a1.y(), 0.5f * (t0 + t1));
 

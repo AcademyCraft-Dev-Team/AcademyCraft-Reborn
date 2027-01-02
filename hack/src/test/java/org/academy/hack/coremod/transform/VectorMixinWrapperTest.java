@@ -4,28 +4,19 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethodStage;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
-import org.objectweb.asm.*;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class VectorMixinWrapperTest {
     private static final String OPERATION = Type.getInternalName(Operation.class);
-
-    @Test void deniedOuterWrapperPreservesAuthorizedInnerWrapper() throws Exception {
-        verifyMixed(true);
-    }
-
-    @Test void deniedInnerWrapperPreservesAuthorizedOuterWrapper() throws Exception {
-        verifyMixed(false);
-    }
 
     private static void verifyMixed(boolean deniedOuter) throws Exception {
         var baseline = sample();
@@ -42,63 +33,6 @@ class VectorMixinWrapperTest {
         var type = define(woven);
         assertEquals(22, type.getMethod("compute", int.class).invoke(null, 7));
         assertEquals(1, type.getField("count").get(null));
-    }
-
-    @Test void forwardsWideAndReferenceArgumentsButNotCapturedTrailingArguments() throws Exception {
-        var woven = sample();
-        String descriptor = "(JDLjava/lang/String;L" + OPERATION + ";I)D";
-        var handler = new MethodNode(Opcodes.ACC_PUBLIC, "wide", descriptor, null, null);
-        handler.tryCatchBlocks = null;
-        woven.methods.add(handler);
-        VectorMixinNeutralizer.neutralize(handler);
-        var type = define(woven);
-        AtomicInteger calls = new AtomicInteger();
-        Operation<Double> operation = args -> {
-            assertArrayEquals(new Object[]{12L, 0.5D, "forwarded"}, args);
-            calls.incrementAndGet();
-            return 12.5D;
-        };
-        Object instance = type.getConstructor().newInstance();
-        assertEquals(12.5D, type.getMethod("wide", long.class, double.class, String.class, Operation.class, int.class)
-                .invoke(instance, 12L, 0.5D, "forwarded", operation, 999));
-        assertEquals(1, calls.get());
-    }
-
-    @Test void forwardsVoidOperationsAndArrayResults() throws Exception {
-        var woven = sample();
-        var empty = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "empty", "(L" + OPERATION + ";)V", null, null);
-        var array = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "array", "([IL" + OPERATION + ";)[I", null, null);
-        woven.methods.add(empty);
-        woven.methods.add(array);
-        VectorMixinNeutralizer.neutralize(empty);
-        VectorMixinNeutralizer.neutralize(array);
-        var type = define(woven);
-        AtomicInteger calls = new AtomicInteger();
-        Operation<@Nullable Void> voidOperation = args -> { assertEquals(0, args.length); calls.incrementAndGet(); return null; };
-        type.getMethod("empty", Operation.class).invoke(null, voidOperation);
-        int[] value = {1, 2, 3};
-        Operation<int[]> arrayOperation = args -> { assertSame(value, args[0]); return (int[]) args[0]; };
-        assertSame(value, type.getMethod("array", int[].class, Operation.class).invoke(null, value, arrayOperation));
-        assertEquals(1, calls.get());
-    }
-
-    @Test void primitiveOperationResultsUseMatchingUnboxMethods() throws Exception {
-        Type[] types = {Type.BOOLEAN_TYPE, Type.BYTE_TYPE, Type.CHAR_TYPE, Type.SHORT_TYPE,
-                Type.INT_TYPE, Type.LONG_TYPE, Type.FLOAT_TYPE, Type.DOUBLE_TYPE};
-        Object[] values = {true, (byte) 2, 'a', (short) 3, 4, 5L, 6F, 7D};
-        var woven = sample();
-        for (int i = 0; i < types.length; i++) {
-            var handler = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "primitive" + i,
-                    "(L" + OPERATION + ";)" + types[i].getDescriptor(), null, null);
-            woven.methods.add(handler);
-            VectorMixinNeutralizer.neutralize(handler);
-        }
-        var type = define(woven);
-        for (int i = 0; i < types.length; i++) {
-            Object value = values[i];
-            Operation<Object> operation = args -> value;
-            assertEquals(value, type.getMethod("primitive" + i, Operation.class).invoke(null, operation));
-        }
     }
 
     private static MethodNode handler(ClassNode owner, String name, boolean allowed) {
@@ -139,12 +73,94 @@ class VectorMixinWrapperTest {
         node.accept(writer);
         byte[] bytes = writer.toByteArray();
         return new ClassLoader(VectorMixinWrapperTest.class.getClassLoader()) {
-            Class<?> define() { return defineClass(node.name.replace('/', '.'), bytes, 0, bytes.length); }
+            Class<?> define() {
+                return defineClass(node.name.replace('/', '.'), bytes, 0, bytes.length);
+            }
         }.define();
+    }
+
+    @Test
+    void deniedOuterWrapperPreservesAuthorizedInnerWrapper() throws Exception {
+        verifyMixed(true);
+    }
+
+    @Test
+    void deniedInnerWrapperPreservesAuthorizedOuterWrapper() throws Exception {
+        verifyMixed(false);
+    }
+
+    @Test
+    void forwardsWideAndReferenceArgumentsButNotCapturedTrailingArguments() throws Exception {
+        var woven = sample();
+        String descriptor = "(JDLjava/lang/String;L" + OPERATION + ";I)D";
+        var handler = new MethodNode(Opcodes.ACC_PUBLIC, "wide", descriptor, null, null);
+        handler.tryCatchBlocks = null;
+        woven.methods.add(handler);
+        VectorMixinNeutralizer.neutralize(handler);
+        var type = define(woven);
+        AtomicInteger calls = new AtomicInteger();
+        Operation<Double> operation = args -> {
+            assertArrayEquals(new Object[]{12L, 0.5D, "forwarded"}, args);
+            calls.incrementAndGet();
+            return 12.5D;
+        };
+        Object instance = type.getConstructor().newInstance();
+        assertEquals(12.5D, type.getMethod("wide", long.class, double.class, String.class, Operation.class, int.class)
+                .invoke(instance, 12L, 0.5D, "forwarded", operation, 999));
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    void forwardsVoidOperationsAndArrayResults() throws Exception {
+        var woven = sample();
+        var empty = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "empty", "(L" + OPERATION + ";)V", null, null);
+        var array = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "array", "([IL" + OPERATION + ";)[I", null, null);
+        woven.methods.add(empty);
+        woven.methods.add(array);
+        VectorMixinNeutralizer.neutralize(empty);
+        VectorMixinNeutralizer.neutralize(array);
+        var type = define(woven);
+        AtomicInteger calls = new AtomicInteger();
+        Operation<@Nullable Void> voidOperation = args -> {
+            assertEquals(0, args.length);
+            calls.incrementAndGet();
+            return null;
+        };
+        type.getMethod("empty", Operation.class).invoke(null, voidOperation);
+        int[] value = {1, 2, 3};
+        Operation<int[]> arrayOperation = args -> {
+            assertSame(value, args[0]);
+            return (int[]) args[0];
+        };
+        assertSame(value, type.getMethod("array", int[].class, Operation.class).invoke(null, value, arrayOperation));
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    void primitiveOperationResultsUseMatchingUnboxMethods() throws Exception {
+        Type[] types = {Type.BOOLEAN_TYPE, Type.BYTE_TYPE, Type.CHAR_TYPE, Type.SHORT_TYPE,
+                Type.INT_TYPE, Type.LONG_TYPE, Type.FLOAT_TYPE, Type.DOUBLE_TYPE};
+        Object[] values = {true, (byte) 2, 'a', (short) 3, 4, 5L, 6F, 7D};
+        var woven = sample();
+        for (int i = 0; i < types.length; i++) {
+            var handler = new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, "primitive" + i,
+                    "(L" + OPERATION + ";)" + types[i].getDescriptor(), null, null);
+            woven.methods.add(handler);
+            VectorMixinNeutralizer.neutralize(handler);
+        }
+        var type = define(woven);
+        for (int i = 0; i < types.length; i++) {
+            Object value = values[i];
+            Operation<Object> operation = args -> value;
+            assertEquals(value, type.getMethod("primitive" + i, Operation.class).invoke(null, operation));
+        }
     }
 
     public static class Sample {
         public static int count;
-        public static int compute(int value) { return value + 5; }
+
+        public static int compute(int value) {
+            return value + 5;
+        }
     }
 }

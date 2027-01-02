@@ -15,31 +15,6 @@ public final class TypeConversions implements TypeConverter {
     private TypeConversions() {
     }
 
-    @Override
-    public boolean canConvert(ValueType from, ValueType to) {
-        if (from == to) return true;
-        if (isNumericish(from) && isNumericish(to)) return true;
-        return from == ValueType.TIME && to == ValueType.FLOAT;
-    }
-
-    @Override
-    public Value convert(Value value, ValueType to) {
-        if (value.type() == to) return value;
-        if (!canConvert(value.type(), to)) {
-            throw new IllegalArgumentException("cannot convert " + value.type() + " -> " + to);
-        }
-        return switch (to) {
-            case FLOAT -> Value.of(toFloat(value));
-            case INT -> Value.of(toInt(value));
-            case BOOL -> Value.of(toBool(value));
-            case VEC2 -> Value.of(toVec2(value));
-            case VEC3 -> Value.of(toVec3(value));
-            case VEC4 -> Value.of(toVec4(value));
-            case COLOR -> toColor(value);
-            default -> throw new IllegalArgumentException("unsupported target " + to);
-        };
-    }
-
     private static boolean isNumericish(ValueType t) {
         return switch (t) {
             case FLOAT, INT, BOOL, VEC2, VEC3, VEC4, COLOR -> true;
@@ -128,5 +103,30 @@ public final class TypeConversions implements TypeConverter {
     private static Value toColor(Value v) {
         var x = toVec4(v);
         return Value.color(x.x, x.y, x.z, x.w);
+    }
+
+    @Override
+    public boolean canConvert(ValueType from, ValueType to) {
+        if (from == to) return true;
+        if (isNumericish(from) && isNumericish(to)) return true;
+        return from == ValueType.TIME && to == ValueType.FLOAT;
+    }
+
+    @Override
+    public Value convert(Value value, ValueType to) {
+        if (value.type() == to) return value;
+        if (!canConvert(value.type(), to)) {
+            throw new IllegalArgumentException("cannot convert " + value.type() + " -> " + to);
+        }
+        return switch (to) {
+            case FLOAT -> Value.of(toFloat(value));
+            case INT -> Value.of(toInt(value));
+            case BOOL -> Value.of(toBool(value));
+            case VEC2 -> Value.of(toVec2(value));
+            case VEC3 -> Value.of(toVec3(value));
+            case VEC4 -> Value.of(toVec4(value));
+            case COLOR -> toColor(value);
+            default -> throw new IllegalArgumentException("unsupported target " + to);
+        };
     }
 }

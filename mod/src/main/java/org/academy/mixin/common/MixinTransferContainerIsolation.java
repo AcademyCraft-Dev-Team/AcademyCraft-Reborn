@@ -18,23 +18,29 @@ public abstract class MixinTransferContainerIsolation implements Container {
     private void academy$locked(Player ignoredPlayer, CallbackInfoReturnable<Boolean> result) {
         if (PayloadIsolation.denied(BlockEntity.class.cast(this))) result.setReturnValue(false);
     }
+
     @Inject(method = {"getItem", "removeItemNoUpdate"}, at = @At("HEAD"), cancellable = true)
     private void academy$read(int ignoredSlot, CallbackInfoReturnable<ItemStack> result) {
         if (PayloadIsolation.denied(BlockEntity.class.cast(this))) result.setReturnValue(ItemStack.EMPTY);
     }
+
     @Inject(method = "removeItem", at = @At("HEAD"), cancellable = true)
     private void academy$take(int ignoredSlot, int ignoredCount, CallbackInfoReturnable<ItemStack> result) {
         if (PayloadIsolation.denied(BlockEntity.class.cast(this))) result.setReturnValue(ItemStack.EMPTY);
     }
+
     @Inject(method = "setItem(ILnet/minecraft/world/item/ItemStack;Z)V", at = @At("HEAD"), cancellable = true)
     private void academy$write(int ignoredSlot, ItemStack ignoredStack, boolean ignoredTransaction, CallbackInfo callback) {
         if (PayloadIsolation.denied(BlockEntity.class.cast(this))) callback.cancel();
     }
+
     @Inject(method = "clearContent", at = @At("HEAD"), cancellable = true)
     private void academy$clear(CallbackInfo callback) {
         if (PayloadIsolation.denied(BlockEntity.class.cast(this))) callback.cancel();
     }
-    @Override public boolean canPlaceItem(int slot, ItemStack stack) {
+
+    @Override
+    public boolean canPlaceItem(int slot, ItemStack stack) {
         return !PayloadIsolation.denied(BlockEntity.class.cast(this));
     }
 }

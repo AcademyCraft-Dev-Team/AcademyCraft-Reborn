@@ -15,12 +15,28 @@ public final class ShieldDamageCommitEvent extends EntityEvent {
     public ShieldDamageCommitEvent(Entity subject, DamageSource source, float before, float remaining) {
         this(subject, source, ShieldSuppressionService.ABSORPTION, before, remaining);
     }
+
     public ShieldDamageCommitEvent(Entity subject, DamageSource source, Identifier pool, float before, float remaining) {
         super(subject);
-        this.source = source; this.pool = pool; this.before = before; this.remaining = remaining;
+        this.source = source;
+        this.pool = pool;
+        this.before = before;
+        this.remaining = remaining;
     }
-    public DamageSource source() { return source; }
-    public Identifier pool() { return pool; }
-    public float before() { return before; }
-    public float remaining() { return remaining; }
+
+    public DamageSource source() {
+        return source;
+    }
+
+    public Identifier pool() {
+        return pool;
+    }
+
+    public float before() {
+        return before;
+    }
+
+    public float remaining() {
+        return remaining;
+    }
 }

@@ -29,7 +29,7 @@ public final class RuntimeStructureUpgrades implements StructureServices.Upgrade
 
     @Override
     public int clearSoftObstacles(ServerLevel host, Entity actor, StructureCaptureRequest capture,
-                                         double liftHeight) {
+                                  double liftHeight) {
         return CaptureSoftClearance.clear(host, actor, capture, liftHeight);
     }
 
@@ -56,7 +56,9 @@ public final class RuntimeStructureUpgrades implements StructureServices.Upgrade
     }
 
     @Override
-    public StructureOrientation orientation() { return LiveStructureOrientation.INSTANCE; }
+    public StructureOrientation orientation() {
+        return LiveStructureOrientation.INSTANCE;
+    }
 
     @Override
     public Optional<StructureOperation.Context> context(ServerLevel host, StructureRef reference, Entity actor) {
@@ -108,19 +110,19 @@ public final class RuntimeStructureUpgrades implements StructureServices.Upgrade
 
     @Override
     public StructureOperation.Result<Void> inspectPath(ServerLevel host, StructureCaptureClearance.Selection selection,
-                                                   StructureExtraction.CaptureRequest request) {
+                                                       StructureExtraction.CaptureRequest request) {
         return CaptureSoftClearance.inspectPath(host, selection, request);
     }
 
     @Override
     public int clearSelectionObstacles(ServerLevel host, Entity actor, StructureCaptureClearance.Selection selection,
-                                double height, BooleanSupplier active) {
+                                       double height, BooleanSupplier active) {
         return CaptureSoftClearance.clearSelectionObstacles(host, actor, selection, height, active);
     }
 
     @Override
     public StructureOperation.Result<StructureCaptureRequest> applySelection(ServerLevel host, Entity actor,
-            StructureCaptureClearance.Selection selection, BooleanSupplier active) {
+                                                                             StructureCaptureClearance.Selection selection, BooleanSupplier active) {
         return CaptureSoftClearance.applySelection(host, actor, selection, active);
     }
 }

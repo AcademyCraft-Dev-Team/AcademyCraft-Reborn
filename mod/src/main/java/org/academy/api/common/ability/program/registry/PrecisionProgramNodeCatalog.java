@@ -39,15 +39,25 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         return types;
     }
 
+    public static ProgramValueType valueType(PrecisionGraph.PortType type) {
+        return switch (type) {
+            case ENTITY -> ProgramValueTypes.ENTITY_REFERENCE;
+            case ENTITY_SET -> ProgramValueTypes.ENTITY_SET;
+            case DESTINATION -> ProgramValueTypes.CONTROL_DESTINATION;
+            case FLOW -> ProgramValueTypes.FLOW;
+            case DIRECTION -> ProgramValueTypes.DIRECTION;
+        };
+    }
+
+    private enum EmptyConfiguration {
+        INSTANCE
+    }
+
     public record PrecisionConfiguration(double parameter) {
         public static final Codec<PrecisionConfiguration> CODEC = Codec.DOUBLE
                 .fieldOf("parameter")
                 .xmap(PrecisionConfiguration::new, PrecisionConfiguration::parameter)
                 .codec();
-    }
-
-    private enum EmptyConfiguration {
-        INSTANCE
     }
 
     private static final class EntryNodeType implements ProgramNodeType<EmptyConfiguration> {
@@ -85,17 +95,15 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
-    private static final class EmpowerActionNodeType implements ProgramNodeType<EmptyConfiguration> {
-        private final ProgramNodeSchema schema;
-
+    private record EmpowerActionNodeType(ProgramNodeSchema schema) implements ProgramNodeType<EmptyConfiguration> {
         private EmpowerActionNodeType(ProgramPortDefinition targetInput) {
-            this.schema = new ProgramNodeSchema(
+            this(new ProgramNodeSchema(
                     List.of(
                             ProgramPortDefinition.optionalInput("flow", ProgramValueTypes.FLOW),
                             targetInput
                     ),
                     List.of(ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW))
-            );
+            ));
         }
 
         @Override
@@ -199,16 +207,6 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
                         Set.of(AcademyCraft.academy("target_misidentification")));
             }
             return ProgramNodeScope.category(CONTROL);
-        }
-
-        private static ProgramValueType valueType(PrecisionGraph.PortType type) {
-            return switch (type) {
-                case ENTITY -> ProgramValueTypes.ENTITY_REFERENCE;
-                case ENTITY_SET -> ProgramValueTypes.ENTITY_SET;
-                case DESTINATION -> ProgramValueTypes.CONTROL_DESTINATION;
-                case FLOW -> ProgramValueTypes.FLOW;
-                case DIRECTION -> ProgramValueTypes.DIRECTION;
-            };
         }
     }
 }

@@ -21,6 +21,7 @@ import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.ability.SkillAvailability;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.MagneticFieldTuning;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.network.MagneticSupportPacket;
@@ -99,8 +100,6 @@ public final class MagneticFieldRuntime {
     }
 
     public static final class Flight extends ServerContext {
-        private enum Phase { WAITING, SUPPORTED, GRACE }
-
         private final MagneticLevitation movement = new MagneticLevitation();
         private final ResourceKey<Level> dimension;
         private int activeTicks;
@@ -108,7 +107,6 @@ public final class MagneticFieldRuntime {
         private double graceEntryVerticalVelocity;
         private Phase phase = Phase.WAITING;
         private boolean ended;
-
         Flight(ServerPlayer player) {
             super(player);
             dimension = player.level().dimension();
@@ -131,6 +129,10 @@ public final class MagneticFieldRuntime {
                     || !dimension.equals(player.level().dimension()) || !skill.isEnabled(player)
                     || !SkillAvailability.requestExecution(player, skill, true)) {
                 unregister();
+                return;
+            }
+            if (ForcedEvolution.age(player) >= 0) {
+                if (phase != Phase.WAITING) releaseField();
                 return;
             }
             var tuning = MagneticFieldEffects.levitationTuning(player);
@@ -216,5 +218,7 @@ public final class MagneticFieldRuntime {
             SkillSounds.MAGNET_MANIPULATION_FLOAT.stop(player);
             SkillSounds.MAGNET_MANIPULATION_RELEASE.play(player);
         }
+
+        private enum Phase {WAITING, SUPPORTED, GRACE}
     }
 }

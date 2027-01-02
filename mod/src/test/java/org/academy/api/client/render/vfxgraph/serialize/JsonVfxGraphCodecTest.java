@@ -24,6 +24,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class JsonVfxGraphCodecTest {
     private final SimpleNodeRegistry registry = new SimpleNodeRegistry();
 
+    /**
+     * 由 NodeType 派生端口（与 codec 的 derivePorts 行为一致），保证 round-trip 相等。
+     */
+    private static List<Port> portsOf(NodeType type) {
+        return type.ports().stream()
+                .map(s -> new Port(
+                        s.id(), s.name(), s.direction(), s.type(), s.defaultValue()))
+                .toList();
+    }
+
     private NodeType spawnRateType() {
         return new NodeType("vfx.block.spawn_rate", "spawn", "Spawn Rate",
                 List.of(
@@ -84,16 +94,6 @@ class JsonVfxGraphCodecTest {
         assertEquals(1, decoded.contexts().getFirst().blocks().getFirst().ports().size());
         assertEquals("Rate", decoded.contexts().getFirst().blocks().getFirst().ports().getFirst().name());
         assertEquals(1, decoded.operators().getFirst().ports().size());
-    }
-
-    /**
-     * 由 NodeType 派生端口（与 codec 的 derivePorts 行为一致），保证 round-trip 相等。
-     */
-    private static List<Port> portsOf(NodeType type) {
-        return type.ports().stream()
-                .map(s -> new Port(
-                        s.id(), s.name(), s.direction(), s.type(), s.defaultValue()))
-                .toList();
     }
 
     @Test

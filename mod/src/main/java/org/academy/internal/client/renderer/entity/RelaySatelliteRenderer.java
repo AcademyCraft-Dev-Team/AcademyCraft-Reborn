@@ -32,64 +32,6 @@ public final class RelaySatelliteRenderer
         this.shadowRadius = 0.6f;
     }
 
-    @Override
-    public void addRenderData(
-            RelaySatelliteEntity animatable,
-            @Nullable Void relatedObject,
-            EntityRenderState renderState,
-            float partialTick
-    ) {
-        super.addRenderData(animatable, relatedObject, renderState, partialTick);
-        Motion.capture(animatable).apply(renderState);
-    }
-
-    public record Motion(boolean crashing, boolean launching, Vec3 velocity) {
-        public static Motion capture(RelaySatelliteEntity satellite) {
-            var velocity = satellite.getDeltaMovement();
-            boolean launching = satellite.isLaunching();
-            if (launching && velocity.lengthSqr() < 1.0e-6) velocity = new Vec3(0, 0.2, 0);
-            return new Motion(satellite.isCrashing(), launching, velocity);
-        }
-
-        public void apply(EntityRenderState state) {
-            state.addGeckolibData(MOTION, this);
-        }
-    }
-
-    @Override
-    public void submit(
-            EntityRenderState state,
-            PoseStack poseStack,
-            SubmitNodeCollector collector,
-            CameraRenderState camera
-    ) {
-        var motion = state.getOrDefaultGeckolibData(MOTION, IDLE);
-        boolean crashing = motion.crashing();
-        boolean launching = motion.launching();
-        float spin = state.ageInTicks * 4.0f;
-        Vector3f trail = motion.velocity().toVector3f();
-
-        if (crashing) {
-            submitTrail(poseStack, collector, trail, 1.0f, 0.45f, 0.08f, 1.0f, 0.75f, 0.2f, 0.95f, 0.55f);
-        } else if (launching) {
-            submitTrail(poseStack, collector, trail, 0.55f, 0.85f, 1.0f, 0.75f, 0.95f, 1.0f, 1.0f, 0.85f);
-        }
-        poseStack.pushPose();
-        poseStack.translate(0.0, 0.15, 0.0);
-        if (launching) {
-
-            poseStack.rotate(Axis.YP.rotationDegrees(spin));
-        } else if (crashing) {
-
-            alignHeadAlongVelocity(poseStack, trail);
-            poseStack.rotate(Axis.YP.rotationDegrees(spin * 2.5f));
-        } else {
-            poseStack.rotate(Axis.YP.rotationDegrees(spin));
-        }
-        super.submit(state, poseStack, collector, camera);
-        poseStack.popPose();
-    }
-
     private static void alignHeadAlongVelocity(PoseStack poseStack, Vector3f velocity) {
         var speedSqr = velocity.lengthSquared();
         var target = new Vector3f();
@@ -166,5 +108,63 @@ public final class RelaySatelliteRenderer
                 .setColor(red, green, blue, 0.0f);
         consumer.addVertex(matrix, tailX - hx * 0.15f, tailY - hy * 0.15f, tailZ - hz * 0.15f)
                 .setColor(red, green, blue, 0.0f);
+    }
+
+    @Override
+    public void addRenderData(
+            RelaySatelliteEntity animatable,
+            @Nullable Void relatedObject,
+            EntityRenderState renderState,
+            float partialTick
+    ) {
+        super.addRenderData(animatable, relatedObject, renderState, partialTick);
+        Motion.capture(animatable).apply(renderState);
+    }
+
+    @Override
+    public void submit(
+            EntityRenderState state,
+            PoseStack poseStack,
+            SubmitNodeCollector collector,
+            CameraRenderState camera
+    ) {
+        var motion = state.getOrDefaultGeckolibData(MOTION, IDLE);
+        boolean crashing = motion.crashing();
+        boolean launching = motion.launching();
+        float spin = state.ageInTicks * 4.0f;
+        Vector3f trail = motion.velocity().toVector3f();
+
+        if (crashing) {
+            submitTrail(poseStack, collector, trail, 1.0f, 0.45f, 0.08f, 1.0f, 0.75f, 0.2f, 0.95f, 0.55f);
+        } else if (launching) {
+            submitTrail(poseStack, collector, trail, 0.55f, 0.85f, 1.0f, 0.75f, 0.95f, 1.0f, 1.0f, 0.85f);
+        }
+        poseStack.pushPose();
+        poseStack.translate(0.0, 0.15, 0.0);
+        if (launching) {
+
+            poseStack.rotate(Axis.YP.rotationDegrees(spin));
+        } else if (crashing) {
+
+            alignHeadAlongVelocity(poseStack, trail);
+            poseStack.rotate(Axis.YP.rotationDegrees(spin * 2.5f));
+        } else {
+            poseStack.rotate(Axis.YP.rotationDegrees(spin));
+        }
+        super.submit(state, poseStack, collector, camera);
+        poseStack.popPose();
+    }
+
+    public record Motion(boolean crashing, boolean launching, Vec3 velocity) {
+        public static Motion capture(RelaySatelliteEntity satellite) {
+            var velocity = satellite.getDeltaMovement();
+            boolean launching = satellite.isLaunching();
+            if (launching && velocity.lengthSqr() < 1.0e-6) velocity = new Vec3(0, 0.2, 0);
+            return new Motion(satellite.isCrashing(), launching, velocity);
+        }
+
+        public void apply(EntityRenderState state) {
+            state.addGeckolibData(MOTION, this);
+        }
     }
 }

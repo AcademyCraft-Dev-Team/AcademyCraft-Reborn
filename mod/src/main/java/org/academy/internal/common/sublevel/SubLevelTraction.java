@@ -8,12 +8,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.*;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
 import static org.academy.api.common.structure.StructureTraction.Status.*;
@@ -21,11 +16,12 @@ import static org.academy.api.common.structure.StructureTraction.Status.*;
 public final class SubLevelTraction {
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
 
-    private SubLevelTraction() {}
+    private SubLevelTraction() {
+    }
 
     public static StructureTraction.Acquisition acquire(Entity actor, UUID controllerId, StructureHit proposed,
-                                                         StructureTraction.Settings settings,
-                                                         BiPredicate<Entity, StructureHandle> permission) {
+                                                        StructureTraction.Settings settings,
+                                                        BiPredicate<Entity, StructureHandle> permission) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(controllerId, "controllerId");
         Objects.requireNonNull(proposed, "hit");
@@ -41,7 +37,8 @@ public final class SubLevelTraction {
         }
         if (!permission.test(actor, handle)) return failed(DENIED);
         if (invalidActor(host, actor) || SubLevelQueries.resolve(server, reference)
-                .filter(current -> current.runtimeId().equals(proposed.runtimeId())).isEmpty()) return failed(NOT_AVAILABLE);
+                .filter(current -> current.runtimeId().equals(proposed.runtimeId())).isEmpty())
+            return failed(NOT_AVAILABLE);
         var eye = actor.getEyePosition();
         var direction = SubLevelMotionController.normalized(actor.getLookAngle());
         if (!SubLevelMotionController.finite(eye) || direction == null) return failed(INVALID_TARGET);
@@ -52,7 +49,8 @@ public final class SubLevelTraction {
         if (motion == null) return failed(NOT_AVAILABLE);
         if (motion.mass() > settings.maxMass()) return failed(TOO_HEAVY);
         var body = SubLevelServer.runtime(host).flatMap(runtime -> runtime.get(new SubLevelId(reference.id()))).orElse(null);
-        if (body == null || !body.localBounds().inflate(1.0E-6).contains(hit.localPoint())) return failed(INVALID_TARGET);
+        if (body == null || !body.localBounds().inflate(1.0E-6).contains(hit.localPoint()))
+            return failed(INVALID_TARGET);
         if (rejectsTarget(host, body, hit.worldPoint(), hit.worldPoint(), Vec3.ZERO)) return failed(OUT_OF_BOUNDS);
 
         var token = UUID.randomUUID();
@@ -90,6 +88,49 @@ public final class SubLevelTraction {
         }
     }
 
+    private static boolean invalidActor(ServerLevel host, Entity actor) {
+        if (!actor.isAlive() || actor.isRemoved() || actor.level() != host
+                || host.getServer().getLevel(host.dimension()) != host || host.getEntity(actor.getUUID()) != actor)
+            return true;
+        return (actor instanceof ServerPlayer player)
+                && (host.getServer().getPlayerList().getPlayer(actor.getUUID()) != player
+                || !SubLevelMiningRules.acceptsMessages(player) || player.hasDisconnected());
+    }
+
+    private static boolean rejectsTarget(ServerLevel host, SubLevel body, Vec3 point, Vec3 target, Vec3 velocity) {
+        var runtime = SubLevelServer.runtime(host).orElse(null);
+        if (runtime == null) return true;
+        var origin = runtime.universe().world().origin();
+        var border = host.getWorldBorder();
+        var limits = new AABB(Math.max(border.getMinX(), origin.x() - 999_999.75),
+                Math.max(host.getMinY(), origin.y() - 999_999.75), Math.max(border.getMinZ(), origin.z() - 999_999.75),
+                Math.min(border.getMaxX(), origin.x() + 999_999.75), Math.min(host.getMaxY(), origin.y() + 999_999.75),
+                Math.min(border.getMaxZ(), origin.z() + 999_999.75));
+        return !fitsTarget(limits, body.worldBounds(), point, target, velocity);
+    }
+
+    static boolean fitsTarget(AABB limits, AABB body, Vec3 point, Vec3 target, Vec3 velocity) {
+        if (SubLevelMotionController.finite(point) && SubLevelMotionController.finite(target)
+                && SubLevelMotionController.finite(velocity)) {
+            var moved = body.move(target.subtract(point));
+            return contains(limits, body) && contains(limits, moved) && contains(limits, moved.move(velocity.scale(0.05)));
+        }
+        return false;
+    }
+
+    private static boolean contains(AABB outer, AABB inner) {
+        return inner.minX >= outer.minX && inner.minY >= outer.minY && inner.minZ >= outer.minZ
+                && inner.maxX <= outer.maxX && inner.maxY <= outer.maxY && inner.maxZ <= outer.maxZ;
+    }
+
+    private static StructureTraction.Acquisition failed(StructureTraction.Status status) {
+        return new StructureTraction.Acquisition(status, Optional.empty());
+    }
+
+    private static void requireThread(MinecraftServer server) {
+        if (!server.isSameThread()) throw new IllegalStateException("SubLevel traction requires the server thread");
+    }
+
     private static final class Session implements StructureTractionSession {
         private final ServerLevel host;
         private final Entity actor;
@@ -124,12 +165,32 @@ public final class SubLevelTraction {
             expiresAt = host.getGameTime() + settings.leaseTicks();
         }
 
-        @Override public StructureRef reference() { requireThread(host.getServer()); return reference; }
-        @Override public UUID runtimeId() { requireThread(host.getServer()); return runtimeId; }
-        @Override public Vec3 localPoint() { requireThread(host.getServer()); return localPoint; }
-        @Override public Vec3 targetPosition() { requireThread(host.getServer()); return target; }
+        @Override
+        public StructureRef reference() {
+            requireThread(host.getServer());
+            return reference;
+        }
 
-        @Override public Vec3 worldPoint() {
+        @Override
+        public UUID runtimeId() {
+            requireThread(host.getServer());
+            return runtimeId;
+        }
+
+        @Override
+        public Vec3 localPoint() {
+            requireThread(host.getServer());
+            return localPoint;
+        }
+
+        @Override
+        public Vec3 targetPosition() {
+            requireThread(host.getServer());
+            return target;
+        }
+
+        @Override
+        public Vec3 worldPoint() {
             requireThread(host.getServer());
             if (state == ACTIVE) {
                 SubLevelQueries.resolve(host.getServer(), reference).filter(handle -> handle.runtimeId().equals(runtimeId))
@@ -138,7 +199,8 @@ public final class SubLevelTraction {
             return observedPoint;
         }
 
-        @Override public StructureTraction.Status status() {
+        @Override
+        public StructureTraction.Status status() {
             requireThread(host.getServer());
             if (state != ACTIVE) return state;
             if (host.getGameTime() >= expiresAt || !actorId.equals(actor.getUUID()) || invalidActor(host, actor)
@@ -150,7 +212,8 @@ public final class SubLevelTraction {
             return ACTIVE;
         }
 
-        @Override public StructureTraction.Status update(Vec3 position, Vec3 velocity) {
+        @Override
+        public StructureTraction.Status update(Vec3 position, Vec3 velocity) {
             requireThread(host.getServer());
             if (updating) throw new IllegalStateException("Cannot reenter a traction update");
             if (status() != ACTIVE) return state;
@@ -209,48 +272,10 @@ public final class SubLevelTraction {
             return state;
         }
 
-        @Override public void close() { requireThread(host.getServer()); finish(CLOSED); }
-    }
-
-    private static boolean invalidActor(ServerLevel host, Entity actor) {
-        if (!actor.isAlive() || actor.isRemoved() || actor.level() != host
-                || host.getServer().getLevel(host.dimension()) != host || host.getEntity(actor.getUUID()) != actor) return true;
-        return (actor instanceof ServerPlayer player)
-                && (host.getServer().getPlayerList().getPlayer(actor.getUUID()) != player
-                || !SubLevelMiningRules.acceptsMessages(player) || player.hasDisconnected());
-    }
-
-    private static boolean rejectsTarget(ServerLevel host, SubLevel body, Vec3 point, Vec3 target, Vec3 velocity) {
-        var runtime = SubLevelServer.runtime(host).orElse(null);
-        if (runtime == null) return true;
-        var origin = runtime.universe().world().origin();
-        var border = host.getWorldBorder();
-        var limits = new AABB(Math.max(border.getMinX(), origin.x() - 999_999.75),
-                Math.max(host.getMinY(), origin.y() - 999_999.75), Math.max(border.getMinZ(), origin.z() - 999_999.75),
-                Math.min(border.getMaxX(), origin.x() + 999_999.75), Math.min(host.getMaxY(), origin.y() + 999_999.75),
-                Math.min(border.getMaxZ(), origin.z() + 999_999.75));
-        return !fitsTarget(limits, body.worldBounds(), point, target, velocity);
-    }
-
-    static boolean fitsTarget(AABB limits, AABB body, Vec3 point, Vec3 target, Vec3 velocity) {
-        if (SubLevelMotionController.finite(point) && SubLevelMotionController.finite(target)
-                && SubLevelMotionController.finite(velocity)) {
-            var moved = body.move(target.subtract(point));
-            return contains(limits, body) && contains(limits, moved) && contains(limits, moved.move(velocity.scale(0.05)));
+        @Override
+        public void close() {
+            requireThread(host.getServer());
+            finish(CLOSED);
         }
-        return false;
-    }
-
-    private static boolean contains(AABB outer, AABB inner) {
-        return inner.minX >= outer.minX && inner.minY >= outer.minY && inner.minZ >= outer.minZ
-                && inner.maxX <= outer.maxX && inner.maxY <= outer.maxY && inner.maxZ <= outer.maxZ;
-    }
-
-    private static StructureTraction.Acquisition failed(StructureTraction.Status status) {
-        return new StructureTraction.Acquisition(status, Optional.empty());
-    }
-
-    private static void requireThread(MinecraftServer server) {
-        if (!server.isSameThread()) throw new IllegalStateException("SubLevel traction requires the server thread");
     }
 }

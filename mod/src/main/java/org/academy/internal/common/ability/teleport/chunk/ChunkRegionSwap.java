@@ -33,8 +33,6 @@ final class ChunkRegionSwap {
     private ChunkRegionSwap() {
     }
 
-    record Result(int entitiesMoved, List<ServerPlayer> playersMoved, CompletableFuture<Void> lightingTask) {}
-
     static Result apply(ServerLevel level, LevelChunk chunkA, LevelChunk chunkB) {
         if (chunkA == chunkB) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
         return applyBatch(level, level, List.of(new Pair(chunkA, chunkB)), false, null);
@@ -46,28 +44,6 @@ final class ChunkRegionSwap {
         if (band.isEmpty()) return new Result(0, List.of(), CompletableFuture.completedFuture(null));
         return applyBatch(levelA, levelB, List.of(new Pair(chunkA, chunkB)), false, null);
     }
-
-    record Pair(LevelChunk a, LevelChunk b) {
-        BlockPos delta() {
-            return new BlockPos(b.getPos().getMinBlockX() - a.getPos().getMinBlockX(), 0,
-                    b.getPos().getMinBlockZ() - a.getPos().getMinBlockZ());
-        }
-
-        boolean hasDevices(ChunkVerticalBand band) {
-            for (var chunk : List.of(a, b)) {
-                for (var pos : chunk.getBlockEntitiesPos()) {
-                    if (!band.contains(pos.getY())) continue;
-                    var entity = chunk.getBlockEntity(pos);
-                    if (entity instanceof MultiBlockEntity || entity instanceof WirelessUser
-                            || entity instanceof WirelessNode) return true;
-                }
-            }
-            return false;
-        }
-    }
-
-    record Plan(ChunkVerticalBand band, BlockPos delta, TeleportDevices devices,
-                List<StructureTeleports.Request> structures) {}
 
     static Plan plan(ServerLevel levelA, ServerLevel levelB, List<Pair> pairs) {
         var band = ChunkVerticalBand.overlap(levelA, levelB);
@@ -93,18 +69,6 @@ final class ChunkRegionSwap {
             var entity = chunk.getBlockEntity(pos);
             if (entity == null) throw new IllegalArgumentException("Missing block entity at " + pos);
             devices.include(from, entity, to, pos.offset(delta), entity.getBlockState());
-        }
-    }
-
-    private record Snapshot(Pair pair, LevelChunkSection[] sectionsA, LevelChunkSection[] sectionsB,
-                            Map<BlockPos, CompoundTag> a, Map<BlockPos, CompoundTag> b) {
-        void restoreTerrain(ChunkVerticalBand band) {
-            detachBlockEntities(pair.a, band);
-            detachBlockEntities(pair.b, band);
-            System.arraycopy(sectionsA, 0, pair.a.getSections(), 0, sectionsA.length);
-            System.arraycopy(sectionsB, 0, pair.b.getSections(), 0, sectionsB.length);
-            rebuildHeightmaps(pair.a);
-            rebuildHeightmaps(pair.b);
         }
     }
 
@@ -372,7 +336,7 @@ final class ChunkRegionSwap {
     }
 
     private static Vec3 clampY(Vec3 position,
-                                                         ServerLevel level) {
+                               ServerLevel level) {
         var minY = level.getMinY();
         var maxY = level.getMaxY() - 1.0;
         if (position.y >= minY && position.y <= maxY) return position;
@@ -384,6 +348,44 @@ final class ChunkRegionSwap {
         var packet = new ClientboundLevelChunkWithLightPacket(chunk, lightEngine, null, null);
         for (var player : level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false)) {
             player.connection.send(packet);
+        }
+    }
+
+    record Result(int entitiesMoved, List<ServerPlayer> playersMoved, CompletableFuture<Void> lightingTask) {
+    }
+
+    record Pair(LevelChunk a, LevelChunk b) {
+        BlockPos delta() {
+            return new BlockPos(b.getPos().getMinBlockX() - a.getPos().getMinBlockX(), 0,
+                    b.getPos().getMinBlockZ() - a.getPos().getMinBlockZ());
+        }
+
+        boolean hasDevices(ChunkVerticalBand band) {
+            for (var chunk : List.of(a, b)) {
+                for (var pos : chunk.getBlockEntitiesPos()) {
+                    if (!band.contains(pos.getY())) continue;
+                    var entity = chunk.getBlockEntity(pos);
+                    if (entity instanceof MultiBlockEntity || entity instanceof WirelessUser
+                            || entity instanceof WirelessNode) return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    record Plan(ChunkVerticalBand band, BlockPos delta, TeleportDevices devices,
+                List<StructureTeleports.Request> structures) {
+    }
+
+    private record Snapshot(Pair pair, LevelChunkSection[] sectionsA, LevelChunkSection[] sectionsB,
+                            Map<BlockPos, CompoundTag> a, Map<BlockPos, CompoundTag> b) {
+        void restoreTerrain(ChunkVerticalBand band) {
+            detachBlockEntities(pair.a, band);
+            detachBlockEntities(pair.b, band);
+            System.arraycopy(sectionsA, 0, pair.a.getSections(), 0, sectionsA.length);
+            System.arraycopy(sectionsB, 0, pair.b.getSections(), 0, sectionsB.length);
+            rebuildHeightmaps(pair.a);
+            rebuildHeightmaps(pair.b);
         }
     }
 

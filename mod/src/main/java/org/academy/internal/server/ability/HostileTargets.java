@@ -30,7 +30,7 @@ public final class HostileTargets {
                 && PvpSetting.shouldPrevent(player, target)) return false;
         return target instanceof Enemy || isMarked(actor, target)
                 || target instanceof Mob mob && mob.getTarget() == actor
-                || actor instanceof Mob mob && mob.getTarget() == target;
+                || actor instanceof Mob actingMob && actingMob.getTarget() == target;
     }
 
     /**

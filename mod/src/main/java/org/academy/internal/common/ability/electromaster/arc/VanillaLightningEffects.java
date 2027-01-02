@@ -8,6 +8,8 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
+
 public final class VanillaLightningEffects {
     private VanillaLightningEffects() {
     }
@@ -18,7 +20,7 @@ public final class VanillaLightningEffects {
 
     public static void trigger(@Nullable ServerLevel level, @Nullable Vec3 impact, @Nullable ServerPlayer cause, boolean ignite) {
         if (level == null || impact == null || !isFinite(impact)
-                || !level.isLoaded(BlockPos.containing(impact))) return;
+                || !hasChunkAt(level, BlockPos.containing(impact))) return;
 
         var lightning = ignite ? new LightningBolt(EntityTypes.LIGHTNING_BOLT, level) : new ColdBolt(level);
         lightning.setPos(impact.x, impact.y, impact.z);
@@ -32,13 +34,13 @@ public final class VanillaLightningEffects {
         }
     }
 
+    static boolean isFinite(Vec3 value) {
+        return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
+    }
+
     public static final class ColdBolt extends LightningBolt {
         private ColdBolt(ServerLevel level) {
             super(EntityTypes.LIGHTNING_BOLT, level);
         }
-    }
-
-    static boolean isFinite(Vec3 value) {
-        return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
     }
 }

@@ -1,16 +1,16 @@
 package org.academy.internal.common.ability.program.migrate;
 
 import net.minecraft.resources.Identifier;
+import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
+import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramGraphMigrations;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramGraphMigrations;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeCatalog;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramGraphMigrations;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeCatalog;
-import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
-import org.academy.AcademyCraft;
 
 import java.util.ArrayList;
 import java.util.List;

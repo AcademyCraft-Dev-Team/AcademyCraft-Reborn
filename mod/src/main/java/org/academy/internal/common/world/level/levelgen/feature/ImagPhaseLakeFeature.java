@@ -27,110 +27,6 @@ public record ImagPhaseLakeFeature(Configuration configuration) implements Featu
     public static final MapCodec<ImagPhaseLakeFeature> CODEC =
             Configuration.CODEC.fieldOf("config").xmap(ImagPhaseLakeFeature::new, ImagPhaseLakeFeature::configuration);
 
-    @Override
-    public MapCodec<ImagPhaseLakeFeature> codec() {
-        return CODEC;
-    }
-
-    @Override
-    public boolean place(WorldGenLevel level, ChunkGenerator chunkGenerator, RandomSource random, BlockPos origin) {
-        if (!AcademyCraftServer.isImagPhaseGenerationEnabled(level.getLevel())) return false;
-        var configuration = this.configuration;
-        var noise = new PerlinNoise(random);
-
-        double largeRadius = configuration.radius().sample(random);
-        double largeSemiHeight = configuration.depth().sample(random);
-        var smallRadius = largeRadius / 1.5;
-        var smallSemiHeight = largeSemiHeight * 3.0 / 7.0;
-
-        var horizontalSize = (int) Math.ceil(largeRadius * 2.0);
-        var sizeY = (int) Math.ceil(smallSemiHeight + largeSemiHeight);
-        var volume = horizontalSize * sizeY * horizontalSize;
-        var smallEllipsoid = new boolean[volume];
-        var largeEllipsoid = new boolean[volume];
-
-        var maxShift = largeRadius - smallRadius;
-        var shiftX = random.nextDouble() * 2.0 * maxShift - maxShift;
-        var shiftZ = random.nextDouble() * 2.0 * maxShift - maxShift;
-        var liquidHeight = (int) Math.ceil(smallSemiHeight);
-
-        generateHalfEllipsoid(
-                smallEllipsoid,
-                noise,
-                horizontalSize,
-                sizeY,
-                horizontalSize,
-                smallRadius,
-                smallSemiHeight,
-                smallRadius,
-                largeRadius + shiftX,
-                smallSemiHeight,
-                largeRadius + shiftZ,
-                false,
-                liquidHeight
-        );
-        generateHalfEllipsoid(
-                largeEllipsoid,
-                noise,
-                horizontalSize,
-                sizeY,
-                horizontalSize,
-                largeRadius,
-                largeSemiHeight,
-                largeRadius,
-                largeRadius,
-                smallSemiHeight,
-                largeRadius,
-                true,
-                sizeY
-        );
-
-        var imagPhase = Blocks.IMAG_PHASE.get().defaultBlockState();
-        var vegetation = Blocks.IMAG_PHASE_VEGETATION.get().defaultBlockState();
-        var deepslate = net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState();
-        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
-        var states = new @Nullable BlockState[volume];
-
-        for (var y = 0; y < liquidHeight; y++) {
-            for (var x = 0; x < horizontalSize; x++) {
-                for (var z = 0; z < horizontalSize; z++) {
-                    var index = index(x, y, z, sizeY, horizontalSize);
-                    if (smallEllipsoid[index]) {
-                        states[index] = imagPhase;
-                    }
-                }
-            }
-        }
-
-        buildLakeBedAndWalls(random, states, largeEllipsoid, horizontalSize, sizeY, horizontalSize, imagPhase, vegetation, deepslate);
-        var liquidSurfaceY = findLiquidSurface(states, horizontalSize, sizeY, horizontalSize, imagPhase, liquidHeight);
-        buildShore(random, states, horizontalSize, sizeY, horizontalSize, liquidSurfaceY, largeRadius, vegetation, deepslate);
-        generateTreesAndLichen(random, states, horizontalSize, sizeY, horizontalSize, liquidSurfaceY, vegetation, deepslate);
-
-        var placedAny = false;
-        for (var y = 0; y < sizeY; y++) {
-            for (var x = 0; x < horizontalSize; x++) {
-                for (var z = 0; z < horizontalSize; z++) {
-                    var index = index(x, y, z, sizeY, horizontalSize);
-                    var state = states[index];
-                    if (state == null && largeEllipsoid[index]) {
-                        state = air;
-                    }
-                    if (state == null) {
-                        continue;
-                    }
-
-                    var target = origin.offset(x - (int) largeRadius, y, z - (int) largeRadius);
-                    if (!level.isOutsideBuildHeight(target)) {
-                        level.setBlock(target, state, 2);
-                        placedAny = true;
-                    }
-                }
-            }
-        }
-        return placedAny;
-    }
-
     private static void buildLakeBedAndWalls(
             RandomSource random,
             @Nullable BlockState[] states,
@@ -420,6 +316,110 @@ public record ImagPhaseLakeFeature(Configuration configuration) implements Featu
 
     private static int index(int x, int y, int z, int sizeY, int sizeZ) {
         return (x * sizeZ + z) * sizeY + y;
+    }
+
+    @Override
+    public MapCodec<ImagPhaseLakeFeature> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public boolean place(WorldGenLevel level, ChunkGenerator chunkGenerator, RandomSource random, BlockPos origin) {
+        if (!AcademyCraftServer.isImagPhaseGenerationEnabled(level.getLevel())) return false;
+        var configuration = this.configuration;
+        var noise = new PerlinNoise(random);
+
+        double largeRadius = configuration.radius().sample(random);
+        double largeSemiHeight = configuration.depth().sample(random);
+        var smallRadius = largeRadius / 1.5;
+        var smallSemiHeight = largeSemiHeight * 3.0 / 7.0;
+
+        var horizontalSize = (int) Math.ceil(largeRadius * 2.0);
+        var sizeY = (int) Math.ceil(smallSemiHeight + largeSemiHeight);
+        var volume = horizontalSize * sizeY * horizontalSize;
+        var smallEllipsoid = new boolean[volume];
+        var largeEllipsoid = new boolean[volume];
+
+        var maxShift = largeRadius - smallRadius;
+        var shiftX = random.nextDouble() * 2.0 * maxShift - maxShift;
+        var shiftZ = random.nextDouble() * 2.0 * maxShift - maxShift;
+        var liquidHeight = (int) Math.ceil(smallSemiHeight);
+
+        generateHalfEllipsoid(
+                smallEllipsoid,
+                noise,
+                horizontalSize,
+                sizeY,
+                horizontalSize,
+                smallRadius,
+                smallSemiHeight,
+                smallRadius,
+                largeRadius + shiftX,
+                smallSemiHeight,
+                largeRadius + shiftZ,
+                false,
+                liquidHeight
+        );
+        generateHalfEllipsoid(
+                largeEllipsoid,
+                noise,
+                horizontalSize,
+                sizeY,
+                horizontalSize,
+                largeRadius,
+                largeSemiHeight,
+                largeRadius,
+                largeRadius,
+                smallSemiHeight,
+                largeRadius,
+                true,
+                sizeY
+        );
+
+        var imagPhase = Blocks.IMAG_PHASE.get().defaultBlockState();
+        var vegetation = Blocks.IMAG_PHASE_VEGETATION.get().defaultBlockState();
+        var deepslate = net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        var states = new @Nullable BlockState[volume];
+
+        for (var y = 0; y < liquidHeight; y++) {
+            for (var x = 0; x < horizontalSize; x++) {
+                for (var z = 0; z < horizontalSize; z++) {
+                    var index = index(x, y, z, sizeY, horizontalSize);
+                    if (smallEllipsoid[index]) {
+                        states[index] = imagPhase;
+                    }
+                }
+            }
+        }
+
+        buildLakeBedAndWalls(random, states, largeEllipsoid, horizontalSize, sizeY, horizontalSize, imagPhase, vegetation, deepslate);
+        var liquidSurfaceY = findLiquidSurface(states, horizontalSize, sizeY, horizontalSize, imagPhase, liquidHeight);
+        buildShore(random, states, horizontalSize, sizeY, horizontalSize, liquidSurfaceY, largeRadius, vegetation, deepslate);
+        generateTreesAndLichen(random, states, horizontalSize, sizeY, horizontalSize, liquidSurfaceY, vegetation, deepslate);
+
+        var placedAny = false;
+        for (var y = 0; y < sizeY; y++) {
+            for (var x = 0; x < horizontalSize; x++) {
+                for (var z = 0; z < horizontalSize; z++) {
+                    var index = index(x, y, z, sizeY, horizontalSize);
+                    var state = states[index];
+                    if (state == null && largeEllipsoid[index]) {
+                        state = air;
+                    }
+                    if (state == null) {
+                        continue;
+                    }
+
+                    var target = origin.offset(x - (int) largeRadius, y, z - (int) largeRadius);
+                    if (!level.isOutsideBuildHeight(target)) {
+                        level.setBlock(target, state, 2);
+                        placedAny = true;
+                    }
+                }
+            }
+        }
+        return placedAny;
     }
 
     public record Configuration(IntProvider radius, IntProvider depth) {

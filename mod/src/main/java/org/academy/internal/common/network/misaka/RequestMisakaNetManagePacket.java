@@ -3,21 +3,16 @@ package org.academy.internal.common.network.misaka;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaNetManageSupport;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.UUID;
 
-@PacketTarget(ThreadType.SERVER)
 public final class RequestMisakaNetManagePacket
-        extends Packet<ServerGamePacketListenerImpl, RequestMisakaNetManagePacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, RequestMisakaNetManagePacket> CODEC = StreamCodec.composite(
             MisakaPacketCodecs.UUID_STREAM_CODEC,
             RequestMisakaNetManagePacket::misakaUuid,
@@ -35,14 +30,6 @@ public final class RequestMisakaNetManagePacket
         this.pageIndex = pageIndex;
     }
 
-    public UUID misakaUuid() {
-        return misakaUuid;
-    }
-
-    public int pageIndex() {
-        return pageIndex;
-    }
-
     public static synchronized void initServer() {
         if (serverInitialized) {
             return;
@@ -51,9 +38,12 @@ public final class RequestMisakaNetManagePacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, RequestMisakaNetManagePacket> getPacketType() {
-        return PacketTypes.REQUEST_MISAKA_NET_MANAGE.get();
+    public UUID misakaUuid() {
+        return misakaUuid;
+    }
+
+    public int pageIndex() {
+        return pageIndex;
     }
 
     public static final class Server {
@@ -61,8 +51,8 @@ public final class RequestMisakaNetManagePacket
         }
 
         @SubscribePacket
-        public static void handle(RequestMisakaNetManagePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(RequestMisakaNetManagePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             MisakaNetManageSupport.sendManagePage(player, packet.misakaUuid(), packet.pageIndex());
         }
     }

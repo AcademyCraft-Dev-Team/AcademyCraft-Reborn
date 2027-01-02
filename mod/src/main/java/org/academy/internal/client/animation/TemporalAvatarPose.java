@@ -16,6 +16,7 @@ public record TemporalAvatarPose(Playback flight,
                                  @Nullable FirstPersonSnapshot cast, boolean compact, boolean airborne) {
     public static final TemporalAvatarPose IDLE = new TemporalAvatarPose(
             new Playback(Phase.IDLE, 0), null, false, false);
+    private static Function<Avatar, @Nullable FirstPersonSnapshot> avatarPose = actor -> null;
 
     public static TemporalAvatarPose capture(Avatar avatar) {
         var flight = WingFlightAnimationClient.sample(avatar, 1.0F);
@@ -23,6 +24,10 @@ public record TemporalAvatarPose(Playback flight,
         if (flight.phase() == Phase.IDLE && cast == null) return IDLE;
         boolean airborne = flight.phase() != Phase.IDLE || !avatar.onGround() || avatar.isFallFlying() || avatar.isInWater();
         return new TemporalAvatarPose(flight, cast, WingFlightPose.usesCompactCollision(avatar), airborne);
+    }
+
+    public static void registerCastSampler(Function<Avatar, @Nullable FirstPersonSnapshot> sampler) {
+        avatarPose = Objects.requireNonNull(sampler);
     }
 
     public void apply(Avatar avatar, AvatarRenderState state) {
@@ -59,13 +64,8 @@ public record TemporalAvatarPose(Playback flight,
                 Mth.lerp(t, a.rollRadians(), b.rollRadians()), a.forwardX(), a.forwardY(), a.forwardZ());
     }
 
-    private static Function<Avatar, @Nullable FirstPersonSnapshot> avatarPose = actor -> null;
-
-    public static void registerCastSampler(Function<Avatar, @Nullable FirstPersonSnapshot> sampler) {
-        avatarPose = Objects.requireNonNull(sampler);
-    }
-
     public record FirstPersonSnapshot(SkillCastPoseId pose, float weight, float normalizedProgress,
                                       float elapsedSeconds, float chargeProgress, boolean mirrorHand,
-                                      float rollRadians, float forwardX, float forwardY, float forwardZ) {}
+                                      float rollRadians, float forwardX, float forwardY, float forwardZ) {
+    }
 }

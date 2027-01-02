@@ -1,19 +1,55 @@
 package org.academy.api.client.gui.text.atlas
 
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
+import net.minecraft.resources.Identifier
+import java.util.concurrent.ConcurrentHashMap
 
 object GlyphSignal {
-    private val VERSION = AtomicLong()
-    private val PENDING = AtomicBoolean()
+    private val ready = ConcurrentHashMap.newKeySet<Key>()
+    private val pendingReady = mutableSetOf<Key>()
+    private var pending = false
 
-    val version: Long
-        get() {
-            if (PENDING.getAndSet(false)) VERSION.incrementAndGet()
-            return VERSION.get()
-        }
+    @Volatile
+    var version = 0L
+        private set
 
+    @Synchronized
     fun bump() {
-        PENDING.set(true)
+        pending = true
     }
+
+    @Synchronized
+    fun markReady(fontId: Identifier, glyphIndex: Int) {
+        pendingReady.add(Key(fontId, glyphIndex))
+        pending = true
+    }
+
+    @Synchronized
+    internal fun forget(fontId: Identifier, glyphIndex: Int) {
+        val key = Key(fontId, glyphIndex)
+        ready.remove(key)
+        pendingReady.remove(key)
+        pending = true
+    }
+
+    fun isReady(fontId: Identifier, glyphIndex: Int): Boolean =
+        ready.contains(Key(fontId, glyphIndex))
+
+    @Synchronized
+    internal fun beginFrame() {
+        if (!pending) return
+        ready.addAll(pendingReady)
+        pendingReady.clear()
+        pending = false
+        version++
+    }
+
+    @Synchronized
+    internal fun clear() {
+        ready.clear()
+        pendingReady.clear()
+        pending = false
+        version = 0L
+    }
+
+    private data class Key(val fontId: Identifier, val glyphIndex: Int)
 }

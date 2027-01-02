@@ -1,10 +1,10 @@
 package org.academy.internal.common.ability.program.registry;
 
-import org.academy.api.common.ability.program.ProgramCatalogs;
-import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import net.minecraft.resources.Identifier;
+import org.academy.api.common.ability.program.ProgramCatalogs;
 import org.academy.api.common.ability.program.ProgramNodeExtension;
 import org.academy.api.common.ability.program.ProgramNodeRole;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.registries.Registries;
 import org.academy.internal.common.ability.accelerator.program.AcceleratorProgramDefinition;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramDefinition;
@@ -14,11 +14,7 @@ import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatal
 import org.academy.internal.common.ability.teleport.program.TeleportProgramDefinition;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 public final class AbilityProgramDefinitions {
     private static volatile Map<Identifier, AbilityProgramDefinition> DEFINITIONS = index(List.of(

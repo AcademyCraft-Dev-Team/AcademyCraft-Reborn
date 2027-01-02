@@ -3,9 +3,9 @@ package org.academy.internal.server.ability;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.AbilityFactorProfile;
+import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.academy.internal.common.ability.aeromanip.Aeromanip;
-import org.academy.api.common.ability.development.AbilityDevelopmentProfiles;
 import org.academy.internal.common.ability.electromaster.Electromaster;
 import org.academy.internal.common.ability.level0.Level0;
 import org.academy.internal.common.ability.meltdowner.Meltdowner;
@@ -18,6 +18,16 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InitialAbilitySelectorTest {
+    private static List<AbilityCategory> activeCategories() {
+        return List.of(
+                new Accelerator(),
+                new Electromaster(),
+                new Teleport(),
+                new Meltdowner(),
+                new Aeromanip()
+        );
+    }
+
     @Test
     void vectorProfileSelectsAccelerator() {
         var categories = activeCategories();
@@ -45,16 +55,6 @@ class InitialAbilitySelectorTest {
         var categories = List.of(new Level0(), new TestCategory(null), profiled);
 
         assertEquals(List.of(profiled), InitialAbilitySelector.bestCandidates(categories, _ -> 0.0));
-    }
-
-    private static List<AbilityCategory> activeCategories() {
-        return List.of(
-                new Accelerator(),
-                new Electromaster(),
-                new Teleport(),
-                new Meltdowner(),
-                new Aeromanip()
-        );
     }
 
     private static final class TestCategory extends AbilityCategory {

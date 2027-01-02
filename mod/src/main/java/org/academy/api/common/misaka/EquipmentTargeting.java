@@ -38,7 +38,7 @@ public final class EquipmentTargeting {
                         target -> canLock(subject, target, range)
                                 && headPosition(target).subtract(eye).normalize().dot(look) >= 0.34)
                 .stream().sorted(Comparator.<LivingEntity>comparingDouble(target ->
-                        -headPosition(target).subtract(eye).normalize().dot(look))
+                                -headPosition(target).subtract(eye).normalize().dot(look))
                         .thenComparingDouble(subject::distanceToSqr).thenComparingInt(LivingEntity::getId)).toList();
     }
 }

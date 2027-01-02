@@ -77,12 +77,12 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
         builder.define(ORBIT_ANCHOR, new Vector3f(0.0f, 0.0f, 0.0f));
     }
 
-    public void setSatelliteId(UUID id) {
-        this.satelliteId = id;
-    }
-
     public @Nullable UUID getSatelliteId() {
         return satelliteId;
+    }
+
+    public void setSatelliteId(UUID id) {
+        this.satelliteId = id;
     }
 
     public void setOrbitAnchor(double x, double y, double z) {
@@ -93,12 +93,12 @@ public final class RelaySatelliteEntity extends RenderOnlyEntity implements GeoE
         return entityData.get(ORBIT_ANCHOR);
     }
 
-    public void setHyper(boolean hyper) {
-        entityData.set(HYPER, hyper);
-    }
-
     public boolean isHyper() {
         return entityData.get(HYPER);
+    }
+
+    public void setHyper(boolean hyper) {
+        entityData.set(HYPER, hyper);
     }
 
     public boolean isCrashing() {

@@ -65,10 +65,6 @@ public final class MagneticStructureService {
     private MagneticStructureService() {
     }
 
-    public enum Stage {
-        CAPTURING, SUBLEVEL_RETAINED, AWAITING_PHYSICS, PULLING
-    }
-
     public static Optional<Session> begin(ServerLevel level, ServerPlayer player, List<BlockPos> positions) {
         Objects.requireNonNull(level, "level");
         Objects.requireNonNull(player, "player");
@@ -99,7 +95,7 @@ public final class MagneticStructureService {
                 .withSkillCreation(player.getUUID(), AcademyCraft.academy("magnet_manipulation"));
         var result = StructureCaptureExtractions.enabled()
                 ? StructureCaptureExtractions.capture(level, player, request, 1.0,
-                        StructureCaptureExtractions.NODE_HANDOFF_TICKS)
+                StructureCaptureExtractions.NODE_HANDOFF_TICKS)
                 : StructureTransactions.capture(level, request);
         var reference = result.structure().orElse(null);
         if (reference != null) cropped = StructureCaptureExtractions
@@ -123,7 +119,7 @@ public final class MagneticStructureService {
     }
 
     public static Optional<Session> begin(ServerLevel level, ServerPlayer player, StructureHit hit,
-                                           ClipContext.Block shape) {
+                                          ClipContext.Block shape) {
         var range = Skills.MAGNET_MANIPULATION.get().scaledRange(player,
                 MagneticFieldTuning.targetPullRange(Skills.MAGNET_MANIPULATION.get()
                         .getEffectiveProficiencyMilestone(player)));
@@ -183,7 +179,7 @@ public final class MagneticStructureService {
     }
 
     public static List<BlockPos> magneticSelection(ServerPlayer player, BlockPos seed, int budget,
-                                            boolean forceMagnetize) {
+                                                   boolean forceMagnetize) {
         return magneticSelection(player, seed, budget, forceMagnetize, false);
     }
 
@@ -263,9 +259,12 @@ public final class MagneticStructureService {
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (var position : positions) {
-            minX = Math.min(minX, position.getX()); maxX = Math.max(maxX, position.getX());
-            minY = Math.min(minY, position.getY()); maxY = Math.max(maxY, position.getY());
-            minZ = Math.min(minZ, position.getZ()); maxZ = Math.max(maxZ, position.getZ());
+            minX = Math.min(minX, position.getX());
+            maxX = Math.max(maxX, position.getX());
+            minY = Math.min(minY, position.getY());
+            maxY = Math.max(maxY, position.getY());
+            minZ = Math.min(minZ, position.getZ());
+            maxZ = Math.max(maxZ, position.getZ());
         }
         var required = new AABB(minX, minY, minZ, maxX + 1.0, maxY + 1.0, maxZ + 1.0);
         double marginX = Math.min(REGION_MARGIN, (StructurePhysics.MAX_REGION_AXIS - required.getXsize()) / 2.0);
@@ -285,7 +284,7 @@ public final class MagneticStructureService {
     }
 
     static @Nullable AABB followBounds(AABB region, AABB occupied, Vec3 velocity, double lookaheadSeconds,
-                             double trailingMargin, double minimumY, double maximumY, AABB limits) {
+                                       double trailingMargin, double minimumY, double maximumY, AABB limits) {
         double sizeX = region.getXsize(), sizeY = region.getYsize(), sizeZ = region.getZsize();
         if (limits.getXsize() < sizeX || limits.getZsize() < sizeZ || maximumY - minimumY < sizeY) return null;
         var center = occupied.getCenter().add(
@@ -298,28 +297,6 @@ public final class MagneticStructureService {
         var candidate = new AABB(x - sizeX / 2.0, y - sizeY / 2.0, z - sizeZ / 2.0,
                 x + sizeX / 2.0, y + sizeY / 2.0, z + sizeZ / 2.0);
         return contains(candidate, occupied) ? candidate : null;
-    }
-
-    public enum ProgramStatus {
-        COMPLETED, PENDING, REJECTED, UNAVAILABLE
-    }
-
-    public record ProgramResult(ProgramStatus status, String detail, @Nullable StructureRef reference) {
-        public static ProgramResult completed(String detail, @Nullable StructureRef reference) {
-            return new ProgramResult(ProgramStatus.COMPLETED, detail, reference);
-        }
-
-        public static ProgramResult pending(String detail) {
-            return new ProgramResult(ProgramStatus.PENDING, detail, null);
-        }
-
-        public static ProgramResult rejected(String detail) {
-            return new ProgramResult(ProgramStatus.REJECTED, detail, null);
-        }
-
-        public static ProgramResult unavailable(String detail) {
-            return new ProgramResult(ProgramStatus.UNAVAILABLE, detail, null);
-        }
     }
 
     public static ProgramResult programExtract(ServerPlayer player, BlockPos seed, int budget,
@@ -346,7 +323,7 @@ public final class MagneticStructureService {
                 .withSkillCreation(player.getUUID(), AcademyCraft.academy("magnet_manipulation"));
         var result = StructureCaptureExtractions.enabled()
                 ? StructureCaptureExtractions.capture(level, player, request, 1.0,
-                        StructureCaptureExtractions.NODE_HANDOFF_TICKS)
+                StructureCaptureExtractions.NODE_HANDOFF_TICKS)
                 : StructureTransactions.capture(level, request);
         var reference = result.structure().orElse(null);
         if (reference != null) selection = StructureCaptureExtractions
@@ -456,7 +433,7 @@ public final class MagneticStructureService {
     }
 
     private static ProgramResult controlSubLevel(ServerPlayer player, ServerLevel level,
-                                              StructureRef reference, UUID runtimeId) {
+                                                 StructureRef reference, UUID runtimeId) {
         var handle = StructureSpaces.resolve(level.getServer(), reference).orElse(null);
         if (handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE) {
             return ProgramResult.rejected("structure_unavailable");
@@ -575,7 +552,7 @@ public final class MagneticStructureService {
     }
 
     private static ProgramResult launchSubLevel(ServerPlayer player, ProgramControl control,
-                                             Vec3 direction, double speedScale) {
+                                                Vec3 direction, double speedScale) {
         var level = player.level();
         var session = control.session;
         var reference = session.requireReference();
@@ -786,36 +763,6 @@ public final class MagneticStructureService {
         }
     }
 
-    private static final class ProgramControl {
-        private final ServerPlayer controller;
-        private final Session session;
-        private final ProgramOrientationHandoff angularHandoff;
-        private final int magneticCells;
-        private final int totalCells;
-        private Vec3 target;
-        private boolean moving;
-        private long moveExpiresAt;
-        private long magnetizeExpiresAt;
-        private @Nullable BlockPos localForcePoint;
-
-        private ProgramControl(ServerPlayer controller, Session session, Vec3 target,
-                               int magneticCells, int totalCells, long magnetizeExpiresAt) {
-            this.controller = controller;
-            this.session = session;
-            angularHandoff = new ProgramOrientationHandoff(session.controllerId());
-            this.target = target;
-            this.magneticCells = magneticCells;
-            this.totalCells = totalCells;
-            this.magnetizeExpiresAt = magnetizeExpiresAt;
-        }
-
-        private double participation(long gameTime) {
-            if (magnetizeExpiresAt != 0L && gameTime <= magnetizeExpiresAt) return 1.0;
-            return MagneticStructureControl.magneticParticipation(magneticCells,
-                    session.positions.isEmpty() ? totalCells : session.blockCount());
-        }
-    }
-
     private static BiPredicate<ServerLevel, BlockPos> capturePermission(ServerPlayer player) {
         return (level, position) -> level.mayInteract(player, position);
     }
@@ -867,11 +814,67 @@ public final class MagneticStructureService {
         }
     }
 
+    public enum Stage {
+        CAPTURING, SUBLEVEL_RETAINED, AWAITING_PHYSICS, PULLING
+    }
+
+    public enum ProgramStatus {
+        COMPLETED, PENDING, REJECTED, UNAVAILABLE
+    }
+
+    public record ProgramResult(ProgramStatus status, String detail, @Nullable StructureRef reference) {
+        public static ProgramResult completed(String detail, @Nullable StructureRef reference) {
+            return new ProgramResult(ProgramStatus.COMPLETED, detail, reference);
+        }
+
+        public static ProgramResult pending(String detail) {
+            return new ProgramResult(ProgramStatus.PENDING, detail, null);
+        }
+
+        public static ProgramResult rejected(String detail) {
+            return new ProgramResult(ProgramStatus.REJECTED, detail, null);
+        }
+
+        public static ProgramResult unavailable(String detail) {
+            return new ProgramResult(ProgramStatus.UNAVAILABLE, detail, null);
+        }
+    }
+
+    private static final class ProgramControl {
+        private final ServerPlayer controller;
+        private final Session session;
+        private final ProgramOrientationHandoff angularHandoff;
+        private final int magneticCells;
+        private final int totalCells;
+        private Vec3 target;
+        private boolean moving;
+        private long moveExpiresAt;
+        private long magnetizeExpiresAt;
+        private @Nullable BlockPos localForcePoint;
+
+        private ProgramControl(ServerPlayer controller, Session session, Vec3 target,
+                               int magneticCells, int totalCells, long magnetizeExpiresAt) {
+            this.controller = controller;
+            this.session = session;
+            angularHandoff = new ProgramOrientationHandoff(session.controllerId());
+            this.target = target;
+            this.magneticCells = magneticCells;
+            this.totalCells = totalCells;
+            this.magnetizeExpiresAt = magnetizeExpiresAt;
+        }
+
+        private double participation(long gameTime) {
+            if (magnetizeExpiresAt != 0L && gameTime <= magnetizeExpiresAt) return 1.0;
+            return MagneticStructureControl.magneticParticipation(magneticCells,
+                    session.positions.isEmpty() ? totalCells : session.blockCount());
+        }
+    }
+
     public static final class Session implements AutoCloseable {
-        private @Nullable StructureRef reference;
-        private List<BlockPos> positions;
         private final UUID controllerId = UUID.randomUUID();
         private final long startedAt;
+        private @Nullable StructureRef reference;
+        private List<BlockPos> positions;
         private @Nullable UUID transactionId;
         private @Nullable UUID captureOperationId;
         private @Nullable ServerLevel captureHost;
@@ -906,6 +909,16 @@ public final class MagneticStructureService {
             if (reference != null) observeCapture(actor, reference);
         }
 
+        private Session(StructureRef reference, List<BlockPos> positions, long startedAt,
+                        StructurePhysicsRegion region) {
+            this.reference = reference;
+            this.transactionId = null;
+            this.positions = List.copyOf(positions);
+            this.startedAt = startedAt;
+            this.region = region;
+            this.stage = Stage.AWAITING_PHYSICS;
+        }
+
         private void observeCapture(ServerPlayer actor, StructureRef observed) {
             if (reference != null && !reference.equals(observed)) {
                 throw new IllegalStateException("Magnetic preparation changed its structure identity");
@@ -915,16 +928,6 @@ public final class MagneticStructureService {
                     .sourcePositions(actor, observed).map(List::copyOf).orElse(positions);
             if (extractionHandle == null) extractionHandle = StructureCaptureExtractions
                     .owned(actor, observed).orElse(null);
-        }
-
-        private Session(StructureRef reference, List<BlockPos> positions, long startedAt,
-                        StructurePhysicsRegion region) {
-            this.reference = reference;
-            this.transactionId = null;
-            this.positions = List.copyOf(positions);
-            this.startedAt = startedAt;
-            this.region = region;
-            this.stage = Stage.AWAITING_PHYSICS;
         }
 
         public Stage stage() {
@@ -1065,7 +1068,7 @@ public final class MagneticStructureService {
         }
 
         private boolean startSubLevelSkillPull(ServerPlayer player, Vec3 destination, Vec3 fallback,
-                                            double maxSpeedPerTick, double stopDistance, double range) {
+                                               double maxSpeedPerTick, double stopDistance, double range) {
             var level = player.level();
             if (!ServerHost.isServerLevel(level)) {
                 close();
@@ -1087,7 +1090,7 @@ public final class MagneticStructureService {
         }
 
         private boolean tickSubLevelPull(ServerPlayer player, Vec3 destination, Vec3 fallback,
-                                      double maxSpeedPerTick, double stopDistance, double range) {
+                                         double maxSpeedPerTick, double stopDistance, double range) {
             var level = player.level();
             if (!ServerHost.isServerLevel(level)) {
                 close();
@@ -1106,7 +1109,7 @@ public final class MagneticStructureService {
             if (Double.isFinite(range)
                     ? player.getEyePosition().distanceToSqr(center) > range * range
                     : (!hasChunkAt(level, BlockPos.containing(center))
-                            || !level.mayInteract(player, BlockPos.containing(center)))) {
+                    || !level.mayInteract(player, BlockPos.containing(center)))) {
                 close();
                 return false;
             }
@@ -1261,8 +1264,8 @@ public final class MagneticStructureService {
             if (Double.isFinite(range)
                     ? player.getEyePosition().distanceToSqr(center) > range * range
                     : (!(player.level() instanceof ServerLevel hostLevel)
-                            || !hasChunkAt(hostLevel, BlockPos.containing(center))
-                            || !hostLevel.mayInteract(player, BlockPos.containing(center)))) {
+                    || !hasChunkAt(hostLevel, BlockPos.containing(center))
+                    || !hostLevel.mayInteract(player, BlockPos.containing(center)))) {
                 close();
                 return false;
             }

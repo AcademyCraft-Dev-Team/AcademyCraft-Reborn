@@ -43,6 +43,11 @@ final class TemporalDeath {
         }
     }
 
+    private static boolean immune(Entity entity, TemporalRuntime runtime) {
+        return runtime.isImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)
+                || runtime.isRateImmune(entity, TemporalPauseSource.ACADEMY_PAUSE);
+    }
+
     void captureItems(Collection<ItemEntity> items) {
         if (observed || items.size() > MAX_RECEIPTS) {
             rejected = true;
@@ -64,7 +69,9 @@ final class TemporalDeath {
         expectedXp = amount;
     }
 
-    void reject() { rejected = true; }
+    void reject() {
+        rejected = true;
+    }
 
     void orb(ExperienceOrb orb) {
         if (orbs.size() == MAX_RECEIPTS) rejected = true;
@@ -89,11 +96,6 @@ final class TemporalDeath {
             amount += orb.getValue();
         }
         if (amount != expectedXp) rejected = true;
-    }
-
-    private static boolean immune(Entity entity, TemporalRuntime runtime) {
-        return runtime.isImmune(entity, TemporalPauseSource.ACADEMY_PAUSE)
-                || runtime.isRateImmune(entity, TemporalPauseSource.ACADEMY_PAUSE);
     }
 
     private boolean ownershipLost(ServerLevel level, TemporalScope scope, TemporalRuntime runtime, Entity entity) {

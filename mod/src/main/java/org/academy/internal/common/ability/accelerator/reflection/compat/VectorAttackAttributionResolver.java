@@ -169,6 +169,10 @@ public final class VectorAttackAttributionResolver {
         return value.normalize();
     }
 
+    public static void clearPersistentDataForNewProjectile(CompoundTag data) {
+        data.remove(ORIGINAL_OWNER_TAG);
+    }
+
     public record ResolvedAttribution(
             @Nullable LivingEntity attacker,
             @Nullable Entity directEntity,
@@ -183,9 +187,5 @@ public final class VectorAttackAttributionResolver {
             String damageTypeId,
             long gameTime
     ) {
-    }
-
-    public static void clearPersistentDataForNewProjectile(CompoundTag data) {
-        data.remove(ORIGINAL_OWNER_TAG);
     }
 }

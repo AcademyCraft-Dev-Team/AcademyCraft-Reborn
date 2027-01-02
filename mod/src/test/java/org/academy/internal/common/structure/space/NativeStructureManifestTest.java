@@ -28,6 +28,70 @@ class NativeStructureManifestTest {
     @TempDir
     Path directory;
 
+    private static void makeLegacyV2(CompoundTag root) {
+        root.putInt("version", 2);
+        for (var value : root.getList("entries").orElseThrow()) {
+            var entry = (CompoundTag) value;
+            if (entry.get("physics") != null) physics(entry).remove("region_id");
+        }
+    }
+
+    private static NativeStructureManifest.Entry hostEntry(int slot) {
+        var source = entry(slot + 1, slot, true, false);
+        return new NativeStructureManifest.Entry(new StructureRef(source.reference().id(),
+                Identifier.parse("test:host_" + slot), source.reference().backend(), source.reference().generation()),
+                slot, source.pose(), true, false);
+    }
+
+    private static NativeStructurePhysicsAttachment attachment(boolean allowed) {
+        return attachment(new UUID(2, 1), allowed);
+    }
+
+    private static NativeStructurePhysicsAttachment attachment(UUID regionId, boolean allowed) {
+        return new NativeStructurePhysicsAttachment(regionId, new AABB(-12, 64, -12, 12, 88, 12),
+                new NativeStructurePhysicsAttachment.Motion(new Vec3(1.25, -0.5, 0), new Vec3(0, 0.2, 0.1),
+                        new Vec3(-0.5, 2.25, 0.75), true, "0123456789abcdef".repeat(4)), allowed);
+    }
+
+    private static CompoundTag physics(CompoundTag entry) {
+        return entry.getCompound("physics").orElseThrow();
+    }
+
+    private static CompoundTag savedBounds(CompoundTag entry) {
+        return physics(entry).getCompound("bounds").orElseThrow();
+    }
+
+    private static CompoundTag savedMotion(CompoundTag entry) {
+        return physics(entry).getCompound("motion").orElseThrow();
+    }
+
+    private static NativeStructureManifest.Entry entry(long id, int slot, boolean active, boolean quarantined) {
+        return new NativeStructureManifest.Entry(new StructureRef(new UUID(0, id),
+                Identifier.parse("minecraft:overworld"), Identifier.parse("academy:native_level"), 2),
+                slot, StructurePose.identity(new Vec3(-id * 0.5, 80, id * 1.25)), active, quarantined);
+    }
+
+    private static CompoundTag read(Path path) throws IOException {
+        return NbtIo.readCompressed(path, NbtAccounter.create(NativeStructureManifest.MAX_PAYLOAD_BYTES));
+    }
+
+    private static CompoundTag savedEntry(CompoundTag root) {
+        return root.getList("entries").orElseThrow().getCompound(0).orElseThrow();
+    }
+
+    private static void assertUnhealthyAndUnwritable(NativeStructureManifest manifest) {
+        assertFalse(manifest.healthy());
+        assertTrue(manifest.entries().isEmpty());
+        assertTrue(manifest.get(new UUID(0, 1)).isEmpty());
+        assertTrue(manifest.slotClaimed(0));
+        assertTrue(manifest.hasRecovery(0));
+        assertFalse(manifest.ownsSlot(0, new UUID(0, 1)));
+        assertThrows(IllegalStateException.class, () -> manifest.put(entry(1, 0, false, false)));
+        assertThrows(IOException.class, manifest::persist);
+        assertThrows(IOException.class, () -> manifest.claimSlot(0, new UUID(0, 1)));
+        assertThrows(IOException.class, () -> manifest.persistRecovery(0, new CompoundTag()));
+    }
+
     @Test
     void reopensIndependentIdentitiesPosesAndQuarantineWithoutExposingMutableEntries() throws IOException {
         var manifest = new NativeStructureManifest(directory);
@@ -435,7 +499,8 @@ class NativeStructureManifestTest {
 
         var location = directory.resolve("hosts");
         var hosts = new NativeStructureManifest(location);
-        for (int slot = 0; slot < 3; slot++) hosts.put(hostEntry(slot).withPhysicsAttachment(attachment(new UUID(2, slot), true)));
+        for (int slot = 0; slot < 3; slot++)
+            hosts.put(hostEntry(slot).withPhysicsAttachment(attachment(new UUID(2, slot), true)));
         var before = hosts.entries();
         assertThrows(IllegalArgumentException.class, () -> hosts.put(hostEntry(3).withPhysicsAttachment(attachment(new UUID(2, 3), true))));
         assertEquals(before, hosts.entries());
@@ -628,61 +693,5 @@ class NativeStructureManifestTest {
         manifest.removeEntry(first.reference().id());
         manifest.releaseSlot(0, first.reference().id());
         assertFalse(manifest.slotClaimed(0));
-    }
-
-    private static void makeLegacyV2(CompoundTag root) {
-        root.putInt("version", 2);
-        for (var value : root.getList("entries").orElseThrow()) {
-            var entry = (CompoundTag) value;
-            if (entry.get("physics") != null) physics(entry).remove("region_id");
-        }
-    }
-
-    private static NativeStructureManifest.Entry hostEntry(int slot) {
-        var source = entry(slot + 1, slot, true, false);
-        return new NativeStructureManifest.Entry(new StructureRef(source.reference().id(),
-                Identifier.parse("test:host_" + slot), source.reference().backend(), source.reference().generation()),
-                slot, source.pose(), true, false);
-    }
-
-    private static NativeStructurePhysicsAttachment attachment(boolean allowed) {
-        return attachment(new UUID(2, 1), allowed);
-    }
-
-    private static NativeStructurePhysicsAttachment attachment(UUID regionId, boolean allowed) {
-        return new NativeStructurePhysicsAttachment(regionId, new AABB(-12, 64, -12, 12, 88, 12),
-                new NativeStructurePhysicsAttachment.Motion(new Vec3(1.25, -0.5, 0), new Vec3(0, 0.2, 0.1),
-                        new Vec3(-0.5, 2.25, 0.75), true, "0123456789abcdef".repeat(4)), allowed);
-    }
-
-    private static CompoundTag physics(CompoundTag entry) { return entry.getCompound("physics").orElseThrow(); }
-    private static CompoundTag savedBounds(CompoundTag entry) { return physics(entry).getCompound("bounds").orElseThrow(); }
-    private static CompoundTag savedMotion(CompoundTag entry) { return physics(entry).getCompound("motion").orElseThrow(); }
-
-    private static NativeStructureManifest.Entry entry(long id, int slot, boolean active, boolean quarantined) {
-        return new NativeStructureManifest.Entry(new StructureRef(new UUID(0, id),
-                Identifier.parse("minecraft:overworld"), Identifier.parse("academy:native_level"), 2),
-                slot, StructurePose.identity(new Vec3(-id * 0.5, 80, id * 1.25)), active, quarantined);
-    }
-
-    private static CompoundTag read(Path path) throws IOException {
-        return NbtIo.readCompressed(path, NbtAccounter.create(NativeStructureManifest.MAX_PAYLOAD_BYTES));
-    }
-
-    private static CompoundTag savedEntry(CompoundTag root) {
-        return root.getList("entries").orElseThrow().getCompound(0).orElseThrow();
-    }
-
-    private static void assertUnhealthyAndUnwritable(NativeStructureManifest manifest) {
-        assertFalse(manifest.healthy());
-        assertTrue(manifest.entries().isEmpty());
-        assertTrue(manifest.get(new UUID(0, 1)).isEmpty());
-        assertTrue(manifest.slotClaimed(0));
-        assertTrue(manifest.hasRecovery(0));
-        assertFalse(manifest.ownsSlot(0, new UUID(0, 1)));
-        assertThrows(IllegalStateException.class, () -> manifest.put(entry(1, 0, false, false)));
-        assertThrows(IOException.class, manifest::persist);
-        assertThrows(IOException.class, () -> manifest.claimSlot(0, new UUID(0, 1)));
-        assertThrows(IOException.class, () -> manifest.persistRecovery(0, new CompoundTag()));
     }
 }

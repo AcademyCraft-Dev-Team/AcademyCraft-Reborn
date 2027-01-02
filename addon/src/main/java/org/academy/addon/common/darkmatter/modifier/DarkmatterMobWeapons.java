@@ -29,7 +29,8 @@ import org.academy.api.common.damage.SkillDamageSource;
 
 @EventBusSubscriber
 public final class DarkmatterMobWeapons {
-    private DarkmatterMobWeapons() {}
+    private DarkmatterMobWeapons() {
+    }
 
     private static ItemStack weapon(DamageSource source, LivingEntity attacker) {
         if (attacker instanceof Player || source instanceof SkillDamageSource
@@ -67,7 +68,7 @@ public final class DarkmatterMobWeapons {
         var penetration = DarkmatterShaping.Server.penetration(shape, DarkmatterItemUtil.effectBetaPower(weapon));
         if (penetration > 0) {
             event.addReductionModifier(DamageContainer.Reduction.ARMOR,
-                    (hit, reduction) -> reduction * (1.0f - penetration));
+                    (_, reduction) -> reduction * (1.0f - penetration));
         }
     }
 
@@ -100,7 +101,7 @@ public final class DarkmatterMobWeapons {
     @SubscribeEvent
     public static void onLoot(EnchantedEntityLootEvent event) {
         var source = event.getDamageSource();
-        if (!event.getEnchantment().is(Enchantments.LOOTING) || source == null
+        if (!event.getEnchantment().is(Enchantments.LOOTING)
                 || !(source.getEntity() instanceof LivingEntity attacker)) return;
         var weapon = weapon(source, attacker);
         if (weapon.isEmpty() || !DarkmatterTargeting.allowsMobWeaponHit(attacker, event.getEntity())) return;

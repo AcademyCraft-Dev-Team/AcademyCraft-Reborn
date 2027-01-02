@@ -14,83 +14,12 @@ import java.util.UUID;
 public final class ChunkMapSelection {
     private static final Source EMPTY = new Source(null, Set.of());
     private static final int MAX_BLOCK_CHUNKS = 9;
-
-    public static int blockLimit(int configuredLimit) {
-        return Math.clamp(configuredLimit, 1, MAX_BLOCK_CHUNKS);
-    }
-
-    public enum Edit {
-        REPLACE, TOGGLE, UNION, SUBTRACT
-    }
-
-    public enum Rejection {
-        WRONG_DIMENSION, COUNT, SPAN
-    }
-
-    public enum SourceGesture {
-        REPLACE, CONTROL, SUBTRACT;
-
-        public Candidate candidate(Source original, ResourceKey<Level> dimension, ChunkPos from, ChunkPos to,
-                                   boolean dragged, int limit) {
-            var edit = switch (this) {
-                case REPLACE -> Edit.REPLACE;
-                case CONTROL -> dragged ? Edit.UNION : Edit.TOGGLE;
-                case SUBTRACT -> Edit.SUBTRACT;
-            };
-            if (this == SUBTRACT && !dragged) return new Candidate(original, original, null);
-            return ChunkMapSelection.candidate(original, dimension, edit, from, dragged ? to : from, limit);
-        }
-    }
-
-    public record Source(@Nullable ResourceKey<Level> dimension, Set<ChunkPos> chunks) {
-        public Source {
-            chunks = Set.copyOf(chunks);
-        }
-    }
-
-    public record Anchor(ResourceKey<Level> dimension, ChunkPos chunk) {
-        public @Nullable ChunkLeapSelection place(@Nullable ChunkLeapSelection shape) {
-            return shape == null ? null : shape.anchoredAt(dimension, chunk);
-        }
-    }
-
-    public record Candidate(Source original, Source replacement, @Nullable Rejection rejection) {
-        public boolean valid() {
-            return rejection == null;
-        }
-    }
-
-    public record EntitySource(ResourceKey<Level> dimension, @Nullable UUID uuid, @Nullable ProgramStructureReference structure,
-                               int markerId, int typeId, int x, int z) {
-        public boolean matches(@Nullable UUID markerUuid, @Nullable ProgramStructureReference markerStructure) {
-            return structure == null ? uuid != null && markerStructure == null && uuid.equals(markerUuid)
-                    : structure.equals(markerStructure);
-        }
-    }
-
-    public record EntityTarget(ResourceKey<Level> dimension, int x, int z) {
-    }
-
-    public record EntityDraft(@Nullable EntitySource source, @Nullable EntityTarget target) {
-        public boolean acceptsDimension(ResourceKey<Level> dimension) {
-            return source != null && (source.structure() == null || source.dimension().equals(dimension));
-        }
-    }
-
     private Source source = EMPTY;
     private @Nullable Anchor target;
     private EntityDraft entity = new EntityDraft(null, null);
 
-    public Source source() {
-        return source;
-    }
-
-    public @Nullable Anchor target() {
-        return target;
-    }
-
-    public EntityDraft entity() {
-        return entity;
+    public static int blockLimit(int configuredLimit) {
+        return Math.clamp(configuredLimit, 1, MAX_BLOCK_CHUNKS);
     }
 
     public static @Nullable ChunkLeapSelection wireShape(Source source) {
@@ -149,6 +78,18 @@ public final class ChunkMapSelection {
         return new Candidate(original, original, reason);
     }
 
+    public Source source() {
+        return source;
+    }
+
+    public @Nullable Anchor target() {
+        return target;
+    }
+
+    public EntityDraft entity() {
+        return entity;
+    }
+
     public boolean apply(Candidate candidate) {
         if (candidate.valid() && candidate.original() == source && !source.equals(candidate.replacement())) {
             source = candidate.replacement();
@@ -177,5 +118,64 @@ public final class ChunkMapSelection {
         source = EMPTY;
         target = null;
         selectEntity(null);
+    }
+
+    public enum Edit {
+        REPLACE, TOGGLE, UNION, SUBTRACT
+    }
+
+    public enum Rejection {
+        WRONG_DIMENSION, COUNT, SPAN
+    }
+
+    public enum SourceGesture {
+        REPLACE, CONTROL, SUBTRACT;
+
+        public Candidate candidate(Source original, ResourceKey<Level> dimension, ChunkPos from, ChunkPos to,
+                                   boolean dragged, int limit) {
+            var edit = switch (this) {
+                case REPLACE -> Edit.REPLACE;
+                case CONTROL -> dragged ? Edit.UNION : Edit.TOGGLE;
+                case SUBTRACT -> Edit.SUBTRACT;
+            };
+            if (this == SUBTRACT && !dragged) return new Candidate(original, original, null);
+            return ChunkMapSelection.candidate(original, dimension, edit, from, dragged ? to : from, limit);
+        }
+    }
+
+    public record Source(@Nullable ResourceKey<Level> dimension, Set<ChunkPos> chunks) {
+        public Source {
+            chunks = Set.copyOf(chunks);
+        }
+    }
+
+    public record Anchor(ResourceKey<Level> dimension, ChunkPos chunk) {
+        public @Nullable ChunkLeapSelection place(@Nullable ChunkLeapSelection shape) {
+            return shape == null ? null : shape.anchoredAt(dimension, chunk);
+        }
+    }
+
+    public record Candidate(Source original, Source replacement, @Nullable Rejection rejection) {
+        public boolean valid() {
+            return rejection == null;
+        }
+    }
+
+    public record EntitySource(ResourceKey<Level> dimension, @Nullable UUID uuid,
+                               @Nullable ProgramStructureReference structure,
+                               int markerId, int typeId, int x, int z) {
+        public boolean matches(@Nullable UUID markerUuid, @Nullable ProgramStructureReference markerStructure) {
+            return structure == null ? uuid != null && markerStructure == null && uuid.equals(markerUuid)
+                    : structure.equals(markerStructure);
+        }
+    }
+
+    public record EntityTarget(ResourceKey<Level> dimension, int x, int z) {
+    }
+
+    public record EntityDraft(@Nullable EntitySource source, @Nullable EntityTarget target) {
+        public boolean acceptsDimension(ResourceKey<Level> dimension) {
+            return source != null && (source.structure() == null || source.dimension().equals(dimension));
+        }
     }
 }

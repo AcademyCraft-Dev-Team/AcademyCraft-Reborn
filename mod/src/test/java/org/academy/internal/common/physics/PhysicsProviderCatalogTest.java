@@ -13,6 +13,12 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PhysicsProviderCatalogTest {
+    private static PhysicsProvider.WorldRequest request() {
+        return new PhysicsProvider.WorldRequest(UUID.randomUUID(), 1, new Vec3(0, -9.81, 0),
+                new PhysicsProvider.Budget(64, 4096, 32, 128, 512, 128, 2048, 512, 128, 65536),
+                Set.of(PhysicsProvider.Capability.RIGID_BODY));
+    }
+
     @Test
     void defaultDiscoveryCannotOpenEitherUnwiredProviderOrAdvertiseRuntimeCapabilities() {
         var catalog = PhysicsProviderCatalog.defaults();
@@ -39,12 +45,14 @@ class PhysicsProviderCatalogTest {
     void injectionDoesNotSelectOrOpenProviderAndCannotBeChangedByCallerCollection() {
         var calls = new int[1];
         PhysicsProvider injected = new PhysicsProvider() {
-            @Override public Descriptor descriptor() {
+            @Override
+            public Descriptor descriptor() {
                 return new Descriptor(new Identity("test:isolated", "test", "1", "test-revision", 1),
                         Readiness.SCAFFOLD_UNAVAILABLE, Set.of(), Set.of(), "test_only");
             }
 
-            @Override public PhysicsResult<World> openWorld(WorldRequest request) {
+            @Override
+            public PhysicsResult<World> openWorld(WorldRequest request) {
                 calls[0]++;
                 return PhysicsResult.rejected(PhysicsResult.Status.NOT_READY, "test_only");
             }
@@ -57,11 +65,5 @@ class PhysicsProviderCatalogTest {
         assertEquals(0, calls[0]);
         assertThrows(IllegalArgumentException.class,
                 () -> new PhysicsProviderCatalog(List.of(injected, injected)));
-    }
-
-    private static PhysicsProvider.WorldRequest request() {
-        return new PhysicsProvider.WorldRequest(UUID.randomUUID(), 1, new Vec3(0, -9.81, 0),
-                new PhysicsProvider.Budget(64, 4096, 32, 128, 512, 128, 2048, 512, 128, 65536),
-                Set.of(PhysicsProvider.Capability.RIGID_BODY));
     }
 }

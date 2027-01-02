@@ -19,6 +19,12 @@ import static org.junit.jupiter.api.Assertions.*;
 final class SubLevelPhysicsUniverseTest {
     private @Nullable NativePhysicsLibrary library;
 
+    private static void assertVector(PhysicsVector expected, PhysicsVector actual, double tolerance) {
+        assertEquals(expected.x(), actual.x(), tolerance);
+        assertEquals(expected.y(), actual.y(), tolerance);
+        assertEquals(expected.z(), actual.z(), tolerance);
+    }
+
     @BeforeEach
     void loadRealEngine() throws IOException {
         library = NativePhysicsLibrary.openConfigured();
@@ -40,8 +46,8 @@ final class SubLevelPhysicsUniverseTest {
                 var id = SubLevelId.random();
                 ids.add(id);
                 universe.add(id, new PhysicsPose(
-                                new PhysicsVector((index % 8) * 3.0, 20 + Math.floorDiv(index, 8) * 3.0, 0),
-                                PhysicsQuaternion.IDENTITY), List.of(box));
+                        new PhysicsVector((index % 8) * 3.0, 20 + Math.floorDiv(index, 8) * 3.0, 0),
+                        PhysicsQuaternion.IDENTITY), List.of(box));
             }
             assertEquals(64, universe.activeCount());
             assertEquals(64, universe.bodyCount());
@@ -82,7 +88,7 @@ final class SubLevelPhysicsUniverseTest {
                 var id = SubLevelId.random();
                 ids.add(id);
                 universe.add(id, new PhysicsPose(
-                        new PhysicsVector((index % 8) * 3.0, 20 + Math.floorDiv(index, 8) * 3.0, 0), PhysicsQuaternion.IDENTITY),
+                                new PhysicsVector((index % 8) * 3.0, 20 + Math.floorDiv(index, 8) * 3.0, 0), PhysicsQuaternion.IDENTITY),
                         List.of(box));
             }
             long started = System.nanoTime();
@@ -223,11 +229,5 @@ final class SubLevelPhysicsUniverseTest {
             assertFalse(motion.sleeping());
             assertTrue(Math.abs(motion.pose().rotation().y()) > 0.01);
         }
-    }
-
-    private static void assertVector(PhysicsVector expected, PhysicsVector actual, double tolerance) {
-        assertEquals(expected.x(), actual.x(), tolerance);
-        assertEquals(expected.y(), actual.y(), tolerance);
-        assertEquals(expected.z(), actual.z(), tolerance);
     }
 }

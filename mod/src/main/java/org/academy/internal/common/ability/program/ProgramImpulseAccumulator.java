@@ -23,7 +23,7 @@ public final class ProgramImpulseAccumulator {
     }
 
     public ProgramActionTransaction.Undo add(ServerPlayer caster, Entity target, Vec3 amount, double maximumSpeed,
-                                              @Nullable ProgramProjection projection) {
+                                             @Nullable ProgramProjection projection) {
         var tick = caster.level().getGameTime();
         beginSlice(tick);
         var id = target.getUUID();
@@ -51,7 +51,7 @@ public final class ProgramImpulseAccumulator {
     }
 
     public ProgramActionTransaction.Undo addStructure(long tick, UUID runtimeId, Vec3 velocity, Vec3 amount,
-            double maximumSpeed, BiFunction<Vec3, Vec3, Optional<Vec3>> changeVelocity) {
+                                                      double maximumSpeed, BiFunction<Vec3, Vec3, Optional<Vec3>> changeVelocity) {
         beginSlice(tick);
         var previous = accumulated.get(runtimeId);
         var unclamped = previous != null && previous.velocity().equals(velocity)
@@ -77,5 +77,6 @@ public final class ProgramImpulseAccumulator {
         }
     }
 
-    private record Applied(Vec3 unclamped, Vec3 velocity) {}
+    private record Applied(Vec3 unclamped, Vec3 velocity) {
+    }
 }

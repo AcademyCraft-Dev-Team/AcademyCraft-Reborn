@@ -12,7 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(DerivedLevelData.class)
 public abstract class MixinDerivedLevelDataClock implements TemporalDimensionClock.DerivedData {
-    @Unique private @Nullable TemporalDimensionClock academy$dimensionClock;
+    @Unique
+    private @Nullable TemporalDimensionClock academy$dimensionClock;
 
     @Override
     public void academy$attachDimensionClock(TemporalDimensionClock clock) {

@@ -36,14 +36,14 @@ public abstract class MixinProjectileUtil {
         return candidate -> {
             if (candidate instanceof ErosionFragment || !original.test(candidate)) return false;
             if (candidate instanceof Zombie zombie && zombie.hasData(AttachmentTypes.ZOMBIE_EROSION)) {
-                ZombieErosion.trace(zombie,from,to,radius).ifPresent(p -> refined.add(new EntityHitResult(zombie,p)));
+                ZombieErosion.trace(zombie, from, to, radius).ifPresent(p -> refined.add(new EntityHitResult(zombie, p)));
                 return false;
             }
             if (candidate instanceof LivingEntity living) {
                 var grid = living.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
                 if (grid != null) {
                     LivingErosion.trace(living, grid, from, to, radius)
-                            .ifPresent(p -> refined.add(new EntityHitResult(living,p)));
+                            .ifPresent(p -> refined.add(new EntityHitResult(living, p)));
                     return false;
                 }
             }
@@ -53,26 +53,30 @@ public abstract class MixinProjectileUtil {
 
     @WrapMethod(method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;")
     private static @Nullable EntityHitResult academy$nearestMaterial(Level level, Entity source, Vec3 from, Vec3 to, AABB bounds,
-            Predicate<Entity> filter, float margin, Operation<@Nullable EntityHitResult> original) {
+                                                                     Predicate<Entity> filter, float margin, Operation<@Nullable EntityHitResult> original) {
         if (!(source instanceof Projectile)) return original.call(level, source, from, to, bounds, filter, margin);
         var refined = new ArrayList<EntityHitResult>();
         var nearest = original.call(level, source, from, to, bounds, academy$refine(source, filter, from, to, refined), margin);
-        for (var hit : refined) if (nearest == null || from.distanceToSqr(hit.getLocation()) < from.distanceToSqr(nearest.getLocation())) nearest = hit;
+        for (var hit : refined)
+            if (nearest == null || from.distanceToSqr(hit.getLocation()) < from.distanceToSqr(nearest.getLocation()))
+                nearest = hit;
         return nearest;
     }
 
     @WrapMethod(method = "getManyEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;FLnet/minecraft/world/level/ClipContext$Block;ZZ)Ljava/util/Collection;")
     private static Collection<EntityHitResult> academy$allMaterial(Level level, Entity source, Vec3 from, Vec3 to,
-            AABB bounds, Predicate<Entity> filter, float margin, ClipContext.Block type, boolean includeFrom, boolean checkBlocks,
-            Operation<Collection<EntityHitResult>> original) {
-        if (!(source instanceof Projectile)) return original.call(level,source,from,to,bounds,filter,margin,type,includeFrom,checkBlocks);
+                                                                   AABB bounds, Predicate<Entity> filter, float margin, ClipContext.Block type, boolean includeFrom, boolean checkBlocks,
+                                                                   Operation<Collection<EntityHitResult>> original) {
+        if (!(source instanceof Projectile))
+            return original.call(level, source, from, to, bounds, filter, margin, type, includeFrom, checkBlocks);
         var refined = new ArrayList<EntityHitResult>();
-        var vanilla = original.call(level,source,from,to,bounds,academy$refine(source,filter,from,to,refined),margin,type,includeFrom,checkBlocks);
+        var vanilla = original.call(level, source, from, to, bounds, academy$refine(source, filter, from, to, refined), margin, type, includeFrom, checkBlocks);
         if (refined.isEmpty()) return vanilla;
         refined.addAll(vanilla);
         refined.sort(Comparator.comparingDouble(hit -> from.distanceToSqr(hit.getLocation())));
         return refined;
     }
+
     @WrapOperation(method = "getHitResultOnMoveVector", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/Entity;getDeltaMovement()Lnet/minecraft/world/phys/Vec3;"))
     private static Vec3 academy$clipTemporalRay(Entity source, Operation<Vec3> original) {

@@ -1,6 +1,7 @@
 package org.academy.internal.common.music.provider;
 
 import org.jspecify.annotations.Nullable;
+
 import java.nio.ByteBuffer;
 
 /**
@@ -10,26 +11,6 @@ public final class AudioFormat {
     private static final int OGG_IDENTIFICATION_SCAN_BYTES = 4096;
 
     private AudioFormat() {
-    }
-
-    public enum Format {
-        OGG_VORBIS(true),
-        FLAC(true),
-        MP3(true),
-        OGG_OPUS(false),
-        OGG_UNKNOWN(false),
-        MP4_AAC(false),
-        UNKNOWN(false);
-
-        private final boolean supported;
-
-        Format(boolean supported) {
-            this.supported = supported;
-        }
-
-        public boolean isSupported() {
-            return supported;
-        }
     }
 
     public static Format detect(byte @Nullable [] data) {
@@ -88,5 +69,25 @@ public final class AudioFormat {
             if (data.get(start + index) != (byte) marker.charAt(index)) return false;
         }
         return true;
+    }
+
+    public enum Format {
+        OGG_VORBIS(true),
+        FLAC(true),
+        MP3(true),
+        OGG_OPUS(false),
+        OGG_UNKNOWN(false),
+        MP4_AAC(false),
+        UNKNOWN(false);
+
+        private final boolean supported;
+
+        Format(boolean supported) {
+            this.supported = supported;
+        }
+
+        public boolean isSupported() {
+            return supported;
+        }
     }
 }

@@ -3,19 +3,10 @@ package org.academy.internal.common.ability.aeromanip.program;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramStructureAnchor;
-import org.academy.api.common.ability.program.ProgramStructureControl;
-import org.academy.api.common.ability.program.ProgramStructurePose;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -24,13 +15,82 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
-import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertNode;
-import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertSchema;
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.*;
 import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AeromanipProgramExecutionBridgeTest {
+    private static ProgramGraph.Node node(
+            int id,
+            Identifier type,
+            JsonObject configuration
+    ) {
+        var nodeType = DeclaredProgramDefinitionFixture.require(
+                AeromanipProgramNodeCatalog.AEROMANIP).nodeLookup().find(type);
+        assertNotNull(nodeType, type.toString());
+        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
+    }
+
+    private static JsonObject powerConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("power", 1);
+        return configuration;
+    }
+
+    private static ProgramGraph.Node directionNode(
+            int id,
+            double x,
+            double y,
+            double z
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("x", x);
+        configuration.addProperty("y", y);
+        configuration.addProperty("z", z);
+        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
+    }
+
+    private static ProgramGraph.Node worldPositionNode(
+            int id,
+            double x,
+            double y,
+            double z
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", x);
+        configuration.addProperty("y", y);
+        configuration.addProperty("z", z);
+        return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
+    }
+
+    private static JsonObject blockPositionConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", 2);
+        configuration.addProperty("y", 64);
+        configuration.addProperty("z", 4);
+        return configuration;
+    }
+
+    private static JsonObject floatConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", 8.0);
+        return configuration;
+    }
+
+    private static ProgramGraph.Edge edge(
+            int fromNode,
+            String fromPort,
+            int toNode,
+            String toPort
+    ) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(fromNode, fromPort),
+                new ProgramGraph.Endpoint(toNode, toPort)
+        );
+    }
+
     @Test
     void definitionExposesCategoryNodesAndCapabilityBounds() {
         var definition = DeclaredProgramDefinitionFixture.require(
@@ -110,8 +170,8 @@ class AeromanipProgramExecutionBridgeTest {
         assertEquals(8, launch.duration());
         assertTrue(launch.restoreWhenSettled());
         assertFalse(assertSchema(catalog, AeromanipProgramNodeIds.OWNED_JET_NOZZLE_COUNT,
-                        assertEntry(catalog, AeromanipProgramNodeIds.OWNED_JET_NOZZLE_COUNT)
-                                .defaultConfiguration())
+                assertEntry(catalog, AeromanipProgramNodeIds.OWNED_JET_NOZZLE_COUNT)
+                        .defaultConfiguration())
                 .input("direction").orElseThrow().required());
 
         var blockNozzle = new JsonObject();
@@ -193,7 +253,7 @@ class AeromanipProgramExecutionBridgeTest {
         assertEquals(ProgramVmResult.Status.COMPLETED, result.status());
         assertTrue(transaction.commit().successful());
         assertEquals(List.of(
-                "cut:2.0,65.0,4.0:0.0,0.0,1.0:2.0:FULL:2.0:DIRECTION:0.0,1.0,0.0"),
+                        "cut:2.0,65.0,4.0:0.0,0.0,1.0:2.0:FULL:2.0:DIRECTION:0.0,1.0,0.0"),
                 runtime.applied);
         transaction.release();
     }
@@ -335,79 +395,12 @@ class AeromanipProgramExecutionBridgeTest {
         transaction.release();
     }
 
-    private static ProgramGraph.Node node(
-            int id,
-            Identifier type,
-            JsonObject configuration
-    ) {
-        var nodeType = DeclaredProgramDefinitionFixture.require(
-                AeromanipProgramNodeCatalog.AEROMANIP).nodeLookup().find(type);
-        assertNotNull(nodeType, type.toString());
-        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
-    }
-
-    private static JsonObject powerConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("power", 1);
-        return configuration;
-    }
-
-    private static ProgramGraph.Node directionNode(
-            int id,
-            double x,
-            double y,
-            double z
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
-    }
-
-    private static ProgramGraph.Node worldPositionNode(
-            int id,
-            double x,
-            double y,
-            double z
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
-    }
-
-    private static JsonObject blockPositionConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", 2);
-        configuration.addProperty("y", 64);
-        configuration.addProperty("z", 4);
-        return configuration;
-    }
-
-    private static JsonObject floatConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", 8.0);
-        return configuration;
-    }
-
-    private static ProgramGraph.Edge edge(
-            int fromNode,
-            String fromPort,
-            int toNode,
-            String toPort
-    ) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(fromNode, fromPort),
-                new ProgramGraph.Endpoint(toNode, toPort)
-        );
-    }
-
     private static final class FakeRuntime implements AeromanipProgramRuntime {
         private final List<String> applied = new ArrayList<>();
+
+        private static String vector(ProgramDirection value) {
+            return value.x() + "," + value.y() + "," + value.z();
+        }
 
         @Override
         public Object caster() {
@@ -572,10 +565,6 @@ class AeromanipProgramExecutionBridgeTest {
                 applied.add(description);
                 return () -> applied.remove(description);
             };
-        }
-
-        private static String vector(ProgramDirection value) {
-            return value.x() + "," + value.y() + "," + value.z();
         }
     }
 }

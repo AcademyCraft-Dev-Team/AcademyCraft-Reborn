@@ -7,6 +7,12 @@ import kotlin.math.max
 
 open class FrameLayoutWidget : AbstractWidgetContainer() {
     var measureAllChildren: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+    internal override val supportsChildLayout get() = true
     private val matchParentChildren: MutableList<Widget> = ArrayList(1)
 
     override fun generateDefaultLayoutParams(): LayoutParams {
@@ -22,10 +28,15 @@ open class FrameLayoutWidget : AbstractWidgetContainer() {
     }
 
     override fun onMeasure(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
-        val measureMatchParentChildren =
-            widthMeasureSpec.mode != MeasureSpec.Mode.EXACTLY ||
-                    heightMeasureSpec.mode != MeasureSpec.Mode.EXACTLY
         matchParentChildren.clear()
+        if (widthMeasureSpec.mode == MeasureSpec.Mode.EXACTLY && heightMeasureSpec.mode == MeasureSpec.Mode.EXACTLY) {
+            for (child in partialLayout ?: children.values) {
+                if (measureAllChildren || child.isVisible()) measureChild(child, widthMeasureSpec, heightMeasureSpec)
+            }
+            setMeasuredDimension(widthMeasureSpec.size, heightMeasureSpec.size)
+            return
+        }
+        requireFullLayout()
 
         var maxHeight = 0.0f
         var maxWidth = 0.0f
@@ -42,12 +53,8 @@ open class FrameLayoutWidget : AbstractWidgetContainer() {
                     maxHeight,
                     child.measuredHeight + lp.marginTop + lp.marginBottom
                 )
-                if (measureMatchParentChildren) {
-                    if (lp.widthMode == SizeMode.MATCH_PARENT ||
-                        lp.heightMode == SizeMode.MATCH_PARENT
-                    ) {
-                        matchParentChildren.add(child)
-                    }
+                if (lp.widthMode == SizeMode.MATCH_PARENT || lp.heightMode == SizeMode.MATCH_PARENT) {
+                    matchParentChildren.add(child)
                 }
             }
         }
@@ -120,40 +127,29 @@ open class FrameLayoutWidget : AbstractWidgetContainer() {
         val parentBottom = height - containerLp.paddingBottom
         val availableHeight = parentBottom - parentTop
 
-        for (child in children.values) {
-            if (child.isVisible()) {
-                val lp = child.layoutParams as LayoutParams
+        forEachVisibleLayoutChild { child, _ ->
+            val lp = child.layoutParams as LayoutParams
+            val width = child.measuredWidth
+            val height = child.measuredHeight
+            val gravity = if (lp.gravity == LayoutParams.UNSPECIFIED_GRAVITY) DEFAULT_CHILD_GRAVITY else lp.gravity
+            val horizontalGravity = gravity and Gravity.HORIZONTAL_GRAVITY_MASK
+            val verticalGravity = gravity and Gravity.VERTICAL_GRAVITY_MASK
 
-                val width = child.measuredWidth
-                val height = child.measuredHeight
-
-                var childLeft: Float
-                var childTop: Float
-
-                var gravity = lp.gravity
-                if (gravity == -1) {
-                    gravity = DEFAULT_CHILD_GRAVITY
-                }
-
-                val horizontalGravity = gravity and Gravity.HORIZONTAL_GRAVITY_MASK
-                val verticalGravity = gravity and Gravity.VERTICAL_GRAVITY_MASK
-
-                childLeft = parentLeft + lp.marginLeft
-                if (horizontalGravity == Gravity.CENTER_HORIZONTAL) {
-                    childLeft += (availableWidth - width - lp.marginLeft - lp.marginRight) / 2.0f
-                } else if (horizontalGravity == Gravity.RIGHT) {
-                    childLeft = parentRight - width - lp.marginRight
-                }
-
-                childTop = parentTop + lp.marginTop
-                if (verticalGravity == Gravity.CENTER_VERTICAL) {
-                    childTop += (availableHeight - height - lp.marginTop - lp.marginBottom) / 2.0f
-                } else if (verticalGravity == Gravity.BOTTOM) {
-                    childTop = parentBottom - height - lp.marginBottom
-                }
-
-                child.layout(childLeft, childTop, childLeft + width, childTop + height)
+            var childLeft = parentLeft + lp.marginLeft
+            if (horizontalGravity == Gravity.CENTER_HORIZONTAL) {
+                childLeft += (availableWidth - width - lp.marginLeft - lp.marginRight) / 2.0f
+            } else if (horizontalGravity == Gravity.RIGHT) {
+                childLeft = parentRight - width - lp.marginRight
             }
+
+            var childTop = parentTop + lp.marginTop
+            if (verticalGravity == Gravity.CENTER_VERTICAL) {
+                childTop += (availableHeight - height - lp.marginTop - lp.marginBottom) / 2.0f
+            } else if (verticalGravity == Gravity.BOTTOM) {
+                childTop = parentBottom - height - lp.marginBottom
+            }
+
+            child.layout(childLeft, childTop, childLeft + width, childTop + height)
         }
     }
 

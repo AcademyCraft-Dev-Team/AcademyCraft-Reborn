@@ -37,6 +37,10 @@ final class ImaginaryDistrictFragmentLayout {
                 origin.getZ() + CORE_SIZE - 1 + FRINGE);
     }
 
+    private static int distanceOutsideCore(int n) {
+        return Math.max(0, Math.max(-n, n - (CORE_SIZE - 1)));
+    }
+
     boolean includes(int x, int z) {
         int dx = distanceOutsideCore(x);
         int dz = distanceOutsideCore(z);
@@ -74,10 +78,6 @@ final class ImaginaryDistrictFragmentLayout {
         if (!wall) return 0;
         int damage = sample(x + 73, z + 121, 6);
         return damage <= 1 ? 0 : Math.min(damage, clearance(x, z) - 1);
-    }
-
-    private static int distanceOutsideCore(int n) {
-        return Math.max(0, Math.max(-n, n - (CORE_SIZE - 1)));
     }
 
     private int sample(int x, int z, int bound) {

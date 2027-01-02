@@ -30,10 +30,6 @@ public final class MisakaDiningTableRenderer
         resolver = context.itemModelResolver();
     }
 
-    public static final class State extends BlockEntityRenderState {
-        private final ItemStackRenderState tray = new ItemStackRenderState();
-    }
-
     @Override
     public State createRenderState() {
         return new State();
@@ -68,5 +64,9 @@ public final class MisakaDiningTableRenderer
     @Override
     public AABB getRenderBoundingBox(MisakaDiningTableBlockEntity table) {
         return new AABB(table.getBlockPos()).expandTowards(0, 0.25, 0);
+    }
+
+    public static final class State extends BlockEntityRenderState {
+        private final ItemStackRenderState tray = new ItemStackRenderState();
     }
 }

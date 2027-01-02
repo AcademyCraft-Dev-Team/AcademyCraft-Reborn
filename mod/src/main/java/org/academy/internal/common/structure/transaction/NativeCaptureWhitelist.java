@@ -15,6 +15,40 @@ import java.util.Set;
 
 public final class NativeCaptureWhitelist {
 
+    private NativeCaptureWhitelist() {
+    }
+
+    public static Set<Block> blocks() {
+        return CuratedSet.BLOCKS;
+    }
+
+    public static @Nullable String rejectionDetail(ServerLevel level, BlockPos position,
+                                                   BlockState state, @Nullable BlockEntity blockEntity) {
+        return classifyAdmission(blockEntity != null || state.hasBlockEntity(),
+                state.hasProperty(BlockStateProperties.WATERLOGGED)
+                        && state.getValue(BlockStateProperties.WATERLOGGED),
+                !state.getFluidState().isEmpty(),
+                level.getBlockTicks().hasScheduledTick(position, state.getBlock()),
+                CuratedSet.BLOCKS.contains(state.getBlock()),
+                state.isCollisionShapeFullBlock(level, position),
+                state.getDestroySpeed(level, position));
+    }
+
+    static @Nullable String classifyAdmission(boolean blockEntity, boolean waterlogged, boolean fluid,
+                                              boolean scheduledTickPending, boolean whitelisted,
+                                              boolean fullBlock, float destroySpeed) {
+        if (blockEntity) return "block_entity_not_supported";
+        if (waterlogged) return "waterlogged_not_supported";
+        if (fluid) return "fluid_not_supported";
+
+        if (scheduledTickPending) return "scheduled_tick_pending";
+
+        if (!whitelisted) return "not_in_plain_block_whitelist";
+        if (!fullBlock) return "not_full_block";
+        if (destroySpeed < 0.0f) return "unbreakable";
+        return null;
+    }
+
     private static final class CuratedSet {
         private static final Set<Block> BLOCKS;
 
@@ -79,39 +113,7 @@ public final class NativeCaptureWhitelist {
             BLOCKS = Set.copyOf(blocks);
         }
 
-        private CuratedSet() {}
-    }
-
-    private NativeCaptureWhitelist() {}
-
-    public static Set<Block> blocks() {
-        return CuratedSet.BLOCKS;
-    }
-
-    public static @Nullable String rejectionDetail(ServerLevel level, BlockPos position,
-                                                   BlockState state, @Nullable BlockEntity blockEntity) {
-        return classifyAdmission(blockEntity != null || state.hasBlockEntity(),
-                state.hasProperty(BlockStateProperties.WATERLOGGED)
-                        && state.getValue(BlockStateProperties.WATERLOGGED),
-                !state.getFluidState().isEmpty(),
-                level.getBlockTicks().hasScheduledTick(position, state.getBlock()),
-                CuratedSet.BLOCKS.contains(state.getBlock()),
-                state.isCollisionShapeFullBlock(level, position),
-                state.getDestroySpeed(level, position));
-    }
-
-    static @Nullable String classifyAdmission(boolean blockEntity, boolean waterlogged, boolean fluid,
-                                              boolean scheduledTickPending, boolean whitelisted,
-                                              boolean fullBlock, float destroySpeed) {
-        if (blockEntity) return "block_entity_not_supported";
-        if (waterlogged) return "waterlogged_not_supported";
-        if (fluid) return "fluid_not_supported";
-
-        if (scheduledTickPending) return "scheduled_tick_pending";
-
-        if (!whitelisted) return "not_in_plain_block_whitelist";
-        if (!fullBlock) return "not_full_block";
-        if (destroySpeed < 0.0f) return "unbreakable";
-        return null;
+        private CuratedSet() {
+        }
     }
 }

@@ -21,20 +21,6 @@ import java.util.function.Consumer;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class SkillVfxStates {
-    public interface OneShot {
-        void accept(SkillVfxState state, long tick);
-
-        void reset();
-    }
-
-    public interface Session {
-        void accept(long id, SkillVfxState state, long tick);
-
-        void tick(long tick);
-
-        void reset();
-    }
-
     private static final EffectSequence SEQUENCE = new EffectSequence(16384);
     private static final List<OneShot> ONE_SHOTS = new ArrayList<>();
     private static final List<Consumer<SkillVfxState.Slash>> SLASH_LISTENERS = new ArrayList<>();
@@ -46,7 +32,6 @@ public final class SkillVfxStates {
     private static @Nullable ClientLevel world;
     private static long received;
     private static long clientTick;
-
     private SkillVfxStates() {
     }
 
@@ -56,41 +41,6 @@ public final class SkillVfxStates {
 
     public static void registerSlash(Consumer<SkillVfxState.Slash> listener) {
         SLASH_LISTENERS.add(listener);
-    }
-
-    record Playback(Consumer<SkillVfxState.Burst> plasma, Consumer<SkillVfxState.Burst> kinetic,
-                    Consumer<SkillVfxState.Smoke> smoke, Consumer<SkillVfxState.Slash> slash) {
-        void dispatch(SkillVfxState state) {
-            switch (state) {
-                case SkillVfxState.Burst burst -> (burst.plasmaImpact() ? plasma : kinetic).accept(burst);
-                case SkillVfxState.Smoke volume -> smoke.accept(volume);
-                case SkillVfxState.Slash cut -> slash.accept(cut);
-                default -> {
-                }
-            }
-        }
-    }
-
-    public record Snapshot<T extends SkillVfxState>(T state, long receivedAt, long fireVisibleUntil) {
-        public Snapshot(T state, long now) {
-            this(state, now, state instanceof SkillVfxState.Beam beam && beam.fired() ? now + 3 : 0);
-        }
-
-        public Snapshot<T> update(T next, long now) {
-            if (state instanceof SkillVfxState.Beam previous && previous.fired()
-                    && next instanceof SkillVfxState.Beam beam && beam.fired()) {
-                return new Snapshot<>(next, now, fireVisibleUntil);
-            }
-            return new Snapshot<>(next, now);
-        }
-
-        public float elapsed(long now) {
-            return Math.clamp(now - receivedAt, 0, 25);
-        }
-
-        public boolean expired(long now) {
-            return now - receivedAt > 100;
-        }
     }
 
     public static void registerSession(Session sink) {
@@ -153,5 +103,54 @@ public final class SkillVfxStates {
 
     public static long receivedPackets() {
         return received;
+    }
+
+    public interface OneShot {
+        void accept(SkillVfxState state, long tick);
+
+        void reset();
+    }
+
+    public interface Session {
+        void accept(long id, SkillVfxState state, long tick);
+
+        void tick(long tick);
+
+        void reset();
+    }
+
+    record Playback(Consumer<SkillVfxState.Burst> plasma, Consumer<SkillVfxState.Burst> kinetic,
+                    Consumer<SkillVfxState.Smoke> smoke, Consumer<SkillVfxState.Slash> slash) {
+        void dispatch(SkillVfxState state) {
+            switch (state) {
+                case SkillVfxState.Burst burst -> (burst.plasmaImpact() ? plasma : kinetic).accept(burst);
+                case SkillVfxState.Smoke volume -> smoke.accept(volume);
+                case SkillVfxState.Slash cut -> slash.accept(cut);
+                default -> {
+                }
+            }
+        }
+    }
+
+    public record Snapshot<T extends SkillVfxState>(T state, long receivedAt, long fireVisibleUntil) {
+        public Snapshot(T state, long now) {
+            this(state, now, state instanceof SkillVfxState.Beam beam && beam.fired() ? now + 3 : 0);
+        }
+
+        public Snapshot<T> update(T next, long now) {
+            if (state instanceof SkillVfxState.Beam previous && previous.fired()
+                    && next instanceof SkillVfxState.Beam beam && beam.fired()) {
+                return new Snapshot<>(next, now, fireVisibleUntil);
+            }
+            return new Snapshot<>(next, now);
+        }
+
+        public float elapsed(long now) {
+            return Math.clamp(now - receivedAt, 0, 25);
+        }
+
+        public boolean expired(long now) {
+            return now - receivedAt > 100;
+        }
     }
 }

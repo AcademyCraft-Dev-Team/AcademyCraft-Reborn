@@ -20,12 +20,6 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
 
     public static final int MAX_OFFSET = 63;
 
-    public record Offset(int dx, int dz) {
-        public boolean inBounds() {
-            return dx >= 0 && dz >= 0 && dx <= MAX_OFFSET && dz <= MAX_OFFSET;
-        }
-    }
-
     public ChunkLeapSelection {
 
         offsets = List.copyOf(offsets.size() > MAX_CHUNKS ? offsets.subList(0, MAX_CHUNKS) : offsets);
@@ -48,6 +42,39 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
             }
         }
         return new ChunkLeapSelection(dimension, minX, minZ, offsets);
+    }
+
+    public static BlockPos centreBlock(ChunkPos chunk, int y) {
+        return new BlockPos(chunk.getMinBlockX() + 8, y, chunk.getMinBlockZ() + 8);
+    }
+
+    public static @Nullable ChunkLeapSelection of(ResourceKey<Level> dimension, Iterable<ChunkPos> chunks) {
+        var unique = new LinkedHashSet<ChunkPos>();
+        var minX = Integer.MAX_VALUE;
+        var minZ = Integer.MAX_VALUE;
+        for (var chunk : chunks) {
+            unique.add(chunk);
+            minX = Math.min(minX, chunk.x());
+            minZ = Math.min(minZ, chunk.z());
+            if (unique.size() >= MAX_CHUNKS) break;
+        }
+        if (unique.isEmpty()) return null;
+        var offsets = new ArrayList<Offset>(unique.size());
+        for (var chunk : unique) {
+            var dx = chunk.x() - minX;
+            var dz = chunk.z() - minZ;
+
+            if (dx > MAX_OFFSET || dz > MAX_OFFSET) continue;
+            offsets.add(new Offset(dx, dz));
+        }
+
+        offsets.sort(Comparator.comparingInt(Offset::dz).thenComparingInt(Offset::dx));
+        return new ChunkLeapSelection(dimension, minX, minZ, offsets);
+    }
+
+    public static ResourceKey<Level> dimensionKey(String id) {
+        var parsed = Identifier.tryParse(id);
+        return parsed == null ? Level.OVERWORLD : ResourceKey.create(Registries.DIMENSION, parsed);
     }
 
     public int count() {
@@ -86,36 +113,9 @@ public record ChunkLeapSelection(ResourceKey<Level> dimension, int originChunkX,
         return ChunkLeapRegion.ofChunks(dimension, originChunkX, originChunkZ, maxDx + 1, maxDz + 1);
     }
 
-    public static BlockPos centreBlock(ChunkPos chunk, int y) {
-        return new BlockPos(chunk.getMinBlockX() + 8, y, chunk.getMinBlockZ() + 8);
-    }
-
-    public static @Nullable ChunkLeapSelection of(ResourceKey<Level> dimension, Iterable<ChunkPos> chunks) {
-        var unique = new LinkedHashSet<ChunkPos>();
-        var minX = Integer.MAX_VALUE;
-        var minZ = Integer.MAX_VALUE;
-        for (var chunk : chunks) {
-            unique.add(chunk);
-            minX = Math.min(minX, chunk.x());
-            minZ = Math.min(minZ, chunk.z());
-            if (unique.size() >= MAX_CHUNKS) break;
+    public record Offset(int dx, int dz) {
+        public boolean inBounds() {
+            return dx >= 0 && dz >= 0 && dx <= MAX_OFFSET && dz <= MAX_OFFSET;
         }
-        if (unique.isEmpty()) return null;
-        var offsets = new ArrayList<Offset>(unique.size());
-        for (var chunk : unique) {
-            var dx = chunk.x() - minX;
-            var dz = chunk.z() - minZ;
-
-            if (dx > MAX_OFFSET || dz > MAX_OFFSET) continue;
-            offsets.add(new Offset(dx, dz));
-        }
-
-        offsets.sort(Comparator.comparingInt(Offset::dz).thenComparingInt(Offset::dx));
-        return new ChunkLeapSelection(dimension, minX, minZ, offsets);
-    }
-
-    public static ResourceKey<Level> dimensionKey(String id) {
-        var parsed = Identifier.tryParse(id);
-        return parsed == null ? Level.OVERWORLD : ResourceKey.create(Registries.DIMENSION, parsed);
     }
 }

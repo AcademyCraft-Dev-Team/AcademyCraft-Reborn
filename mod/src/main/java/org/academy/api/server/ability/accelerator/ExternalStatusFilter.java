@@ -17,14 +17,6 @@ public final class ExternalStatusFilter {
     private ExternalStatusFilter() {
     }
 
-    public record Status(Identifier id, MobEffectCategory category, String translationKey) {
-        public Status {
-            Objects.requireNonNull(id);
-            Objects.requireNonNull(category);
-            Objects.requireNonNull(translationKey);
-        }
-    }
-
     public static Status register(Status status) {
         var previous = STATUSES.putIfAbsent(status.id(), status);
         if (previous == null) return status;
@@ -46,5 +38,13 @@ public final class ExternalStatusFilter {
 
     public static boolean blocks(LivingEntity target, Status status) {
         return STATUSES.get(status.id()) == status && policy.test(target, status);
+    }
+
+    public record Status(Identifier id, MobEffectCategory category, String translationKey) {
+        public Status {
+            Objects.requireNonNull(id);
+            Objects.requireNonNull(category);
+            Objects.requireNonNull(translationKey);
+        }
     }
 }

@@ -15,6 +15,10 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramImmunityFilterTest {
+    private static ProgramInputView inputs(List<?> entities) {
+        return new ProgramInputView(Map.of("entities", List.of(new ProgramValue<>(ProgramValueTypes.ENTITY_SET, entities))));
+    }
+
     @Test
     void partitionsDistinctEntitiesInInputOrderAndReportsPresence() {
         var checked = new ArrayList<>();
@@ -78,9 +82,5 @@ class ProgramImmunityFilterTest {
                 if (!other.category().equals(category)) assertNull(other.nodeLookup().find(id));
             }
         });
-    }
-
-    private static ProgramInputView inputs(List<?> entities) {
-        return new ProgramInputView(Map.of("entities", List.of(new ProgramValue<>(ProgramValueTypes.ENTITY_SET, entities))));
     }
 }

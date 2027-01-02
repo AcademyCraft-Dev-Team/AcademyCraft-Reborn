@@ -18,7 +18,8 @@ public final class TemporalClientClocks {
     private static long serverTime;
     private static @Nullable FrameClock frameClock;
 
-    private TemporalClientClocks() {}
+    private TemporalClientClocks() {
+    }
 
     public static void receive(ClientLevel current, TemporalClockState packet) {
         if (!current.dimension().identifier().equals(packet.dimension())) return;

@@ -12,6 +12,12 @@ public record ProgramWorldPosition(Identifier dimension, double x, double y, dou
         requireFinite(z, "z");
     }
 
+    private static void requireFinite(double value, String component) {
+        if (!Double.isFinite(value)) {
+            throw new IllegalArgumentException("World-position " + component + " must be finite");
+        }
+    }
+
     public ProgramWorldPosition offset(ProgramDirection direction, double distance) {
         requireFinite(distance, "distance");
         return new ProgramWorldPosition(
@@ -30,11 +36,5 @@ public record ProgramWorldPosition(Identifier dimension, double x, double y, dou
         var deltaY = other.y - y;
         var deltaZ = other.z - z;
         return Math.sqrt(deltaX * deltaX + deltaY * deltaY + deltaZ * deltaZ);
-    }
-
-    private static void requireFinite(double value, String component) {
-        if (!Double.isFinite(value)) {
-            throw new IllegalArgumentException("World-position " + component + " must be finite");
-        }
     }
 }

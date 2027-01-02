@@ -25,7 +25,6 @@ import org.academy.AcademyCraft;
 import org.academy.addon.client.darkmatter.DarkmatterClientState;
 import org.academy.addon.client.hud.ability.ControlledTargetsHud;
 import org.academy.addon.client.mentalout.*;
-import org.academy.addon.client.render.vfx.MentaloutVfxClient;
 import org.academy.addon.client.renderer.blockentity.DarkmatterBlockRenderer;
 import org.academy.addon.client.renderer.entity.DarkmatterBeetleRenderer;
 import org.academy.addon.client.renderer.entity.DarkmatterCutSlashRenderer;
@@ -35,11 +34,12 @@ import org.academy.addon.common.darkmatter.Darkmatter.Client.DarkmatterSlashVfx;
 import org.academy.addon.common.darkmatter.Darkmatter.Client.InterferenceFieldClient;
 import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterPhaseTuning;
 import org.academy.addon.common.darkmatter.skills.lv3.DarkmatterRadiation;
-import org.academy.addon.common.mentalout.Mentalout.Client.MentalTargetStarVfx;
+import org.academy.addon.common.mentalout.Mentalout;
 import org.academy.addon.common.network.DarkmatterVisualPacket;
 import org.academy.addon.registry.*;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.ability.ClientAddonHooks;
+import org.academy.api.client.hud.HudLayers;
 import org.academy.api.client.hud.HudLayout;
 
 import java.util.ArrayList;
@@ -63,7 +63,7 @@ public final class AcademyAddonClient {
                         : null);
         ClientAddonHooks.registerWorldInteractionBlocker(attempted -> MentalIntrusionClientState.blocksWorldInteraction()
                 || PlayerControlClientState.blocksWorldInteraction(attempted));
-        ClientAddonHooks.registerHudOverlay(ControlledTargetsHud.Companion);
+        HudLayers.register(ControlledTargetsHud.Companion);
         ClientAddonHooks.registerCombatStatus(HudLayout.Region.DARKMATTER_COMBAT.getConfigKey(),
                 AcademyAddonClient::combatStatus);
         ClientAddonHooks.registerCategoryHudBadge(academy("darkmatter"), () ->
@@ -82,6 +82,7 @@ public final class AcademyAddonClient {
             }
             return MentaloutRosterClientState.isControlledTarget(entity.getUUID()) ? 0xFFFF7A18 : null;
         });
+        ClientAddonHooks.registerDisconnectCleanup(DarkmatterClientState::clearLocal);
         ClientAddonHooks.registerDisconnectCleanup(MentaloutRosterClientState::clearLocal);
         ClientAddonHooks.registerDisconnectCleanup(MentalIntrusionClientState::clearLocal);
         ClientAddonHooks.registerDisconnectCleanup(MentalResistanceClientState::clearLocal);
@@ -111,10 +112,10 @@ public final class AcademyAddonClient {
     }
 
     private static void init() {
+        DarkmatterClientState.init();
         DarkmatterVisualPacket.initClient();
-        MentaloutVfxClient.init();
+        Mentalout.Client.init();
         PRESENTATION.registerSlash(DarkmatterSlashVfx::spawn);
-        MentalTargetStarVfx.register();
         PRESENTATION.registerToggle(
                 AddonSkills.DARKMATTER_SHAPING.get(), "auto_repair",
                 "app.academy.skill_settings.advanced.darkmatter_auto_repair",
@@ -138,7 +139,8 @@ public final class AcademyAddonClient {
             }
         });
         event.registerEntityModifier(
-                new TypeToken<ThrownTridentRenderer>() {},
+                new TypeToken<ThrownTridentRenderer>() {
+                },
                 (trident, state) -> state.setRenderData(
                         DarkmatterTridentSpecialRenderer.PROJECTILE_CONTEXT_KEY,
                         trident.getWeaponItem().is(AddonItems.DARKMATTER_TRIDENT.get())
@@ -169,12 +171,12 @@ public final class AcademyAddonClient {
 
     private static void registerExtensions(RegisterClientExtensionsEvent event) {
         event.registerItem(new IClientItemExtensions() {
-            @Override
-            public int getArmorLayerTintColor(ItemStack stack, EquipmentClientInfo.Layer layer,
-                                             int layerIdx, int fallbackColor) {
-                return 0;
-            }
-        }, AddonItems.DARK_MATTER_HELMET.get(), AddonItems.DARK_MATTER_CHESTPLATE.get(),
+                               @Override
+                               public int getArmorLayerTintColor(ItemStack stack, EquipmentClientInfo.Layer layer,
+                                                                 int layerIdx, int fallbackColor) {
+                                   return 0;
+                               }
+                           }, AddonItems.DARK_MATTER_HELMET.get(), AddonItems.DARK_MATTER_CHESTPLATE.get(),
                 AddonItems.DARK_MATTER_LEGGINGS.get(), AddonItems.DARK_MATTER_BOOTS.get());
     }
 }

@@ -19,6 +19,7 @@ import org.academy.internal.common.ability.accelerator.reflection.compat.VectorP
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeapon;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.academy.internal.common.ability.teleport.effect.TeleportedItems;
 import org.academy.internal.common.erosion.ErodedBlocks;
@@ -216,6 +217,12 @@ public final class AttachmentTypes {
                     .sync(MagneticWeapon.Data.CODEC)
                     .build()
     );
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<ForcedEvolution.State>> FORCED_EVOLUTION_STATE = REGISTER.register(
+            "forced_evolution_state", () -> AttachmentType.builder(() -> ForcedEvolution.State.OFF)
+                    .sync(ForcedEvolution.State.CODEC).build());
+    public static final DeferredHolder<AttachmentType<?>, AttachmentType<Long>> FORCED_EVOLUTION_COOLDOWN = REGISTER.register(
+            "forced_evolution_cooldown", () -> AttachmentType.builder(() -> 0L)
+                    .serialize(Codec.LONG.fieldOf("until")).copyOnDeath().build());
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<IronSandArsenal.Data>> IRON_SAND_DATA = REGISTER.register(
             "iron_sand_data",
             () -> AttachmentType.builder(() -> IronSandArsenal.Data.DEFAULT)

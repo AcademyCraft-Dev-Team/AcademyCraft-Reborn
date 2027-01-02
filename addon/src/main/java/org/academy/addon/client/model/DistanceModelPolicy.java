@@ -2,8 +2,6 @@ package org.academy.addon.client.model;
 
 public record DistanceModelPolicy(float fullDistance, float coarseDistance,
                                   int reducedSampleTicks, int coarseSampleTicks) {
-    public enum Detail { FULL, REDUCED, COARSE }
-
     public DistanceModelPolicy {
         if (!Float.isFinite(fullDistance) || !Float.isFinite(coarseDistance)
                 || fullDistance <= 0 || coarseDistance <= fullDistance
@@ -23,4 +21,6 @@ public record DistanceModelPolicy(float fullDistance, float coarseDistance,
         var phase = Math.floorMod(phaseSeed, step);
         return (float) (Math.floor((age + phase) / step) * step - phase);
     }
+
+    public enum Detail {FULL, REDUCED, COARSE}
 }

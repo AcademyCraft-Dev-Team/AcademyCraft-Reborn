@@ -31,88 +31,19 @@ public final class MisakaNetworkGovernance extends SavedData {
             },
             Enum::name
     );
-
-    public record AdminEntry(UUID playerUuid, String nameCache) {
-        public AdminEntry(@Nullable UUID playerUuid, @Nullable String nameCache) {
-            this.playerUuid = playerUuid == null ? new UUID(0L, 0L) : playerUuid;
-            this.nameCache = nameCache == null ? "" : nameCache;
-        }
-
-        public static final Codec<AdminEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                MisakaSavedDataCodecs.UUID_STRING_CODEC.fieldOf("uuid").forGetter(AdminEntry::playerUuid),
-                Codec.STRING.optionalFieldOf("name", "").forGetter(AdminEntry::nameCache)
-        ).apply(instance, AdminEntry::new));
-    }
-
-    public record NetworkGov(
-            boolean hasEverIntegrated,
-            Map<UUID, AdminEntry> admins,
-            Map<UUID, Set<MisakaNetworkPermission>> memberPermissions,
-            @Nullable UUID reconstructionUuid
-    ) {
-        public NetworkGov(boolean hasEverIntegrated, @Nullable Map<UUID, AdminEntry> admins,
-                          @Nullable Map<UUID, Set<MisakaNetworkPermission>> memberPermissions,
-                          @Nullable UUID reconstructionUuid) {
-            this.hasEverIntegrated = hasEverIntegrated;
-            this.admins = admins == null ? Map.of() : Map.copyOf(admins);
-            this.memberPermissions = memberPermissions == null ? Map.of() : copyPermMap(memberPermissions);
-            this.reconstructionUuid = reconstructionUuid;
-        }
-
-        private static Map<UUID, Set<MisakaNetworkPermission>> copyPermMap(
-                Map<@Nullable UUID, @Nullable Set<MisakaNetworkPermission>> source
-        ) {
-            var out = new HashMap<UUID, Set<MisakaNetworkPermission>>();
-            source.forEach((id, perms) -> {
-                if (id != null && perms != null && !perms.isEmpty()) {
-                    out.put(id, EnumSet.copyOf(perms));
-                }
-            });
-            return Map.copyOf(out);
-        }
-
-        public static final Codec<NetworkGov> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.BOOL.optionalFieldOf("has_ever_integrated", false).forGetter(NetworkGov::hasEverIntegrated),
-                Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, AdminEntry.CODEC)
-                        .optionalFieldOf("admins", Map.of())
-                        .forGetter(NetworkGov::admins),
-                Codec.unboundedMap(
-                                MisakaSavedDataCodecs.UUID_STRING_CODEC,
-                                Codec.list(PERMISSION_CODEC).xmap(
-                                        list -> {
-                                            var set = EnumSet.noneOf(MisakaNetworkPermission.class);
-                                            set.addAll(list);
-                                            return (Set<MisakaNetworkPermission>) set;
-                                        },
-                                        set -> set == null
-                                                ? List.of()
-                                                : set.stream().sorted().toList()
-                                )
-                        )
-                        .optionalFieldOf("member_permissions", Map.of())
-                        .forGetter(NetworkGov::memberPermissions),
-                MisakaSavedDataCodecs.UUID_STRING_CODEC.optionalFieldOf("reconstruction_uuid")
-                        .forGetter(g -> Optional.ofNullable(g.reconstructionUuid))
-        ).apply(instance, (integrated, admins, members, recon) ->
-                new NetworkGov(integrated, admins, members, recon.orElse(null))
-        ));
-    }
-
     public static final Codec<MisakaNetworkGovernance> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf("data_version", 0).forGetter(g -> g.dataVersion),
             Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, NetworkGov.CODEC)
                     .fieldOf("by_network")
                     .forGetter(g -> snapshot(g.byNetwork))
     ).apply(instance, MisakaNetworkGovernance::fromCodec));
-
     public static final SavedDataType<MisakaNetworkGovernance> SAVED_DATA_TYPE = new SavedDataType<>(
             AcademyCraft.academy("misaka_network_governance"),
             MisakaNetworkGovernance::new,
             CODEC
     );
-
-    private int dataVersion = CURRENT_DATA_VERSION;
     private final Map<UUID, MutableGov> byNetwork = new HashMap<>();
+    private int dataVersion = CURRENT_DATA_VERSION;
 
     public MisakaNetworkGovernance() {
     }
@@ -229,7 +160,7 @@ public final class MisakaNetworkGovernance extends SavedData {
     }
 
     public void grant(@Nullable UUID networkId, @Nullable UUID playerUuid, @Nullable String nameCache,
-            @Nullable MisakaNetworkPermission permission) {
+                      @Nullable MisakaNetworkPermission permission) {
         if (networkId == null || playerUuid == null || permission == null) {
             return;
         }
@@ -359,19 +290,6 @@ public final class MisakaNetworkGovernance extends SavedData {
         return rows;
     }
 
-    public record MemberRow(UUID playerUuid, String name, boolean admin, List<MisakaNetworkPermission> permissions) {
-        public MemberRow {
-            name = Objects.toString(name, "");
-            permissions = permissions == null ? List.of() : List.copyOf(permissions);
-        }
-    }
-
-    private static final class MemberRowBuilder {
-        String name = "";
-        boolean admin;
-        final Set<MisakaNetworkPermission> perms = EnumSet.noneOf(MisakaNetworkPermission.class);
-    }
-
     private MutableGov mutable(UUID networkId) {
         return byNetwork.computeIfAbsent(networkId, ignored -> new MutableGov());
     }
@@ -381,10 +299,89 @@ public final class MisakaNetworkGovernance extends SavedData {
         dataVersion = CURRENT_DATA_VERSION;
     }
 
+    public record AdminEntry(UUID playerUuid, String nameCache) {
+        public static final Codec<AdminEntry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                MisakaSavedDataCodecs.UUID_STRING_CODEC.fieldOf("uuid").forGetter(AdminEntry::playerUuid),
+                Codec.STRING.optionalFieldOf("name", "").forGetter(AdminEntry::nameCache)
+        ).apply(instance, AdminEntry::new));
+
+        public AdminEntry(@Nullable UUID playerUuid, @Nullable String nameCache) {
+            this.playerUuid = playerUuid == null ? new UUID(0L, 0L) : playerUuid;
+            this.nameCache = nameCache == null ? "" : nameCache;
+        }
+    }
+
+    public record NetworkGov(
+            boolean hasEverIntegrated,
+            Map<UUID, AdminEntry> admins,
+            Map<UUID, Set<MisakaNetworkPermission>> memberPermissions,
+            @Nullable UUID reconstructionUuid
+    ) {
+        public static final Codec<NetworkGov> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.BOOL.optionalFieldOf("has_ever_integrated", false).forGetter(NetworkGov::hasEverIntegrated),
+                Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, AdminEntry.CODEC)
+                        .optionalFieldOf("admins", Map.of())
+                        .forGetter(NetworkGov::admins),
+                Codec.unboundedMap(
+                                MisakaSavedDataCodecs.UUID_STRING_CODEC,
+                                Codec.list(PERMISSION_CODEC).xmap(
+                                        list -> {
+                                            var set = EnumSet.noneOf(MisakaNetworkPermission.class);
+                                            set.addAll(list);
+                                            return (Set<MisakaNetworkPermission>) set;
+                                        },
+                                        set -> set == null
+                                                ? List.of()
+                                                : set.stream().sorted().toList()
+                                )
+                        )
+                        .optionalFieldOf("member_permissions", Map.of())
+                        .forGetter(NetworkGov::memberPermissions),
+                MisakaSavedDataCodecs.UUID_STRING_CODEC.optionalFieldOf("reconstruction_uuid")
+                        .forGetter(g -> Optional.ofNullable(g.reconstructionUuid))
+        ).apply(instance, (integrated, admins, members, recon) ->
+                new NetworkGov(integrated, admins, members, recon.orElse(null))
+        ));
+
+        public NetworkGov(boolean hasEverIntegrated, @Nullable Map<UUID, AdminEntry> admins,
+                          @Nullable Map<UUID, Set<MisakaNetworkPermission>> memberPermissions,
+                          @Nullable UUID reconstructionUuid) {
+            this.hasEverIntegrated = hasEverIntegrated;
+            this.admins = admins == null ? Map.of() : Map.copyOf(admins);
+            this.memberPermissions = memberPermissions == null ? Map.of() : copyPermMap(memberPermissions);
+            this.reconstructionUuid = reconstructionUuid;
+        }
+
+        private static Map<UUID, Set<MisakaNetworkPermission>> copyPermMap(
+                Map<@Nullable UUID, @Nullable Set<MisakaNetworkPermission>> source
+        ) {
+            var out = new HashMap<UUID, Set<MisakaNetworkPermission>>();
+            source.forEach((id, perms) -> {
+                if (id != null && perms != null && !perms.isEmpty()) {
+                    out.put(id, EnumSet.copyOf(perms));
+                }
+            });
+            return Map.copyOf(out);
+        }
+    }
+
+    public record MemberRow(UUID playerUuid, String name, boolean admin, List<MisakaNetworkPermission> permissions) {
+        public MemberRow {
+            name = Objects.toString(name, "");
+            permissions = permissions == null ? List.of() : List.copyOf(permissions);
+        }
+    }
+
+    private static final class MemberRowBuilder {
+        final Set<MisakaNetworkPermission> perms = EnumSet.noneOf(MisakaNetworkPermission.class);
+        String name = "";
+        boolean admin;
+    }
+
     private static final class MutableGov {
-        boolean hasEverIntegrated;
         final Map<UUID, AdminEntry> admins = new HashMap<>();
         final Map<UUID, Set<MisakaNetworkPermission>> memberPermissions = new HashMap<>();
+        boolean hasEverIntegrated;
         @Nullable UUID reconstructionUuid;
 
         static MutableGov from(@Nullable NetworkGov snap) {

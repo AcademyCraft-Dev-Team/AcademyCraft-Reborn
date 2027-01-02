@@ -13,11 +13,7 @@ import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class AcceleratorEntityMovementRuntime {
@@ -62,6 +58,28 @@ public final class AcceleratorEntityMovementRuntime {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Pre ignored) {
         for (var movement : List.copyOf(ACTIVE.values())) movement.tick();
+    }
+
+    private static void setVelocity(
+            @Nullable ServerPlayer controller,
+            Entity target,
+            Vec3 velocity
+    ) {
+        if (controller == null) target.setDeltaMovement(velocity);
+        else EntityMotionGuard.runWithMotionSource(
+                controller, () -> target.setDeltaMovement(velocity));
+        target.syncVelocity = true;
+        target.resetFallDistance();
+        if (target instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
+            targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
+        }
+    }
+
+    private static boolean finite(@Nullable Vec3 value) {
+        return value != null
+                && Double.isFinite(value.x)
+                && Double.isFinite(value.y)
+                && Double.isFinite(value.z);
     }
 
     static final class Movement {
@@ -149,27 +167,5 @@ public final class AcceleratorEntityMovementRuntime {
                 setVelocity(controller, target, Vec3.ZERO);
             }
         }
-    }
-
-    private static void setVelocity(
-            @Nullable ServerPlayer controller,
-            Entity target,
-            Vec3 velocity
-    ) {
-        if (controller == null) target.setDeltaMovement(velocity);
-        else EntityMotionGuard.runWithMotionSource(
-                controller, () -> target.setDeltaMovement(velocity));
-        target.syncVelocity = true;
-        target.resetFallDistance();
-        if (target instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
-            targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
-        }
-    }
-
-    private static boolean finite(@Nullable Vec3 value) {
-        return value != null
-                && Double.isFinite(value.x)
-                && Double.isFinite(value.y)
-                && Double.isFinite(value.z);
     }
 }

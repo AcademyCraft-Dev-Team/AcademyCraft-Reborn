@@ -1,13 +1,12 @@
 package org.academy.addon.common.world.item.crafting;
 
-import org.academy.addon.registry.AddonRecipeSerializers;
-
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CustomRecipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.level.Level;
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
+import org.academy.addon.registry.AddonRecipeSerializers;
 
 public final class DarkmatterDuplicationRecipe extends CustomRecipe {
     @Override

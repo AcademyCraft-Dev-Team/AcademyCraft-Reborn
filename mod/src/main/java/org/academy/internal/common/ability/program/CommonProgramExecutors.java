@@ -8,6 +8,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.Animal;
@@ -65,15 +66,6 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         executors = Map.copyOf(result);
     }
 
-    @Override
-    public @Nullable ProgramNodeExecutor<?> find(Identifier nodeType) {
-        return executors.get(nodeType);
-    }
-
-    public Map<Identifier, ProgramNodeExecutor<?>> executors() {
-        return executors;
-    }
-
     private static void registerConstants(Map<Identifier, ProgramNodeExecutor<?>> result) {
         put(result, CommonProgramNodeIds.SCALAR_CONSTANT,
                 (ProgramVmContext _, CommonProgramNodeCatalog.ScalarConfiguration configuration,
@@ -121,8 +113,8 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     }
 
     private static ProgramNodeStep textToVec3(ProgramVmContext context,
-                                             CommonProgramNodeCatalog.TextToVec3Configuration configuration,
-                                             ProgramInputView inputs) {
+                                              CommonProgramNodeCatalog.TextToVec3Configuration configuration,
+                                              ProgramInputView inputs) {
         var failed = data("success", ProgramValueTypes.BOOLEAN, false);
         var parsed = ProgramTextOperations.parseCoordinates((String) raw(inputs, "text", ProgramValueTypes.TEXT),
                 configuration.mode().equals("extract"), optionalInteger(inputs, "match_index", configuration.matchIndex()));
@@ -356,7 +348,8 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                         var before = ProgramSharedVariables.snapshot(player, category).get(configuration.name());
                         ProgramSharedVariables.remove(player, category, configuration.name());
                         return () -> {
-                            if (before != null) ProgramSharedVariables.restore(player, category, configuration.name(), before);
+                            if (before != null)
+                                ProgramSharedVariables.restore(player, category, configuration.name(), before);
                         };
                     });
                     sharedOverlay(context, category).remove(configuration.name());
@@ -604,7 +597,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 direction(inputs, "left").dot(direction(inputs, "right"))
         ));
         put(result, CommonProgramNodeIds.VECTOR_CONSTRUCT, (ProgramVmContext _,
-                CommonProgramNodeCatalog.VectorConfiguration config, ProgramInputView inputs) -> {
+                                                            CommonProgramNodeCatalog.VectorConfiguration config, ProgramInputView inputs) -> {
             var components = new ProgramVector(config.x(), config.y(), config.z());
             var resultVector = inputs.first("vector")
                     .map(value -> ((ProgramVector) value.value()).add(components))
@@ -681,14 +674,14 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 (ProgramVmContext context,
                  CommonProgramNodeCatalog.EntityPositionConfiguration configuration,
                  ProgramInputView inputs) ->
-                resolver(context).positionOf(
-                                raw(inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE),
-                                configuration.anchor())
-                        .map(position -> data(
-                                "position",
-                                ProgramValueTypes.WORLD_POSITION,
-                                position
-                        )).orElseGet(CommonProgramExecutors::emptyData));
+                        resolver(context).positionOf(
+                                        raw(inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE),
+                                        configuration.anchor())
+                                .map(position -> data(
+                                        "position",
+                                        ProgramValueTypes.WORLD_POSITION,
+                                        position
+                                )).orElseGet(CommonProgramExecutors::emptyData));
         put(result, CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, (context, _, inputs) ->
                 resolver(context).lookDirectionOf(raw(
                         inputs,
@@ -735,12 +728,12 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     var entity = raw(inputs, "entity", ProgramValueTypes.ENTITY_REFERENCE);
                     if (resolver(context).positionOf(entity).isEmpty()) return emptyData();
                     return ProgramEntityDataQuery.query(
-                                entity,
-                                configuration.data())
-                        .stream()
-                        .mapToObj(value -> data("value", ProgramValueTypes.FLOAT, value))
-                        .findFirst()
-                        .orElseGet(CommonProgramExecutors::emptyData);
+                                    entity,
+                                    configuration.data())
+                            .stream()
+                            .mapToObj(value -> data("value", ProgramValueTypes.FLOAT, value))
+                            .findFirst()
+                            .orElseGet(CommonProgramExecutors::emptyData);
                 });
         put(result, CommonProgramNodeIds.LOOK_STRUCTURE, (context, _, _) ->
                 resolver(context).lookStructureTarget()
@@ -775,7 +768,8 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 var target = (ProgramStructureReference) raw;
                 var observed = resolver(context).structureDistanceTo(target, point);
                 if (observed.isPresent() && observed.getAsDouble() < distance) {
-                    distance = observed.getAsDouble(); nearest = target;
+                    distance = observed.getAsDouble();
+                    nearest = target;
                 }
             }
             return nearest == null ? emptyData() : data("structure", ProgramValueTypes.STRUCTURE_REFERENCE, nearest);
@@ -838,8 +832,8 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     var targets = resolver(context);
                     var range = targets.caster() instanceof ServerPlayer player
                             ? (ProgramSpacePolicy.canProject(player)
-                                    ? ProjectedQuery.RAY_LIMIT
-                                    : ProgramReach.query(player).resolve().maximumRadius())
+                            ? ProjectedQuery.RAY_LIMIT
+                            : ProgramReach.query(player).resolve().maximumRadius())
                             : 32.0;
                     var normal = switch (configuration.mode()) {
                         case VIEW -> targets.blockNormalFromView(
@@ -1071,7 +1065,8 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                         case WORLD_POSITION -> CommonProgramNodeCatalog.CollectionDomain.WORLD_POSITION;
                         case BLOCK_POSITION -> CommonProgramNodeCatalog.CollectionDomain.BLOCK_POSITION;
                     };
-                    record MeasuredPoint(Object value, double distance) {}
+                    record MeasuredPoint(Object value, double distance) {
+                    }
                     var values = collection(inputs, "values", domain).stream()
                             .map(value -> new MeasuredPoint(value, pointDistanceSquared(context, origin, value)))
                             .collect(Collectors.toCollection(ArrayList::new));
@@ -1288,7 +1283,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                 var id = Identifier.tryParse(selector.substring(1));
                 if (id != null && BuiltInRegistries.ENTITY_TYPE
                         .wrapAsHolder(entity.getType())
-                        .is(TagKey.create(Registries.ENTITY_TYPE, id))) return true;
+                        .is(TagKey.<EntityType<?>>create(Registries.ENTITY_TYPE, id))) return true;
                 continue;
             }
             var id = Identifier.tryParse(selector);
@@ -1555,37 +1550,6 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         ));
     }
 
-    private static final class SharedOverlay {
-        private final Identifier category;
-        private final Map<String, Optional<ProgramValue<?>>> values = new HashMap<>();
-        private boolean cleared;
-
-        private SharedOverlay(Identifier category) {
-            this.category = category;
-        }
-
-        private Optional<Optional<ProgramValue<?>>> read(String name) {
-            return Optional.ofNullable(values.get(name));
-        }
-
-        private boolean hidden(String name) {
-            return cleared || values.containsKey(name);
-        }
-
-        private void put(String name, ProgramValue<?> value) {
-            values.put(name, Optional.of(value));
-        }
-
-        private void remove(String name) {
-            values.put(name, Optional.empty());
-        }
-
-        private void clear() {
-            values.clear();
-            cleared = true;
-        }
-    }
-
     private static Optional<Object> damageAttacker(ProgramVmContext context) {
         var invocation = context.attachment(ProgramExecutionFrame.class)
                 .flatMap(ProgramExecutionFrame::invocation)
@@ -1632,7 +1596,10 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
             ProgramInputView inputs,
             CommonProgramNodeCatalog.NumericArithmeticConfiguration configuration
     ) {
-        if (switch (configuration.operator()) { case DIVIDE, INTEGER_DIVIDE, MODULO -> true; default -> false; }) {
+        if (switch (configuration.operator()) {
+            case DIVIDE, INTEGER_DIVIDE, MODULO -> true;
+            default -> false;
+        }) {
             boolean zero = switch (configuration.kind()) {
                 case INTEGER -> integer(inputs, "right") == 0;
                 case BIG_INTEGER -> bigInteger(inputs, "right").signum() == 0;
@@ -1645,7 +1612,8 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
                     "result",
                     ProgramValueTypes.INTEGER,
                     switch (configuration.operator()) {
-                        case ADD -> checkedInteger(() -> Math.addExact(integer(inputs, "left"), integer(inputs, "right")));
+                        case ADD ->
+                                checkedInteger(() -> Math.addExact(integer(inputs, "left"), integer(inputs, "right")));
                         case SUBTRACT -> checkedInteger(() -> Math.subtractExact(
                                 integer(inputs, "left"), integer(inputs, "right")));
                         case MULTIPLY -> checkedInteger(() -> Math.multiplyExact(
@@ -1855,7 +1823,7 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
     }
 
     private static <C> void put(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
+            Map<Identifier, ? super ProgramNodeExecutor<C>> result,
             Identifier id,
             ProgramNodeExecutor<C> executor
     ) {
@@ -1864,14 +1832,54 @@ public final class CommonProgramExecutors implements ProgramExecutorLookup {
         }
     }
 
-    private record IterationState(List<?> values, int index) {
-        private IterationState {
-            values = List.copyOf(values);
-        }
+    @Override
+    public @Nullable ProgramNodeExecutor<?> find(Identifier nodeType) {
+        return executors.get(nodeType);
+    }
+
+    public Map<Identifier, ProgramNodeExecutor<?>> executors() {
+        return executors;
     }
 
     @FunctionalInterface
     private interface BooleanBinaryOperator {
         boolean apply(boolean left, boolean right);
+    }
+
+    private static final class SharedOverlay {
+        private final Identifier category;
+        private final Map<String, Optional<ProgramValue<?>>> values = new HashMap<>();
+        private boolean cleared;
+
+        private SharedOverlay(Identifier category) {
+            this.category = category;
+        }
+
+        private Optional<Optional<ProgramValue<?>>> read(String name) {
+            return Optional.ofNullable(values.get(name));
+        }
+
+        private boolean hidden(String name) {
+            return cleared || values.containsKey(name);
+        }
+
+        private void put(String name, ProgramValue<?> value) {
+            values.put(name, Optional.of(value));
+        }
+
+        private void remove(String name) {
+            values.put(name, Optional.empty());
+        }
+
+        private void clear() {
+            values.clear();
+            cleared = true;
+        }
+    }
+
+    private record IterationState(List<?> values, int index) {
+        private IterationState {
+            values = List.copyOf(values);
+        }
     }
 }

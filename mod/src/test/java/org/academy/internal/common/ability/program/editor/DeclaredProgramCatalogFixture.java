@@ -14,7 +14,8 @@ import java.util.LinkedHashMap;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public final class DeclaredProgramCatalogFixture {
-    private DeclaredProgramCatalogFixture() {}
+    private DeclaredProgramCatalogFixture() {
+    }
 
     public static ProgramEditorNodeCatalog.Entry assertEntry(ProgramEditorNodeCatalog catalog, Identifier id) {
         var entry = catalog.entry(id);

@@ -23,13 +23,6 @@ public interface BlockStructureSettlementPolicy {
     BlockStructureSettlementPolicy NATURAL_BLOCKS = (_, _, state, blockEntity) ->
             naturalMode(state, blockEntity != null);
 
-    BlockStructureSettlementMode settlementMode(
-            ServerLevel level,
-            BlockPos position,
-            BlockState state,
-            @Nullable BlockEntity blockEntity
-    );
-
     /**
      * Keeps every cell above {@code maximumFallingY} fixed while delegating the lower region.
      * This is useful for moving a building together with a natural foundation.
@@ -54,4 +47,11 @@ public interface BlockStructureSettlementPolicy {
                 ? BlockStructureSettlementMode.FALLING
                 : BlockStructureSettlementMode.FIXED;
     }
+
+    BlockStructureSettlementMode settlementMode(
+            ServerLevel level,
+            BlockPos position,
+            BlockState state,
+            @Nullable BlockEntity blockEntity
+    );
 }

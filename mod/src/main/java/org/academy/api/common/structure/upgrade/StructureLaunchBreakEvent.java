@@ -21,13 +21,35 @@ public final class StructureLaunchBreakEvent extends Event implements ICancellab
 
     public StructureLaunchBreakEvent(ServerLevel host, StructureLaunches.Grant grant, @Nullable Entity actor,
                                      BlockPos position, BlockState state, Optional<SpaceBlockRef> cell) {
-        this.host = host; this.grant = grant; this.actor = actor;
-        this.position = position.immutable(); this.state = state; this.cell = cell;
+        this.host = host;
+        this.grant = grant;
+        this.actor = actor;
+        this.position = position.immutable();
+        this.state = state;
+        this.cell = cell;
     }
-    public ServerLevel host() { return host; }
-    public StructureLaunches.Grant grant() { return grant; }
-    public @Nullable Entity actor() { return actor; }
-    public BlockPos position() { return position; }
-    public BlockState state() { return state; }
-    public Optional<SpaceBlockRef> cell() { return cell; }
+
+    public ServerLevel host() {
+        return host;
+    }
+
+    public StructureLaunches.Grant grant() {
+        return grant;
+    }
+
+    public @Nullable Entity actor() {
+        return actor;
+    }
+
+    public BlockPos position() {
+        return position;
+    }
+
+    public BlockState state() {
+        return state;
+    }
+
+    public Optional<SpaceBlockRef> cell() {
+        return cell;
+    }
 }

@@ -51,18 +51,16 @@ public final class HighSpeedJetStructureService {
     public static final double MAXIMUM_STRUCTURE_RADIUS = 8.0;
     public static final int IMPACT_COOLDOWN_TICKS = 10;
     public static final double MINIMUM_IMPACT_SPEED = 0.35;
-
-    private static final double DIRECTION_DOT_THRESHOLD = Math.cos(Math.toRadians(45.0));
-    private static final int NATIVE_CELL_BUDGET = 128;
-    private static final long CAPTURE_TIMEOUT_TICKS = 600;
-    private static final int TRACTION_LEASE_TICKS = 20;
-    private static final int REGION_UNAVAILABLE_GRACE_TICKS = 40;
-
     public static final int PROGRAM_SESSION_TICKS = 600;
     public static final long MAXIMUM_PROGRAM_MOVE_TICKS = 600L;
     public static final long MAXIMUM_PROGRAM_LAUNCH_TICKS = 1200L;
     public static final int MAXIMUM_PROGRAM_BUDGET = 256;
     public static final double MAXIMUM_PROGRAM_MOVE_RANGE = 32.0;
+    private static final double DIRECTION_DOT_THRESHOLD = Math.cos(Math.toRadians(45.0));
+    private static final int NATIVE_CELL_BUDGET = 128;
+    private static final long CAPTURE_TIMEOUT_TICKS = 600;
+    private static final int TRACTION_LEASE_TICKS = 20;
+    private static final int REGION_UNAVAILABLE_GRACE_TICKS = 40;
     private static final double REGION_MARGIN = 6.0;
     private static final double FOLLOW_TRIGGER = 2.0;
     private static final double FOLLOW_LOOKAHEAD_SECONDS = 0.5;
@@ -97,21 +95,6 @@ public final class HighSpeedJetStructureService {
                         new AABB(center, center).inflate(radius),
                         nozzle -> nozzle.isOwnedBy(player) && area.contains(nozzle.position())),
                 center, radius, desiredDirection).size();
-    }
-
-    public enum Stage {
-        CAPTURING, AWAITING_PHYSICS, THRUSTING, SUBLEVEL_DIRECT
-    }
-
-    public record Diagnostic(
-            Stage stage,
-            @Nullable StructureRef reference,
-            int blockCount,
-            boolean controlActive,
-            boolean subLevel,
-            double speed,
-            int impacts
-    ) {
     }
 
     public static Optional<Diagnostic> diagnostic(ServerPlayer player) {
@@ -149,28 +132,6 @@ public final class HighSpeedJetStructureService {
         var session = SESSIONS.get(player.getUUID());
         if (session != null && session.program && operationId.equals(session.captureOperationId)) {
             stopSession(player.getUUID(), session.launchId, "program_capture_cancelled");
-        }
-    }
-
-    public enum ProgramStatus {
-        COMPLETED, PENDING, REJECTED, UNAVAILABLE
-    }
-
-    public record ProgramResult(ProgramStatus status, String detail, @Nullable StructureRef reference) {
-        public static ProgramResult completed(String detail, @Nullable StructureRef reference) {
-            return new ProgramResult(ProgramStatus.COMPLETED, detail, reference);
-        }
-
-        public static ProgramResult pending(String detail) {
-            return new ProgramResult(ProgramStatus.PENDING, detail, null);
-        }
-
-        public static ProgramResult rejected(String detail) {
-            return new ProgramResult(ProgramStatus.REJECTED, detail, null);
-        }
-
-        public static ProgramResult unavailable(String detail) {
-            return new ProgramResult(ProgramStatus.UNAVAILABLE, detail, null);
         }
     }
 
@@ -234,7 +195,7 @@ public final class HighSpeedJetStructureService {
                 .withSkillCreation(player.getUUID(), AcademyCraft.academy("high_speed_jet"));
         var result = StructureCaptureExtractions.enabled()
                 ? StructureCaptureExtractions.capture(level, player, captureRequest, 1.0,
-                        StructureCaptureExtractions.NODE_HANDOFF_TICKS)
+                StructureCaptureExtractions.NODE_HANDOFF_TICKS)
                 : StructureTransactions.capture(level, captureRequest);
         if (result.structure().isPresent()) {
             positions = StructureCaptureExtractions
@@ -400,7 +361,7 @@ public final class HighSpeedJetStructureService {
         }
         if (moveAnchorOffset != null
                 && held.mounts.stream().noneMatch(
-                        mount -> mount.supportOffset.equals(moveAnchorOffset))) {
+                mount -> mount.supportOffset.equals(moveAnchorOffset))) {
             return ProgramResult.rejected("anchor_unresolved");
         }
         if (hasUnresolvedMounts(player, held)) {
@@ -545,10 +506,6 @@ public final class HighSpeedJetStructureService {
         }
     }
 
-    public enum SupportFallback {
-        STRUCTURE, BLOCK, NONE
-    }
-
     public static SupportFallback supportFallback(
             boolean structureActive,
             boolean supportCellPresent,
@@ -612,7 +569,7 @@ public final class HighSpeedJetStructureService {
                 .withSkillCreation(player.getUUID(), AcademyCraft.academy("high_speed_jet"));
         var result = StructureCaptureExtractions.enabled()
                 ? StructureCaptureExtractions.capture(level, player, captureRequest, 1.0,
-                        StructureCaptureExtractions.NODE_HANDOFF_TICKS)
+                StructureCaptureExtractions.NODE_HANDOFF_TICKS)
                 : StructureTransactions.capture(level, captureRequest);
         if (result.structure().isPresent()) {
             positions = StructureCaptureExtractions
@@ -662,7 +619,8 @@ public final class HighSpeedJetStructureService {
         var cpCost = (HighSpeedJet.activationCpCost(1) + blockCount * 0.25f)
                 * powerCost * costMultiplier;
         var airCost = (HighSpeedJet.activationAirCost(1) + blockCount * 0.5f) * powerCost;
-        if (!HighSpeedJet.Server.executeWithResources(player, cpCost, airCost, () -> {})) {
+        if (!HighSpeedJet.Server.executeWithResources(player, cpCost, airCost, () -> {
+        })) {
             StructureDirectControl.release(reference, launchId);
             reject(player, "activation_rejected");
             return;
@@ -754,9 +712,12 @@ public final class HighSpeedJetStructureService {
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
         int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
         for (var position : positions) {
-            minX = Math.min(minX, position.getX()); maxX = Math.max(maxX, position.getX());
-            minY = Math.min(minY, position.getY()); maxY = Math.max(maxY, position.getY());
-            minZ = Math.min(minZ, position.getZ()); maxZ = Math.max(maxZ, position.getZ());
+            minX = Math.min(minX, position.getX());
+            maxX = Math.max(maxX, position.getX());
+            minY = Math.min(minY, position.getY());
+            maxY = Math.max(maxY, position.getY());
+            minZ = Math.min(minZ, position.getZ());
+            maxZ = Math.max(maxZ, position.getZ());
         }
         double[] lower = {minX, minY, minZ};
         double[] upper = {maxX + 1.0, maxY + 1.0, maxZ + 1.0};
@@ -940,7 +901,7 @@ public final class HighSpeedJetStructureService {
     private static boolean tickSubLevelDirect(ServerPlayer player, SubLevelSession direct) {
         if (direct.nozzle().isRemoved() || direct.nozzle().activeTicks() <= 0
                 || StructureDirectControl.validate(direct.level(), direct.reference(), player, direct.launchId())
-                        != StructureDirectControl.Status.ACTIVE) return false;
+                != StructureDirectControl.Status.ACTIVE) return false;
         var motion = StructureDynamics.motion(direct.level(), direct.reference()).orElse(null);
         if (motion == null) return false;
         var active = direct.mounts().stream().filter(mount -> !mount.nozzle().isRemoved()
@@ -949,7 +910,7 @@ public final class HighSpeedJetStructureService {
         if (active.isEmpty()) return false;
         var directions = direct.desiredDirection() == null
                 ? active.stream().map(mount -> motion.pose().localToWorldDirection(localThrustDirection(mount.face())))
-                        .toList()
+                .toList()
                 : List.of(direct.desiredDirection());
         var force = JetStructureControl.limitedCombinedThrustForce(directions, motion.linearVelocity(),
                 motion.mass(), direct.power(), milestone(player));
@@ -959,7 +920,7 @@ public final class HighSpeedJetStructureService {
     }
 
     private static void applySubLevelImpacts(ServerPlayer player, SubLevelSession direct,
-                                            StructureDynamics.State motion) {
+                                             StructureDynamics.State motion) {
         var runtime = SubLevelServer.runtime(direct.level()).orElse(null);
         if (runtime == null) return;
         var localBoxes = runtime.localCollisionBoxes(direct.id());
@@ -1305,6 +1266,10 @@ public final class HighSpeedJetStructureService {
 
     private static void tickAwait(ServerPlayer player, Session session) {
         var region = session.region;
+        if (region == null) {
+            stopSession(player.getUUID(), session.launchId, "region_unavailable");
+            return;
+        }
         if (region.status() == StructurePhysicsRegion.Status.FAILED) {
             AcademyCraft.LOGGER.error("High-Speed Jet region failed before thrust: {}", region.diagnostic());
             stopSession(player.getUUID(), session.launchId, "region_failed");
@@ -1351,6 +1316,10 @@ public final class HighSpeedJetStructureService {
 
     private static void tickThrust(ServerPlayer player, Session session) {
         var region = session.region;
+        if (region == null) {
+            stopSession(player.getUUID(), session.launchId, "region_unavailable");
+            return;
+        }
         if (region.status() == StructurePhysicsRegion.Status.FAILED) {
             AcademyCraft.LOGGER.error("High-Speed Jet region failed during thrust: {}", region.diagnostic());
             stopSession(player.getUUID(), session.launchId, "region_failed");
@@ -1467,9 +1436,6 @@ public final class HighSpeedJetStructureService {
 
     public static Vec3 localThrustDirection(Direction face) {
         return Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(-1.0);
-    }
-
-    private record ThrustCommand(Vec3 force, Vec3 localPoint) {
     }
 
     private static boolean nozzleUnavailable(ServerPlayer player, Session session) {
@@ -1798,6 +1764,58 @@ public final class HighSpeedJetStructureService {
         }
     }
 
+    private static void releaseCapture(CaptureState capture) {
+        StructureCaptureExtractions
+                .cancel(capture.host, capture.actor, capture.transactionId);
+        if (capture.extractionHandle != null) {
+            StructureCaptureExtractions.release(capture.extractionHandle);
+        }
+    }
+
+    public enum Stage {
+        CAPTURING, AWAITING_PHYSICS, THRUSTING, SUBLEVEL_DIRECT
+    }
+
+    public enum ProgramStatus {
+        COMPLETED, PENDING, REJECTED, UNAVAILABLE
+    }
+
+    public enum SupportFallback {
+        STRUCTURE, BLOCK, NONE
+    }
+
+    public record Diagnostic(
+            Stage stage,
+            @Nullable StructureRef reference,
+            int blockCount,
+            boolean controlActive,
+            boolean subLevel,
+            double speed,
+            int impacts
+    ) {
+    }
+
+    public record ProgramResult(ProgramStatus status, String detail, @Nullable StructureRef reference) {
+        public static ProgramResult completed(String detail, @Nullable StructureRef reference) {
+            return new ProgramResult(ProgramStatus.COMPLETED, detail, reference);
+        }
+
+        public static ProgramResult pending(String detail) {
+            return new ProgramResult(ProgramStatus.PENDING, detail, null);
+        }
+
+        public static ProgramResult rejected(String detail) {
+            return new ProgramResult(ProgramStatus.REJECTED, detail, null);
+        }
+
+        public static ProgramResult unavailable(String detail) {
+            return new ProgramResult(ProgramStatus.UNAVAILABLE, detail, null);
+        }
+    }
+
+    private record ThrustCommand(Vec3 force, Vec3 localPoint) {
+    }
+
     public record LaunchRequest(
             BlockPos seed,
             @Nullable Direction nozzleFace,
@@ -1834,28 +1852,20 @@ public final class HighSpeedJetStructureService {
     ) {
     }
 
-    private static void releaseCapture(CaptureState capture) {
-        StructureCaptureExtractions
-                .cancel(capture.host, capture.actor, capture.transactionId);
-        if (capture.extractionHandle != null) {
-            StructureCaptureExtractions.release(capture.extractionHandle);
-        }
-    }
-
     private static final class CaptureState {
-        private @Nullable StructureRef reference;
         private final UUID transactionId;
         private final ServerLevel host;
         private final ServerPlayer actor;
-        private StructureCaptureExtractions.@Nullable Handle extractionHandle;
         private final long startedAt;
         private final LaunchRequest request;
         private final List<NozzleMount> nozzles;
         private final HighSpeedJetNozzle targetNozzle;
         private final Vec3 launchDirection;
-        private List<BlockPos> positions;
         private final float costMultiplier;
         private final boolean program;
+        private @Nullable StructureRef reference;
+        private StructureCaptureExtractions.@Nullable Handle extractionHandle;
+        private List<BlockPos> positions;
 
         private CaptureState(
                 @Nullable StructureRef reference,
@@ -1957,7 +1967,6 @@ public final class HighSpeedJetStructureService {
     }
 
     public static final class Session {
-        private @Nullable UUID captureOperationId;
         private final UUID launchId;
         private final StructureRef reference;
         private final ResourceKey<Level> dimension;
@@ -1971,6 +1980,7 @@ public final class HighSpeedJetStructureService {
         private final @Nullable StructurePhysicsRegion region;
         private final Map<UUID, Long> impactTicks = new HashMap<>();
         private final boolean program;
+        private @Nullable UUID captureOperationId;
         private Stage stage = Stage.AWAITING_PHYSICS;
         private @Nullable StructurePhysicsLease lease;
         private int remainingTicks;

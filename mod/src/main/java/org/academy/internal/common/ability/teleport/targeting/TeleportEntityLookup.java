@@ -12,7 +12,9 @@ public final class TeleportEntityLookup {
 
     private static final int HORIZONTAL_SECTION_BITS = 22;
     private static final int VERTICAL_SECTION_BITS = 20;
-    private TeleportEntityLookup() {}
+
+    private TeleportEntityLookup() {
+    }
 
     public static boolean owns(ServerLevel level, UUID id) {
         return level.entityManager.isLoaded(id);
@@ -62,6 +64,9 @@ public final class TeleportEntityLookup {
         return new AxisWindow((int) first, (int) (last - first) + 1);
     }
 
-    record AxisWindow(int minimum, int count) {}
-    record SectionWindow(AxisWindow x, AxisWindow y, AxisWindow z) {}
+    record AxisWindow(int minimum, int count) {
+    }
+
+    record SectionWindow(AxisWindow x, AxisWindow y, AxisWindow z) {
+    }
 }

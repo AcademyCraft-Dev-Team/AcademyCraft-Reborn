@@ -9,8 +9,10 @@ public final class SubLevelConnectedComponents {
     public static final int MAX_COMPONENTS = 64;
     private static final Comparator<BlockPos> ORDER = Comparator.<BlockPos>comparingInt(BlockPos::getX)
             .thenComparingInt(BlockPos::getY).thenComparingInt(BlockPos::getZ);
-    private static final int[][] NEIGHBORS = {{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
-    private SubLevelConnectedComponents() {}
+    private static final int[][] NEIGHBORS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+
+    private SubLevelConnectedComponents() {
+    }
 
     public static List<List<BlockPos>> find(List<BlockPos> cells) {
         Objects.requireNonNull(cells, "cells");

@@ -28,116 +28,16 @@ public final class LiveStructureOrientation implements StructureOrientation {
     private static final int RECEIPT_TICKS = 200;
     private static final Map<MinecraftServer, Registry> SERVERS = new IdentityHashMap<>();
 
-    private LiveStructureOrientation() {}
+    private LiveStructureOrientation() {
+    }
 
     public static Optional<StructureOperation.Context> context(ServerLevel host, StructureRef reference, Entity actor) {
         requireThread(host);
-        if (actorUnavailable(host, actor) || !reference.dimension().equals(host.dimension().identifier())) return Optional.empty();
+        if (actorUnavailable(host, actor) || !reference.dimension().equals(host.dimension().identifier()))
+            return Optional.empty();
         var access = StructureBackendRouter.orientationAccess(host, reference);
         return access.flatMap(backend -> backend.observe(host, reference)).map(body ->
                 new StructureOperation.Context(host, reference, body.runtimeId(), actor, body.contentRevision()));
-    }
-
-    @Override
-    public StructureOperation.Result<Snapshot> rotateTo(StructureOperation.Context context, RotateRequest request) {
-        Objects.requireNonNull(request, "request");
-        return submit(context, request.controlId(), Kind.ROTATE_TO, BaselineSource.NOT_APPLICABLE,
-                Optional.of(request.targetRotation()), Optional.empty(), request.limits());
-    }
-
-    @Override
-    public StructureOperation.Result<Snapshot> reset(StructureOperation.Context context, ResetRequest request) {
-        Objects.requireNonNull(request, "request");
-        requireThread(context.host());
-        var body = authorized(context, request.controlId());
-        if (body.isEmpty()) return failure(StructureOperation.Status.STALE, "orientation_authority_unavailable");
-        var target = OrientationTargets.reset(body.get().baselines(), body.get().motion().pose(), request.mode(), request.missingBaselinePolicy());
-        if (target.isEmpty()) return failure(StructureOperation.Status.UNSUPPORTED, "orientation_baseline_missing");
-        return submit(context, request.controlId(), Kind.RESET, target.get().source(),
-                Optional.of(target.get().rotation()), Optional.empty(), request.limits());
-    }
-
-    @Override
-    public StructureOperation.Result<Snapshot> spin(StructureOperation.Context context, SpinRequest request) {
-        Objects.requireNonNull(request, "request");
-        return submit(context, request.controlId(), Kind.SPIN, BaselineSource.NOT_APPLICABLE,
-                Optional.empty(), Optional.of(request), request.limits());
-    }
-
-    private StructureOperation.Result<Snapshot> submit(StructureOperation.Context context, UUID control,
-            Kind kind, BaselineSource baseline, Optional<StructurePose> target,
-            Optional<SpinRequest> spin, Limits limits) {
-        var host = context.host();
-        requireThread(host);
-        if (LiveStructureExtraction.controls(host, context.reference())) {
-            return failure(StructureOperation.Status.CONFLICT, "orientation_extraction_active");
-        }
-        var access = StructureBackendRouter.orientationAccess(host, context.reference());
-        if (access.isEmpty()) return failure(StructureOperation.Status.UNSUPPORTED, "orientation_backend_unavailable");
-        var body = authorized(context, control);
-        if (body.isEmpty()) return failure(StructureOperation.Status.STALE, "orientation_authority_unavailable");
-        var registry = SERVERS.computeIfAbsent(host.getServer(), ignored -> new Registry());
-        prune(registry, host.getServer());
-        var previous = registry.active.get(context.reference());
-        if (previous == null && registry.active.size() >= MAX_ACTIVE) {
-            return failure(StructureOperation.Status.CONFLICT, "orientation_capacity");
-        }
-        if (previous != null && !previous.binding.controlId().equals(control)) {
-            return failure(StructureOperation.Status.CONFLICT, "orientation_control_conflict");
-        }
-        if (previous != null) finish(registry, previous, StructureOperation.Status.STALE, Phase.STOPPED, "orientation_replaced");
-
-        while (registry.receipts.size() >= MAX_RECEIPTS) {
-            var old = registry.receipts.values().stream().filter(entry -> entry.finishedAt >= 0).findFirst();
-            if (old.isEmpty()) return failure(StructureOperation.Status.CONFLICT, "orientation_receipt_capacity");
-            registry.receipts.remove(old.get().id);
-        }
-        var entry = new Entry(context, control, access.get(), new Plan(kind, baseline, target, limits,
-                body.get().poseRevision(), 0), spin);
-        registry.receipts.put(entry.id, entry);
-        registry.active.put(context.reference(), entry);
-        return entry.result;
-    }
-
-    @Override
-    public StructureOperation.Result<Snapshot> status(StructureOperation.Context context, StatusRequest request) {
-        var host = context.host();
-        requireThread(host);
-        var registry = SERVERS.get(host.getServer());
-        var entry = owned(registry, context, request.controlId(), request.operationId());
-        if (entry == null) return failure(StructureOperation.Status.STALE, "orientation_receipt_unavailable");
-        if (entry.finishedAt < 0 && authorized(context, request.controlId()).isEmpty()) {
-            finish(registry, entry, StructureOperation.Status.STALE, Phase.EXPIRED, "orientation_authority_lost");
-        }
-        return entry.result;
-    }
-
-    @Override
-    public StructureOperation.Result<Snapshot> stop(StructureOperation.Context context, StopRequest request) {
-        var host = context.host();
-        requireThread(host);
-        var registry = SERVERS.get(host.getServer());
-        var entry = owned(registry, context, request.controlId(), request.operationId());
-        if (entry == null) return failure(StructureOperation.Status.STALE, "orientation_receipt_unavailable");
-        if (entry.finishedAt >= 0) return entry.result;
-        if (authorized(context, request.controlId()).isEmpty()) {
-            finish(registry, entry, StructureOperation.Status.STALE, Phase.EXPIRED, "orientation_authority_lost");
-        } else if (request.mode() == StopMode.RELEASE_INERTIA) {
-            finish(registry, entry, StructureOperation.Status.COMPLETED, Phase.STOPPED, "orientation_stopped");
-        } else if (entry.session == null) {
-
-            entry.plan = new Plan(entry.plan.kind(), entry.plan.baselineSource(), entry.plan.targetRotation(),
-                    OrientationSession.restrict(entry.plan.limits(), request.limits()),
-                    entry.plan.poseRevision(), entry.plan.terrainRevision());
-            entry.brakeQueued = true;
-            entry.result = new StructureOperation.Result<>(StructureOperation.Status.RUNNING, "orientation_braking_queued",
-                    Optional.of(entry.id), Optional.of(new Snapshot(entry.id, entry.binding.controlId(), Phase.BRAKING,
-                    entry.plan, 0, 0, host.getGameTime() - entry.createdTick)));
-        } else {
-            entry.result = entry.session.stop(entry.binding, entry.id, request.mode(), request.limits());
-            entry.plan = entry.result.value().orElseThrow().plan();
-        }
-        return entry.result;
     }
 
     public static boolean hasActive(ServerLevel host) {
@@ -182,7 +82,8 @@ public final class LiveStructureOrientation implements StructureOrientation {
                     var plan = new Plan(entry.plan.kind(), entry.plan.baselineSource(), entry.plan.targetRotation(),
                             initialLimits, body.get().poseRevision(), sequence);
                     entry.session = new OrientationSession(entry.id, entry.binding, plan, entry.spin, entry.createdTick);
-                    if (entry.brakeQueued) entry.session.stop(entry.binding, entry.id, StopMode.BRAKE, entry.plan.limits());
+                    if (entry.brakeQueued)
+                        entry.session.stop(entry.binding, entry.id, StopMode.BRAKE, entry.plan.limits());
                 }
                 var bridge = new Substep(entry, body.get(), sequence, seconds, cells);
                 entry.result = entry.session.advance(entry.binding, host.getGameTime(), seconds, bridge);
@@ -242,7 +143,9 @@ public final class LiveStructureOrientation implements StructureOrientation {
     }
 
     @SubscribeEvent
-    public static void stopped(ServerStoppedEvent event) { SERVERS.remove(event.getServer()); }
+    public static void stopped(ServerStoppedEvent event) {
+        SERVERS.remove(event.getServer());
+    }
 
     private static Optional<OrientationBackendAccess.Body> authorized(StructureOperation.Context context, UUID control) {
         var host = context.host();
@@ -305,6 +208,109 @@ public final class LiveStructureOrientation implements StructureOrientation {
         return new StructureOperation.Result<>(status, detail, Optional.empty(), Optional.empty());
     }
 
+    @Override
+    public StructureOperation.Result<Snapshot> rotateTo(StructureOperation.Context context, RotateRequest request) {
+        Objects.requireNonNull(request, "request");
+        return submit(context, request.controlId(), Kind.ROTATE_TO, BaselineSource.NOT_APPLICABLE,
+                Optional.of(request.targetRotation()), Optional.empty(), request.limits());
+    }
+
+    @Override
+    public StructureOperation.Result<Snapshot> reset(StructureOperation.Context context, ResetRequest request) {
+        Objects.requireNonNull(request, "request");
+        requireThread(context.host());
+        var body = authorized(context, request.controlId());
+        if (body.isEmpty()) return failure(StructureOperation.Status.STALE, "orientation_authority_unavailable");
+        var target = OrientationTargets.reset(body.get().baselines(), body.get().motion().pose(), request.mode(), request.missingBaselinePolicy());
+        if (target.isEmpty()) return failure(StructureOperation.Status.UNSUPPORTED, "orientation_baseline_missing");
+        return submit(context, request.controlId(), Kind.RESET, target.get().source(),
+                Optional.of(target.get().rotation()), Optional.empty(), request.limits());
+    }
+
+    @Override
+    public StructureOperation.Result<Snapshot> spin(StructureOperation.Context context, SpinRequest request) {
+        Objects.requireNonNull(request, "request");
+        return submit(context, request.controlId(), Kind.SPIN, BaselineSource.NOT_APPLICABLE,
+                Optional.empty(), Optional.of(request), request.limits());
+    }
+
+    private StructureOperation.Result<Snapshot> submit(StructureOperation.Context context, UUID control,
+                                                       Kind kind, BaselineSource baseline, Optional<StructurePose> target,
+                                                       Optional<SpinRequest> spin, Limits limits) {
+        var host = context.host();
+        requireThread(host);
+        if (LiveStructureExtraction.controls(host, context.reference())) {
+            return failure(StructureOperation.Status.CONFLICT, "orientation_extraction_active");
+        }
+        var access = StructureBackendRouter.orientationAccess(host, context.reference());
+        if (access.isEmpty()) return failure(StructureOperation.Status.UNSUPPORTED, "orientation_backend_unavailable");
+        var body = authorized(context, control);
+        if (body.isEmpty()) return failure(StructureOperation.Status.STALE, "orientation_authority_unavailable");
+        var registry = SERVERS.computeIfAbsent(host.getServer(), ignored -> new Registry());
+        prune(registry, host.getServer());
+        var previous = registry.active.get(context.reference());
+        if (previous == null && registry.active.size() >= MAX_ACTIVE) {
+            return failure(StructureOperation.Status.CONFLICT, "orientation_capacity");
+        }
+        if (previous != null && !previous.binding.controlId().equals(control)) {
+            return failure(StructureOperation.Status.CONFLICT, "orientation_control_conflict");
+        }
+        if (previous != null)
+            finish(registry, previous, StructureOperation.Status.STALE, Phase.STOPPED, "orientation_replaced");
+
+        while (registry.receipts.size() >= MAX_RECEIPTS) {
+            var old = registry.receipts.values().stream().filter(entry -> entry.finishedAt >= 0).findFirst();
+            if (old.isEmpty()) return failure(StructureOperation.Status.CONFLICT, "orientation_receipt_capacity");
+            registry.receipts.remove(old.get().id);
+        }
+        var entry = new Entry(context, control, access.get(), new Plan(kind, baseline, target, limits,
+                body.get().poseRevision(), 0), spin);
+        registry.receipts.put(entry.id, entry);
+        registry.active.put(context.reference(), entry);
+        return entry.result;
+    }
+
+    @Override
+    public StructureOperation.Result<Snapshot> status(StructureOperation.Context context, StatusRequest request) {
+        var host = context.host();
+        requireThread(host);
+        var registry = SERVERS.get(host.getServer());
+        var entry = owned(registry, context, request.controlId(), request.operationId());
+        if (entry == null) return failure(StructureOperation.Status.STALE, "orientation_receipt_unavailable");
+        if (entry.finishedAt < 0 && authorized(context, request.controlId()).isEmpty()) {
+            finish(registry, entry, StructureOperation.Status.STALE, Phase.EXPIRED, "orientation_authority_lost");
+        }
+        return entry.result;
+    }
+
+    @Override
+    public StructureOperation.Result<Snapshot> stop(StructureOperation.Context context, StopRequest request) {
+        var host = context.host();
+        requireThread(host);
+        var registry = SERVERS.get(host.getServer());
+        var entry = owned(registry, context, request.controlId(), request.operationId());
+        if (entry == null) return failure(StructureOperation.Status.STALE, "orientation_receipt_unavailable");
+        if (entry.finishedAt >= 0) return entry.result;
+        if (authorized(context, request.controlId()).isEmpty()) {
+            finish(registry, entry, StructureOperation.Status.STALE, Phase.EXPIRED, "orientation_authority_lost");
+        } else if (request.mode() == StopMode.RELEASE_INERTIA) {
+            finish(registry, entry, StructureOperation.Status.COMPLETED, Phase.STOPPED, "orientation_stopped");
+        } else if (entry.session == null) {
+
+            entry.plan = new Plan(entry.plan.kind(), entry.plan.baselineSource(), entry.plan.targetRotation(),
+                    OrientationSession.restrict(entry.plan.limits(), request.limits()),
+                    entry.plan.poseRevision(), entry.plan.terrainRevision());
+            entry.brakeQueued = true;
+            entry.result = new StructureOperation.Result<>(StructureOperation.Status.RUNNING, "orientation_braking_queued",
+                    Optional.of(entry.id), Optional.of(new Snapshot(entry.id, entry.binding.controlId(), Phase.BRAKING,
+                    entry.plan, 0, 0, host.getGameTime() - entry.createdTick)));
+        } else {
+            entry.result = entry.session.stop(entry.binding, entry.id, request.mode(), request.limits());
+            entry.plan = entry.result.value().orElseThrow().plan();
+        }
+        return entry.result;
+    }
+
     private static final class Registry {
         final Map<UUID, Entry> receipts = new LinkedHashMap<>();
         final Map<StructureRef, Entry> active = new LinkedHashMap<>();
@@ -316,16 +322,19 @@ public final class LiveStructureOrientation implements StructureOrientation {
         final StructureOperation.Context context;
         final OrientationSession.Binding binding;
         final OrientationBackendAccess access;
-        Plan plan;
         final Optional<SpinRequest> spin;
         final long createdTick;
+        Plan plan;
         @Nullable OrientationSession session;
         boolean brakeQueued;
         StructureOperation.Result<Snapshot> result;
         int finishedAt = -1;
 
         Entry(StructureOperation.Context context, UUID control, OrientationBackendAccess access, Plan plan, Optional<SpinRequest> spin) {
-            this.context = context; this.access = access; this.plan = plan; this.spin = spin;
+            this.context = context;
+            this.access = access;
+            this.plan = plan;
+            this.spin = spin;
             binding = new OrientationSession.Binding(context.reference(), context.runtimeId(), context.actor().getUUID(),
                     control, context.expectedContentRevision());
             createdTick = context.host().getGameTime();
@@ -343,22 +352,29 @@ public final class LiveStructureOrientation implements StructureOrientation {
         @Nullable OrientationWorldSnapshot world;
 
         Substep(Entry entry, OrientationBackendAccess.Body body, long sequence, double seconds, int[] cells) {
-            this.entry = entry; this.body = body; this.sequence = sequence; this.seconds = seconds; this.cells = cells;
+            this.entry = entry;
+            this.body = body;
+            this.sequence = sequence;
+            this.seconds = seconds;
+            this.cells = cells;
         }
 
-        @Override public Optional<OrientationSession.Observation> observe(OrientationSession.Binding authority) {
+        @Override
+        public Optional<OrientationSession.Observation> observe(OrientationSession.Binding authority) {
             return Optional.of(new OrientationSession.Observation(entry.binding, sequence, body.poseRevision(), sequence, body.motion()));
         }
 
-        @Override public OrientationSweep.Status sweep(OrientationSession.Observation observed, OrientationController.Step command,
-                                                       double ignoredSeconds, int maximumTests) {
+        @Override
+        public OrientationSweep.Status sweep(OrientationSession.Observation observed, OrientationController.Step command,
+                                             double ignoredSeconds, int maximumTests) {
             world = new OrientationWorldSnapshot(entry.context.host(), body, sequence, seconds, cells);
             return OrientationSweep.check(body.localBoxes(), body.motion().pose(), body.motion().localCenterOfMass(),
                     command.nextAngularVelocity(), body.freeStepDisplacement(seconds), body.freeStepMargin(seconds),
                     seconds, sequence, maximumTests, world).status();
         }
 
-        @Override public boolean applyAngularVelocity(OrientationSession.Observation observed, Vec3 next) {
+        @Override
+        public boolean applyAngularVelocity(OrientationSession.Observation observed, Vec3 next) {
             return world != null && world.current() && authorized(entry.context, entry.binding.controlId())
                     .filter(body::sameObservation).isPresent() && entry.access.apply(entry.context.host(), body, next);
         }

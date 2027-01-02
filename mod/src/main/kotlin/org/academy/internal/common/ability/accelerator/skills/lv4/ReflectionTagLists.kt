@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.accelerator.skills.lv4
 
 import org.academy.internal.client.gui.layout.ReflectionFilterLayout.Body
 import org.misaka.MisakaNetworkClient
-import java.util.Locale
+import java.util.*
 
 internal class ReflectionTagLists {
     class Column(val restore: Boolean) {
@@ -42,7 +42,8 @@ internal class ReflectionTagLists {
     fun scroll(body: Body, x: Double, y: Double, step: Int) {
         for ((i, column) in columns.withIndex()) {
             val list = body.tagPanes[i].list
-            if (list.viewport.contains(x, y)) column.scroll = (column.scroll + step).coerceIn(0, list.maxScroll(column.rows.size))
+            if (list.viewport.contains(x, y)) column.scroll =
+                (column.scroll + step).coerceIn(0, list.maxScroll(column.rows.size))
         }
     }
 

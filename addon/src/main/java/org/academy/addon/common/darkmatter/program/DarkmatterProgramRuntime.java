@@ -9,7 +9,7 @@ import java.util.Optional;
 
 public interface DarkmatterProgramRuntime extends ProgramTargetResolver {
     default ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
-            DarkmatterBlockProfile profile) {
+                                                                  DarkmatterBlockProfile profile) {
         throw new UnsupportedOperationException("Darkmatter construction is unavailable");
     }
 
@@ -18,7 +18,7 @@ public interface DarkmatterProgramRuntime extends ProgramTargetResolver {
     }
 
     default ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
-            DarkmatterBlockProfile profile, Direction face) {
+                                                                  DarkmatterBlockProfile profile, Direction face) {
         throw new UnsupportedOperationException("Directional darkmatter construction is unavailable");
     }
 

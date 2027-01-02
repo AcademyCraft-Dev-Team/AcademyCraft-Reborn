@@ -31,7 +31,8 @@ import java.util.List;
 import java.util.function.Predicate;
 
 public final class VectorCombatEffectsBinding implements Provider {
-    public VectorCombatEffectsBinding() {}
+    public VectorCombatEffectsBinding() {
+    }
 
     @Override
     public void blast(AbilityActorContext actor, Predicate<LivingEntity> permitted) {
@@ -58,7 +59,7 @@ public final class VectorCombatEffectsBinding implements Provider {
 
     @Override
     public void shockwave(AbilityActorContext actor, Vec3 center, Vec3 direction, int strength,
-                                 Predicate<LivingEntity> permitted) {
+                          Predicate<LivingEntity> permitted) {
         int tier = Math.clamp(strength, KineticEnergyApplied.MIN_IMPACT_LEVEL, KineticEnergyApplied.MAX_ACTOR_IMPACT_LEVEL);
         float radius = KineticEnergyApplied.getActorImpactRadius(tier) * (actor.milestone() >= 2 ? 1.15f : 1f);
         float range = radius * SkillTuning.rangeMultiplier(actor.level(), actor.skill());
@@ -101,21 +102,27 @@ public final class VectorCombatEffectsBinding implements Provider {
         return new PlasmaCharge() {
             private boolean finished;
             private int ticks;
+
             public void update(Vec3 position, int chargeTicks) {
                 if (finished) return;
                 ticks = Math.clamp(chargeTicks, 0, PlasmaGeneration.MAX_CHARGE_TICKS);
                 plasma.setPos(position);
                 plasma.setGatherProgress(Math.max(.01f, PlasmaGeneration.getChargeProgress(0, ticks)));
             }
+
             public void fire(Vec3 target, Predicate<LivingEntity> permitted) {
                 if (finished) return;
                 int stage = PlasmaGeneration.calculateStage(actor.milestone() >= 2 ? Math.round(ticks / .8f) : ticks);
-                if (stage <= 0) { close(); return; }
+                if (stage <= 0) {
+                    close();
+                    return;
+                }
                 finished = true;
                 plasma.launchForActor(actor.subject(), target, PlasmaGeneration.TRAVEL_SPEED,
                         (float) (stage * PlasmaGeneration.DAMAGE_PER_STAGE * actor.abilityPower() * actor.damageMultiplier()),
                         stage * PlasmaGeneration.RADIUS_PER_STAGE * (actor.milestone() >= 2 ? 1.1f : 1f), actor.milestone(), permitted, volume);
             }
+
             public void close() {
                 if (!finished) plasma.discard();
                 finished = true;

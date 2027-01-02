@@ -14,9 +14,11 @@ class CommittedDeathNotificationsTest {
 
     @Test
     void withoutHackOnlyMissedCommittedDeathsArePosted() {
-        dispatcher.run(target, source, () -> {}, () -> false, calls::incrementAndGet);
+        dispatcher.run(target, source, () -> {
+        }, () -> false, calls::incrementAndGet);
         assertEquals(0, calls.get());
-        dispatcher.run(target, source, () -> {}, () -> true, () -> {
+        dispatcher.run(target, source, () -> {
+        }, () -> true, () -> {
             assertFalse(dispatcher.delivering(target, source));
             calls.incrementAndGet();
         });
@@ -45,13 +47,15 @@ class CommittedDeathNotificationsTest {
     @Test
     void enhancedDeliveryIsScopedAndReentryCannotPostTwice() {
         dispatcher.enhanced = true;
-        dispatcher.run(target, source, () -> {}, () -> true, () -> {
+        dispatcher.run(target, source, () -> {
+        }, () -> true, () -> {
             calls.incrementAndGet();
             assertTrue(dispatcher.delivering(target, source));
             assertFalse(dispatcher.delivering(target, new Object()));
             dispatcher.run(target, source, () -> fail("Reentered"), () -> true, calls::incrementAndGet);
             var nested = new Object();
-            dispatcher.run(nested, source, () -> {}, () -> true, () -> {
+            dispatcher.run(nested, source, () -> {
+            }, () -> true, () -> {
                 assertTrue(dispatcher.delivering(nested, source));
                 assertFalse(dispatcher.delivering(target, source));
             });
@@ -65,9 +69,13 @@ class CommittedDeathNotificationsTest {
     void failureReleasesTheAttempt() {
         dispatcher.enhanced = true;
         assertThrows(IllegalStateException.class, () -> dispatcher.run(target, source,
-                () -> {}, () -> true, () -> { throw new IllegalStateException(); }));
+                () -> {
+                }, () -> true, () -> {
+                    throw new IllegalStateException();
+                }));
         assertFalse(dispatcher.delivering(target, source));
-        dispatcher.run(target, source, () -> {}, () -> true, calls::incrementAndGet);
+        dispatcher.run(target, source, () -> {
+        }, () -> true, calls::incrementAndGet);
         assertEquals(1, calls.get());
     }
 }

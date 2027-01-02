@@ -4,13 +4,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import org.academy.AcademyCraft;
@@ -33,17 +31,15 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.reflection.ExternalAttachmentFields;
 import org.academy.internal.common.ability.accelerator.reflection.ExternalStatusFilters;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 
@@ -215,19 +211,6 @@ public final class ReflectionFilter extends Skill {
         return result;
     }
 
-    @Override
-    public void initClient() {
-        var key = getKey();
-        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Handler.INSTANCE);
-        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        var openKey = Client.CONFIG.getKeyBindingMigratingDefaults(
-                Client.KEY_NAME_OPEN, defaultOpenKey(), legacyDefaultOpenKey());
-        AcademyCraftClient.Config.INSTANCE.setConfig(key, Client.CONFIG);
-        AcademyCraftClient.Config.INSTANCE.save();
-        InputSystem.addScreenKeyBinding(Client.KEY_NAME_OPEN, openKey, _ -> Client.open());
-        MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
-    }
-
     static InputSystem.KeyCombination defaultOpenKey() {
         return InputSystem.combo(
                 InputSystem.InputType.KEYBOARD,
@@ -244,6 +227,19 @@ public final class ReflectionFilter extends Skill {
                 InputConstants.PRESS,
                 0
         );
+    }
+
+    @Override
+    public void initClient() {
+        var key = getKey();
+        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Handler.INSTANCE);
+        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
+        var openKey = Client.CONFIG.getKeyBindingMigratingDefaults(
+                Client.KEY_NAME_OPEN, defaultOpenKey(), legacyDefaultOpenKey());
+        AcademyCraftClient.Config.INSTANCE.setConfig(key, Client.CONFIG);
+        AcademyCraftClient.Config.INSTANCE.save();
+        InputSystem.addScreenKeyBinding(Client.KEY_NAME_OPEN, openKey, _ -> Client.open());
+        MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
     @Override
@@ -345,15 +341,15 @@ public final class ReflectionFilter extends Skill {
         }
 
         @SubscribePacket
-        public static void handleRequest(RequestPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleRequest(RequestPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!Skills.REFLECTION_FILTER.get().isEnabled(player)) return;
             sync(player, getOrCreateData(player));
         }
 
         @SubscribePacket
-        public static void handleUpdate(UpdatePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleUpdate(UpdatePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.REFLECTION_FILTER.get();
             if (!skill.isEnabled(player)) return;
             var data = getOrCreateData(player);
@@ -378,19 +374,19 @@ public final class ReflectionFilter extends Skill {
                 VectorReflection.Server.purgeProtectedEffects(player);
             }
             if (!hasSameConfiguration(previous, data)) {
-                    (previous.mode.equals(data.mode) ? SkillSounds.REFLECTION_FILTER_APPLY : SkillSounds.REFLECTION_FILTER_MODE).play(player);
-                    skill.reportTrigger(player);
-                }
+                (previous.mode.equals(data.mode) ? SkillSounds.REFLECTION_FILTER_APPLY : SkillSounds.REFLECTION_FILTER_MODE).play(player);
+                skill.reportTrigger(player);
+            }
         }
 
         @SubscribePacket
-        public static void handleTagAction(ReflectionTags.ActionPacket packet) {
-            ReflectionTags.handle(packet.getPacketListener().getPlayer(), packet);
+        public static void handleTagAction(ReflectionTags.ActionPacket packet, ServerReceiveContext received) {
+            ReflectionTags.handle(received.player(), packet);
         }
 
         @SubscribePacket
-        public static void handleRestoreField(RestoreFieldPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleRestoreField(RestoreFieldPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.REFLECTION_FILTER.get();
             if (!skill.isEnabled(player) || !isRestorableExternalField(packet.fieldId)) return;
             long now = player.level().getGameTime();
@@ -541,22 +537,15 @@ public final class ReflectionFilter extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RequestPacket extends Packet<ServerGamePacketListenerImpl, RequestPacket> {
+    public static final class RequestPacket implements Serverbound {
         public static final RequestPacket INSTANCE = new RequestPacket();
         public static final StreamCodec<ByteBuf, RequestPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private RequestPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RequestPacket> getPacketType() {
-            return PacketTypes.REFLECTION_FILTER_REQUEST.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UpdatePacket extends Packet<ServerGamePacketListenerImpl, UpdatePacket> {
+    public static final class UpdatePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, UpdatePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> writeFilterPayload(
                         buf, packet.mode, packet.whitelist, packet.blacklist,
@@ -588,15 +577,9 @@ public final class ReflectionFilter extends Skill {
             this.blacklist = List.copyOf(blacklist);
             this.forcedMovementProtection = forcedMovementProtection;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, UpdatePacket> getPacketType() {
-            return PacketTypes.REFLECTION_FILTER_UPDATE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RestoreFieldPacket extends Packet<ServerGamePacketListenerImpl, RestoreFieldPacket> {
+    public static final class RestoreFieldPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, RestoreFieldPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.stringUtf8(MAX_FIELD_ID_LENGTH),
                 packet -> packet.fieldId,
@@ -611,15 +594,9 @@ public final class ReflectionFilter extends Skill {
         public String fieldId() {
             return fieldId;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RestoreFieldPacket> getPacketType() {
-            return PacketTypes.REFLECTION_FILTER_RESTORE_FIELD.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeFilterPayload(buf, packet.mode, packet.whitelist, packet.blacklist, packet.forcedMovementProtection);
@@ -644,14 +621,6 @@ public final class ReflectionFilter extends Skill {
         private final boolean forcedMovementProtection;
         private final List<String> externalFields;
         private final String restoredField;
-
-        public List<String> externalFields() {
-            return externalFields;
-        }
-
-        public String restoredField() {
-            return restoredField;
-        }
 
         public SyncPacket(
                 String mode,
@@ -679,9 +648,12 @@ public final class ReflectionFilter extends Skill {
             this.restoredField = restoredField == null ? "" : restoredField;
         }
 
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.REFLECTION_FILTER_SYNC.get();
+        public List<String> externalFields() {
+            return externalFields;
+        }
+
+        public String restoredField() {
+            return restoredField;
         }
     }
 

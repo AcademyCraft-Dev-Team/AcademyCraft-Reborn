@@ -9,10 +9,6 @@ public record ProgramBlockPosition(Identifier dimension, int x, int y, int z) {
         Objects.requireNonNull(dimension, "dimension");
     }
 
-    public ProgramWorldPosition center() {
-        return new ProgramWorldPosition(dimension, x + 0.5, y + 0.5, z + 0.5);
-    }
-
     public static ProgramBlockPosition containing(ProgramWorldPosition position) {
         return new ProgramBlockPosition(
                 position.dimension(),
@@ -28,5 +24,9 @@ public record ProgramBlockPosition(Identifier dimension, int x, int y, int z) {
             throw new IllegalArgumentException("Block coordinate is outside the supported range");
         }
         return (int) floored;
+    }
+
+    public ProgramWorldPosition center() {
+        return new ProgramWorldPosition(dimension, x + 0.5, y + 0.5, z + 0.5);
     }
 }

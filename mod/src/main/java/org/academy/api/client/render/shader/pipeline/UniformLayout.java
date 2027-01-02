@@ -13,9 +13,6 @@ import java.util.List;
  * SAMPLER/CURVE/GRADIENT 不进 std140；SAMPLER 参数登记为 {@link #samplers()} 纹理绑定槽位。
  */
 public record UniformLayout(List<Entry> entries, List<SamplerBinding> samplers, int totalSize) {
-    public record Entry(String name, ValueType type, int offset, int size) {
-    }
-
     public UniformLayout(List<GraphParameter> parameters) {
         this(parameters, deriveSamplerBindings(parameters));
     }
@@ -50,14 +47,6 @@ public record UniformLayout(List<Entry> entries, List<SamplerBinding> samplers, 
         return List.copyOf(bindings);
     }
 
-    /**
-     * 图使用的 sampler 绑定槽位（uniform 名 → 纹理标识），与生成 GLSL 的 sampler 声明一致。
-     */
-    @Override
-    public List<SamplerBinding> samplers() {
-        return samplers;
-    }
-
     public static int alignOf(ValueType t) {
         return switch (t) {
             case FLOAT, INT, BOOL, TIME -> 4;
@@ -79,5 +68,16 @@ public record UniformLayout(List<Entry> entries, List<SamplerBinding> samplers, 
 
     private static int alignUp(int value, int align) {
         return (value + align - 1) / align * align;
+    }
+
+    /**
+     * 图使用的 sampler 绑定槽位（uniform 名 → 纹理标识），与生成 GLSL 的 sampler 声明一致。
+     */
+    @Override
+    public List<SamplerBinding> samplers() {
+        return samplers;
+    }
+
+    public record Entry(String name, ValueType type, int offset, int size) {
     }
 }

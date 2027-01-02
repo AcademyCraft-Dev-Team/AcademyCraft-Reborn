@@ -1,5 +1,6 @@
 package org.academy.addon;
 
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -27,14 +28,26 @@ final class DarkmatterDebugCommands {
     static LiteralArgumentBuilder<CommandSourceStack> register() {
         return Commands.literal("darkmatter")
                 .then(Commands.literal("info")
-                        .executes(ctx -> info(ctx, ctx.getSource().getPlayerOrException()))
+                        .executes(ctx -> {
+                            sendInfo(ctx, ctx.getSource().getPlayerOrException());
+                            return Command.SINGLE_SUCCESS;
+                        })
                         .then(Commands.argument("target", EntityArgument.player())
-                                .executes(ctx -> info(ctx, EntityArgument.getPlayer(ctx, "target")))))
+                                .executes(ctx -> {
+                                    sendInfo(ctx, EntityArgument.getPlayer(ctx, "target"));
+                                    return Command.SINGLE_SUCCESS;
+                                })))
                 .then(Commands.literal("level")
                         .then(Commands.argument("target", EntityArgument.player())
                                 .then(Commands.argument("value", ABILITIES.abilityLevelArgument())
-                                        .executes(ctx -> level(ctx, EntityArgument.getPlayer(ctx, "target"),
-                                                IntegerArgument.getInteger(ctx, "value"))))))
+                                        .executes(ctx -> {
+                                            var player = EntityArgument.getPlayer(ctx, "target");
+                                            var value = IntegerArgument.getInteger(ctx, "value");
+                                            ABILITIES.system(ctx).setPlayerLevel(player.getUUID(), value);
+                                            Darkmatter.resourceService().requestSync(player);
+                                            sendInfo(ctx, player);
+                                            return Command.SINGLE_SUCCESS;
+                                        }))))
                 .then(Commands.literal("phase")
                         .then(Commands.argument("target", EntityArgument.player())
                                 .then(Commands.argument("alpha_points", IntegerArgument.integer(0, 250))
@@ -66,7 +79,7 @@ final class DarkmatterDebugCommands {
                                                 .executes(DarkmatterDebugCommands::proficiency)))));
     }
 
-    private static int info(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
+    private static void sendInfo(CommandContext<CommandSourceStack> ctx, ServerPlayer player) {
         var manager = Darkmatter.resourceService();
         var phase = manager.getPhaseSnapshot(player);
         var mp = manager.getView(player);
@@ -79,13 +92,6 @@ final class DarkmatterDebugCommands {
                 phase.gammaActive(), mp.naturalMatter(), mp.createdMatter(), mp.totalMatter(),
                 mp.effectiveCapacity(), mp.baseCapacity(), mp.createdCpDebt(), mp.reservedMatter()));
         ctx.getSource().sendSuccess(() -> message, false);
-        return 1;
-    }
-
-    private static int level(CommandContext<CommandSourceStack> ctx, ServerPlayer player, int value) {
-        ABILITIES.system(ctx).setPlayerLevel(player.getUUID(), value);
-        Darkmatter.resourceService().requestSync(player);
-        return info(ctx, player);
     }
 
     private static int phase(CommandContext<CommandSourceStack> ctx, ServerPlayer player, int points) {
@@ -93,7 +99,8 @@ final class DarkmatterDebugCommands {
             ctx.getSource().sendFailure(Component.literal("Unable to set darkmatter phase points."));
             return 0;
         }
-        return info(ctx, player);
+        sendInfo(ctx, player);
+        return Command.SINGLE_SUCCESS;
     }
 
     private static int pools(CommandContext<CommandSourceStack> ctx, ServerPlayer player,
@@ -104,7 +111,8 @@ final class DarkmatterDebugCommands {
                     "Unable to apply pools; check category, learned generation, CP and base capacity."));
             return 0;
         }
-        return info(ctx, player);
+        sendInfo(ctx, player);
+        return Command.SINGLE_SUCCESS;
     }
 
     private static int gamma(CommandContext<CommandSourceStack> ctx, ServerPlayer player,
@@ -113,7 +121,8 @@ final class DarkmatterDebugCommands {
             ctx.getSource().sendFailure(Component.literal("Unable to set γ state."));
             return 0;
         }
-        return info(ctx, player);
+        sendInfo(ctx, player);
+        return Command.SINGLE_SUCCESS;
     }
 
     private static int proficiency(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
@@ -127,6 +136,6 @@ final class DarkmatterDebugCommands {
             return 0;
         }
         ctx.getSource().sendSuccess(() -> Component.literal("Set " + id + " proficiency to " + value), false);
-        return 1;
+        return Command.SINGLE_SUCCESS;
     }
 }

@@ -105,12 +105,12 @@ public final class AcceleratorProgramExecutionBridge {
             return ProgramNodeStep.next("flow");
         });
         put(result, AcceleratorProgramNodeIds.WING_SWEEP, (ProgramVmContext context,
-                ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
+                                                           ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
             stage(context, runtime(context).wingSweep(configuration.power()));
             return ProgramNodeStep.next("flow");
         });
         put(result, AcceleratorProgramNodeIds.WING_DASH, (ProgramVmContext context,
-                ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
+                                                          ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
             stage(context, runtime(context).wingDash(configuration.power()));
             return ProgramNodeStep.next("flow");
         });
@@ -122,7 +122,8 @@ public final class AcceleratorProgramExecutionBridge {
                 var bindings = new IdentityHashMap<LivingEntity,
                         PrecisionTarget>();
                 for (var factor : targets.values()) {
-                    if (!(factor instanceof ProgramFactor.Projection || factor instanceof ProgramFactor.Entity)) continue;
+                    if (!(factor instanceof ProgramFactor.Projection || factor instanceof ProgramFactor.Entity))
+                        continue;
                     var binding = CheckedProgramTarget.resolve(context, player, factor, false);
                     if (binding == null || !(binding.entity() instanceof LivingEntity living))
                         throw ProgramProjection.unavailable();
@@ -440,7 +441,7 @@ public final class AcceleratorProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
+            Map<Identifier, ? super ProgramNodeExecutor<C>> result,
             Identifier id,
             ProgramNodeExecutor<C> executor
     ) {

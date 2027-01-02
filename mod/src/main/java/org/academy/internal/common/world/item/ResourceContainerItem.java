@@ -13,8 +13,8 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import org.academy.api.common.ability.AbilityResourceItem;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.PortableAbilityResources;
+import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -32,24 +32,37 @@ public final class ResourceContainerItem extends Item implements AbilityResource
         this.type = type;
     }
 
-    @Override public Type resourceType() { return type; }
-    @Override public float getResourceCapacity(ItemStack stack) { return CAPACITY; }
-    @Override public float getResourceStored(ItemStack stack) {
+    @Override
+    public Type resourceType() {
+        return type;
+    }
+
+    @Override
+    public float getResourceCapacity(ItemStack stack) {
+        return CAPACITY;
+    }
+
+    @Override
+    public float getResourceStored(ItemStack stack) {
         float value = stack.getOrDefault(ItemDataComponents.STORED_MP.get(), 0f);
         return Float.isFinite(value) ? Math.clamp(value, 0, CAPACITY) : 0;
     }
 
-    @Override public float receiveResource(ItemStack stack, float amount, boolean simulate) {
+    @Override
+    public float receiveResource(ItemStack stack, float amount, boolean simulate) {
         if (!stack.is(this) || !Float.isFinite(amount) || amount <= 0) return 0;
         float received = Math.min(amount, CAPACITY - getResourceStored(stack));
-        if (!simulate && received > 0) stack.set(ItemDataComponents.STORED_MP.get(), getResourceStored(stack) + received);
+        if (!simulate && received > 0)
+            stack.set(ItemDataComponents.STORED_MP.get(), getResourceStored(stack) + received);
         return received;
     }
 
-    @Override public float extractResource(ItemStack stack, float amount, boolean simulate) {
+    @Override
+    public float extractResource(ItemStack stack, float amount, boolean simulate) {
         if (!stack.is(this) || !Float.isFinite(amount) || amount <= 0) return 0;
         float extracted = Math.min(amount, getResourceStored(stack));
-        if (!simulate && extracted > 0) stack.set(ItemDataComponents.STORED_MP.get(), getResourceStored(stack) - extracted);
+        if (!simulate && extracted > 0)
+            stack.set(ItemDataComponents.STORED_MP.get(), getResourceStored(stack) - extracted);
         return extracted;
     }
 
@@ -93,11 +106,30 @@ public final class ResourceContainerItem extends Item implements AbilityResource
         return false;
     }
 
-    @Override public int getUseDuration(ItemStack stack, LivingEntity entity) { return 72000; }
-    @Override public ItemUseAnimation getUseAnimation(ItemStack stack) { return ItemUseAnimation.NONE; }
-    @Override public boolean isBarVisible(ItemStack stack) { return true; }
-    @Override public int getBarWidth(ItemStack stack) { return Math.round(13f * getResourceStored(stack) / CAPACITY); }
-    @Override public int getBarColor(ItemStack stack) { return type == Type.COMPRESSED_AIR ? 0x82CBD9 : 0xA2A9B0; }
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        return 72000;
+    }
+
+    @Override
+    public ItemUseAnimation getUseAnimation(ItemStack stack) {
+        return ItemUseAnimation.NONE;
+    }
+
+    @Override
+    public boolean isBarVisible(ItemStack stack) {
+        return true;
+    }
+
+    @Override
+    public int getBarWidth(ItemStack stack) {
+        return Math.round(13f * getResourceStored(stack) / CAPACITY);
+    }
+
+    @Override
+    public int getBarColor(ItemStack stack) {
+        return type == Type.COMPRESSED_AIR ? 0x82CBD9 : 0xA2A9B0;
+    }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display,

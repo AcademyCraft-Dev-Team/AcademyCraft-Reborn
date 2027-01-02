@@ -8,7 +8,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.Vec3;
@@ -44,16 +43,13 @@ import org.academy.internal.common.ability.accelerator.flight.WingControlIntent;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -111,8 +107,8 @@ public final class BlackWing extends Skill {
                 )
         );
         public static final String KEY_NAME_TOGGLE = SkillNames.BLACK_WING + "_toggle";
-        public static Config CONFIG = new Config();
         private static final WingControlIntent.Sender CONTROL_SENDER = new WingControlIntent.Sender();
+        public static Config CONFIG = new Config();
         private static long controlEpoch = -1, controlSequence;
         private static @Nullable ClientLevel controlLevel;
 
@@ -176,17 +172,7 @@ public final class BlackWing extends Skill {
         private static final Map<ServerPlayer, Set<ServerPlayer>> OBSERVERS = new WeakHashMap<>();
         private static long nextEpoch;
 
-        private static final class AttackSession {
-            final long epoch = ++nextEpoch;
-            final VortexAttackSequence attacks = new VortexAttackSequence();
-            final ServerLevel level;
-            long sequence;
-            final WingControlIntent.Mailbox controls = new WingControlIntent.Mailbox();
-            @Nullable BlackWingAttackPacket lastAttack;
-
-            AttackSession(ServerPlayer player) {
-                level = player.level();
-            }
+        private Server() {
         }
 
         private static void sendObservers(ServerPlayer player, Consumer<ServerPlayer> send) {
@@ -242,12 +228,10 @@ public final class BlackWing extends Skill {
             OBSERVERS.values().forEach(observers -> observers.remove(player));
         }
 
-        private Server() {
-        }
-
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
+            if (WingSurvivalRuntime.isBerserk(player)) return;
             var skill = Skills.BLACK_WING.get();
             if (!skill.isEnabled(player)) {
                 if (!skill.enableReplacingMaintenance(player, List.of(
@@ -264,9 +248,9 @@ public final class BlackWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleControl(ControlPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
-            if (!isActive(player)) return;
+        public static void handleControl(ControlPacket packet, ServerReceiveContext received) {
+            var player = received.player();
+            if (!isActive(player) || WingSurvivalRuntime.isBerserk(player)) return;
             var session = refreshSession(player);
             if (session == null || session.epoch != packet.epoch) return;
             if (session.controls.accept(packet.sequence, packet.input, System.nanoTime())) {
@@ -275,8 +259,60 @@ public final class BlackWing extends Skill {
         }
 
         public static boolean isActive(ServerPlayer player) {
-            return Skills.BLACK_WING.get().isEnabled(player)
-                    && player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get());
+            return WingSurvivalRuntime.isBerserk(player)
+                    || (Skills.BLACK_WING.get().isEnabled(player)
+                    && player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get()));
+        }
+
+        public static void forceActivateBerserk(ServerPlayer player) {
+            StormWing.Server.forceDeactivate(player);
+            WhiteWing.Server.forceDeactivate(player);
+            PlatinumWing.Server.forceDeactivate(player);
+            var skill = Skills.BLACK_WING.get();
+            if (!skill.isEnabled(player)) {
+                skill.enableReplacingMaintenance(player, List.of(
+                        Skills.STORM_WING.get(), Skills.WHITE_WING.get(), Skills.PLATINUM_WING.get()));
+            }
+            WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_BLACK_WING.get(), true);
+            SkillSounds.BLACK_WING_OPEN.play(player);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
+            refreshSession(player);
+        }
+
+        public static void ensureBerserkActive(ServerPlayer player) {
+            if (!player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get())) {
+                WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_BLACK_WING.get(), true);
+            }
+            refreshSession(player);
+        }
+
+        public static void performBerserkOmnidirectionalAttack(ServerPlayer player) {
+            var session = refreshSession(player);
+            if (session == null) return;
+            var range = Skills.BLACK_WING.get().scaledRange(player, WingFlightSupport.ATTACK_RANGE);
+            var box = player.getBoundingBox().inflate(range);
+            var origin = player.getEyePosition();
+            var rangeSq = range * range;
+            var targets = player.level().getEntitiesOfClass(
+                    LivingEntity.class,
+                    box,
+                    entity -> entity != player
+                            && entity.isAlive()
+                            && !WingSurvivalRuntime.isFriendlyTarget(player, entity)
+                            && entity.getBoundingBox().getCenter().distanceToSqr(origin) <= rangeSq
+            );
+            if (targets.isEmpty()) return;
+            var points = targets.stream()
+                    .limit(4)
+                    .map(entity -> entity.getBoundingBox().getCenter())
+                    .toList();
+            var pattern = points.size() >= 4 ? VortexAttackPattern.FOURFOLD_SLAM : VortexAttackPattern.LEFT_WHIP;
+            var packet = new BlackWingAttackPacket(player.getId(), pattern,
+                    player.level().getGameTime(), points, session.epoch, ++session.sequence, 0f);
+            session.lastAttack = packet;
+            sendObservers(player, observer -> MisakaNetworkServer.send(observer, packet));
+            WingFlightSupport.omnidirectionalBlackAttack(player, targets);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 8);
         }
 
         public static void forceDeactivate(ServerPlayer player) {
@@ -341,6 +377,19 @@ public final class BlackWing extends Skill {
                     AttachmentTypes.ACTIVATED_BLACK_WING.get());
             refreshSession(player);
         }
+
+        private static final class AttackSession {
+            final long epoch = ++nextEpoch;
+            final VortexAttackSequence attacks = new VortexAttackSequence();
+            final ServerLevel level;
+            final WingControlIntent.Mailbox controls = new WingControlIntent.Mailbox();
+            long sequence;
+            @Nullable BlackWingAttackPacket lastAttack;
+
+            AttackSession(ServerPlayer player) {
+                level = player.level();
+            }
+        }
     }
 
     @EventBusSubscriber
@@ -381,22 +430,15 @@ public final class BlackWing extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.BLACK_WING_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ControlPacket extends Packet<ServerGamePacketListenerImpl, ControlPacket> {
+    public static final class ControlPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ControlPacket> CODEC = StreamCodec.of((buf, packet) -> {
             ByteBufCodecs.VAR_LONG.encode(buf, packet.epoch);
             ByteBufCodecs.VAR_LONG.encode(buf, packet.sequence);
@@ -410,11 +452,6 @@ public final class BlackWing extends Skill {
             this.epoch = epoch;
             this.sequence = sequence;
             this.input = Objects.requireNonNull(input);
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ControlPacket> getPacketType() {
-            return PacketTypes.BLACK_WING_CONTROL.get();
         }
     }
 }

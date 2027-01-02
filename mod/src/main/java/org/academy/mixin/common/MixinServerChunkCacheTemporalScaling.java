@@ -12,6 +12,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(value = ServerChunkCache.class, priority = 1900)
 public abstract class MixinServerChunkCacheTemporalScaling {
+    private static @Nullable TemporalRuntime academy$runtime(ServerLevel level) {
+        var context = (MinecraftServerContext) level.getServer();
+        if (!context.hasAcademyCraftServer()) return null;
+        return (TemporalRuntime) context.getAcademyCraftServer()
+                .getTemporalService();
+    }
+
     @Redirect(
             method = "tickSpawningChunk",
             at = @At(
@@ -33,12 +40,5 @@ public abstract class MixinServerChunkCacheTemporalScaling {
                 chunk.getPos().getMiddleBlockPosition(level.getSeaLevel()),
                 () -> level.tickThunder(chunk)
         );
-    }
-
-    private static @Nullable TemporalRuntime academy$runtime(ServerLevel level) {
-        var context = (MinecraftServerContext) level.getServer();
-        if (!context.hasAcademyCraftServer()) return null;
-        return (TemporalRuntime) context.getAcademyCraftServer()
-                .getTemporalService();
     }
 }

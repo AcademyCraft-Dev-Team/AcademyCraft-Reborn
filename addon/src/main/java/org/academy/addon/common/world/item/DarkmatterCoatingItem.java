@@ -1,10 +1,9 @@
 package org.academy.addon.common.world.item;
 
-import org.academy.addon.registry.AddonItemDataComponents;
-
 import net.minecraft.world.item.Item;
 import org.academy.addon.common.darkmatter.DarkmatterShape;
 import org.academy.addon.common.darkmatter.DarkmatterShapingProfile;
+import org.academy.addon.registry.AddonItemDataComponents;
 
 public final class DarkmatterCoatingItem extends Item implements DarkmatterShapedItem {
     public DarkmatterCoatingItem(Properties properties) {

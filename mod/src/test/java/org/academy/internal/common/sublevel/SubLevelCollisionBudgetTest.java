@@ -5,10 +5,12 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SubLevelCollisionBudgetTest {
-    @Test void smallSetsAreUnchanged() {
+    @Test
+    void smallSetsAreUnchanged() {
         var boxes = new ArrayList<AABB>();
         for (int index = 0; index < 10; index++) {
             boxes.add(new AABB(index, 0, 0, index + 1, 1, 1));
@@ -16,7 +18,8 @@ class SubLevelCollisionBudgetTest {
         assertEquals(boxes, SubLevelCollisionBudget.apply(boxes, 10));
     }
 
-    @Test void largeSetsAreBoundedAndCoverCenters() {
+    @Test
+    void largeSetsAreBoundedAndCoverCenters() {
         var boxes = new ArrayList<AABB>();
         for (int x = 0; x < 40; x++) {
             for (int z = 0; z < 40; z++) {

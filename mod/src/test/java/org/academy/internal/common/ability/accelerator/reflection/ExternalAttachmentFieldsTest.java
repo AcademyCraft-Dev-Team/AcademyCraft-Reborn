@@ -9,38 +9,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ExternalAttachmentFieldsTest {
-    private static final class SampleProps {
-        byte level = 3;
-        short capacity = 120;
-        int stamina = 100;
-        long ticks = 42L;
-        float radiation = 0.0f;
-        double temperature = 36.5;
-    }
-
-    private static final class HolderScopedProps {
-        int baseHealth;
-
-        HolderScopedProps(int baseHealth) {
-            this.baseHealth = baseHealth;
-        }
-    }
-
-    private static final class CustomHolder implements IAttachmentHolder {
-        final int initialHealth;
-
-        CustomHolder(int initialHealth) {
-            this.initialHealth = initialHealth;
-        }
-
-        @Override public boolean hasAttachments() { return false; }
-        @Override public boolean hasData(AttachmentType<?> type) { return false; }
-        @Override public <T> T getData(AttachmentType<T> type) { throw new UnsupportedOperationException(); }
-        @Override public <T> @Nullable T getExistingDataOrNull(AttachmentType<T> type) { return null; }
-        @Override public <T> T setData(AttachmentType<T> type, T data) { throw new UnsupportedOperationException(); }
-        @Override public <T> T removeData(AttachmentType<T> type) { throw new UnsupportedOperationException(); }
-    }
-
     @Test
     void missingTypesAndBrokenBindingsLeaveTheOriginalOperationIntact() {
         var holder = new CustomHolder(4);
@@ -51,8 +19,15 @@ class ExternalAttachmentFieldsTest {
         assertTrue(result.values().isEmpty());
         assertFalse(ExternalAttachmentFields.isBypassedFor(holder));
         var storage = new ExternalAttachmentFields.Storage() {
-            @Override public Object academy$getExternalBinding() { throw new IllegalStateException(); }
-            @Override public void academy$setExternalBinding(Object binding) { fail(); }
+            @Override
+            public Object academy$getExternalBinding() {
+                throw new IllegalStateException();
+            }
+
+            @Override
+            public void academy$setExternalBinding(Object binding) {
+                fail();
+            }
         };
         assertEquals(3.5, ExternalAttachmentFields.guardRead(storage, "value", 3.5));
         assertEquals(5L, ExternalAttachmentFields.guardWrite(storage, "value", 1L, 5L));
@@ -144,5 +119,60 @@ class ExternalAttachmentFieldsTest {
         var nested = Identifier.parse("fixture:attachment/sub/living_props/rad__level");
         assertEquals(Identifier.parse("fixture:sub/living_props"), ExternalAttachmentFields.attachmentIdOf(nested));
         assertNull(ExternalAttachmentFields.attachmentIdOf(Identifier.parse("minecraft:poison")));
+    }
+
+    private static final class SampleProps {
+        byte level = 3;
+        short capacity = 120;
+        int stamina = 100;
+        long ticks = 42L;
+        float radiation = 0.0f;
+        double temperature = 36.5;
+    }
+
+    private static final class HolderScopedProps {
+        int baseHealth;
+
+        HolderScopedProps(int baseHealth) {
+            this.baseHealth = baseHealth;
+        }
+    }
+
+    private static final class CustomHolder implements IAttachmentHolder {
+        final int initialHealth;
+
+        CustomHolder(int initialHealth) {
+            this.initialHealth = initialHealth;
+        }
+
+        @Override
+        public boolean hasAttachments() {
+            return false;
+        }
+
+        @Override
+        public boolean hasData(AttachmentType<?> type) {
+            return false;
+        }
+
+        @Override
+        public <T> T getData(AttachmentType<T> type) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public <T> @Nullable T getExistingDataOrNull(AttachmentType<T> type) {
+            return null;
+        }
+
+        @Override
+        public <T> T setData(AttachmentType<T> type, T data) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public <T> T removeData(AttachmentType<T> type) {
+            throw new UnsupportedOperationException();
+        }
     }
 }

@@ -29,6 +29,16 @@ class JniPhysicsAccessLiveTest {
         assumeTrue(artifact != null, "No bundled native physics library for " + platform);
     }
 
+    private static void openUnexpectedArtifact(NativePhysicsArtifact artifact) throws IOException {
+        try (var ignored = JniPhysicsAccess.open(artifact)) {
+            fail("Unexpectedly opened native physics artifact");
+        }
+    }
+
+    private static NativePhysicsBody create(NativePhysicsWorld world, BodyType type, PhysicsVector position) {
+        return world.createBody(type, new PhysicsPose(position, PhysicsQuaternion.IDENTITY), BOX, 1, 0.5, 0, true);
+    }
+
     @Test
     void verifiesEnvelopeVersionsAndCanonicalLoadIdentity(@TempDir Path directory) throws IOException {
         var artifact = Objects.requireNonNull(NativePhysicsArtifact.bundled());
@@ -53,12 +63,6 @@ class JniPhysicsAccessLiveTest {
         var other = NativePhysicsArtifact.verify(copy, artifact.manifest(), artifact.platform());
         var conflict = assertThrows(IOException.class, () -> openUnexpectedArtifact(other));
         assertTrue(conflict.getMessage().contains("conflicting"));
-    }
-
-    private static void openUnexpectedArtifact(NativePhysicsArtifact artifact) throws IOException {
-        try (var ignored = JniPhysicsAccess.open(artifact)) {
-            fail("Unexpectedly opened native physics artifact");
-        }
     }
 
     @Test
@@ -176,9 +180,5 @@ class JniPhysicsAccessLiveTest {
         try (var reopened = NativePhysicsLibrary.openConfigured()) {
             for (int i = 0; i < NativePhysicsLibrary.MAX_WORLDS; i++) reopened.createWorld(origin, gravity);
         }
-    }
-
-    private static NativePhysicsBody create(NativePhysicsWorld world, BodyType type, PhysicsVector position) {
-        return world.createBody(type, new PhysicsPose(position, PhysicsQuaternion.IDENTITY), BOX, 1, 0.5, 0, true);
     }
 }

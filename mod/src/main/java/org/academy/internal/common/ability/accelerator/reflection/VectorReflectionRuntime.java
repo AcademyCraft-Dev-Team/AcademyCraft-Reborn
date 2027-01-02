@@ -1,30 +1,29 @@
 package org.academy.internal.common.ability.accelerator.reflection;
 
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
-import org.academy.internal.common.ability.Skills;
-
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
-import org.academy.internal.server.entity.SurvivalDefense;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.api.server.entity.SurvivalDefenseLease;
 import org.academy.api.server.entity.SurvivalDefenseProfile;
-import org.academy.api.server.entity.EntityExecutionService;
-import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalImmunityLease;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.server.entity.EntityDeathRuntime;
+import org.academy.internal.server.entity.SurvivalDefense;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.lang.ref.WeakReference;
-import org.academy.internal.common.authority.CallerAuthority;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -53,30 +52,6 @@ public final class VectorReflectionRuntime {
         if (player == null) return;
         var runtime = existing(player.level().getServer());
         if (runtime != null) runtime.maintainPlayer(player);
-    }
-
-    private void maintainPlayer(ServerPlayer player) {
-        requireServerThread();
-        if (stopping) return;
-        ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), VectorReflection.Server.isActive(player));
-        var anchor = anchors.computeIfAbsent(player.getUUID(), ignored -> new Anchor(player));
-        var previous = anchor.player.get();
-        if (previous != null && previous != player) {
-            closeSurvivalDefense(anchor);
-            closeTemporalImmunity(anchor);
-            EntityControlApi.allowExternalRemoval(previous);
-            VectorHealthLedger.disarm(previous);
-        }
-        VectorHealthLedger.arm(player);
-        anchor.player = new WeakReference<>(player);
-
-        EntityControlApi.protectFromExternalRemoval(player);
-        maintainSurvivalDefense(player, anchor);
-        VectorHealthLedger.repair(player);
-        maintainTemporalImmunity(player, anchor);
-        sanitize(player, anchor);
-        recoverLevelRegistration(player, anchor);
-        rebuildObserversIfRequested(player, anchor);
     }
 
     public static void deactivate(@Nullable ServerPlayer player) {
@@ -116,61 +91,16 @@ public final class VectorReflectionRuntime {
         runtime.tick();
     }
 
-    private void tick() {
-        requireServerThread();
-        if (stopping) return;
-        for (var entry : anchors.entrySet()) {
-            var player = entry.getValue().player.get();
-            if (player == null || player.connection == null || player.hasDisconnected()) {
-                if (player != null) deactivate(player);
-                else {
-                    closeSurvivalDefense(entry.getValue());
-                    closeTemporalImmunity(entry.getValue());
-                    anchors.remove(entry.getKey(), entry.getValue());
-                }
-                continue;
-            }
-            if (!VectorReflection.Server.usesFullInstanceProtection(player)) {
-                deactivate(player);
-                continue;
-            }
-            maintain(player);
-        }
-    }
-
     public static void shutdown(MinecraftServer server) {
         if (!isAcademyStateCaller("shutdown")) return;
         var runtime = existing(server);
         if (runtime != null) runtime.stop();
     }
 
-    private void stop() {
-        requireServerThread();
-        if (stopping) return;
-
-        stopping = true;
-        for (var anchor : anchors.values()) {
-            var player = anchor.player.get();
-            closeSurvivalDefense(anchor);
-            closeTemporalImmunity(anchor);
-            if (player == null) continue;
-            ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), false);
-            EntityControlApi.allowExternalRemoval(player);
-            VectorHealthLedger.disarm(player);
-        }
-        anchors.clear();
-    }
-
     private static @Nullable VectorReflectionRuntime existing(MinecraftServer server) {
         var context = (MinecraftServerContext) server;
         return context.hasAcademyCraftServer()
                 ? context.getAcademyCraftServer().getVectorReflectionRuntime() : null;
-    }
-
-    private void requireServerThread() {
-        if (!server.isSameThread()) {
-            throw new IllegalStateException("Vector reflection state belongs to its owning server thread");
-        }
     }
 
     private static void maintainSurvivalDefense(ServerPlayer player, Anchor anchor) {
@@ -309,6 +239,75 @@ public final class VectorReflectionRuntime {
         if (caller.isAcademy()) return true;
         CallerAuthority.rejected("vector reflection " + entryMethod, caller);
         return false;
+    }
+
+    private void maintainPlayer(ServerPlayer player) {
+        requireServerThread();
+        if (stopping) return;
+        ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), VectorReflection.Server.isActive(player));
+        var anchor = anchors.computeIfAbsent(player.getUUID(), ignored -> new Anchor(player));
+        var previous = anchor.player.get();
+        if (previous != null && previous != player) {
+            closeSurvivalDefense(anchor);
+            closeTemporalImmunity(anchor);
+            EntityControlApi.allowExternalRemoval(previous);
+            VectorHealthLedger.disarm(previous);
+        }
+        VectorHealthLedger.arm(player);
+        anchor.player = new WeakReference<>(player);
+
+        EntityControlApi.protectFromExternalRemoval(player);
+        maintainSurvivalDefense(player, anchor);
+        VectorHealthLedger.repair(player);
+        maintainTemporalImmunity(player, anchor);
+        sanitize(player, anchor);
+        recoverLevelRegistration(player, anchor);
+        rebuildObserversIfRequested(player, anchor);
+    }
+
+    private void tick() {
+        requireServerThread();
+        if (stopping) return;
+        for (var entry : anchors.entrySet()) {
+            var player = entry.getValue().player.get();
+            if (player == null || player.connection == null || player.hasDisconnected()) {
+                if (player != null) deactivate(player);
+                else {
+                    closeSurvivalDefense(entry.getValue());
+                    closeTemporalImmunity(entry.getValue());
+                    anchors.remove(entry.getKey(), entry.getValue());
+                }
+                continue;
+            }
+            if (!VectorReflection.Server.usesFullInstanceProtection(player)) {
+                deactivate(player);
+                continue;
+            }
+            maintain(player);
+        }
+    }
+
+    private void stop() {
+        requireServerThread();
+        if (stopping) return;
+
+        stopping = true;
+        for (var anchor : anchors.values()) {
+            var player = anchor.player.get();
+            closeSurvivalDefense(anchor);
+            closeTemporalImmunity(anchor);
+            if (player == null) continue;
+            ControlSovereignty.maintain(player, Skills.VECTOR_REFLECTION.get().getKey(), false);
+            EntityControlApi.allowExternalRemoval(player);
+            VectorHealthLedger.disarm(player);
+        }
+        anchors.clear();
+    }
+
+    private void requireServerThread() {
+        if (!server.isSameThread()) {
+            throw new IllegalStateException("Vector reflection state belongs to its owning server thread");
+        }
     }
 
     private static final class Anchor {

@@ -30,29 +30,6 @@ public final class DefaultGraphCompiler implements GraphCompiler {
         this.evaluator = evaluator;
     }
 
-    @Override
-    public CompiledGraph compile(Graph graph) {
-        var errors = validator.validate(graph).stream()
-                .filter(i -> i.severity() == GraphIssue.Severity.ERROR)
-                .toList();
-        if (!errors.isEmpty()) {
-            throw new GraphCompileException(errors);
-        }
-
-        var reachable = reachableNodes(graph);
-        var order = topoSort(graph, reachable);
-
-        Map<String, Map<String, Value>> folded = Map.of();
-        if (evaluator != null) {
-            var result = fold(graph, order);
-            order = result.order();
-            folded = result.folded();
-        }
-
-        var parameterIds = graph.parameters().stream().map(GraphParameter::id).toList();
-        return new CompiledGraph(order, parameterIds, folded);
-    }
-
     /**
      * 从输出节点反向可达的节点集合（死代码消除）。
      */
@@ -109,6 +86,29 @@ public final class DefaultGraphCompiler implements GraphCompiler {
             throw new GraphCompileException(List.of(GraphIssue.error("cycle detected during topological sort")));
         }
         return order;
+    }
+
+    @Override
+    public CompiledGraph compile(Graph graph) {
+        var errors = validator.validate(graph).stream()
+                .filter(i -> i.severity() == GraphIssue.Severity.ERROR)
+                .toList();
+        if (!errors.isEmpty()) {
+            throw new GraphCompileException(errors);
+        }
+
+        var reachable = reachableNodes(graph);
+        var order = topoSort(graph, reachable);
+
+        Map<String, Map<String, Value>> folded = Map.of();
+        if (evaluator != null) {
+            var result = fold(graph, order);
+            order = result.order();
+            folded = result.folded();
+        }
+
+        var parameterIds = graph.parameters().stream().map(GraphParameter::id).toList();
+        return new CompiledGraph(order, parameterIds, folded);
     }
 
     private FoldResult fold(Graph graph, List<GraphNode> order) {

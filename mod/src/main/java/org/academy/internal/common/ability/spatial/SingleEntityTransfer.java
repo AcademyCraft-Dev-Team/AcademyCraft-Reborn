@@ -34,11 +34,13 @@ import static org.academy.api.server.ability.spatial.EntitySpatialTransfers.Stat
 
 public final class SingleEntityTransfer {
     private static final int MAX_DESTINATION_CHUNKS = 4;
-    private SingleEntityTransfer() {}
+
+    private SingleEntityTransfer() {
+    }
 
     public static EntitySpatialTransfers.Result transfer(LivingEntity caster,
-            EntitySpatialTransfers.Target selection, EntitySpatialTransfers.Address destination,
-            EntitySpatialTransfers.Admission admission) {
+                                                         EntitySpatialTransfers.Target selection, EntitySpatialTransfers.Address destination,
+                                                         EntitySpatialTransfers.Admission admission) {
         return transfer(caster, selection, destination, admission, false);
     }
 
@@ -55,7 +57,7 @@ public final class SingleEntityTransfer {
     }
 
     public static EntitySpatialTransfers.Result transferResident(LivingEntity caster, LivingEntity target,
-            Vec3 destination, EntitySpatialTransfers.Admission admission) {
+                                                                 Vec3 destination, EntitySpatialTransfers.Admission admission) {
         var binding = PrecisionTarget.current(caster);
         if (target.level() != caster.level() && (binding == null || binding.entity() != target || !binding.valid()))
             return result(Status.DENIED, null);
@@ -66,8 +68,8 @@ public final class SingleEntityTransfer {
     }
 
     static EntitySpatialTransfers.Result transfer(LivingEntity caster,
-            EntitySpatialTransfers.Target selection, EntitySpatialTransfers.Address destination,
-            EntitySpatialTransfers.Admission admission, boolean resident) {
+                                                  EntitySpatialTransfers.Target selection, EntitySpatialTransfers.Address destination,
+                                                  EntitySpatialTransfers.Admission admission, boolean resident) {
         Objects.requireNonNull(caster, "caster");
         Objects.requireNonNull(selection, "selection");
         Objects.requireNonNull(destination, "destination");
@@ -106,7 +108,8 @@ public final class SingleEntityTransfer {
                 for (int x = min.getX() >> 4; x <= max.getX() >> 4; x++) {
                     for (int z = min.getZ() >> 4; z <= max.getZ() >> 4; z++) {
                         if (!resident) targetLevel.getChunk(x, z);
-                        else if (targetLevel.getChunkSource().getChunkNow(x, z) == null) return result(Status.BLOCKED, entity);
+                        else if (targetLevel.getChunkSource().getChunkNow(x, z) == null)
+                            return result(Status.BLOCKED, entity);
                     }
                 }
                 if (!targetLevel.noCollision(entity, bounds)) return result(Status.BLOCKED, entity);
@@ -141,7 +144,8 @@ public final class SingleEntityTransfer {
                         var candidate = TeleportEntityLookup.near(targetLevel, entity.getUUID(), destination.position());
                         if (candidate != null && !candidate.isRemoved() && candidate.level() == targetLevel
                                 && candidate.position().distanceToSqr(destination.position()) < 1.0e-8
-                                && (source == targetLevel || !TeleportEntityLookup.owns(source, entity.getUUID()))) arrived = candidate;
+                                && (source == targetLevel || !TeleportEntityLookup.owns(source, entity.getUUID())))
+                            arrived = candidate;
                     }
                     if (arrived != null && arrived.position().distanceToSqr(destination.position()) < 1.0e-8
                             && (source == targetLevel || !TeleportEntityLookup.owns(source, entity.getUUID()))) {

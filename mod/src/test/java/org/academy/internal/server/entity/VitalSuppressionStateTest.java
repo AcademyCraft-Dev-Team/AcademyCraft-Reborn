@@ -3,11 +3,12 @@ package org.academy.internal.server.entity;
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class VitalSuppressionStateTest {
+    private static final Identifier FIRST = Identifier.fromNamespaceAndPath("academy", "first");
+    private static final Identifier SECOND = Identifier.fromNamespaceAndPath("academy", "second");
+
     @Test
     void movingBetweenWorldClocksPreservesRemainingLifetimeAndSourceTokens() {
         var state = new VitalSuppressionState();
@@ -20,6 +21,7 @@ class VitalSuppressionStateTest {
         state.release(SECOND, permanent);
         assertEquals(Float.POSITIVE_INFINITY, state.ceiling(2200));
     }
+
     @Test
     void permanentAndSixtySecondSourcesExpireIndependently() {
         var state = new VitalSuppressionState();
@@ -31,9 +33,6 @@ class VitalSuppressionStateTest {
         state.release(FIRST, permanent);
         assertEquals(Float.POSITIVE_INFINITY, state.ceiling(1_000_000));
     }
-
-    private static final Identifier FIRST = Identifier.fromNamespaceAndPath("academy", "first");
-    private static final Identifier SECOND = Identifier.fromNamespaceAndPath("academy", "second");
 
     @Test
     void readsAndDuplicateReceiptsDoNotChargeTheLossAgain() {

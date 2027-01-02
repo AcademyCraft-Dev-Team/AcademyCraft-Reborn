@@ -29,87 +29,50 @@ fun buildProgramEditorLayout(variant: ProgramEditorVariant): ProgramEditorLayout
     buildProgramEditorLayout(variant.paletteWidth, variant.inspectorWidth)
 
 fun buildProgramEditorLayout(paletteWidth: Float, inspectorWidth: Float): ProgramEditorLayout {
-    val root = FrameLayoutWidget()
-    root.layoutParams = FrameLayoutWidget.LayoutParams()
+    val panel: FrameLayoutWidget
+    val palette: FrameLayoutWidget
+    val canvas: FrameLayoutWidget
+    val inspector: FrameLayoutWidget
 
-    val panel = FrameLayoutWidget()
-    root.addChild("panel", panel)
-    panel.lp {
-        sizeMode(SizeMode.MATCH_PARENT)
-        margin(2f)
-    }
+    val root = standaloneFrame {
+        panel = frame("panel") {
+            lp { margin(2f) }
 
-    panel.fill(PANEL_BACKGROUND, "panel_background") { matchParent() }
-    panel.fill(PANEL_EDGE, "border_top") {
-        matchWidth()
-        height(1f)
-        gravity(Gravity.TOP)
-    }
-    panel.fill(PANEL_EDGE, "border_bottom") {
-        matchWidth()
-        height(1f)
-        gravity(Gravity.BOTTOM)
-    }
-    panel.fill(PANEL_EDGE_DIM, "border_left") {
-        width(1f)
-        matchHeight()
-        marginVertical(1f)
-        gravity(Gravity.LEFT)
-    }
-    panel.fill(PANEL_EDGE_DIM, "border_right") {
-        width(1f)
-        matchHeight()
-        marginVertical(1f)
-        gravity(Gravity.RIGHT)
-    }
-    panel.fill(DIVIDER, "title_divider") {
-        matchWidth()
-        height(1f)
-        margin(7f, 20f, 7f, 0f)
-    }
-    panel.fill(ACCENT, "title_accent") {
-        size(2f, 8f)
-        margin(7f, 6f, 0f, 0f)
-    }
-
-    val body = panel.row("body", spacing = 3f) {
-        lp {
-            sizeMode(SizeMode.MATCH_PARENT)
-            marginTop(22f)
-            marginBottom(18f)
-        }
-
-        frame("palette") {
-            lp {
-                width(paletteWidth)
-                matchHeight()
+            fill(PANEL_BACKGROUND, "panel_background")
+            fill(PANEL_EDGE, "border_top") { lp(height = 1f, gravity = Gravity.TOP) }
+            fill(PANEL_EDGE, "border_bottom") { lp(height = 1f, gravity = Gravity.BOTTOM) }
+            fill(PANEL_EDGE_DIM, "border_left") {
+                lp(width = 1f, gravity = Gravity.LEFT) { marginVertical(1f) }
             }
-            fill(SECTION_BACKGROUND, "palette_background") { matchParent() }
-        }
-        frame("canvas") {
-            lp {
-                width(0f)
-                matchHeight()
-                weight(1f)
+            fill(PANEL_EDGE_DIM, "border_right") {
+                lp(width = 1f, gravity = Gravity.RIGHT) { marginVertical(1f) }
             }
-            fill(CANVAS_BACKGROUND, "canvas_background") { matchParent() }
-        }
-        frame("inspector") {
-            lp {
-                width(inspectorWidth)
-                matchHeight()
+
+            fill(DIVIDER, "title_divider") { lp(height = 1f) { margin(7f, 20f, 7f, 0f) } }
+            fill(ACCENT, "title_accent") { lp(2f, 8f) { margin(7f, 6f, 0f, 0f) } }
+
+            row("body", spacing = 3f) {
+                lp { marginTop(22f).marginBottom(18f) }
+
+                palette = frame("palette") {
+                    lp(width = paletteWidth) { matchHeight() }
+                    fill(SECTION_BACKGROUND, "palette_background")
+                }
+
+                canvas = frame("canvas") {
+                    lp(width = 0f, weight = 1f) { matchHeight() }
+                    fill(CANVAS_BACKGROUND, "canvas_background")
+                }
+
+                inspector = frame("inspector") {
+                    lp(width = inspectorWidth) { matchHeight() }
+                    fill(SECTION_BACKGROUND, "inspector_background")
+                }
             }
-            fill(SECTION_BACKGROUND, "inspector_background") { matchParent() }
         }
     }
 
-    return ProgramEditorLayout(
-        root = root,
-        panel = panel,
-        palette = body.children["palette"] as FrameLayoutWidget,
-        canvas = body.children["canvas"] as FrameLayoutWidget,
-        inspector = body.children["inspector"] as FrameLayoutWidget
-    )
+    return ProgramEditorLayout(root, panel, palette, canvas, inspector)
 }
 
 internal enum class ProgramEditorTool(val label: String, val glyph: String) {
@@ -180,8 +143,10 @@ internal fun buildPrecisionEditorChrome(
     val slots = List(slotCount) { index ->
         ProgramEditorBounds(slotX + index * (slotWidth + 2), more.y + if (singleRow) 0 else 19, slotWidth, 16)
     }
-    val title = ProgramEditorBounds(contentX, more.y + 3,
-        if (singleRow) titleWidth else (toolsX - contentX - 6).coerceAtLeast(1), 12)
+    val title = ProgramEditorBounds(
+        contentX, more.y + 3,
+        if (singleRow) titleWidth else (toolsX - contentX - 6).coerceAtLeast(1), 12
+    )
     val headerRule = ProgramEditorBounds(panel.x, panel.y + if (singleRow) 24 else 42, panel.width, 1)
 
     val footer = ProgramEditorBounds(panel.x, panel.bottom - 25, panel.width, 25)
@@ -197,7 +162,8 @@ internal fun buildPrecisionEditorChrome(
     val bodyHeight = (footer.y - bodyY - 4).coerceAtLeast(1)
     val palette = ProgramEditorBounds(panel.x + 1, bodyY, paletteWidth, bodyHeight)
     val inspector = ProgramEditorBounds(panel.right - inspectorWidth - 1, bodyY, inspectorWidth, bodyHeight)
-    val canvas = ProgramEditorBounds(palette.right + 5, bodyY, (inspector.x - palette.right - 10).coerceAtLeast(1), bodyHeight)
+    val canvas =
+        ProgramEditorBounds(palette.right + 5, bodyY, (inspector.x - palette.right - 10).coerceAtLeast(1), bodyHeight)
     val caption = ProgramEditorBounds(canvas.x, headerRule.bottom + 4, canvas.width, 10)
 
     val menuY = headerRule.bottom
@@ -206,11 +172,17 @@ internal fun buildPrecisionEditorChrome(
     val rowHeight = ((footer.y - menuY - 4) / precisionMenuTools.size).coerceIn(1, 14)
     val menu = ProgramEditorBounds(menuRight - menuWidth, menuY, menuWidth, precisionMenuTools.size * rowHeight + 4)
     val menuTools = precisionMenuTools.mapIndexed { index, tool ->
-        ProgramEditorToolPlacement(tool, ProgramEditorBounds(menu.x + 2, menu.y + 2 + index * rowHeight,
-            menu.width - 4, rowHeight))
+        ProgramEditorToolPlacement(
+            tool, ProgramEditorBounds(
+                menu.x + 2, menu.y + 2 + index * rowHeight,
+                menu.width - 4, rowHeight
+            )
+        )
     }
-    return PrecisionEditorChrome(panel, title, headerRule, palette, canvas, inspector, caption, compactLeft, compactRight,
-        slots, tools, more, menu, menuTools, footer, activeSlot, status, save)
+    return PrecisionEditorChrome(
+        panel, title, headerRule, palette, canvas, inspector, caption, compactLeft, compactRight,
+        slots, tools, more, menu, menuTools, footer, activeSlot, status, save
+    )
 }
 
 private val precisionTopTools = listOf(ProgramEditorTool.UNDO, ProgramEditorTool.REDO, ProgramEditorTool.FIT)

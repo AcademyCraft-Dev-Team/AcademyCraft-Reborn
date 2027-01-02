@@ -101,7 +101,7 @@ public final class MisakaDiningTableGameTests {
         feeder.setItem(1, meal(2));
         HopperBlockEntity.pushItemsTick(level, pos.above(), feeder.getBlockState(), feeder);
         helper.assertTrue(feeder.getItem(0).is(Items.MISAKA_TOWER_PROMAX.get())
-                && feeder.getItem(1).getCount() == 1 && table.getItem(0).getCount() == 7,
+                        && feeder.getItem(1).getCount() == 1 && table.getItem(0).getCount() == 7,
                 "Hopper above must skip rejected food and insert one serving");
         feeder.clearContent();
         helper.setBlock(relative.above(), net.minecraft.world.level.block.Blocks.AIR);
@@ -143,7 +143,7 @@ public final class MisakaDiningTableGameTests {
         level.destroyBlock(pos, true);
         var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1));
         helper.assertTrue(drops.stream().map(ItemEntity::getItem).filter(stack -> stack.is(Items.MISAKA_TOWER.get()))
-                .mapToInt(ItemStack::getCount).sum() == 10 && !menu.stillValid(player),
+                        .mapToInt(ItemStack::getCount).sum() == 10 && !menu.stillValid(player),
                 "Breaking the table must drop its contents once and invalidate its menu");
         helper.assertTrue(drops.stream().map(ItemEntity::getItem).filter(stack -> stack.is(Items.MISAKA_DINING_TABLE.get()))
                 .mapToInt(ItemStack::getCount).sum() == 1, "Table loot is one table");
@@ -193,7 +193,7 @@ public final class MisakaDiningTableGameTests {
                     helper.assertTrue(first.getItem(0).getCount() + second.getItem(0).getCount() == 4,
                             "No third serving when it would overfill");
                     helper.assertTrue(nearlyFull.getFoodLevel() == 13 && full.getFoodLevel() == 20
-                            && !asleep.isAwakened() && downed.isIncapacitated() && downed.getFoodLevel() == 4,
+                                    && !asleep.isAwakened() && downed.isIncapacitated() && downed.getFoodLevel() == 4,
                             "Do not waste food, awaken or recover sisters");
                     first.clearContent();
                     second.clearContent();
@@ -242,7 +242,14 @@ public final class MisakaDiningTableGameTests {
             serve(helper);
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka dining table"); }
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Misaka dining table");
+        }
     }
 }

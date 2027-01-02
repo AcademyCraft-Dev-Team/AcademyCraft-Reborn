@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import org.academy.api.client.render.vfxgraph.shape.FirstPersonHandSurface;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @SuppressWarnings("AddedMixinMembersNamePattern")
 @Mixin(AvatarRenderer.class)
 public abstract class MixinAvatarRenderer {
-    @Inject(method = "setupRotations*", at = @At("HEAD"))
+    @Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V", at = @At("HEAD"))
     private void alignWithAbilityDeveloperPod(
             AvatarRenderState state,
             PoseStack poseStack,
@@ -35,13 +36,23 @@ public abstract class MixinAvatarRenderer {
         AbilityDeveloperSleepClient.applyModelTransform(state, poseStack);
     }
 
-    @Inject(method = "setupRotations*", at = @At("RETURN"))
+    @Inject(method = "setupRotations(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V", at = @At("RETURN"))
     private void captureModelRootMatrix(AvatarRenderState state, PoseStack poseStack, float ignoredBodyRot, float ignoredEntityScale, CallbackInfo ignoredCi) {
         var matrix = new Matrix4f(poseStack.last().pose());
         matrix.scale(-1.0f, -1.0f, 1.0f);
         matrix.scale(0.9375f);
         matrix.translate(0.0f, -1.501f, 0.0f);
         HumanoidSurfacePose.captureRoot(state.id, matrix);
+    }
+
+    @Inject(method = "submitHand", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModelPart(Lnet/minecraft/client/model/geom/ModelPart;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IILnet/minecraft/client/renderer/texture/UvMapping;)V"),
+            cancellable = true)
+    private void academy$maskHand(PoseStack stack, SubmitNodeCollector collector, int light, Identifier skin,
+                                  ModelPart arm, boolean sleeve, CallbackInfo ci) {
+        if (ForcedEvolution.Client.hand(stack, collector, arm, arm == ((AvatarRenderer<?>) (Object) this).getModel().rightArm)) {
+            ci.cancel();
+        }
     }
 
     @Inject(method = "submitHand", at = @At("RETURN"))

@@ -31,104 +31,6 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
     private static final int MAX_SAMPLES = 48;
     private static final int MAX_CELLS_PER_BOX = 64;
 
-    @Override
-    public Sweep scan(ServerLevel host, StructureRef reference, StructurePose previousPose,
-                      StructurePose currentPose, List<AABB> localCollisionBoxes, Limits limits) {
-        requireHost(host);
-        requireReference(host.dimension().identifier(), reference);
-        var checked = requireLimits(limits);
-        if (localCollisionBoxes == null || localCollisionBoxes.isEmpty() || previousPose == null
-                || currentPose == null || previousPose.equals(currentPose)) {
-            return new Sweep(reference, reference.generation(), host.getGameTime(),
-                    previousPose, currentPose, List.of(), false);
-        }
-        var pivot = localCenter(localCollisionBoxes);
-        var swept = sweptContactBounds(localCollisionBoxes, previousPose, currentPose);
-        var border = host.getWorldBorder();
-        double minX = Math.max(swept.minX, border.getMinX());
-        double maxX = Math.min(swept.maxX, border.getMaxX());
-        double minZ = Math.max(swept.minZ, border.getMinZ());
-        double maxZ = Math.min(swept.maxZ, border.getMaxZ());
-        double minY = Math.max(swept.minY, host.getMinY());
-        double maxY = Math.min(swept.maxY, host.getMaxY());
-        if (!(minX <= maxX && minY <= maxY && minZ <= maxZ)) {
-            return new Sweep(reference, reference.generation(), host.getGameTime(),
-                    previousPose, currentPose, List.of(), true);
-        }
-        var from = BlockPos.containing(minX, minY, minZ);
-        var to = BlockPos.containing(Math.nextDown(maxX), Math.nextDown(maxY), Math.nextDown(maxZ));
-        long cells = (long) (to.getX() - from.getX() + 1) * (to.getY() - from.getY() + 1)
-                * (to.getZ() - from.getZ() + 1);
-        if (cells <= 0) {
-            return new Sweep(reference, reference.generation(), host.getGameTime(),
-                    previousPose, currentPose, List.of(), true);
-        }
-        var grid = new LocalGrid(localCollisionBoxes);
-        int samples = sampleCount(localCollisionBoxes, previousPose, currentPose, pivot);
-        var candidates = new ArrayList<Candidate>();
-        int visited = 0;
-        int tests = 0;
-        boolean exhausted = false;
-        for (var position : BlockPos.betweenClosed(from, to)) {
-            if (++visited > checked.visitedCells()) {
-                exhausted = true;
-                break;
-            }
-            if (!hasChunkAt(host, position) || host.isOutsideBuildHeight(position)) continue;
-            var state = host.getBlockState(position);
-            if (!eligible(host, position, state)) continue;
-            boolean hit = false;
-            for (int sample = 0; sample <= samples; sample++) {
-                var pose = previousPose.lerp(currentPose, (double) sample / samples);
-                if (++tests > checked.shapeTests()) {
-                    exhausted = true;
-                    break;
-                }
-                if (grid.intersects(pose, new AABB(position))) {
-                    hit = true;
-                    break;
-                }
-            }
-            if (hit) candidates.add(new Candidate(position.immutable(), state));
-            if (exhausted) break;
-        }
-        return new Sweep(reference, reference.generation(), host.getGameTime(), previousPose, currentPose,
-                List.copyOf(candidates), exhausted);
-    }
-
-    @Override
-    public BreakPlan authorize(ServerLevel host, Entity actor, Sweep sweep, boolean dropItems, Limits limits) {
-        requireHost(host);
-        var checked = requireLimits(limits);
-        var permitted = new ArrayList<Candidate>();
-        if (sweep == null || !SubLevelTerrainBreaker.actorAllowed(host, actor)
-                || !host.dimension().identifier().equals(sweep.reference().dimension())) {
-            return new BreakPlan(sweep, actor == null ? null : actor.getUUID(), List.of(), dropItems);
-        }
-        for (var candidate : sweep.candidates()) {
-            if (permitted.size() >= checked.destroyedBlocks()) break;
-            var position = candidate.position();
-            var state = host.getBlockState(position);
-            if (!state.equals(candidate.observedState()) || !eligible(host, position, state)) continue;
-            if (cannotBreak(host, actor, position)) continue;
-            permitted.add(new Candidate(position, state));
-        }
-        return new BreakPlan(sweep, actor.getUUID(), List.copyOf(permitted), dropItems);
-    }
-
-    @Override
-    public BreakResult apply(ServerLevel host, @Nullable Entity actor, @Nullable BreakPlan plan, Limits limits) {
-        requireHost(host);
-        var checked = requireLimits(limits);
-        if (plan == null || actor == null || plan.sweep() == null
-                || !actor.getUUID().equals(plan.actorId())
-                || !host.dimension().identifier().equals(plan.sweep().reference().dimension())
-                || !SubLevelTerrainBreaker.actorAllowed(host, actor)) {
-            return new BreakResult(List.of(), List.of(), false);
-        }
-        return applyCandidates(host, actor, plan.permitted(), plan.dropItems(), checked, plan.sweep().budgetExhausted());
-    }
-
     public static BreakResult applyCandidates(ServerLevel host, Entity actor, List<Candidate> candidates,
                                               boolean dropItems, Limits limits, boolean budgetExhausted) {
         return applyCandidates(host, actor, candidates, dropItems, limits, budgetExhausted, () -> true);
@@ -145,7 +47,10 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
         int visited = 0;
         for (var candidate : candidates) {
             if (!active.getAsBoolean()) break;
-            if (++visited > checked.visitedCells()) { budgetExhausted = true; break; }
+            if (++visited > checked.visitedCells()) {
+                budgetExhausted = true;
+                break;
+            }
             if (destroyed.size() >= checked.destroyedBlocks()) {
                 rejected.add(candidate.position());
                 continue;
@@ -301,13 +206,111 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
         }
     }
 
+    @Override
+    public Sweep scan(ServerLevel host, StructureRef reference, StructurePose previousPose,
+                      StructurePose currentPose, List<AABB> localCollisionBoxes, Limits limits) {
+        requireHost(host);
+        requireReference(host.dimension().identifier(), reference);
+        var checked = requireLimits(limits);
+        if (localCollisionBoxes == null || localCollisionBoxes.isEmpty() || previousPose == null
+                || currentPose == null || previousPose.equals(currentPose)) {
+            return new Sweep(reference, reference.generation(), host.getGameTime(),
+                    previousPose, currentPose, List.of(), false);
+        }
+        var pivot = localCenter(localCollisionBoxes);
+        var swept = sweptContactBounds(localCollisionBoxes, previousPose, currentPose);
+        var border = host.getWorldBorder();
+        double minX = Math.max(swept.minX, border.getMinX());
+        double maxX = Math.min(swept.maxX, border.getMaxX());
+        double minZ = Math.max(swept.minZ, border.getMinZ());
+        double maxZ = Math.min(swept.maxZ, border.getMaxZ());
+        double minY = Math.max(swept.minY, host.getMinY());
+        double maxY = Math.min(swept.maxY, host.getMaxY());
+        if (!(minX <= maxX && minY <= maxY && minZ <= maxZ)) {
+            return new Sweep(reference, reference.generation(), host.getGameTime(),
+                    previousPose, currentPose, List.of(), true);
+        }
+        var from = BlockPos.containing(minX, minY, minZ);
+        var to = BlockPos.containing(Math.nextDown(maxX), Math.nextDown(maxY), Math.nextDown(maxZ));
+        long cells = (long) (to.getX() - from.getX() + 1) * (to.getY() - from.getY() + 1)
+                * (to.getZ() - from.getZ() + 1);
+        if (cells <= 0) {
+            return new Sweep(reference, reference.generation(), host.getGameTime(),
+                    previousPose, currentPose, List.of(), true);
+        }
+        var grid = new LocalGrid(localCollisionBoxes);
+        int samples = sampleCount(localCollisionBoxes, previousPose, currentPose, pivot);
+        var candidates = new ArrayList<Candidate>();
+        int visited = 0;
+        int tests = 0;
+        boolean exhausted = false;
+        for (var position : BlockPos.betweenClosed(from, to)) {
+            if (++visited > checked.visitedCells()) {
+                exhausted = true;
+                break;
+            }
+            if (!hasChunkAt(host, position) || host.isOutsideBuildHeight(position)) continue;
+            var state = host.getBlockState(position);
+            if (!eligible(host, position, state)) continue;
+            boolean hit = false;
+            for (int sample = 0; sample <= samples; sample++) {
+                var pose = previousPose.lerp(currentPose, (double) sample / samples);
+                if (++tests > checked.shapeTests()) {
+                    exhausted = true;
+                    break;
+                }
+                if (grid.intersects(pose, new AABB(position))) {
+                    hit = true;
+                    break;
+                }
+            }
+            if (hit) candidates.add(new Candidate(position.immutable(), state));
+            if (exhausted) break;
+        }
+        return new Sweep(reference, reference.generation(), host.getGameTime(), previousPose, currentPose,
+                List.copyOf(candidates), exhausted);
+    }
+
+    @Override
+    public BreakPlan authorize(ServerLevel host, Entity actor, Sweep sweep, boolean dropItems, Limits limits) {
+        requireHost(host);
+        var checked = requireLimits(limits);
+        var permitted = new ArrayList<Candidate>();
+        if (sweep == null || !SubLevelTerrainBreaker.actorAllowed(host, actor)
+                || !host.dimension().identifier().equals(sweep.reference().dimension())) {
+            return new BreakPlan(sweep, actor == null ? null : actor.getUUID(), List.of(), dropItems);
+        }
+        for (var candidate : sweep.candidates()) {
+            if (permitted.size() >= checked.destroyedBlocks()) break;
+            var position = candidate.position();
+            var state = host.getBlockState(position);
+            if (!state.equals(candidate.observedState()) || !eligible(host, position, state)) continue;
+            if (cannotBreak(host, actor, position)) continue;
+            permitted.add(new Candidate(position, state));
+        }
+        return new BreakPlan(sweep, actor.getUUID(), List.copyOf(permitted), dropItems);
+    }
+
+    @Override
+    public BreakResult apply(ServerLevel host, @Nullable Entity actor, @Nullable BreakPlan plan, Limits limits) {
+        requireHost(host);
+        var checked = requireLimits(limits);
+        if (plan == null || actor == null || plan.sweep() == null
+                || !actor.getUUID().equals(plan.actorId())
+                || !host.dimension().identifier().equals(plan.sweep().reference().dimension())
+                || !SubLevelTerrainBreaker.actorAllowed(host, actor)) {
+            return new BreakResult(List.of(), List.of(), false);
+        }
+        return applyCandidates(host, actor, plan.permitted(), plan.dropItems(), checked, plan.sweep().budgetExhausted());
+    }
+
     static final class LocalGrid {
         private final List<AABB> boxes;
         private final Map<Long, IntList> cells = new HashMap<>();
         private final int[] marks;
         private final IntList oversized = new IntList();
-        private int stamp;
         private final boolean linear;
+        private int stamp;
 
         LocalGrid(List<AABB> boxes) {
             this.boxes = boxes;
@@ -332,6 +335,28 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
                     }
                 }
             }
+        }
+
+        private static boolean hits(AABB box, AABB local, StructurePose pose, AABB worldBlock) {
+            return box.intersects(local)
+                    && SubLevelOrientedCollision.intersects(SubLevelOrientedCollision.Box.of(box, pose), worldBlock);
+        }
+
+        private static AABB inverse(StructurePose pose, AABB world) {
+            AABB result = null;
+            for (int corner = 0; corner < 8; corner++) {
+                var point = pose.worldToLocalPoint(new Vec3(
+                        (corner & 1) == 0 ? world.minX : world.maxX,
+                        (corner & 2) == 0 ? world.minY : world.maxY,
+                        (corner & 4) == 0 ? world.minZ : world.maxZ));
+                var unit = new AABB(point, point);
+                result = result == null ? unit : result.minmax(unit);
+            }
+            return Objects.requireNonNull(result);
+        }
+
+        private static long key(int x, int y, int z) {
+            return ((long) (x & 0x3FFFFF) << 42) | ((long) (y & 0x3FFFFF) << 21) | (z & 0x3FFFFF);
         }
 
         boolean intersects(StructurePose pose, AABB worldBlock) {
@@ -365,28 +390,6 @@ public final class SubLevelTerrainBreakPolicy implements StructureTerrainBreakPo
                 }
             }
             return false;
-        }
-
-        private static boolean hits(AABB box, AABB local, StructurePose pose, AABB worldBlock) {
-            return box.intersects(local)
-                    && SubLevelOrientedCollision.intersects(SubLevelOrientedCollision.Box.of(box, pose), worldBlock);
-        }
-
-        private static AABB inverse(StructurePose pose, AABB world) {
-            AABB result = null;
-            for (int corner = 0; corner < 8; corner++) {
-                var point = pose.worldToLocalPoint(new Vec3(
-                        (corner & 1) == 0 ? world.minX : world.maxX,
-                        (corner & 2) == 0 ? world.minY : world.maxY,
-                        (corner & 4) == 0 ? world.minZ : world.maxZ));
-                var unit = new AABB(point, point);
-                result = result == null ? unit : result.minmax(unit);
-            }
-            return Objects.requireNonNull(result);
-        }
-
-        private static long key(int x, int y, int z) {
-            return ((long) (x & 0x3FFFFF) << 42) | ((long) (y & 0x3FFFFF) << 21) | (z & 0x3FFFFF);
         }
     }
 

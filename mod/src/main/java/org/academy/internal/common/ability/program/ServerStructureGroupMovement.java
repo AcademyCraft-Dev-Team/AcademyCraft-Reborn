@@ -44,34 +44,44 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
     private final Map<HighSpeedJetNozzle, Integer> previousTicks = new HashMap<>();
     private long startedAt = -1, lastTick = Long.MIN_VALUE;
 
-    public enum Mode { KINETIC, MAGNETIC, JET }
-    public record Profile(Mode mode, int tier, double participation) {
-        public Profile {
-            Objects.requireNonNull(mode, "mode");
-            if (tier < 0 || tier > 2 || !Double.isFinite(participation) || participation < 0 || participation > 1) {
-                throw new IllegalArgumentException("Invalid movement profile");
-            }
-        }
-        public static Profile kinetic(int tier) { return new Profile(Mode.KINETIC, Math.clamp(tier, 0, 2), 1); }
-        public static Profile magnetic(double participation) { return new Profile(Mode.MAGNETIC, 0, participation); }
-        public static Profile jet() { return new Profile(Mode.JET, 0, 1); }
-    }
-
     ServerStructureGroupMovement(ServerPlayer player, ServerLevel host, ProgramStructureGroupControl.Member member,
                                  ProgramStructureMoveRequest request, ProgramReach reach, Supplier<Profile> profile) {
-        this.player = player; this.host = host; this.member = member; this.request = request;
-        this.reach = reach; this.profile = profile;
+        this.player = player;
+        this.host = host;
+        this.member = member;
+        this.request = request;
+        this.reach = reach;
+        this.profile = profile;
         var motion = StructureDynamics.motion(host, member.target().reference()).orElseThrow();
         var offset = request.displacement();
         target = motion.pose().localToWorldPoint(motion.localCenterOfMass()).add(offset.x(), offset.y(), offset.z());
         nozzles = profile.get().mode() == Mode.JET
                 ? (reach.canProject()
-                        ? SubLevelProgramControl.ownedMountedNozzles(host, player, member.target().reference())
-                        : reach.resolve().entities(player, HighSpeedJetNozzle.class,
-                                Double.POSITIVE_INFINITY, nozzle -> nozzle.isOwnedBy(player)).stream()
-                                .filter(nozzle -> nozzle.structureMount().filter(mount -> mount.reference().equals(member.target().reference())).isPresent())
-                                .toList())
+                ? SubLevelProgramControl.ownedMountedNozzles(host, player, member.target().reference())
+                : reach.resolve().entities(player, HighSpeedJetNozzle.class,
+                        Double.POSITIVE_INFINITY, nozzle -> nozzle.isOwnedBy(player)).stream()
+                .filter(nozzle -> nozzle.structureMount().filter(mount -> mount.reference().equals(member.target().reference())).isPresent())
+                .toList())
                 : List.of();
+    }
+
+    static Vec3 limited(Vec3 force) {
+        return force.lengthSqr() > FORCE_SHARE * FORCE_SHARE ? force.normalize().scale(FORCE_SHARE) : force;
+    }
+
+    public static double magneticParticipation(ServerPlayer player, ProgramStructureReference reference) {
+        if (MagneticImbuement.active(player.level(), reference.reference())) {
+            return 1.0;
+        }
+        var summary = StructureSpaces.resolve(player.level().getServer(), reference.reference()).filter(reference::matches)
+                .flatMap(handle -> handle.world().summarize(4096)).orElse(null);
+        if (summary == null || summary.counts().isEmpty()) return 0;
+        int total = 0, magnetic = 0;
+        for (var entry : summary.counts().entrySet()) {
+            total += entry.getValue();
+            if (MagneticTargets.isMagnetic(entry.getKey())) magnetic += entry.getValue();
+        }
+        return MagneticStructureControl.magneticParticipation(magnetic, total);
     }
 
     @Nullable String rejection() {
@@ -103,7 +113,8 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
 
     Operation poll(UUID expectedReceipt) {
         if (!receipt.equals(expectedReceipt)) return Operation.rejected("movement_receipt_not_owned");
-        if (host.getGameTime() - startedAt >= request.durationTicks()) return Operation.completed("movement_window_completed");
+        if (host.getGameTime() - startedAt >= request.durationTicks())
+            return Operation.completed("movement_window_completed");
         if (lastTick == host.getGameTime()) return Operation.pending(receipt, "moving");
         lastTick = host.getGameTime();
         var motion = StructureDynamics.motion(host, member.target().reference()).orElseThrow();
@@ -129,7 +140,10 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
                 for (var nozzle : nozzles) {
                     var offset = Vec3.atCenterOf(nozzle.structureMount().orElseThrow().offset());
                     var direction = target.subtract(motion.pose().localToWorldPoint(offset));
-                    if (direction.lengthSqr() > 1.0e-12) { directions.add(direction.normalize()); applicationPoint = applicationPoint.add(offset); }
+                    if (direction.lengthSqr() > 1.0e-12) {
+                        directions.add(direction.normalize());
+                        applicationPoint = applicationPoint.add(offset);
+                    }
                 }
                 var force = JetStructureControl.limitedCombinedThrustForce(directions, motion.linearVelocity(), motion.mass(),
                         1.0f, Skills.HIGH_SPEED_JET.get().getEffectiveProficiencyMilestone(player));
@@ -141,35 +155,41 @@ public final class ServerStructureGroupMovement implements AutoCloseable {
                 ? Operation.pending(receipt, "moving") : Operation.rejected("group_force_rejected");
     }
 
-    static Vec3 limited(Vec3 force) {
-        return force.lengthSqr() > FORCE_SHARE * FORCE_SHARE ? force.normalize().scale(FORCE_SHARE) : force;
-    }
-
-    public static double magneticParticipation(ServerPlayer player, ProgramStructureReference reference) {
-        if (MagneticImbuement.active(player.level(), reference.reference())) {
-            return 1.0;
-        }
-        var summary = StructureSpaces.resolve(player.level().getServer(), reference.reference()).filter(reference::matches)
-                .flatMap(handle -> handle.world().summarize(4096)).orElse(null);
-        if (summary == null || summary.counts().isEmpty()) return 0;
-        int total = 0, magnetic = 0;
-        for (var entry : summary.counts().entrySet()) {
-            total += entry.getValue();
-            if (MagneticTargets.isMagnetic(entry.getKey())) magnetic += entry.getValue();
-        }
-        return MagneticStructureControl.magneticParticipation(magnetic, total);
-    }
-
-    @Override public void close() {
+    @Override
+    public void close() {
 
         boolean currentBody = StructureSpaces.resolve(host.getServer(), member.target().reference()).filter(member.target()::matches).isPresent();
         if (currentBody && (!StructureDirectControl.occupied(member.target().reference(), member.target().runtimeId())
                 || StructureDirectControl.matches(member.target().reference(), player.getUUID(), member.controlId(), member.target().runtimeId()))) {
             previousTicks.forEach((nozzle, ticks) -> {
                 if (!nozzle.isRemoved() && player.getUUID().equals(nozzle.ownerUuid()) && nozzle.structureMount()
-                        .filter(mount -> mount.reference().equals(member.target().reference())).isPresent()) nozzle.restoreActiveTicks(ticks);
+                        .filter(mount -> mount.reference().equals(member.target().reference())).isPresent())
+                    nozzle.restoreActiveTicks(ticks);
             });
         }
         previousTicks.clear();
+    }
+
+    public enum Mode {KINETIC, MAGNETIC, JET}
+
+    public record Profile(Mode mode, int tier, double participation) {
+        public Profile {
+            Objects.requireNonNull(mode, "mode");
+            if (tier < 0 || tier > 2 || !Double.isFinite(participation) || participation < 0 || participation > 1) {
+                throw new IllegalArgumentException("Invalid movement profile");
+            }
+        }
+
+        public static Profile kinetic(int tier) {
+            return new Profile(Mode.KINETIC, Math.clamp(tier, 0, 2), 1);
+        }
+
+        public static Profile magnetic(double participation) {
+            return new Profile(Mode.MAGNETIC, 0, participation);
+        }
+
+        public static Profile jet() {
+            return new Profile(Mode.JET, 0, 1);
+        }
     }
 }

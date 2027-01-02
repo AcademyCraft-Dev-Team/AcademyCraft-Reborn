@@ -14,6 +14,29 @@ class InputSystemPairedBindingTest {
     private static final String STOP = "paired_input_test_stop";
     private static final String UNRELATED = "paired_input_test_toggle";
 
+    private static void register(AtomicInteger starts, AtomicInteger stops) {
+        InputSystem.addKeyBinding(START, combo(InputConstants.PRESS), _ -> starts.incrementAndGet());
+        InputSystem.addKeyBinding(STOP, combo(InputConstants.RELEASE), _ -> stops.incrementAndGet());
+    }
+
+    private static InputSystem.KeyCombination combo(int action) {
+        return InputSystem.combo(
+                InputSystem.InputType.KEYBOARD,
+                InputConstants.KEY_G,
+                action,
+                InputConstants.MOD_ALT
+        );
+    }
+
+    private static InputSystem.BindingContext context(int action) {
+        return new InputSystem.BindingContext(
+                InputSystem.InputType.KEYBOARD,
+                InputConstants.KEY_G,
+                action,
+                InputConstants.MOD_ALT
+        );
+    }
+
     @AfterEach
     void tearDown() {
         InputSystem.removeKeyBinding(START);
@@ -83,28 +106,5 @@ class InputSystemPairedBindingTest {
             InputSystem.removeKeyBinding(release);
             InputSystem.removeKeyBinding(secondary);
         }
-    }
-
-    private static void register(AtomicInteger starts, AtomicInteger stops) {
-        InputSystem.addKeyBinding(START, combo(InputConstants.PRESS), _ -> starts.incrementAndGet());
-        InputSystem.addKeyBinding(STOP, combo(InputConstants.RELEASE), _ -> stops.incrementAndGet());
-    }
-
-    private static InputSystem.KeyCombination combo(int action) {
-        return InputSystem.combo(
-                InputSystem.InputType.KEYBOARD,
-                InputConstants.KEY_G,
-                action,
-                InputConstants.MOD_ALT
-        );
-    }
-
-    private static InputSystem.BindingContext context(int action) {
-        return new InputSystem.BindingContext(
-                InputSystem.InputType.KEYBOARD,
-                InputConstants.KEY_G,
-                action,
-                InputConstants.MOD_ALT
-        );
     }
 }

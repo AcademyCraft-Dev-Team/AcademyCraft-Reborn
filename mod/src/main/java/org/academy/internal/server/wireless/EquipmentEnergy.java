@@ -19,9 +19,6 @@ public final class EquipmentEnergy {
     private EquipmentEnergy() {
     }
 
-    public record StoredEnergy(String slot, String nameKey, int stored, int capacity) {
-    }
-
     public static List<StoredEnergy> snapshot(LivingEntity subject) {
         var result = new ArrayList<StoredEnergy>();
         for (var slot : slots(subject)) {
@@ -79,5 +76,8 @@ public final class EquipmentEnergy {
         }
         result.removeIf(slot -> !EnergyChargeHelper.hasEnergyStorage(slot.get()));
         return result;
+    }
+
+    public record StoredEnergy(String slot, String nameKey, int stored, int capacity) {
     }
 }

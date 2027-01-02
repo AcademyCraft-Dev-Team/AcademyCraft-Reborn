@@ -2,40 +2,13 @@ package org.academy.api.client.render.cut;
 
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 public final class MeshBisector {
     public static final int DEFAULT_CAP_MATERIAL = -1;
     private static final int MAX_CONVEX_COMPONENT_TRIANGLES = 256;
 
     private MeshBisector() {
-    }
-
-    public record Options(double epsilon, int maxInputTriangles, int maxOutputTriangles, int capMaterialId) {
-        public static final Options DEFAULT = new Options(1.0e-6, 8_192, 49_152, DEFAULT_CAP_MATERIAL);
-
-        public Options {
-            if (!Double.isFinite(epsilon) || epsilon <= 0 || maxInputTriangles <= 0 || maxOutputTriangles <= 0) {
-                throw new IllegalArgumentException("Cut tolerances and budgets must be positive and finite");
-            }
-        }
-    }
-
-    public record SplitResult(CutMesh positive, CutMesh negative, boolean intersects,
-                              int capTriangleCount, Set<Integer> uncappedComponents) {
-        public SplitResult {
-            Objects.requireNonNull(positive, "positive");
-            Objects.requireNonNull(negative, "negative");
-            uncappedComponents = Set.copyOf(uncappedComponents);
-        }
     }
 
     public static SplitResult split(CutMesh mesh, Vec3 point, Vec3 normal) {
@@ -69,11 +42,12 @@ public final class MeshBisector {
             var triangles = entry.getValue();
             boolean hasPositive = false;
             boolean hasNegative = false;
-            for (var triangle : triangles) for (var vertex : triangle.vertices()) {
-                double distance = plane.distance(vertex.position());
-                hasPositive |= distance > 0;
-                hasNegative |= distance < 0;
-            }
+            for (var triangle : triangles)
+                for (var vertex : triangle.vertices()) {
+                    double distance = plane.distance(vertex.position());
+                    hasPositive |= distance > 0;
+                    hasNegative |= distance < 0;
+                }
             if (!hasPositive || !hasNegative) {
                 budget.reserve(triangles.size());
                 (hasNegative ? negative : positive).addAll(triangles);
@@ -126,7 +100,8 @@ public final class MeshBisector {
             var a = polygon.getFirst();
             var b = polygon.get(i);
             var c = polygon.get(i + 1);
-            if (b.position().subtract(a.position()).cross(c.position().subtract(a.position())).length() <= epsilon * epsilon) continue;
+            if (b.position().subtract(a.position()).cross(c.position().subtract(a.position())).length() <= epsilon * epsilon)
+                continue;
             budget.reserve(1);
             output.add(new CutTriangle(source.materialId(), source.componentId(), a, b, c));
         }
@@ -195,7 +170,8 @@ public final class MeshBisector {
         for (int i = 0; i < ordered.size(); i++) {
             Vec3 first = ordered.get(i);
             Vec3 second = ordered.get((i + 1) % ordered.size());
-            if (first.subtract(center).cross(second.subtract(center)).length() <= plane.epsilon * plane.epsilon) continue;
+            if (first.subtract(center).cross(second.subtract(center)).length() <= plane.epsilon * plane.epsilon)
+                continue;
             budget.reserve(2);
             var outsidePositive = plane.normal.scale(-1);
             positive.add(new CutTriangle(material, component,
@@ -223,10 +199,30 @@ public final class MeshBisector {
         return center;
     }
 
+    public record Options(double epsilon, int maxInputTriangles, int maxOutputTriangles, int capMaterialId) {
+        public static final Options DEFAULT = new Options(1.0e-6, 8_192, 49_152, DEFAULT_CAP_MATERIAL);
+
+        public Options {
+            if (!Double.isFinite(epsilon) || epsilon <= 0 || maxInputTriangles <= 0 || maxOutputTriangles <= 0) {
+                throw new IllegalArgumentException("Cut tolerances and budgets must be positive and finite");
+            }
+        }
+    }
+
+    public record SplitResult(CutMesh positive, CutMesh negative, boolean intersects,
+                              int capTriangleCount, Set<Integer> uncappedComponents) {
+        public SplitResult {
+            Objects.requireNonNull(positive, "positive");
+            Objects.requireNonNull(negative, "negative");
+            uncappedComponents = Set.copyOf(uncappedComponents);
+        }
+    }
+
     private record Plane(Vec3 point, Vec3 normal, double epsilon) {
         double distance(Vec3 position) {
             double result = normal.dot(position.subtract(point));
-            if (!Double.isFinite(result)) throw new IllegalArgumentException("Cut coordinates exceed finite arithmetic");
+            if (!Double.isFinite(result))
+                throw new IllegalArgumentException("Cut coordinates exceed finite arithmetic");
             return Math.abs(result) <= epsilon ? 0 : result;
         }
 

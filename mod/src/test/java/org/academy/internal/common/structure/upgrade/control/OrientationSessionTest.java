@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OrientationSessionTest {
     private static final StructureOrientation.Limits LIMITS = new StructureOrientation.Limits(2, 6, 100,
@@ -19,6 +20,10 @@ class OrientationSessionTest {
     private final OrientationSession.Binding binding = new OrientationSession.Binding(new StructureRef(UUID.randomUUID(),
             Identifier.parse("minecraft:overworld"), Identifier.parse("academy:test"), 0),
             UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), 3);
+
+    private static StructurePose target() {
+        return OrientationTargets.axisAngle(new Vec3(0, 1, 0), 1);
+    }
 
     @Test
     void duplicateSubstepAndPollCannotApplyTwice() {
@@ -191,8 +196,6 @@ class OrientationSessionTest {
         return new OrientationSession(binding, new StructureOrientation.Plan(StructureOrientation.Kind.ROTATE_TO,
                 StructureOrientation.BaselineSource.NOT_APPLICABLE, Optional.of(target()), LIMITS, 4, 7), Optional.empty(), 0);
     }
-
-    private static StructurePose target() { return OrientationTargets.axisAngle(new Vec3(0, 1, 0), 1); }
 
     private final class TestBackend implements OrientationSession.Backend {
         private OrientationSession.Binding observedBinding = binding;

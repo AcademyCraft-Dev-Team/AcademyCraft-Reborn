@@ -92,10 +92,10 @@ public final class TemporalPlasmaGameTests {
         private final TemporalRuntime temporal;
         private final List<Integer> paidAt = new ArrayList<>();
         private final Consumer<SkillExecutionStartEvent> paymentListener = this::onPayment;
+        private final ChunkPos flightChunk;
         private @Nullable TemporalFieldLease field;
         private @Nullable UUID immunity;
         private @Nullable Plasma activePlasma;
-        private final ChunkPos flightChunk;
         private boolean ownsChunkTicket;
         private int chargeStartedAt;
         private long pausedGameTime;

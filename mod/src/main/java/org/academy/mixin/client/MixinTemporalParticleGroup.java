@@ -30,8 +30,8 @@ public abstract class MixinTemporalParticleGroup {
         }
         boolean active = TemporalReplayClient.active();
         if (active && TemporalParticleHistory.hold(particle)) return;
-        int ticks = ((ParticleClock) particle).academy$particleTicks();
-        var source = active ? ((TemporalParticleHistory.Access) particle).academy$emitter() : null;
+        int ticks = ParticleClock.class.cast(particle).academy$particleTicks();
+        var source = active ? TemporalParticleHistory.Access.class.cast(particle).academy$emitter() : null;
         var previous = source == null ? null : TemporalParticleHistory.swapEmitter(source);
         try {
             for (int i = 0; i < ticks && particle.isAlive(); i++) original.call(particle);

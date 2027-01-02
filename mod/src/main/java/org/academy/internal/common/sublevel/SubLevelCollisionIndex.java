@@ -107,6 +107,12 @@ public final class SubLevelCollisionIndex {
             this.worldBounds = localUnion == null ? null : NativeStructureCollisionBoxes.transformBox(localUnion, pose);
         }
 
+        private static @Nullable AABB union(List<AABB> boxes) {
+            AABB result = null;
+            for (var box : boxes) result = result == null ? box : result.minmax(box);
+            return result;
+        }
+
         private void updatePose(StructurePose pose, StructurePose previousPose,
                                 long geometryRevision, long poseRevision) {
             this.previousPose = previousPose;
@@ -117,13 +123,33 @@ public final class SubLevelCollisionIndex {
             this.worldBounds = localUnion == null ? null : NativeStructureCollisionBoxes.transformBox(localUnion, pose);
         }
 
-        public SubLevelId id() { return id; }
-        public List<AABB> localBoxes() { return localBoxes; }
-        public StructurePose pose() { return pose; }
-        public StructurePose previousPose() { return previousPose; }
-        public @Nullable AABB worldBounds() { return worldBounds; }
-        public long geometryRevision() { return geometryRevision; }
-        public long poseRevision() { return poseRevision; }
+        public SubLevelId id() {
+            return id;
+        }
+
+        public List<AABB> localBoxes() {
+            return localBoxes;
+        }
+
+        public StructurePose pose() {
+            return pose;
+        }
+
+        public StructurePose previousPose() {
+            return previousPose;
+        }
+
+        public @Nullable AABB worldBounds() {
+            return worldBounds;
+        }
+
+        public long geometryRevision() {
+            return geometryRevision;
+        }
+
+        public long poseRevision() {
+            return poseRevision;
+        }
 
         public synchronized List<AABB> localBoxesIn(AABB localQuery) {
             if (localBoxes.size() <= LINEAR_THRESHOLD) {
@@ -141,12 +167,6 @@ public final class SubLevelCollisionIndex {
                 navigationPose = pose;
             }
             return navigationBoxes;
-        }
-
-        private static @Nullable AABB union(List<AABB> boxes) {
-            AABB result = null;
-            for (var box : boxes) result = result == null ? box : result.minmax(box);
-            return result;
         }
     }
 
@@ -178,6 +198,10 @@ public final class SubLevelCollisionIndex {
                     }
                 }
             }
+        }
+
+        private static long key(int x, int y, int z) {
+            return ((long) (x & 0x3FFFFF) << 42) | ((long) (y & 0x3FFFFF) << 21) | (z & 0x3FFFFF);
         }
 
         private synchronized List<AABB> query(AABB localQuery) {
@@ -216,10 +240,6 @@ public final class SubLevelCollisionIndex {
                 }
             }
             return result;
-        }
-
-        private static long key(int x, int y, int z) {
-            return ((long) (x & 0x3FFFFF) << 42) | ((long) (y & 0x3FFFFF) << 21) | (z & 0x3FFFFF);
         }
     }
 

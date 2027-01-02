@@ -12,11 +12,21 @@ public final class ProgramRunStatusSelection {
     private @Nullable ProgramRunStatus current;
 
     public ProgramRunStatusSelection(UUID token, ProgramRunStatus.Target target) {
-        this.token = Objects.requireNonNull(token); this.target = Objects.requireNonNull(target);
+        this.token = Objects.requireNonNull(token);
+        this.target = Objects.requireNonNull(target);
     }
-    public UUID token() { return token; }
-    public ProgramRunStatus.Target target() { return target; }
-    public @Nullable ProgramRunStatus current() { return current; }
+
+    public UUID token() {
+        return token;
+    }
+
+    public ProgramRunStatus.Target target() {
+        return target;
+    }
+
+    public @Nullable ProgramRunStatus current() {
+        return current;
+    }
 
     public boolean accept(ProgramRunStatus incoming) {
         if (!token.equals(incoming.token()) || !target.equals(incoming.target())) return false;

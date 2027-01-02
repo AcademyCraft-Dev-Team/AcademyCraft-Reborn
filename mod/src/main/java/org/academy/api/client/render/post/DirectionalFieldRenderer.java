@@ -49,12 +49,6 @@ public final class DirectionalFieldRenderer {
     private static @Nullable Targets targets;
     private static long renderedFrames;
 
-    private record Targets(TextureTarget surface, TextureTarget volume, GpuBuffer uniforms) {
-    }
-
-    private record ScreenRect(int x, int y, int width, int height) {
-    }
-
     private DirectionalFieldRenderer() {
     }
 
@@ -86,8 +80,6 @@ public final class DirectionalFieldRenderer {
         return renderedFrames;
     }
 
-    public record Field(DirectionalArea area, DirectionalFieldStyle style) {}
-
     public static void render(Vec3 camera, Matrix4fc view, Matrix4fc projection, List<DirectionalArea> areas) {
         renderStyled(camera, view, projection, areas.stream().map(area -> new Field(area, DirectionalFieldStyle.DEFAULT)).toList());
     }
@@ -104,16 +96,25 @@ public final class DirectionalFieldRenderer {
         var viewProjection = new Matrix4f(projection).mul(view);
         var inverse = new Matrix4f(viewProjection).invert();
         if (!inverse.isFinite()) return;
+        var surfaceTexture = current.surface.getColorTexture();
+        var volumeTexture = current.volume.getColorTexture();
+        var surface = current.surface.getColorTextureView();
+        var volume = current.volume.getColorTextureView();
+        var output = GlowEffect.getInstance().getInput().getColorTextureView();
+        if (surfaceTexture == null || volumeTexture == null || surface == null || volume == null || output == null)
+            return;
+        var bindings = bindings(surface, volume);
+        if (bindings.isEmpty()) return;
         var encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.clearColorTexture(current.surface.getColorTexture(), new Vector4f(0));
-        encoder.clearColorTexture(current.volume.getColorTexture(), new Vector4f(0));
+        encoder.clearColorTexture(surfaceTexture, new Vector4f(0));
+        encoder.clearColorTexture(volumeTexture, new Vector4f(0));
         for (var start = 0; start < fields.size(); start += BATCH_SIZE) {
             var batch = fields.subList(start, Math.min(start + BATCH_SIZE, fields.size()));
             writeUniforms(current.uniforms, level, camera, inverse, batch);
-            draw(current, current.surface.getColorTextureView(), SURFACE, null);
-            draw(current, current.volume.getColorTextureView(), VOLUME, volumeBounds(current.volume, camera, viewProjection, batch));
+            draw(current, bindings, surface, SURFACE, null);
+            draw(current, bindings, volume, VOLUME, volumeBounds(current.volume, camera, viewProjection, batch));
         }
-        draw(current, GlowEffect.getInstance().getInput().getColorTextureView(), COMPOSITE, null);
+        draw(current, bindings, output, COMPOSITE, null);
         renderedFrames++;
     }
 
@@ -121,7 +122,8 @@ public final class DirectionalFieldRenderer {
         var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         if (uniforms == null) uniforms = RenderSystem.getDevice().createBuffer(() -> "Directional field UBO",
                 GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, UBO_SIZE);
-        if (targets != null && targets.surface.width == main.width && targets.surface.height == main.height) return targets;
+        if (targets != null && targets.surface.width == main.width && targets.surface.height == main.height)
+            return targets;
         releaseTargets();
         var surface = new TextureTarget("Directional surface illumination", main.width, main.height, GpuFormat.RGBA8_UNORM, null);
         try {
@@ -216,18 +218,32 @@ public final class DirectionalFieldRenderer {
         return new ScreenRect(x, y, Math.max(0, x1 - x), Math.max(0, y1 - y));
     }
 
-    private static void draw(Targets current, GpuTextureView output, RenderPipeline pipeline, @Nullable ScreenRect bounds) {
-        if (bounds != null && (bounds.width == 0 || bounds.height == 0)) return;
+    private static List<TextureBinding> bindings(GpuTextureView surface, GpuTextureView volume) {
+        var sceneDepth = WorldSurfaceMasks.sceneDepth();
+        var transparent = WorldSurfaceMasks.transparent();
+        var entities = WorldSurfaceMasks.entities();
+        var selected = WorldSurfaceMasks.selected();
+        if (sceneDepth == null || transparent == null || entities == null || selected == null) return List.of();
+        var depth = transparent.getDepthTextureView();
+        var transparentMask = transparent.getColorTextureView();
+        var entityMask = entities.getColorTextureView();
+        var selectedMask = selected.getColorTextureView();
+        if (depth == null || transparentMask == null || entityMask == null || selectedMask == null) return List.of();
         var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-        var bindings = List.of(
-                new TextureBinding("SceneDepth", WorldSurfaceMasks.sceneDepth(), nearest),
-                new TextureBinding("TransparentDepth", WorldSurfaceMasks.transparent().getDepthTextureView(), nearest),
-                new TextureBinding("TransparentMask", WorldSurfaceMasks.transparent().getColorTextureView(), nearest),
-                new TextureBinding("EntityMask", WorldSurfaceMasks.entities().getColorTextureView(), nearest),
-                new TextureBinding("SelectedMask", WorldSurfaceMasks.selected().getColorTextureView(), nearest),
-                new TextureBinding("SurfaceMask", current.surface.getColorTextureView(), nearest),
-                new TextureBinding("VolumeMask", current.volume.getColorTextureView(), nearest)
+        return List.of(
+                new TextureBinding("SceneDepth", sceneDepth, nearest),
+                new TextureBinding("TransparentDepth", depth, nearest),
+                new TextureBinding("TransparentMask", transparentMask, nearest),
+                new TextureBinding("EntityMask", entityMask, nearest),
+                new TextureBinding("SelectedMask", selectedMask, nearest),
+                new TextureBinding("SurfaceMask", surface, nearest),
+                new TextureBinding("VolumeMask", volume, nearest)
         );
+    }
+
+    private static void draw(Targets current, List<TextureBinding> bindings, GpuTextureView output,
+                             RenderPipeline pipeline, @Nullable ScreenRect bounds) {
+        if (bounds != null && (bounds.width == 0 || bounds.height == 0)) return;
         var names = samplerNames(pipeline.getLocation().getPath());
         try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 () -> "Directional field " + pipeline.getLocation(), RenderPassLayouts.COLOR_ONLY, output, Optional.empty())) {
@@ -256,5 +272,14 @@ public final class DirectionalFieldRenderer {
         releaseTargets();
         if (uniforms != null) uniforms.close();
         uniforms = null;
+    }
+
+    private record Targets(TextureTarget surface, TextureTarget volume, GpuBuffer uniforms) {
+    }
+
+    private record ScreenRect(int x, int y, int width, int height) {
+    }
+
+    public record Field(DirectionalArea area, DirectionalFieldStyle style) {
     }
 }

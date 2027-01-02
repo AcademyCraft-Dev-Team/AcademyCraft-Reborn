@@ -143,7 +143,14 @@ public final class MisakaComputeGrantGameTests {
             helper.succeed();
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka ACTUAL final grants"); }
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Misaka ACTUAL final grants");
+        }
     }
 }

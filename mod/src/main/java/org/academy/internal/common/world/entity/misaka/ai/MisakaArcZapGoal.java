@@ -5,11 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import org.academy.internal.common.world.entity.misaka.MisakaArcAttack;
-import org.academy.internal.common.world.entity.misaka.MisakaPersonality;
-import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
-import org.academy.internal.common.world.entity.misaka.MobRelation;
-import org.academy.internal.common.world.entity.misaka.WanderStyle;
+import org.academy.internal.common.world.entity.misaka.*;
 import org.academy.internal.common.world.entity.misaka.favor.FavorService;
 import org.jspecify.annotations.Nullable;
 

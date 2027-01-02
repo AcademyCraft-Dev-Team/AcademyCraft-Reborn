@@ -1,22 +1,21 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.entity.living.LivingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.ServerChatEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.api.common.ability.event.SkillExecutionFinishEvent;
 import org.academy.api.server.ability.program.ProgramSkillCasting;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
 import org.academy.internal.server.ability.AbilitySystemServer;
-import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -50,8 +49,6 @@ public final class AbilityProgramTriggerRuntime {
         return LAUNCH.isBound() && LAUNCH.get().player() == caster
                 ? Optional.of(LAUNCH.get().projectile()) : Optional.empty();
     }
-
-    private record Launch(ServerPlayer player, UUID projectile) {}
 
     @SubscribeEvent
     public static void onSkillFinished(SkillExecutionFinishEvent event) {
@@ -255,6 +252,9 @@ public final class AbilityProgramTriggerRuntime {
         } finally {
             EXECUTING.remove(id);
         }
+    }
+
+    private record Launch(ServerPlayer player, UUID projectile) {
     }
 
     private record MovementState(

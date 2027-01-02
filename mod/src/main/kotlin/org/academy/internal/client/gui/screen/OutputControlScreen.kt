@@ -4,6 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.network.chat.Component
+import org.academy.api.client.gui.chrome.SkillGuiTokens
+import org.academy.api.client.gui.chrome.SkillPanelScaffold
+import org.academy.api.client.gui.chrome.TerminalFrameWidget
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.event.MouseEvent
@@ -11,17 +14,13 @@ import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.UiScreen
-import org.academy.api.client.gui.widget.FillWidget
 import org.academy.api.client.gui.widget.FrameLayoutWidget
 import org.academy.api.client.gui.widget.LinearLayoutWidget
 import org.academy.api.client.gui.widget.SeekBarWidget
 import org.academy.api.client.gui.widget.TextWidget
 import org.academy.api.client.input.InputSystem
-import org.academy.api.client.gui.chrome.SkillGuiTokens
-import org.academy.api.client.gui.chrome.SkillPanelScaffold
-import org.academy.api.client.gui.chrome.TerminalFrameWidget
-import org.academy.internal.common.ability.level0.skills.OutputControl
 import org.academy.api.common.ability.program.ProgramPowerScale
+import org.academy.internal.common.ability.level0.skills.OutputControl
 import java.util.*
 import kotlin.math.abs
 import kotlin.math.sign
@@ -46,14 +45,17 @@ class OutputControlScreen(
     override fun onInit() {
         val bounds = SkillPanelScaffold.compactOverlayBounds(width, height, 304, 152, 224)
         val panel = FrameLayoutWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .gravity(Gravity.CENTER)
-                .size(bounds.width.toFloat(), bounds.height.toFloat())
+            lp {
+                gravity(Gravity.CENTER)
+                size(bounds.width.toFloat(), bounds.height.toFloat())
+            }
         }
-        root.addChild("panel", panel)
+        root.add("panel", panel)
 
-        panel.addChild("frame", TerminalFrameWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+        panel.add("frame", TerminalFrameWidget().apply {
+            lp {
+                matchParent()
+            }
         })
 
         panel.apply {
@@ -71,13 +73,15 @@ class OutputControlScreen(
                         widthMode(SizeMode.MATCH_PARENT)
                         height(16f)
                     }
+
                     spacing = 5f
 
-                    addChild("accent", FillWidget(SkillGuiTokens.ACCENT_NEUTRAL).apply {
-                        layoutParams = LinearLayoutWidget.LayoutParams()
-                            .size(2f, 10f)
-                            .gravity(Gravity.CENTER_VERTICAL)
-                    })
+                    fill(SkillGuiTokens.ACCENT_NEUTRAL, "accent") {
+                        lp {
+                            size(2f, 10f)
+                            gravity(Gravity.CENTER_VERTICAL)
+                        }
+                    }
 
                     text(title.string) {
                         lp {
@@ -85,6 +89,7 @@ class OutputControlScreen(
                             height(14f)
                             gravity(Gravity.CENTER_LEFT)
                         }
+
                         textSize = SkillGuiTokens.FONT_TITLE
                         gravity = Gravity.CENTER_LEFT
                     }
@@ -99,19 +104,21 @@ class OutputControlScreen(
                             height(12f)
                             gravity(Gravity.CENTER_RIGHT)
                         }
+
                         textSize = SkillGuiTokens.FONT_CAPTION
                         textColor = SkillGuiTokens.TEXT_SECONDARY
                         gravity = Gravity.CENTER_RIGHT
                     }
                 }
 
-                addChild("header_rule", FillWidget(SkillGuiTokens.DIVIDER_STRONG).apply {
-                    layoutParams = LinearLayoutWidget.LayoutParams()
-                        .widthMode(SizeMode.MATCH_PARENT)
-                        .height(1f)
-                })
+                fill(SkillGuiTokens.DIVIDER_STRONG, "header_rule") {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(1f)
+                    }
+                }
 
-                addChild(
+                add(
                     "ability_output", createParameterRow(
                         "screen.academy.output_control.ability_output",
                         ProgramPowerScale.MIN,
@@ -120,7 +127,7 @@ class OutputControlScreen(
                         { value -> abilityValue(value) },
                         { value -> abilityOutput = value }
                     ))
-                addChild(
+                add(
                     "movement_speed", createParameterRow(
                         "screen.academy.output_control.movement_speed",
                         0f,
@@ -128,7 +135,7 @@ class OutputControlScreen(
                         movementSpeed,
                         ::multiplierValue
                     ) { value -> movementSpeed = value })
-                addChild(
+                add(
                     "jump_height", createParameterRow(
                         "screen.academy.output_control.jump_height",
                         0f,
@@ -208,19 +215,23 @@ class OutputControlScreen(
                 super.onMousePressed(event)
             }
         }.apply {
+            lp {
+                weight(1f)
+                widthMode(SizeMode.MATCH_PARENT)
+            }
+
             background = ColorDrawable(ROW_PLANE)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .widthMode(SizeMode.MATCH_PARENT)
         }
         val column = LinearLayoutWidget().apply {
+            lp {
+                matchParent()
+                padding(7f, 4f)
+            }
+
             orientation = Orientation.VERTICAL
             spacing = 3f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .padding(7f, 4f)
         }
-        row.addChild("content", column)
+        row.add("content", column)
 
         var lastHeaderClickNanos = 0L
         var lastHeaderClickX = Double.NaN
@@ -235,8 +246,8 @@ class OutputControlScreen(
                 if (event.button == InputConstants.MOUSE_BUTTON_LEFT && isMouseOver(event.x, event.y)) {
                     val now = System.nanoTime()
                     val nearPrev = !lastHeaderClickX.isNaN()
-                        && abs(event.x - lastHeaderClickX) <= DOUBLE_CLICK_SLOP
-                        && abs(event.y - lastHeaderClickY) <= DOUBLE_CLICK_SLOP
+                            && abs(event.x - lastHeaderClickX) <= DOUBLE_CLICK_SLOP
+                            && abs(event.y - lastHeaderClickY) <= DOUBLE_CLICK_SLOP
                     if (lastHeaderClickNanos != 0L && now - lastHeaderClickNanos <= DOUBLE_CLICK_WINDOW_NANOS && nearPrev) {
                         resetToDefault()
                         lastHeaderClickNanos = 0L
@@ -254,42 +265,50 @@ class OutputControlScreen(
                 super.onMousePressed(event)
             }
         }.apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(11f)
+            }
+
             orientation = Orientation.HORIZONTAL
             spacing = 4f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(11f)
         }
-        column.addChild("heading", heading)
-        heading.addChild("label", TextWidget(Component.translatable(labelKey).string).apply {
+        column.add("heading", heading)
+        heading.text(Component.translatable(labelKey).string, "label") {
+            lp {
+                weight(1f)
+                height(11f)
+                gravity(Gravity.CENTER_LEFT)
+            }
+
             textSize = SkillGuiTokens.FONT_BODY
             textColor = SkillGuiTokens.TEXT_SECONDARY
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(11f)
-                .gravity(Gravity.CENTER_LEFT)
             gravity = Gravity.CENTER_LEFT
-        })
+        }
         valueLabel = TextWidget(formatter(initialValue)).apply {
+            lp {
+                width(96f)
+                height(11f)
+                gravity(Gravity.CENTER_RIGHT)
+            }
+
             textSize = SkillGuiTokens.FONT_BODY
             textColor = SkillGuiTokens.TEXT_PRIMARY
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(96f)
-                .height(11f)
-                .gravity(Gravity.CENTER_RIGHT)
             gravity = Gravity.CENTER_RIGHT
         }
-        heading.addChild("value", valueLabel)
+        heading.add("value", valueLabel)
 
         slider = OutputSeekBar(resetToDefault).apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(SLIDER_HEIGHT)
+            }
+
             setMin(min)
             setMax(max)
             setProgress(initialValue)
             setBackgroundColor(SLIDER_TRACK)
             setProgressColor(PRIMARY_FOREGROUND)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(SLIDER_HEIGHT)
             setOnSeekBarChangeListener(object : SeekBarWidget.OnSeekBarChangeListener {
                 override fun onProgressChanged(
                     seekBar: SeekBarWidget,
@@ -310,7 +329,7 @@ class OutputControlScreen(
                 }
             })
         }
-        column.addChild("slider", slider)
+        column.add("slider", slider)
         return row
     }
 

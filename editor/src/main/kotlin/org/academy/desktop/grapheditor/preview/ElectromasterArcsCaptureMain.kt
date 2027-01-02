@@ -3,7 +3,6 @@ package org.academy.desktop.grapheditor.preview
 import com.google.gson.JsonParser
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.pipeline.TextureTarget
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.GpuFormat
 import net.minecraft.client.Screenshot
 import org.academy.api.client.gui.widget.FrameLayoutWidget
@@ -54,10 +53,6 @@ private class ElectromasterArcsCaptureApp(private val root: Path) : EditorApp {
 
     init {
         VfxBlocks.registerAll(metadata, blocks)
-    }
-
-    override fun onFrame(partialTick: Float) {
-        RenderSystem.executePendingTasks()
     }
 
     override fun createRoot(): WidgetContainer = FrameLayoutWidget()

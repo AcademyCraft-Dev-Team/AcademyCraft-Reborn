@@ -1,11 +1,11 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.api.common.ability.program.ProgramVmResult;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.ProgramRunStatus;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
+import org.academy.api.common.ability.program.ProgramVmResult;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 
@@ -16,12 +16,15 @@ import java.util.function.BiConsumer;
 
 public final class ProgramRunObservations {
     private static final Map<MinecraftServer, ProgramRunStatusTracker> TRACKERS = new IdentityHashMap<>();
-    private ProgramRunObservations() {}
+
+    private ProgramRunObservations() {
+    }
 
     public static boolean subscribe(ServerPlayer player, UUID token, ProgramRunStatus.Target target) {
         try {
             var server = player.level().getServer();
-            if (!server.isSameThread() || !player.level().dimension().identifier().equals(target.dimension())) return false;
+            if (!server.isSameThread() || !player.level().dimension().identifier().equals(target.dimension()))
+                return false;
             var tracker = TRACKERS.computeIfAbsent(server, _ -> new ProgramRunStatusTracker());
             long now = tick(server);
             boolean renewed = tracker.matches(player.getUUID(), token, target, now);
@@ -35,7 +38,9 @@ public final class ProgramRunObservations {
                 }
             }
             return true;
-        } catch (RuntimeException ignored) { return false; }
+        } catch (RuntimeException ignored) {
+            return false;
+        }
     }
 
     public static boolean unsubscribe(ServerPlayer player, UUID token) {
@@ -48,12 +53,14 @@ public final class ProgramRunObservations {
         try {
             if (invocation.slot() != slot || !invocation.programId().equals(programId)) return;
             invocation.observationDimension = player.level().dimension().identifier();
-            invocation.observationCategory = category; invocation.observationBookRevision = bookRevision;
+            invocation.observationCategory = category;
+            invocation.observationBookRevision = bookRevision;
             invocation.observation = null;
             var tracker = TRACKERS.get(player.level().getServer());
             if (tracker == null || tracker.target(player.getUUID(), tick(player.level().getServer())) == null) return;
             bind(player, tracker, new ProgramRunStatus.Target(invocation.observationDimension, category, slot, programId, bookRevision), invocation);
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) {
+        }
     }
 
     private static void bind(ServerPlayer player, ProgramRunStatusTracker tracker, ProgramRunStatus.Target target,
@@ -69,7 +76,8 @@ public final class ProgramRunObservations {
             var binding = invocation.observation;
             var tracker = TRACKERS.get(binding.server);
             if (tracker == null || !tracker.active(binding.handle, tick(binding.server))) {
-                invocation.observation = null; return;
+                invocation.observation = null;
+                return;
             }
             var view = session.observationView();
             var phase = result.status() == ProgramVmResult.Status.SUSPENDED || result.status() == ProgramVmResult.Status.FUEL_EXHAUSTED
@@ -78,12 +86,14 @@ public final class ProgramRunObservations {
                 case COMPLETED -> "settling_transaction";
                 case FAILED -> "aborting_transaction";
                 case FUEL_EXHAUSTED -> "fuel_slice";
-                case SUSPENDED -> view.kind() == ProgramRunStatus.WaitKind.WAIT ? "wait_logical_ticks" : "retry_action_pending";
+                case SUSPENDED ->
+                        view.kind() == ProgramRunStatus.WaitKind.WAIT ? "wait_logical_ticks" : "retry_action_pending";
             };
             tracker.update(binding.handle, new ProgramRunStatusTracker.Progress(phase, view.kind(), result.nodeId(),
                     view.sourceNodeId(), view.nodeType(), view.logicalTick(), view.wakeAt(), frame.gameTime().orElse(-1),
                     result.diagnostic().name(), result.port(), reason, false), tick(binding.server));
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) {
+        }
     }
 
     public static void rejected(ProgramInvocationContext invocation, int nodeId, ProgramVmDiagnostic diagnostic,
@@ -97,13 +107,16 @@ public final class ProgramRunObservations {
         if (invocation == null) return;
         try {
             invocation.reportSettlement(phase, nodeId, diagnostic, port, detail);
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) {
+        }
         if (invocation.observation == null) return;
         try {
-            var binding = invocation.observation; var tracker = TRACKERS.get(binding.server);
+            var binding = invocation.observation;
+            var tracker = TRACKERS.get(binding.server);
             if (tracker != null) tracker.finish(binding.handle, phase, nodeId, diagnostic.name(), port, detail,
                     rollbackIncomplete, worldTick, tick(binding.server));
-        } catch (RuntimeException ignored) { }
+        } catch (RuntimeException ignored) {
+        }
     }
 
     public static void flush(MinecraftServer server, BiConsumer<ServerPlayer, ProgramRunStatus> sender) {
@@ -116,10 +129,15 @@ public final class ProgramRunObservations {
                 var player = server.getPlayerList().getPlayer(owner);
                 var category = player == null ? null : AbilitySystemServer.getSystem(player).getPlayerAbilityCategory(owner);
                 if (player == null || player.hasDisconnected() || !player.level().dimension().identifier().equals(target.dimension())
-                        || category == null || !category.getKey().equals(target.category())) { tracker.invalidate(owner); continue; }
+                        || category == null || !category.getKey().equals(target.category())) {
+                    tracker.invalidate(owner);
+                    continue;
+                }
                 var status = tracker.poll(owner, tick(server));
                 if (status != null) sender.accept(player, status);
-            } catch (RuntimeException ignored) { tracker.invalidate(owner); }
+            } catch (RuntimeException ignored) {
+                tracker.invalidate(owner);
+            }
         }
     }
 
@@ -127,13 +145,25 @@ public final class ProgramRunObservations {
         var tracker = TRACKERS.get(player.level().getServer());
         if (tracker != null) tracker.invalidate(player.getUUID());
     }
-    public static void clear(MinecraftServer server) { TRACKERS.remove(server); }
-    public static void clearAll() { TRACKERS.clear(); }
-    private static long tick(MinecraftServer server) { return Integer.toUnsignedLong(server.getTickCount()); }
+
+    public static void clear(MinecraftServer server) {
+        TRACKERS.remove(server);
+    }
+
+    public static void clearAll() {
+        TRACKERS.clear();
+    }
+
+    private static long tick(MinecraftServer server) {
+        return Integer.toUnsignedLong(server.getTickCount());
+    }
+
     private static boolean originMatches(ProgramInvocationContext invocation, ProgramRunStatus.Target target) {
         return invocation.programId().equals(target.programId()) && invocation.slot() == target.slot()
                 && invocation.observationBookRevision == target.bookRevision()
                 && target.dimension().equals(invocation.observationDimension) && target.category().equals(invocation.observationCategory);
     }
-    record Binding(MinecraftServer server, ProgramRunStatusTracker.Handle handle) {}
+
+    record Binding(MinecraftServer server, ProgramRunStatusTracker.Handle handle) {
+    }
 }

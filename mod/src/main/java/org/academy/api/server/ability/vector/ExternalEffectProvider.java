@@ -10,10 +10,17 @@ import java.util.Optional;
 
 public interface ExternalEffectProvider {
     Identifier id();
-    default int priority() { return 0; }
+
+    default int priority() {
+        return 0;
+    }
+
     Optional<EffectDescriptor> describe(Projectile projectile);
 
-    default long bindingGeneration(Projectile projectile) { return 0; }
+    default long bindingGeneration(Projectile projectile) {
+        return 0;
+    }
+
     default String rejectionReason(AbilityActorContext actor, Projectile projectile, VectorOperationRequest request) {
         return "";
     }

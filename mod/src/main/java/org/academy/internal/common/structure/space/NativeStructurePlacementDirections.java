@@ -18,9 +18,21 @@ final class NativeStructurePlacementDirections {
                 ? 0.0F : (float) Math.toDegrees(Math.atan2(-horizontal.x, horizontal.z));
     }
 
-    float rotation() { return rotation; }
-    Direction horizontal() { return Direction.fromYRot(rotation); }
-    Direction vertical() { return look.y > 0 ? Direction.UP : Direction.DOWN; }
+    private static Direction[] ordered(Direction first, Direction second, Direction third) {
+        return new Direction[]{first, second, third, third.getOpposite(), second.getOpposite(), first.getOpposite()};
+    }
+
+    float rotation() {
+        return rotation;
+    }
+
+    Direction horizontal() {
+        return Direction.fromYRot(rotation);
+    }
+
+    Direction vertical() {
+        return look.y > 0 ? Direction.UP : Direction.DOWN;
+    }
 
     Direction[] nearest() {
         double x = Math.abs(look.x), y = Math.abs(look.y), z = Math.abs(look.z);
@@ -49,9 +61,5 @@ final class NativeStructurePlacementDirections {
             }
         }
         return result;
-    }
-
-    private static Direction[] ordered(Direction first, Direction second, Direction third) {
-        return new Direction[]{first, second, third, third.getOpposite(), second.getOpposite(), first.getOpposite()};
     }
 }

@@ -4,12 +4,6 @@ import net.minecraft.world.entity.Entity;
 import org.jspecify.annotations.Nullable;
 
 public final class MisakaClientVitalAccess {
-    public interface Authority {
-        boolean entityData(Entity entity, float incoming);
-        boolean attributes(Entity entity);
-        boolean serial(Entity entity, int incoming);
-    }
-
     private static volatile @Nullable Authority authority;
 
     private MisakaClientVitalAccess() {
@@ -19,7 +13,8 @@ public final class MisakaClientVitalAccess {
         Class<?> caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass();
         if (!caller.getName().equals("org.academy.internal.client.misaka.MisakaClientLifecycleGuard")
                 || caller.getClassLoader() != MisakaClientVitalAccess.class.getClassLoader()
-                || candidate.getClass().getNestHost() != caller) throw new SecurityException("Untrusted client vital authority");
+                || candidate.getClass().getNestHost() != caller)
+            throw new SecurityException("Untrusted client vital authority");
         authority = candidate;
     }
 
@@ -36,5 +31,13 @@ public final class MisakaClientVitalAccess {
     public static boolean isAuthenticSerial(Entity entity, int incoming) {
         Authority current = authority;
         return current != null && current.serial(entity, incoming);
+    }
+
+    public interface Authority {
+        boolean entityData(Entity entity, float incoming);
+
+        boolean attributes(Entity entity);
+
+        boolean serial(Entity entity, int incoming);
     }
 }

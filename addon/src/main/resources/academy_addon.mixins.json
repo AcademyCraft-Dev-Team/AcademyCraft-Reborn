@@ -33,7 +33,6 @@
     "common.item.MixinItemStackDarkmatterEnchantment"
   ],
   "client": [
-    "client.MixinHud",
     "client.MixinAddonCamera",
     "client.MixinAddonEntityRenderDispatcher",
     "client.MixinAddonEntityRenderer",

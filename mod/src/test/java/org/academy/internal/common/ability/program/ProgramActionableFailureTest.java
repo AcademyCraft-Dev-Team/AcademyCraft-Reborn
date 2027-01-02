@@ -2,23 +2,12 @@ package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
-import org.academy.api.common.ability.program.ProgramActionFailure;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
-import org.academy.api.common.ability.program.ProgramVmResult;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramVector;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.api.common.ability.program.ProgramInputView;
-import org.academy.api.common.ability.program.ProgramNodeStep;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramValueTypes;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +20,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ProgramActionableFailureTest {
+    private static ProgramValue<?> number(double value) {
+        return new ProgramValue<>(ProgramValueTypes.FLOAT, value);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static ProgramNodeStep run(Identifier node, Object configuration, ProgramInputView inputs) {
+        var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.executors().get(node);
+        return executor.execute(new ProgramVmContext(0, Map.of(), Map.of(), null), configuration, inputs);
+    }
+
+    private static void assertFailure(ProgramVmDiagnostic diagnostic, @Nullable String port, Runnable action) {
+        var failure = assertThrows(ProgramActionFailure.class, action::run);
+        assertEquals(diagnostic, failure.diagnostic());
+        assertEquals(port, failure.port());
+    }
+
     @Test
     void factorArithmeticDistinguishesZeroDivisorRootAndInvalidOperator() {
         var node = AcademyCraft.academy("program/core/logic/factor_arithmetic");
@@ -79,11 +84,13 @@ class ProgramActionableFailureTest {
         var origin = new ProgramWorldPosition(
                 Identifier.withDefaultNamespace("overworld"), 0, 64, 0);
         var resolver = new ForwardingProgramTargetResolver() {
-            @Override public ProgramTargetResolver targetResolver() {
+            @Override
+            public ProgramTargetResolver targetResolver() {
                 throw new AssertionError("distance sorting should only query position");
             }
 
-            @Override public Optional<ProgramWorldPosition> positionOf(@Nullable Object entity) {
+            @Override
+            public Optional<ProgramWorldPosition> positionOf(@Nullable Object entity) {
                 return "near".equals(entity) ? Optional.of(origin) : Optional.empty();
             }
         };
@@ -123,21 +130,5 @@ class ProgramActionableFailureTest {
         var result = AbilityProgramManager.settlementFailure(transaction.commit());
         assertEquals(new ProgramVmResult(ProgramVmResult.Status.FAILED, 11,
                 ProgramVmDiagnostic.MOTION_AXIS_MISMATCH, "angular_velocity", null), result);
-    }
-
-    private static ProgramValue<?> number(double value) {
-        return new ProgramValue<>(ProgramValueTypes.FLOAT, value);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static ProgramNodeStep run(Identifier node, Object configuration, ProgramInputView inputs) {
-        var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.executors().get(node);
-        return executor.execute(new ProgramVmContext(0, Map.of(), Map.of(), null), configuration, inputs);
-    }
-
-    private static void assertFailure(ProgramVmDiagnostic diagnostic, @Nullable String port, Runnable action) {
-        var failure = assertThrows(ProgramActionFailure.class, action::run);
-        assertEquals(diagnostic, failure.diagnostic());
-        assertEquals(port, failure.port());
     }
 }

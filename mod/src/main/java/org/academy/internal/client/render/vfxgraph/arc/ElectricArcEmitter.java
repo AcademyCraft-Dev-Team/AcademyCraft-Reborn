@@ -311,7 +311,7 @@ public final class ElectricArcEmitter {
                         + motion * 0.12f * (float) Math.sin(angle * 2 + time * 4))).rotate(rotation);
     }
 
-    static void emit(SimContext ctx, ArcCurve path, long group, long seed, float opacity) {
+    public static void emit(SimContext ctx, ArcCurve path, long group, long seed, float opacity) {
         for (var shell = 0; shell < 2; shell++) {
             var arc = BlueWhiteArcStyle.shell(ctx.arcs(), group, seed, opacity, shell, "electricity");
             for (var i = 0; i < path.size(); i++) {
@@ -343,13 +343,13 @@ public final class ElectricArcEmitter {
         return a + (b - a) * (cursor - cell);
     }
 
-    static float time(SimContext ctx, float[] epoch) {
+    public static float time(SimContext ctx, float[] epoch) {
         if (!Float.isFinite(epoch[0])) epoch[0] = ctx.time();
         var value = ctx.paramFloat("time", -1);
         return Math.max(0, Float.isFinite(value) && value >= 0 ? value : ctx.time() - epoch[0]);
     }
 
-    static float value(VfxBlock block, SimContext ctx, String id, float fallback, float min, float max) {
+    public static float value(VfxBlock block, SimContext ctx, String id, float fallback, float min, float max) {
         return BlockProps.resolve(block, ctx, id, fallback, min, max);
     }
 
@@ -358,7 +358,7 @@ public final class ElectricArcEmitter {
         return value * value * (3 - 2 * value);
     }
 
-    static PropertySpec number(String id, float value) {
+    public static PropertySpec number(String id, float value) {
         return new PropertySpec(id, id.replace('_', ' '), ValueType.FLOAT, Value.of(value), Optional.empty());
     }
 }

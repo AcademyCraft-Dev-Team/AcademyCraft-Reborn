@@ -7,7 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -33,7 +32,6 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamDamage;
 import org.academy.internal.common.ability.meltdowner.skills.lv3.LightShield;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
@@ -41,11 +39,9 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.HashSet;
 import java.util.List;
@@ -153,8 +149,8 @@ public final class JetStrike extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(DashPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(DashPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.JET_STRIKE.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var direction = normalizeDirection(player.getLookAngle());
@@ -290,17 +286,11 @@ public final class JetStrike extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class DashPacket extends Packet<ServerGamePacketListenerImpl, DashPacket> {
+    public static final class DashPacket implements Serverbound {
         public static final DashPacket INSTANCE = new DashPacket();
         public static final StreamCodec<ByteBuf, DashPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private DashPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, DashPacket> getPacketType() {
-            return PacketTypes.JET_STRIKE_DASH.get();
         }
     }
 }

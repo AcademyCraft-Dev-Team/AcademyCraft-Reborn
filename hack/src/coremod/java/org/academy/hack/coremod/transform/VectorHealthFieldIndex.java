@@ -20,18 +20,121 @@ final class VectorHealthFieldIndex {
             "net/minecraft/server/level/ServerPlayer");
     private static final FieldKey CLIENT_LOAD_TIMEOUT = new FieldKey(
             "net/minecraft/server/network/ServerGamePacketListenerImpl", "clientLoadedTimeoutTimer", "I");
-    record FieldKey(String owner, String name, String descriptor) {}
-    private record MethodKey(String owner, String name, String descriptor) {}
-    private record Candidate(String owner, MethodNode method) {}
-    private record ClassMethods(List<Candidate> deathCandidates, List<Candidate> queries) {}
-    private record Analysis(DeathControlFlow flow, @Nullable Frame<SourceValue>[] frames) {}
-    private record OriginVisit(AbstractInsnNode instruction, int direction) {}
     private final Map<String, List<String>> parents = new HashMap<>();
     private final Map<MethodKey, Map<FieldKey, Integer>> readers = new HashMap<>();
     private final Map<MethodKey, Set<MethodKey>> virtualReaders = new HashMap<>();
     private final Map<String, Set<FieldKey>> fieldWrites = new HashMap<>();
     private final LinkedHashMap<String, ClassMethods> methodsByClass = new LinkedHashMap<>();
     private volatile Map<FieldKey, Integer> protectedFields = Map.of();
+
+    private static Analysis analysis(Candidate candidate, Map<Candidate, Analysis> analyses) throws AnalyzerException {
+        var known = analyses.get(candidate);
+        if (known != null) return known;
+        var flow = new DeathControlFlow(candidate.method);
+        var result = new Analysis(flow, flow.analyze(candidate.owner));
+        analyses.put(candidate, result);
+        return result;
+    }
+
+    private static int inputDirection(AbstractInsnNode source, int input) {
+        if (source instanceof VarInsnNode) return 1;
+        return switch (source.getOpcode()) {
+            case Opcodes.FADD, Opcodes.DADD -> 1;
+            case Opcodes.FSUB, Opcodes.DSUB -> input == 0 ? -1 : 1;
+            case Opcodes.FNEG, Opcodes.DNEG -> -1;
+            default -> 0;
+        };
+    }
+
+    private static void mergeDirection(Map<FieldKey, Integer> fields, FieldKey field, int direction) {
+        fields.merge(field, direction, (previous, next) -> previous.equals(next) ? previous : 0);
+    }
+
+    private static @Nullable FieldKey parameter(VarInsnNode variable, MethodNode method, Frame<SourceValue> frame) {
+        if (variable.getOpcode() < Opcodes.ILOAD || variable.getOpcode() > Opcodes.ALOAD
+                || !frame.getLocal(variable.var).insns.isEmpty()) return null;
+        return argument(method, variable.var);
+    }
+
+    private static @Nullable FieldKey argument(MethodNode method, int local) {
+        int slot = (method.access & Opcodes.ACC_STATIC) == 0 ? 1 : 0;
+        var arguments = Type.getArgumentTypes(method.desc);
+        for (int i = 0; i < arguments.length; i++) {
+            var type = arguments[i];
+            if (slot == local && (numeric(type.getDescriptor()) || type.getDescriptor().equals("Z")))
+                return new FieldKey("@argument", Integer.toString(i), type.getDescriptor());
+            slot += type.getSize();
+        }
+        return null;
+    }
+
+    private static List<SourceValue> inputs(AbstractInsnNode source, Frame<SourceValue> frame) {
+        if (source instanceof IincInsnNode increment) return List.of(frame.getLocal(increment.var));
+        if (source instanceof VarInsnNode variable) {
+            if (variable.getOpcode() >= Opcodes.ILOAD && variable.getOpcode() <= Opcodes.ALOAD)
+                return List.of(frame.getLocal(variable.var));
+            if (variable.getOpcode() >= Opcodes.ISTORE && variable.getOpcode() <= Opcodes.ASTORE)
+                return List.of(top(frame));
+        }
+        int count = switch (source.getOpcode()) {
+            case Opcodes.IADD, Opcodes.LADD, Opcodes.FADD, Opcodes.DADD,
+                 Opcodes.ISUB, Opcodes.LSUB, Opcodes.FSUB, Opcodes.DSUB,
+                 Opcodes.IMUL, Opcodes.LMUL, Opcodes.FMUL, Opcodes.DMUL,
+                 Opcodes.IDIV, Opcodes.LDIV, Opcodes.FDIV, Opcodes.DDIV,
+                 Opcodes.IREM, Opcodes.LREM, Opcodes.FREM, Opcodes.DREM,
+                 Opcodes.IAND, Opcodes.LAND, Opcodes.IOR, Opcodes.LOR, Opcodes.IXOR, Opcodes.LXOR,
+                 Opcodes.ISHL, Opcodes.LSHL, Opcodes.ISHR, Opcodes.LSHR, Opcodes.IUSHR, Opcodes.LUSHR,
+                 Opcodes.LCMP, Opcodes.FCMPL, Opcodes.FCMPG, Opcodes.DCMPL, Opcodes.DCMPG -> 2;
+            case Opcodes.I2D, Opcodes.I2F, Opcodes.I2L, Opcodes.L2D, Opcodes.L2F, Opcodes.L2I,
+                 Opcodes.F2D, Opcodes.F2I, Opcodes.F2L, Opcodes.D2F, Opcodes.D2I, Opcodes.D2L,
+                 Opcodes.INEG, Opcodes.LNEG, Opcodes.FNEG, Opcodes.DNEG,
+                 Opcodes.I2B, Opcodes.I2C, Opcodes.I2S -> 1;
+            default -> 0;
+        };
+        if (source instanceof MethodInsnNode call && call.owner.equals("java/lang/Math")
+                && (call.name.equals("max") || call.name.equals("min"))) count = 2;
+        if (source instanceof MethodInsnNode call && call.owner.equals("java/lang/Math")
+                && call.name.equals("abs")) count = 1;
+        var result = new ArrayList<SourceValue>();
+        for (int offset = 1; offset <= count; offset++) result.add(frame.getStack(frame.getStackSize() - offset));
+        return result;
+    }
+
+    private static SourceValue top(Frame<SourceValue> frame) {
+        return frame.getStack(frame.getStackSize() - 1);
+    }
+
+    static boolean isDeath(AbstractInsnNode instruction) {
+        return instruction instanceof MethodInsnNode call && ENTITIES.contains(call.owner)
+                && call.name.equals("die") && call.desc.equals("(Lnet/minecraft/world/damagesource/DamageSource;)V");
+    }
+
+    private static boolean conditional(int opcode) {
+        return opcode >= Opcodes.IFEQ && opcode <= Opcodes.IF_ACMPNE;
+    }
+
+    private static int comparisonDirection(int opcode) {
+        return switch (opcode) {
+            case Opcodes.IFGT, Opcodes.IFGE, Opcodes.IF_ICMPGT, Opcodes.IF_ICMPGE -> 1;
+            case Opcodes.IFLT, Opcodes.IFLE, Opcodes.IF_ICMPLT, Opcodes.IF_ICMPLE -> -1;
+            default -> 0;
+        };
+    }
+
+    private static FieldKey key(FieldInsnNode field) {
+        return new FieldKey(field.owner, field.name, field.desc);
+    }
+
+    private static boolean attributeStorage(String owner) {
+        return owner.startsWith("net/minecraft/world/entity/ai/attributes/");
+    }
+
+    private static boolean numeric(String descriptor) {
+        return switch (descriptor) {
+            case "B", "S", "C", "F", "D", "I", "J" -> true;
+            default -> false;
+        };
+    }
 
     void finishStartup() {
         finish();
@@ -55,7 +158,8 @@ final class VectorHealthFieldIndex {
             boolean death = false;
             for (var instruction : method.instructions) {
                 if (instruction instanceof FieldInsnNode field && field.getOpcode() == Opcodes.PUTFIELD
-                        && numeric(field.desc)) fieldWrites.computeIfAbsent(node.name, ignored -> new HashSet<>()).add(key(field));
+                        && numeric(field.desc))
+                    fieldWrites.computeIfAbsent(node.name, ignored -> new HashSet<>()).add(key(field));
                 if (isDeath(instruction)) death = true;
             }
             var returnType = Type.getReturnType(method.desc).getDescriptor();
@@ -132,10 +236,21 @@ final class VectorHealthFieldIndex {
         return Set.copyOf(result);
     }
 
-    boolean protects(FieldInsnNode field) { return protectedFields.containsKey(key(field)); }
-    int direction(FieldInsnNode field) { return protectedFields.getOrDefault(key(field), 0); }
-    Map<FieldKey, Integer> policies() { return protectedFields; }
-    Set<String> knownTypes() { return Set.copyOf(parents.keySet()); }
+    boolean protects(FieldInsnNode field) {
+        return protectedFields.containsKey(key(field));
+    }
+
+    int direction(FieldInsnNode field) {
+        return protectedFields.getOrDefault(key(field), 0);
+    }
+
+    Map<FieldKey, Integer> policies() {
+        return protectedFields;
+    }
+
+    Set<String> knownTypes() {
+        return Set.copyOf(parents.keySet());
+    }
 
     VectorHealthFieldIndex copy() {
         var result = new VectorHealthFieldIndex();
@@ -218,15 +333,6 @@ final class VectorHealthFieldIndex {
         }
     }
 
-    private static Analysis analysis(Candidate candidate, Map<Candidate, Analysis> analyses) throws AnalyzerException {
-        var known = analyses.get(candidate);
-        if (known != null) return known;
-        var flow = new DeathControlFlow(candidate.method);
-        var result = new Analysis(flow, flow.analyze(candidate.owner));
-        analyses.put(candidate, result);
-        return result;
-    }
-
     private boolean entityType(String type, Set<String> visited) {
         if (ENTITIES.contains(type)) return true;
         if (!visited.add(type)) return false;
@@ -237,15 +343,17 @@ final class VectorHealthFieldIndex {
                                 Set<OriginVisit> visited, Map<FieldKey, Integer> result) {
         for (var source : value.insns) {
             if (!visited.add(new OriginVisit(source, direction))) continue;
+            var frame = frames[method.instructions.indexOf(source)];
+            if (frame == null) continue;
             if (source instanceof VarInsnNode variable) {
-                var argument = parameter(variable, method, frames);
+                var argument = parameter(variable, method, frame);
                 if (argument != null) {
                     mergeDirection(result, argument, direction);
                     continue;
                 }
             }
             if (source instanceof IincInsnNode increment
-                    && frames[method.instructions.indexOf(source)].getLocal(increment.var).insns.isEmpty()) {
+                    && frame.getLocal(increment.var).insns.isEmpty()) {
                 var argument = argument(method, increment.var);
                 if (argument != null) {
                     mergeDirection(result, argument, 0);
@@ -259,7 +367,6 @@ final class VectorHealthFieldIndex {
             if (source instanceof MethodInsnNode call) {
                 var summary = reader(call);
                 if (!summary.isEmpty()) {
-                    var frame = frames[method.instructions.indexOf(source)];
                     int arguments = Type.getArgumentTypes(call.desc).length;
                     summary.forEach((field, sign) -> {
                         if (field.owner.equals("@argument")) {
@@ -273,7 +380,7 @@ final class VectorHealthFieldIndex {
                     continue;
                 }
             }
-            var inputs = inputs(source, method, frames);
+            var inputs = inputs(source, frame);
             for (int i = 0; i < inputs.size(); i++)
                 collectOrigins(inputs.get(i), direction * inputDirection(source, i), method, frames, visited, result);
         }
@@ -291,103 +398,34 @@ final class VectorHealthFieldIndex {
         return readers.getOrDefault(method, Map.of());
     }
 
-    private static int inputDirection(AbstractInsnNode source, int input) {
-        if (source instanceof VarInsnNode) return 1;
-        return switch (source.getOpcode()) {
-            case Opcodes.FADD, Opcodes.DADD -> 1;
-            case Opcodes.FSUB, Opcodes.DSUB -> input == 0 ? -1 : 1;
-            case Opcodes.FNEG, Opcodes.DNEG -> -1;
-            default -> 0;
-        };
-    }
-
-    private static void mergeDirection(Map<FieldKey, Integer> fields, FieldKey field, int direction) {
-        fields.merge(field, direction, (previous, next) -> previous.equals(next) ? previous : 0);
-    }
-
-    private static @Nullable FieldKey parameter(VarInsnNode variable, MethodNode method, @Nullable Frame<SourceValue>[] frames) {
-        if (variable.getOpcode() < Opcodes.ILOAD || variable.getOpcode() > Opcodes.ALOAD
-                || !frames[method.instructions.indexOf(variable)].getLocal(variable.var).insns.isEmpty()) return null;
-        return argument(method, variable.var);
-    }
-
-    private static @Nullable FieldKey argument(MethodNode method, int local) {
-        int slot = (method.access & Opcodes.ACC_STATIC) == 0 ? 1 : 0;
-        var arguments = Type.getArgumentTypes(method.desc);
-        for (int i = 0; i < arguments.length; i++) {
-            var type = arguments[i];
-            if (slot == local && (numeric(type.getDescriptor()) || type.getDescriptor().equals("Z")))
-                return new FieldKey("@argument", Integer.toString(i), type.getDescriptor());
-            slot += type.getSize();
-        }
-        return null;
-    }
-
     private void collectCondition(SourceValue value, int direction, MethodNode method, @Nullable Frame<SourceValue>[] frames,
                                   Map<FieldKey, Integer> policies) {
         for (var source : value.insns) {
             if (source.getOpcode() >= Opcodes.LCMP && source.getOpcode() <= Opcodes.DCMPG) {
                 var comparison = frames[method.instructions.indexOf(source)];
+                if (comparison == null) continue;
                 collectCondition(comparison.getStack(comparison.getStackSize() - 2), direction, method, frames, policies);
                 collectCondition(top(comparison), -direction, method, frames, policies);
-            } else collectOrigins(new SourceValue(value.getSize(), source), direction, method, frames, new HashSet<>(), policies);
+            } else
+                collectOrigins(new SourceValue(value.getSize(), source), direction, method, frames, new HashSet<>(), policies);
         }
     }
 
-    private static List<SourceValue> inputs(AbstractInsnNode source, MethodNode method, @Nullable Frame<SourceValue>[] frames) {
-        var frame = frames[method.instructions.indexOf(source)];
-        if (frame == null) return List.of();
-        if (source instanceof IincInsnNode increment) return List.of(frame.getLocal(increment.var));
-        if (source instanceof VarInsnNode variable) {
-            if (variable.getOpcode() >= Opcodes.ILOAD && variable.getOpcode() <= Opcodes.ALOAD)
-                return List.of(frame.getLocal(variable.var));
-            if (variable.getOpcode() >= Opcodes.ISTORE && variable.getOpcode() <= Opcodes.ASTORE) return List.of(top(frame));
-        }
-        int count = switch (source.getOpcode()) {
-            case Opcodes.IADD, Opcodes.LADD, Opcodes.FADD, Opcodes.DADD,
-                    Opcodes.ISUB, Opcodes.LSUB, Opcodes.FSUB, Opcodes.DSUB,
-                    Opcodes.IMUL, Opcodes.LMUL, Opcodes.FMUL, Opcodes.DMUL,
-                    Opcodes.IDIV, Opcodes.LDIV, Opcodes.FDIV, Opcodes.DDIV,
-                    Opcodes.IREM, Opcodes.LREM, Opcodes.FREM, Opcodes.DREM,
-                    Opcodes.IAND, Opcodes.LAND, Opcodes.IOR, Opcodes.LOR, Opcodes.IXOR, Opcodes.LXOR,
-                    Opcodes.ISHL, Opcodes.LSHL, Opcodes.ISHR, Opcodes.LSHR, Opcodes.IUSHR, Opcodes.LUSHR,
-                    Opcodes.LCMP, Opcodes.FCMPL, Opcodes.FCMPG, Opcodes.DCMPL, Opcodes.DCMPG -> 2;
-            case Opcodes.I2D, Opcodes.I2F, Opcodes.I2L, Opcodes.L2D, Opcodes.L2F, Opcodes.L2I,
-                    Opcodes.F2D, Opcodes.F2I, Opcodes.F2L, Opcodes.D2F, Opcodes.D2I, Opcodes.D2L,
-                    Opcodes.INEG, Opcodes.LNEG, Opcodes.FNEG, Opcodes.DNEG,
-                    Opcodes.I2B, Opcodes.I2C, Opcodes.I2S -> 1;
-            default -> 0;
-        };
-        if (source instanceof MethodInsnNode call && call.owner.equals("java/lang/Math")
-                && (call.name.equals("max") || call.name.equals("min"))) count = 2;
-        if (source instanceof MethodInsnNode call && call.owner.equals("java/lang/Math")
-                && call.name.equals("abs")) count = 1;
-        var result = new ArrayList<SourceValue>();
-        for (int offset = 1; offset <= count; offset++) result.add(frame.getStack(frame.getStackSize() - offset));
-        return result;
+    record FieldKey(String owner, String name, String descriptor) {
     }
 
-    private static SourceValue top(Frame<SourceValue> frame) { return frame.getStack(frame.getStackSize() - 1); }
-    static boolean isDeath(AbstractInsnNode instruction) {
-        return instruction instanceof MethodInsnNode call && ENTITIES.contains(call.owner)
-                && call.name.equals("die") && call.desc.equals("(Lnet/minecraft/world/damagesource/DamageSource;)V");
+    private record MethodKey(String owner, String name, String descriptor) {
     }
-    private static boolean conditional(int opcode) { return opcode >= Opcodes.IFEQ && opcode <= Opcodes.IF_ACMPNE; }
-    private static int comparisonDirection(int opcode) {
-        return switch (opcode) {
-            case Opcodes.IFGT, Opcodes.IFGE, Opcodes.IF_ICMPGT, Opcodes.IF_ICMPGE -> 1;
-            case Opcodes.IFLT, Opcodes.IFLE, Opcodes.IF_ICMPLT, Opcodes.IF_ICMPLE -> -1;
-            default -> 0;
-        };
+
+    private record Candidate(String owner, MethodNode method) {
     }
-    private static FieldKey key(FieldInsnNode field) { return new FieldKey(field.owner, field.name, field.desc); }
-    private static boolean attributeStorage(String owner) {
-        return owner.startsWith("net/minecraft/world/entity/ai/attributes/");
+
+    private record ClassMethods(List<Candidate> deathCandidates, List<Candidate> queries) {
     }
-    private static boolean numeric(String descriptor) {
-        return switch (descriptor) {
-            case "B", "S", "C", "F", "D", "I", "J" -> true;
-            default -> false;
-        };
+
+    private record Analysis(DeathControlFlow flow, @Nullable Frame<SourceValue>[] frames) {
+    }
+
+    private record OriginVisit(AbstractInsnNode instruction, int direction) {
     }
 }

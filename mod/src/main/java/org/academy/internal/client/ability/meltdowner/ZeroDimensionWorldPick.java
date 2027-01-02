@@ -22,18 +22,11 @@ import org.jspecify.annotations.Nullable;
 
 @EventBusSubscriber(value = Dist.CLIENT)
 final class ZeroDimensionWorldPick {
-    private record Pick(ZeroDimensionTransferScreen screen, ClientLevel level, LocalPlayer player,
-                        Action action, Settings draft, Component hint) {
-        boolean matches(Minecraft mc) {
-            return mc.level == level && mc.player == player;
-        }
-    }
-
     private static @Nullable Pick pick;
     private static InputSystem.@Nullable InputType consumedType;
     private static int consumedKey;
-
-    private ZeroDimensionWorldPick() {}
+    private ZeroDimensionWorldPick() {
+    }
 
     static void begin(Action action, Settings draft) {
         var mc = Minecraft.getInstance();
@@ -53,7 +46,9 @@ final class ZeroDimensionWorldPick {
         if (pick == current && current.matches(mc)) current.player.sendOverlayMessage(hint);
     }
 
-    static boolean active() { return pick != null; }
+    static boolean active() {
+        return pick != null;
+    }
 
     static void finish(boolean confirm) {
         var current = pick;
@@ -72,7 +67,8 @@ final class ZeroDimensionWorldPick {
         }
     }
 
-    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Post ignored) {
         if (pick == null) return;
         var mc = Minecraft.getInstance();
         if (!pick.matches(mc) || !pick.player.isAlive()
@@ -97,17 +93,27 @@ final class ZeroDimensionWorldPick {
             if (action == InputConstants.RELEASE || action == InputConstants.PRESS) consumedType = null;
             if (action != InputConstants.PRESS) return true;
         }
-        if (pick == null || action != InputConstants.PRESS || Minecraft.getInstance().gui.screen() != null) return false;
+        if (pick == null || action != InputConstants.PRESS || Minecraft.getInstance().gui.screen() != null)
+            return false;
         boolean cancel = type == InputSystem.InputType.KEYBOARD && key == InputConstants.KEY_ESCAPE;
-        if (!cancel && !InputSystem.matchesKeyBinding(ZeroDimensionPoint.Client.KEY, type, key, action, modifiers)) return false;
+        if (!cancel && !InputSystem.matchesKeyBinding(ZeroDimensionPoint.Client.KEY, type, key, action, modifiers))
+            return false;
         consumedType = type;
         consumedKey = key;
         finish(!cancel);
         return true;
     }
 
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
         pick = null;
         consumedType = null;
+    }
+
+    private record Pick(ZeroDimensionTransferScreen screen, ClientLevel level, LocalPlayer player,
+                        Action action, Settings draft, Component hint) {
+        boolean matches(Minecraft mc) {
+            return mc.level == level && mc.player == player;
+        }
     }
 }

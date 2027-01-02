@@ -1,8 +1,8 @@
 package org.academy.api.common.ability.program.registry;
 
-import org.academy.api.common.ability.program.ProgramBindings;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.ProgramBindings;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.jspecify.annotations.Nullable;
 

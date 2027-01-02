@@ -4,8 +4,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
@@ -16,21 +16,12 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.ScheduledTickAccess;
-import net.minecraft.world.level.block.BaseEntityBlock;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.SimpleWaterloggedBlock;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -61,6 +52,32 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH)
                 .setValue(BlockStateProperties.WATERLOGGED, false)
                 .setValue(WATER_LEVEL, 0));
+    }
+
+    public static int fluidLevelForMb(int waterMb) {
+        if (waterMb <= 0) {
+            return 0;
+        }
+        return Math.clamp(
+                Mth.ceil(waterMb * 8.0 / SatelliteLaunchPadBlockEntity.WATER_CAPACITY_MB),
+                1,
+                8
+        );
+    }
+
+    public static void syncWaterlogged(LevelAccessor level, BlockPos pos, int waterMb) {
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof SatelliteLaunchPadBlock)) {
+            return;
+        }
+        if (!state.getValue(BlockStateProperties.WATERLOGGED) && state.getValue(WATER_LEVEL) == 0) {
+            return;
+        }
+        level.setBlock(
+                pos,
+                state.setValue(BlockStateProperties.WATERLOGGED, false).setValue(WATER_LEVEL, 0),
+                Block.UPDATE_ALL
+        );
     }
 
     @Override
@@ -236,31 +253,5 @@ public final class SatelliteLaunchPadBlock extends BaseEntityBlock implements Si
             );
         }
         return null;
-    }
-
-    public static int fluidLevelForMb(int waterMb) {
-        if (waterMb <= 0) {
-            return 0;
-        }
-        return Math.clamp(
-                Mth.ceil(waterMb * 8.0 / SatelliteLaunchPadBlockEntity.WATER_CAPACITY_MB),
-                1,
-                8
-        );
-    }
-
-    public static void syncWaterlogged(LevelAccessor level, BlockPos pos, int waterMb) {
-        var state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof SatelliteLaunchPadBlock)) {
-            return;
-        }
-        if (!state.getValue(BlockStateProperties.WATERLOGGED) && state.getValue(WATER_LEVEL) == 0) {
-            return;
-        }
-        level.setBlock(
-                pos,
-                state.setValue(BlockStateProperties.WATERLOGGED, false).setValue(WATER_LEVEL, 0),
-                Block.UPDATE_ALL
-        );
     }
 }

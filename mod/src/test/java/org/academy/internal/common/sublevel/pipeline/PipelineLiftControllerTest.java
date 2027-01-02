@@ -13,13 +13,13 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PipelineLiftControllerTest {
-    private final PipelineLiftController controller = new PipelineLiftController();
     private static final StructureRef REF = new StructureRef(UUID.randomUUID(),
             Identifier.fromNamespaceAndPath("minecraft", "overworld"),
             Identifier.fromNamespaceAndPath("academy", "sublevel"), 1);
     private static final UUID RUNTIME = UUID.randomUUID();
     private static final StructurePipeline.Epoch EPOCH = new StructurePipeline.Epoch(REF, RUNTIME, 1);
     private static final Vec3 SOURCE = new Vec3(100, 64, -30);
+    private final PipelineLiftController controller = new PipelineLiftController();
 
     private static StructurePipeline.LiftRequest request(double rise, long deadline) {
         return new StructurePipeline.LiftRequest(EPOCH, SOURCE, rise, 200, deadline);

@@ -9,20 +9,10 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramBlockPosition;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
 import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.structure.BlockStructureGridAlignment;
-import org.academy.api.common.structure.StructureBlockData;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructureLifecycle;
-import org.academy.api.common.structure.StructurePose;
-import org.academy.api.common.structure.StructureSpaces;
-import org.academy.api.common.structure.StructureStaticization;
+import org.academy.api.common.structure.*;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 

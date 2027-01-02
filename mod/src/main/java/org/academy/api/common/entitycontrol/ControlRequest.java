@@ -20,6 +20,10 @@ public record ControlRequest(
     public static final UUID DEFAULT_SCOPE = new UUID(0L, 0L);
 
     public ControlRequest {
+        Objects.requireNonNull(controller, "controller");
+        Objects.requireNonNull(subject, "subject");
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(scopeId, "scopeId");
         directives = List.copyOf(Objects.requireNonNull(directives, "directives"));
         if (expiresAt < 0L) {
             throw new IllegalArgumentException("expiresAt must not be negative");

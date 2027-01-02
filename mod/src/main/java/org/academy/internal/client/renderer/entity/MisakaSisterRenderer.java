@@ -10,6 +10,7 @@ import com.geckolib.constant.DefaultAnimations;
 import com.geckolib.constant.dataticket.DataTicket;
 import com.geckolib.renderer.GeoEntityRenderer;
 import com.geckolib.renderer.base.BoneSnapshots;
+import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.RenderPassInfo;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleMaps;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -43,6 +44,43 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
         this.shadowRadius = 0.4f * MisakaSisterEntity.MODEL_RENDER_SCALE;
     }
 
+    private static void clearSleepFlip(LivingEntityRenderState state) {
+        state.pose = Pose.STANDING;
+        state.bedOrientation = null;
+        state.addGeckolibData(DataTickets.ENTITY_POSE, Pose.STANDING);
+    }
+
+    private static void applyCarriedPose(BoneSnapshots snapshots) {
+        setRot(snapshots, "All", CARRY_WHOLE_PITCH, 0.0f, 0.0f);
+        setRot(snapshots, "TopBody", -0.35f, 0.0f, -0.08f);
+        setRot(snapshots, "LeftArm", 0.95f, 0.0f, -0.45f);
+        setRot(snapshots, "RightArm", 0.90f, 0.0f, 0.50f);
+        setRot(snapshots, "LeftLeg", 0.85f, 0.0f, -0.15f);
+        setRot(snapshots, "RightLeg", 0.90f, 0.0f, 0.12f);
+        setRot(snapshots, "LeftLowerLeg", 0.45f, 0.0f, 0.0f);
+        setRot(snapshots, "RightLowerLeg", 0.48f, 0.0f, 0.0f);
+    }
+
+    private static void applyIncapacitatedPose(BoneSnapshots snapshots) {
+
+        snapshots.ifPresent("All", snapshot -> {
+            snapshot.setTranslation(0.0f, INCAP_GROUND_DROP_Y, 0.0f);
+            snapshot.setRotation(0.08f, 0.0f, INCAP_WHOLE_ROLL);
+        });
+        setRot(snapshots, "TopBody", 0.20f, 0.0f, 0.05f);
+        setRot(snapshots, "Head", 0.40f, 0.20f, 0.0f);
+        setRot(snapshots, "LeftArm", 0.70f, 0.0f, -0.45f);
+        setRot(snapshots, "RightArm", 0.15f, 0.0f, 0.55f);
+        setRot(snapshots, "LeftLeg", 0.25f, 0.0f, -0.12f);
+        setRot(snapshots, "RightLeg", 0.55f, 0.0f, 0.18f);
+        setRot(snapshots, "LeftLowerLeg", 0.35f, 0.0f, 0.0f);
+        setRot(snapshots, "RightLowerLeg", 0.70f, 0.0f, 0.0f);
+    }
+
+    private static void setRot(BoneSnapshots snapshots, String bone, float x, float y, float z) {
+        snapshots.ifPresent(bone, snapshot -> snapshot.setRotation(x, y, z));
+    }
+
     @Override
     public void extractRenderState(MisakaSisterEntity entity, LivingEntityRenderState state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
@@ -61,12 +99,6 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
         }
     }
 
-    private static void clearSleepFlip(LivingEntityRenderState state) {
-        state.pose = Pose.STANDING;
-        state.bedOrientation = null;
-        state.addGeckolibData(DataTickets.ENTITY_POSE, Pose.STANDING);
-    }
-
     @Override
     public void addRenderData(
             MisakaSisterEntity animatable,
@@ -77,6 +109,21 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
         boolean carried = animatable.isPassenger() && animatable.getVehicle() instanceof Player;
         renderState.addGeckolibData(CARRIED, carried);
         renderState.addGeckolibData(INCAPACITATED, !carried && animatable.isIncapacitated());
+    }
+
+    @Override
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public void adjustModelBonesForRender(RenderPassInfo renderPassInfo, BoneSnapshots snapshots) {
+        var geoState = renderPassInfo.renderState();
+        if (Boolean.TRUE.equals(geoState.getOrDefaultGeckolibData(CARRIED, false))) {
+            applyCarriedPose(snapshots);
+            return;
+        }
+        if (Boolean.TRUE.equals(geoState.getOrDefaultGeckolibData(INCAPACITATED, false))) {
+            applyIncapacitatedPose(snapshots);
+            return;
+        }
+        DefaultAnimations.hardcodedHeadRotation(renderPassInfo, snapshots, "Head");
     }
 
     public record Motion(@Nullable String clip, double seconds, boolean incapacitated) {
@@ -109,7 +156,8 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
             double time = secondsAt(next, phase, animation.length());
             var point = AnimationPoint.createFor(animation, null, LoopType.LOOP, time);
             var stage = new AnimationTimeline.Stage(0, animation.length(), false, animation, LoopType.LOOP);
-            var controller = new ControllerState(point, null, -1.0, 0, stage, false, null, state, Reference2DoubleMaps.emptyMap());
+            var controller = new ControllerState(point, null, -1.0, 0, stage, false, null,
+                    (GeoRenderState) state, Reference2DoubleMaps.emptyMap());
             state.addGeckolibData(DataTickets.ANIMATION_CONTROLLER_STATES, new ControllerState[]{controller});
         }
 
@@ -119,51 +167,5 @@ public final class MisakaSisterRenderer extends GeoEntityRenderer<MisakaSisterEn
             double end = next.seconds % length;
             return Mth.lerp(phase, start, end < start ? end + length : end) % length;
         }
-    }
-
-    @Override
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    public void adjustModelBonesForRender(RenderPassInfo renderPassInfo, BoneSnapshots snapshots) {
-        var geoState = renderPassInfo.renderState();
-        if (Boolean.TRUE.equals(geoState.getOrDefaultGeckolibData(CARRIED, false))) {
-            applyCarriedPose(snapshots);
-            return;
-        }
-        if (Boolean.TRUE.equals(geoState.getOrDefaultGeckolibData(INCAPACITATED, false))) {
-            applyIncapacitatedPose(snapshots);
-            return;
-        }
-        DefaultAnimations.hardcodedHeadRotation(renderPassInfo, snapshots, "Head");
-    }
-
-    private static void applyCarriedPose(BoneSnapshots snapshots) {
-        setRot(snapshots, "All", CARRY_WHOLE_PITCH, 0.0f, 0.0f);
-        setRot(snapshots, "TopBody", -0.35f, 0.0f, -0.08f);
-        setRot(snapshots, "LeftArm", 0.95f, 0.0f, -0.45f);
-        setRot(snapshots, "RightArm", 0.90f, 0.0f, 0.50f);
-        setRot(snapshots, "LeftLeg", 0.85f, 0.0f, -0.15f);
-        setRot(snapshots, "RightLeg", 0.90f, 0.0f, 0.12f);
-        setRot(snapshots, "LeftLowerLeg", 0.45f, 0.0f, 0.0f);
-        setRot(snapshots, "RightLowerLeg", 0.48f, 0.0f, 0.0f);
-    }
-
-    private static void applyIncapacitatedPose(BoneSnapshots snapshots) {
-
-        snapshots.ifPresent("All", snapshot -> {
-            snapshot.setTranslation(0.0f, INCAP_GROUND_DROP_Y, 0.0f);
-            snapshot.setRotation(0.08f, 0.0f, INCAP_WHOLE_ROLL);
-        });
-        setRot(snapshots, "TopBody", 0.20f, 0.0f, 0.05f);
-        setRot(snapshots, "Head", 0.40f, 0.20f, 0.0f);
-        setRot(snapshots, "LeftArm", 0.70f, 0.0f, -0.45f);
-        setRot(snapshots, "RightArm", 0.15f, 0.0f, 0.55f);
-        setRot(snapshots, "LeftLeg", 0.25f, 0.0f, -0.12f);
-        setRot(snapshots, "RightLeg", 0.55f, 0.0f, 0.18f);
-        setRot(snapshots, "LeftLowerLeg", 0.35f, 0.0f, 0.0f);
-        setRot(snapshots, "RightLowerLeg", 0.70f, 0.0f, 0.0f);
-    }
-
-    private static void setRot(BoneSnapshots snapshots, String bone, float x, float y, float z) {
-        snapshots.ifPresent(bone, snapshot -> snapshot.setRotation(x, y, z));
     }
 }

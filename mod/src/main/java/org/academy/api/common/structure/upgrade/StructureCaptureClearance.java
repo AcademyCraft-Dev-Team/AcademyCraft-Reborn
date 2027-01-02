@@ -13,7 +13,8 @@ import java.util.Map;
 import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructureCaptureClearance {
-    private StructureCaptureClearance() {}
+    private StructureCaptureClearance() {
+    }
 
     public static StructureOperation.Result<StructureCaptureRequest> prepareSelection(
             ServerLevel host, Entity actor, StructureCaptureRequest capture) {
@@ -27,6 +28,9 @@ public final class StructureCaptureClearance {
 
     public record Selection(StructureCaptureRequest request, List<StructureTerrainBreakPolicy.Candidate> soft,
                             Map<BlockPos, StructureBlockData> images) {
-        public Selection { soft = List.copyOf(soft); images = Map.copyOf(images); }
+        public Selection {
+            soft = List.copyOf(soft);
+            images = Map.copyOf(images);
+        }
     }
 }

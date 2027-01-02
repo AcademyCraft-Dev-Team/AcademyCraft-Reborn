@@ -13,6 +13,10 @@ class NativeStructurePhysicsRegionLayoutTest {
     private static final Identifier HOST = Identifier.parse("minecraft:overworld");
     private static final AABB BOUNDS = new AABB(0, 64, 0, 24, 88, 24);
 
+    private static NativeStructurePhysicsRegionLayout.Region region(long id, Identifier host, AABB bounds) {
+        return new NativeStructurePhysicsRegionLayout.Region(new UUID(0, id), host, bounds);
+    }
+
     @Test
     void repeatedMembersAndIndependentHostsShareOnlyTheDistinctRegionBudget() {
         var first = region(1, HOST, BOUNDS);
@@ -79,9 +83,5 @@ class NativeStructurePhysicsRegionLayoutTest {
             assertThrows(IllegalArgumentException.class, () -> region(1, HOST, bounds));
             assertThrows(IllegalArgumentException.class, () -> NativeStructurePhysicsRegionLayout.legacyId(HOST, bounds));
         }
-    }
-
-    private static NativeStructurePhysicsRegionLayout.Region region(long id, Identifier host, AABB bounds) {
-        return new NativeStructurePhysicsRegionLayout.Region(new UUID(0, id), host, bounds);
     }
 }

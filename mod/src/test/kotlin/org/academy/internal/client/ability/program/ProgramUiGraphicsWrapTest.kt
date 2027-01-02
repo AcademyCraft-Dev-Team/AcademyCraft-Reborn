@@ -53,8 +53,10 @@ class ProgramUiGraphicsWrapTest {
     @Test
     fun `impossibly narrow widths retain one complete code point and terminate`() {
         for (maxWidth in listOf(0f, -1f, 0.25f, Float.NaN)) {
-            assertEquals(listOf("🚀", "结", "构"),
-                ProgramUiGraphics.wrapMeasured("🚀结构", maxWidth, width))
+            assertEquals(
+                listOf("🚀", "结", "构"),
+                ProgramUiGraphics.wrapMeasured("🚀结构", maxWidth, width)
+            )
         }
     }
 }

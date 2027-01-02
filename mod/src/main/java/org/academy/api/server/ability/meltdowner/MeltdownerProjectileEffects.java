@@ -1,12 +1,12 @@
 package org.academy.api.server.ability.meltdowner;
 
-import org.academy.AcademyProjectileEffects;
-
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
+import org.academy.AcademyProjectileEffects;
 
 public final class MeltdownerProjectileEffects {
-    private MeltdownerProjectileEffects() {}
+    private MeltdownerProjectileEffects() {
+    }
 
     public static boolean canDissolve(LivingEntity caster, Projectile target) {
         return AcademyProjectileEffects.canDissolve(caster, target);

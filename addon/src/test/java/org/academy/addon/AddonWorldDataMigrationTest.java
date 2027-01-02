@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 
 import static org.academy.AcademyServices.ABILITIES;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AddonWorldDataMigrationTest {
     private static final UUID PLAYER_ID = UUID.fromString("d96a465b-b8ca-4f14-a047-65289d9ae91c");

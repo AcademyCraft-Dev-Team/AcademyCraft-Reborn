@@ -37,7 +37,7 @@ public final class ProgramPackageValidation {
     }
 
     private static boolean invalidBody(ProgramPackage item, AbilityProgramDefinition definition,
-                                     Set<Identifier> capabilities) {
+                                       Set<Identifier> capabilities) {
         try {
             if (!item.program().category().equals(definition.category())) return true;
             var expected = ProgramPackageNodes.signatureConfig(ProgramPackageNodes.Signature.of(item));

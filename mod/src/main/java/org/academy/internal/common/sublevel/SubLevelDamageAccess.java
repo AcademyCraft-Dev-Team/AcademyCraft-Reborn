@@ -14,7 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class SubLevelDamageAccess {
-    private SubLevelDamageAccess() {}
+    private SubLevelDamageAccess() {
+    }
 
     public static List<DamageDomain> nearby(ServerLevel host, AABB area, int limit) {
         var runtime = SubLevelServer.runtime(host).orElse(null);
@@ -41,23 +42,47 @@ public final class SubLevelDamageAccess {
         private boolean dirty;
 
         Domain(SubLevelRuntime runtime, SubLevel body) {
-            this.runtime = runtime; this.body = body; this.plot = body.plot();
+            this.runtime = runtime;
+            this.body = body;
+            this.plot = body.plot();
             handle = new SubLevelStructureHandle(body, runtime.storage(), runtime.host().dimension().identifier());
         }
-        public StructureHandle handle() { return handle; }
-        public ServerLevel storage() { return runtime.storage().level(); }
-        public BlockPos origin() { return runtime.storage().worldPosition(plot, BlockPos.ZERO); }
-        public AABB localBounds() { return body.localBounds(); }
+
+        public StructureHandle handle() {
+            return handle;
+        }
+
+        public ServerLevel storage() {
+            return runtime.storage().level();
+        }
+
+        public BlockPos origin() {
+            return runtime.storage().worldPosition(plot, BlockPos.ZERO);
+        }
+
+        public AABB localBounds() {
+            return body.localBounds();
+        }
+
         public boolean current() {
             return runtime.get(body.id()).orElse(null) == body && body.plot().equals(plot)
                     && handle.lifecycle() == StructureLifecycle.ACTIVE && !transactionPending();
         }
-        public long contentRevision() { return body.geometryRevision(); }
+
+        public long contentRevision() {
+            return body.geometryRevision();
+        }
+
         public @Nullable LevelChunk chunk(BlockPos position) {
             if (!current() || !runtime.storage().resident(plot, position.subtract(origin()))) return null;
             return DamageDomain.super.chunk(position);
         }
-        public void changed() { body.geometryChanged(); dirty = true; }
+
+        public void changed() {
+            body.geometryChanged();
+            dirty = true;
+        }
+
         public void flush() {
             if (!dirty) return;
             dirty = false;

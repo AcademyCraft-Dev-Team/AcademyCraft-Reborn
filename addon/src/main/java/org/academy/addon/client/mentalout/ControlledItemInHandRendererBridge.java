@@ -19,7 +19,8 @@ public final class ControlledItemInHandRendererBridge {
             return;
         }
         var view = PlayerControlClientState.targetViewState();
-        if (view == null || !(PlayerControlClientState.controlledViewEntity() instanceof AbstractClientPlayer player)) return;
+        if (view == null || !(PlayerControlClientState.controlledViewEntity() instanceof AbstractClientPlayer player))
+            return;
         var client = Minecraft.getInstance();
         if (!client.options.getCameraType().isFirstPerson()) return;
         var renderer = client.getEntityRenderDispatcher().getRenderer(player);

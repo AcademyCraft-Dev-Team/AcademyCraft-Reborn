@@ -15,11 +15,11 @@ import java.util.TreeSet;
 public final class MisakaDailyTicker {
     private static int lastProcessedDay = Integer.MIN_VALUE;
 
-    public static void clearRuntime() {
-        lastProcessedDay = Integer.MIN_VALUE;
+    private MisakaDailyTicker() {
     }
 
-    private MisakaDailyTicker() {
+    public static void clearRuntime() {
+        lastProcessedDay = Integer.MIN_VALUE;
     }
 
     @SubscribeEvent

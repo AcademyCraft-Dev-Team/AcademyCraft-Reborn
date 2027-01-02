@@ -19,7 +19,13 @@ class RestorationRollbackTest {
             var original = Map.copyOf(world);
             var saves = new AtomicInteger();
             assertFalse(RestorationRollback.clear(CELLS, cell -> world.get(cell).equals("placed"),
-                    cell -> { world.put(cell, "air"); return true; }, () -> { saves.incrementAndGet(); return true; }));
+                    cell -> {
+                        world.put(cell, "air");
+                        return true;
+                    }, () -> {
+                        saves.incrementAndGet();
+                        return true;
+                    }));
             assertEquals(original, world);
             assertEquals(0, saves.get());
         }
@@ -30,7 +36,10 @@ class RestorationRollbackTest {
         var world = new HashMap<>(Map.of(1, "placed", 2, "placed", 3, "placed"));
         var saves = new AtomicInteger();
         assertTrue(RestorationRollback.clear(CELLS, cell -> world.get(cell).equals("placed"),
-                cell -> { world.put(cell, "air"); return true; }, () -> {
+                cell -> {
+                    world.put(cell, "air");
+                    return true;
+                }, () -> {
                     assertTrue(world.values().stream().allMatch("air"::equals));
                     saves.incrementAndGet();
                     return true;
@@ -43,9 +52,21 @@ class RestorationRollbackTest {
         var world = new HashMap<>(Map.of(1, "placed", 2, "placed", 3, "placed"));
         var saves = new AtomicInteger();
         assertFalse(RestorationRollback.clear(CELLS, cell -> world.get(cell).equals("placed"),
-                cell -> { world.put(cell, "air"); return true; }, () -> { saves.incrementAndGet(); return false; }));
+                cell -> {
+                    world.put(cell, "air");
+                    return true;
+                }, () -> {
+                    saves.incrementAndGet();
+                    return false;
+                }));
         assertFalse(RestorationRollback.clear(CELLS, cell -> world.get(cell).equals("placed"),
-                cell -> { fail("Unverified retry must not mutate"); return true; }, () -> { saves.incrementAndGet(); return true; }));
+                cell -> {
+                    fail("Unverified retry must not mutate");
+                    return true;
+                }, () -> {
+                    saves.incrementAndGet();
+                    return true;
+                }));
         assertEquals(1, saves.get());
     }
 }

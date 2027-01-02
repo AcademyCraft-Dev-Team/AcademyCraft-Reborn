@@ -111,9 +111,9 @@ public final class ProgramTextOperations {
         return List.copyOf(parts);
     }
 
-    public enum SplitMode { WHITESPACE, LINE, SENTENCE, DELIMITER }
+    public enum SplitMode {WHITESPACE, LINE, SENTENCE, DELIMITER}
 
-    public enum AxisKind { ABSOLUTE, RELATIVE, LOCAL }
+    public enum AxisKind {ABSOLUTE, RELATIVE, LOCAL}
 
     public record Axis(AxisKind kind, double value) {
         public Axis {
@@ -130,6 +130,10 @@ public final class ProgramTextOperations {
     }
 
     public record Coordinates(Axis x, Axis y, Axis z) {
+        private static double resolveAxis(Axis axis, double origin) {
+            return axis.kind == AxisKind.RELATIVE ? origin + axis.value : axis.value;
+        }
+
         public boolean absolute() {
             return x.kind == AxisKind.ABSOLUTE && y.kind == AxisKind.ABSOLUTE && z.kind == AxisKind.ABSOLUTE;
         }
@@ -157,10 +161,6 @@ public final class ProgramTextOperations {
             } catch (IllegalArgumentException overflow) {
                 return Optional.empty();
             }
-        }
-
-        private static double resolveAxis(Axis axis, double origin) {
-            return axis.kind == AxisKind.RELATIVE ? origin + axis.value : axis.value;
         }
     }
 }

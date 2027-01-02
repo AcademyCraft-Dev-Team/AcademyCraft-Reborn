@@ -4,12 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 public final class StructureCaptureClaims {
     private final Map<Identifier, Map<BlockPos, UUID>> claimed = new HashMap<>();
@@ -65,5 +60,6 @@ public final class StructureCaptureClaims {
         return byTransaction.size();
     }
 
-    private record Claim(Identifier dimension, List<BlockPos> positions) {}
+    private record Claim(Identifier dimension, List<BlockPos> positions) {
+    }
 }

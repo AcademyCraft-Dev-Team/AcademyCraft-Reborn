@@ -59,9 +59,6 @@ public final class MisakaNetworkLasers {
                 && tower.canPowerSatellite();
     }
 
-    public record LaserRow(BlockPos pos, boolean ready) {
-    }
-
     public static List<LaserRow> listUnboundRows(
             ServerLevel level,
             @Nullable BlockPos connectedNodePos,
@@ -75,5 +72,8 @@ public final class MisakaNetworkLasers {
             rows.add(new LaserRow(pos, canPower(level, pos)));
         }
         return List.copyOf(rows);
+    }
+
+    public record LaserRow(BlockPos pos, boolean ready) {
     }
 }

@@ -1,7 +1,5 @@
 package org.academy.internal.common.structure.space;
 
-import org.academy.api.common.structure.BlockStructureOrientedBox;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,27 +16,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import org.academy.api.common.structure.StructureBlockData;
-import org.academy.api.common.structure.StructureContexts;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructureHit;
-import org.academy.api.common.structure.StructureMiningEvent;
-import org.academy.api.common.structure.StructureRef;
+import org.academy.api.common.structure.*;
 import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.network.NativeStructureMiningProgressPacket;
 import org.academy.internal.common.network.NativeStructureMiningProgressPacket.Status;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
@@ -48,10 +33,8 @@ public final class NativeStructureMiningSessions {
     private static final double BROADCAST_RANGE_SQUARED = 64 * 64;
     private static final long PROGRESS_HEARTBEAT_TICKS = 20;
 
-    private NativeStructureMiningSessions() {}
-
-    public record Snapshot(long requestId, StructureRef reference, UUID runtimeId, BlockPos localPosition,
-                           float progress, int stage, boolean ready) {}
+    private NativeStructureMiningSessions() {
+    }
 
     public static Optional<Snapshot> snapshot(ServerPlayer player) {
         requireThread(player.level().getServer());
@@ -216,7 +199,8 @@ public final class NativeStructureMiningSessions {
                     || tickNumber(server) - session.lastPublished >= PROGRESS_HEARTBEAT_TICKS) {
                 publish(session, status, session.progress.stage());
             }
-            if (session.progress.shouldFinish() && NativeStructureInteraction.canUseMenu(session.player)) finish(session);
+            if (session.progress.shouldFinish() && NativeStructureInteraction.canUseMenu(session.player))
+                finish(session);
         }
         synchronized (SERVERS) {
             var clients = SERVERS.get(server);
@@ -258,7 +242,8 @@ public final class NativeStructureMiningSessions {
         float hardness = state.getDestroySpeed(session.storage, session.position);
         if (!Float.isFinite(hardness) || hardness < 0 && session.gameType != GameType.CREATIVE) return false;
         var tool = session.player.getMainHandItem();
-        if (!tool.isEmpty() && !tool.canDestroyBlock(state, session.storage, session.position, session.player)) return false;
+        if (!tool.isEmpty() && !tool.canDestroyBlock(state, session.storage, session.position, session.player))
+            return false;
         boolean harvest = state.canHarvestBlock(session.storage, session.position, session.player);
 
         float speed = session.player.getDestroySpeed(state, null);
@@ -395,14 +380,23 @@ public final class NativeStructureMiningSessions {
         session.lastPublished = tickNumber(session.server);
     }
 
-    private static long tickNumber(MinecraftServer server) { return Integer.toUnsignedLong(server.getTickCount()); }
+    private static long tickNumber(MinecraftServer server) {
+        return Integer.toUnsignedLong(server.getTickCount());
+    }
+
     private static void requireThread(MinecraftServer server) {
         if (!server.isSameThread()) throw new IllegalStateException("Structure mining requires the server thread");
     }
 
     @SubscribeEvent
     private static void stopped(ServerStoppedEvent event) {
-        synchronized (SERVERS) { SERVERS.remove(event.getServer()); }
+        synchronized (SERVERS) {
+            SERVERS.remove(event.getServer());
+        }
+    }
+
+    public record Snapshot(long requestId, StructureRef reference, UUID runtimeId, BlockPos localPosition,
+                           float progress, int stage, boolean ready) {
     }
 
     private static final class Client {
@@ -411,7 +405,9 @@ public final class NativeStructureMiningSessions {
         private boolean dispatching;
         private @Nullable Session session;
 
-        private long nextUpdate() { return updateSequence = Math.incrementExact(updateSequence); }
+        private long nextUpdate() {
+            return updateSequence = Math.incrementExact(updateSequence);
+        }
     }
 
     private static final class Session {

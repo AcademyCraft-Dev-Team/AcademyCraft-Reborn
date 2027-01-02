@@ -38,6 +38,13 @@ public final class BlockStructureOrientedBox {
         return transform(worldBox, StructurePose.identity(Vec3.ZERO));
     }
 
+    private static void requireFinite(AABB box) {
+        if (!Double.isFinite(box.minX) || !Double.isFinite(box.minY) || !Double.isFinite(box.minZ)
+                || !Double.isFinite(box.maxX) || !Double.isFinite(box.maxY) || !Double.isFinite(box.maxZ)) {
+            throw new IllegalArgumentException("Collision cuboids must be finite");
+        }
+    }
+
     public AABB bounds() {
         return bounds;
     }
@@ -46,8 +53,8 @@ public final class BlockStructureOrientedBox {
         Objects.requireNonNull(other);
         if (empty() || other.empty() || !bounds.intersects(other.bounds)) return false;
         var displacement = other.center.subtract(center);
-        var firstAxes = new Vec3[] {axisX, axisY, axisZ};
-        var secondAxes = new Vec3[] {other.axisX, other.axisY, other.axisZ};
+        var firstAxes = new Vec3[]{axisX, axisY, axisZ};
+        var secondAxes = new Vec3[]{other.axisX, other.axisY, other.axisZ};
         for (var axis : firstAxes) if (separated(other, displacement, axis)) return false;
         for (var axis : secondAxes) if (separated(other, displacement, axis)) return false;
         for (var first : firstAxes) {
@@ -73,12 +80,5 @@ public final class BlockStructureOrientedBox {
 
     private boolean empty() {
         return halfSize.x <= 0 || halfSize.y <= 0 || halfSize.z <= 0;
-    }
-
-    private static void requireFinite(AABB box) {
-        if (!Double.isFinite(box.minX) || !Double.isFinite(box.minY) || !Double.isFinite(box.minZ)
-                || !Double.isFinite(box.maxX) || !Double.isFinite(box.maxY) || !Double.isFinite(box.maxZ)) {
-            throw new IllegalArgumentException("Collision cuboids must be finite");
-        }
     }
 }

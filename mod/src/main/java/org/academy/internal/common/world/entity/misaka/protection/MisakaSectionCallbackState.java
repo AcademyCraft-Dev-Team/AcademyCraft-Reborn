@@ -4,5 +4,6 @@ import net.minecraft.world.level.entity.EntitySection;
 
 public interface MisakaSectionCallbackState {
     long academy$currentSectionKey();
+
     EntitySection<?> academy$currentSection();
 }

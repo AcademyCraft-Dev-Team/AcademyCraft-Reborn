@@ -1,7 +1,6 @@
 package org.academy.api.common.structure.upgrade;
 
 import org.academy.api.common.structure.StructureCaptureResult;
-import org.academy.api.common.structure.upgrade.StructureOperation;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;

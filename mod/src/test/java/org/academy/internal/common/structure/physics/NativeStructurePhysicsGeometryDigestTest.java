@@ -1,6 +1,8 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.junit.jupiter.api.Test;
 
 import java.util.Collections;

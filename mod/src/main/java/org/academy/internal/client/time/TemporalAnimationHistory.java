@@ -2,28 +2,18 @@ package org.academy.internal.client.time;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
-import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.entity.state.*;
 import net.minecraft.client.renderer.state.level.CameraEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Avatar;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.*;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.api.server.time.TemporalTimeline;
-import org.academy.internal.client.animation.TemporalAvatarPose.FirstPersonSnapshot;
 import org.academy.internal.client.animation.TemporalAvatarPose;
+import org.academy.internal.client.animation.TemporalAvatarPose.FirstPersonSnapshot;
 import org.academy.internal.client.time.TemporalReplayClient.Track;
 import org.jspecify.annotations.Nullable;
 
@@ -35,9 +25,8 @@ import java.util.UUID;
 public final class TemporalAnimationHistory {
     private static final Map<UUID, Actor> ACTORS = new HashMap<>();
 
-    private record Actor(UUID session, History history) {}
-
-    private TemporalAnimationHistory() {}
+    private TemporalAnimationHistory() {
+    }
 
     public static void forget(UUID id) {
         ACTORS.values().removeIf(actor -> id.equals(actor.session));
@@ -196,6 +185,9 @@ public final class TemporalAnimationHistory {
         var sample = handPose(player);
         if (sample == null) return fallback;
         return sample.nearest().swingHand == hand ? sample.swing() : 0;
+    }
+
+    private record Actor(UUID session, History history) {
     }
 
     record CameraPose(float eyeHeight, float walk, float bob, float hurt, float direction, int duration,

@@ -14,6 +14,18 @@ class OrientationSweepTest {
     private static final StructurePose ORIGIN = StructurePose.identity(Vec3.ZERO);
     private static final AABB ROD = new AABB(-3, -0.05, -0.05, 3, 0.05, 0.05);
 
+    private static OrientationSweep.Result check(List<AABB> boxes, Vec3 omega, Vec3 translation, int budget,
+                                                 ExtractionPlanner.ObstacleSnapshot obstacles) {
+        return OrientationSweep.check(boxes, ORIGIN, Vec3.ZERO, omega, translation, .05, 7, budget, obstacles);
+    }
+
+    private static ExtractionPlanner.ObstacleSnapshot obstacles(AABB... boxes) {
+        var shapes = IntStream.range(0, boxes.length).mapToObj(i ->
+                new ExtractionPlanner.Obstacle("wall_" + i, ExtractionPlanner.ObstacleKind.HARD,
+                        TranslationSweep.Box.axisAligned(boxes[i]))).toList();
+        return (bounds, budget) -> new ExtractionPlanner.Query(7, ExtractionPlanner.Coverage.COMPLETE, false, shapes);
+    }
+
     @Test
     void detectsWallCrossedBetweenClearEndpoints() {
         var obstacles = obstacles(new AABB(1.9, -0.2, 1.9, 2.1, 0.2, 2.1));
@@ -64,17 +76,5 @@ class OrientationSweepTest {
                 new Vec3(2, 0, 0), new Vec3(0, Math.PI / .05, 0), Vec3.ZERO, .05, 7, 10_000,
                 obstacles(new AABB(1.9, -.2, -2.2, 2.1, .2, -2)));
         assertEquals(OrientationSweep.Status.BLOCKED, result.status());
-    }
-
-    private static OrientationSweep.Result check(List<AABB> boxes, Vec3 omega, Vec3 translation, int budget,
-                                                  ExtractionPlanner.ObstacleSnapshot obstacles) {
-        return OrientationSweep.check(boxes, ORIGIN, Vec3.ZERO, omega, translation, .05, 7, budget, obstacles);
-    }
-
-    private static ExtractionPlanner.ObstacleSnapshot obstacles(AABB... boxes) {
-        var shapes = IntStream.range(0, boxes.length).mapToObj(i ->
-                new ExtractionPlanner.Obstacle("wall_" + i, ExtractionPlanner.ObstacleKind.HARD,
-                        TranslationSweep.Box.axisAligned(boxes[i]))).toList();
-        return (bounds, budget) -> new ExtractionPlanner.Query(7, ExtractionPlanner.Coverage.COMPLETE, false, shapes);
     }
 }

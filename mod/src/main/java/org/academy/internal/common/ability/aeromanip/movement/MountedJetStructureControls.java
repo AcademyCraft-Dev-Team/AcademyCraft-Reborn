@@ -69,7 +69,7 @@ final class MountedJetStructureControls {
     }
 
     private static @Nullable Control acquire(ServerPlayer player, ServerLevel host, StructureHandle handle,
-                                   StructurePhysicsControl command) {
+                                             StructurePhysicsControl command) {
         var control = new Control(host, handle.reference(), handle.runtimeId());
         if (SubLevelStructureRefs.isSubLevel(handle.reference())) {
             if (StructureDirectControl.occupied(handle.reference(), handle.runtimeId())

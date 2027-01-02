@@ -24,7 +24,8 @@ import java.util.*;
 import java.util.function.BiPredicate;
 
 public final class StructureBackendRouter {
-    private StructureBackendRouter() {}
+    private StructureBackendRouter() {
+    }
 
     public static StructureBackendStatus status(MinecraftServer server) {
         requireThread(server);
@@ -111,7 +112,7 @@ public final class StructureBackendRouter {
     }
 
     public static Optional<StructureHit> raycast(ServerLevel host, Vec3 from, Vec3 to,
-                                                ClipContext.Block shape) {
+                                                 ClipContext.Block shape) {
         validateRay(host, from, to);
         var legacy = NativeStructureQueries.raycast(host, from, to, shape);
         var subLevel = SubLevelQueries.raycast(host, from, to, shape);
@@ -125,7 +126,7 @@ public final class StructureBackendRouter {
     }
 
     public static StructureHitValidation validate(ServerLevel host, Vec3 from, Vec3 to, StructureHit proposed,
-                                                   ClipContext.Block shape) {
+                                                  ClipContext.Block shape) {
         validateRay(host, from, to);
         Objects.requireNonNull(proposed, "proposed");
         Objects.requireNonNull(shape, "shape");
@@ -146,7 +147,7 @@ public final class StructureBackendRouter {
     }
 
     public static StructureTraction.Acquisition acquire(Entity actor, UUID owner, StructureHit proposed,
-            StructureTraction.Settings settings, BiPredicate<Entity, StructureHandle> permission) {
+                                                        StructureTraction.Settings settings, BiPredicate<Entity, StructureHandle> permission) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(owner, "controllerId");
         Objects.requireNonNull(proposed, "hit");

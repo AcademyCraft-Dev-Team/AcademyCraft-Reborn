@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
@@ -47,7 +46,6 @@ import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.program.ProgramProjection;
 import org.academy.internal.common.ability.program.ProgramReach;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -55,11 +53,9 @@ import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.List;
 import java.util.Map;
@@ -204,8 +200,8 @@ public final class LaminarBuffer extends Skill {
         }
 
         @SubscribePacket
-        public static void handleStart(StartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleStart(StartPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.LAMINAR_BUFFER.get();
             if (CHARGES.containsKey(player) || !skill.isEnabled(player)) return;
             var hover = HOVERS.remove(player);
@@ -216,8 +212,8 @@ public final class LaminarBuffer extends Skill {
         }
 
         @SubscribePacket
-        public static void handleStop(StopPacket packet) {
-            var context = CHARGES.get(packet.getPacketListener().getPlayer());
+        public static void handleStop(StopPacket packet, ServerReceiveContext received) {
+            var context = CHARGES.get(received.player());
             if (context != null) context.release();
         }
 
@@ -227,58 +223,6 @@ public final class LaminarBuffer extends Skill {
             return data != null && data.getCpOccupations().stream()
                     .anyMatch(occupation -> occupation.isPermanent()
                             && skillId.equals(occupation.getSkillId()));
-        }
-
-        private static final class ChargeContext extends AeromanipChargeContext {
-            private ChargeContext(ServerPlayer player) {
-                super(player, Skills.LAMINAR_BUFFER.get());
-                SkillSounds.LAMINAR_BUFFER_CHARGE.start(player);
-            }
-
-            @Override
-            protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
-                var skill = Skills.LAMINAR_BUFFER.get();
-                switch (tier) {
-                    case INSTANT -> toggleBuffer(player, skill);
-                    case HALF -> {
-                        if (AirMobility.hasMovementPriority(player)) {
-                            player.sendSystemMessage(Component.translatable("message.academy.aeromanip.hover_blocked"));
-                            return;
-                        }
-                        skill.executeActiveWithResource(
-                                player,
-                                _ -> HOVER_CP_COST,
-                                _ -> HOVER_AIR_COST,
-                                (_, _) -> beginHover(player, skill));
-                    }
-                    case FULL -> {
-                        var platformPos = platformPosition(player);
-                        if (isPlatformObstructed(player.level(), platformPos)) {
-                            player.sendSystemMessage(Component.translatable("message.academy.aeromanip.platform_blocked"));
-                            return;
-                        }
-                        skill.executeActiveWithResource(
-                                player,
-                                _ -> PLATFORM_CP_COST,
-                                _ -> PLATFORM_AIR_COST,
-                                (_, _) -> placePlatform(player, skill, platformPos));
-                    }
-                }
-            }
-
-            @Override
-            protected void onTierReached(AeromanipChargeTier tier) {
-                (tier == AeromanipChargeTier.FULL ? SkillSounds.LAMINAR_BUFFER_FULL : SkillSounds.LAMINAR_BUFFER_HALF).play(player);
-                AeromanipVfx.field(player.level(),
-                        new Vec3(player.getX(), player.getBoundingBox().minY + 0.05, player.getZ()),
-                        tier == AeromanipChargeTier.FULL ? 1.25 : 0.72);
-            }
-
-            @Override
-            protected void onChargeEnded(boolean released) {
-                SkillSounds.LAMINAR_BUFFER_CHARGE.stop(player);
-                CHARGES.remove(player, this);
-            }
         }
 
         private static void toggleBuffer(ServerPlayer player, LaminarBuffer skill) {
@@ -366,6 +310,7 @@ public final class LaminarBuffer extends Skill {
                     new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5), 0.82);
             SkillSounds.LAMINAR_BUFFER_STAND.play(level, Vec3.atCenterOf(pos));
         }
+
         private static void placePlatform(ServerPlayer player, LaminarBuffer skill, BlockPos pos) {
             var level = player.level();
             if (isPlatformObstructed(level, pos)) return;
@@ -377,6 +322,58 @@ public final class LaminarBuffer extends Skill {
             AeromanipVfx.field(level,
                     new Vec3(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5), 0.82);
             SkillSounds.LAMINAR_BUFFER_STAND.play(level, Vec3.atCenterOf(pos));
+        }
+
+        private static final class ChargeContext extends AeromanipChargeContext {
+            private ChargeContext(ServerPlayer player) {
+                super(player, Skills.LAMINAR_BUFFER.get());
+                SkillSounds.LAMINAR_BUFFER_CHARGE.start(player);
+            }
+
+            @Override
+            protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
+                var skill = Skills.LAMINAR_BUFFER.get();
+                switch (tier) {
+                    case INSTANT -> toggleBuffer(player, skill);
+                    case HALF -> {
+                        if (AirMobility.hasMovementPriority(player)) {
+                            player.sendSystemMessage(Component.translatable("message.academy.aeromanip.hover_blocked"));
+                            return;
+                        }
+                        skill.executeActiveWithResource(
+                                player,
+                                _ -> HOVER_CP_COST,
+                                _ -> HOVER_AIR_COST,
+                                (_, _) -> beginHover(player, skill));
+                    }
+                    case FULL -> {
+                        var platformPos = platformPosition(player);
+                        if (isPlatformObstructed(player.level(), platformPos)) {
+                            player.sendSystemMessage(Component.translatable("message.academy.aeromanip.platform_blocked"));
+                            return;
+                        }
+                        skill.executeActiveWithResource(
+                                player,
+                                _ -> PLATFORM_CP_COST,
+                                _ -> PLATFORM_AIR_COST,
+                                (_, _) -> placePlatform(player, skill, platformPos));
+                    }
+                }
+            }
+
+            @Override
+            protected void onTierReached(AeromanipChargeTier tier) {
+                (tier == AeromanipChargeTier.FULL ? SkillSounds.LAMINAR_BUFFER_FULL : SkillSounds.LAMINAR_BUFFER_HALF).play(player);
+                AeromanipVfx.field(player.level(),
+                        new Vec3(player.getX(), player.getBoundingBox().minY + 0.05, player.getZ()),
+                        tier == AeromanipChargeTier.FULL ? 1.25 : 0.72);
+            }
+
+            @Override
+            protected void onChargeEnded(boolean released) {
+                SkillSounds.LAMINAR_BUFFER_CHARGE.stop(player);
+                CHARGES.remove(player, this);
+            }
         }
 
         private static final class HoverContext extends ServerContext {
@@ -489,31 +486,19 @@ public final class LaminarBuffer extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.LAMINAR_BUFFER_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StopPacket extends Packet<ServerGamePacketListenerImpl, StopPacket> {
+    public static final class StopPacket implements Serverbound {
         public static final StopPacket INSTANCE = new StopPacket();
         public static final StreamCodec<ByteBuf, StopPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StopPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
-            return PacketTypes.LAMINAR_BUFFER_STOP.get();
         }
     }
 }

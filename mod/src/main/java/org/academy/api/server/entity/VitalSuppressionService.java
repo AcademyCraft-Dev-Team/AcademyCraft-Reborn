@@ -14,14 +14,17 @@ import java.util.function.Supplier;
 public final class VitalSuppressionService {
 
     public static final int UNTIL_RELEASED = -1;
-    private VitalSuppressionService() {}
+    private static volatile @Nullable Provider provider;
+
+    private VitalSuppressionService() {
+    }
 
     public static float protectedHealth(LivingEntity subject) {
         return provider().protectedHealth(subject);
     }
 
     public static @Nullable VitalSuppressionLease suppressDamageIntent(LivingDamageIntentEvent event,
-            Identifier source, int durationTicks, LivingEntity actor, BooleanSupplier stillAuthorized) {
+                                                                       Identifier source, int durationTicks, LivingEntity actor, BooleanSupplier stillAuthorized) {
         if (event.wasProjectedBy(source)) return null;
         if (!(HealthDamageObservations.admittedDamage(event.getEntity(), event.source(), event.damage())
                 >= event.damage())) return null;
@@ -82,23 +85,6 @@ public final class VitalSuppressionService {
         return Float.isFinite(projectedHealth(subject, Float.NaN));
     }
 
-    public interface Provider {
-        float protectedHealth(LivingEntity subject);
-        VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks);
-        VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
-                                                         int durationTicks, float committedHealth);
-        VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
-                                                        int durationTicks, float remainingHealth);
-        float projectedHealth(LivingEntity subject, float observed);
-        boolean isRawRead(LivingEntity subject);
-        <T> T rawRead(LivingEntity subject, Supplier<T> reader);
-        float clampHealthWrite(LivingEntity subject, float requested);
-        boolean commitHealthWrite(LivingEntity subject, float requested, DoublePredicate writer);
-        void recordCommittedHealth(LivingEntity subject, float health);
-    }
-
-    private static volatile @Nullable Provider provider;
-
     private static Provider provider() {
         return Objects.requireNonNull(provider, "VitalSuppressionService has not been initialized");
     }
@@ -106,5 +92,29 @@ public final class VitalSuppressionService {
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("VitalSuppressionService already initialized");
         provider = Objects.requireNonNull(implementation);
+    }
+
+    public interface Provider {
+        float protectedHealth(LivingEntity subject);
+
+        VitalSuppressionLease acquire(LivingEntity subject, Identifier source, int durationTicks);
+
+        VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
+                                               int durationTicks, float committedHealth);
+
+        VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
+                                              int durationTicks, float remainingHealth);
+
+        float projectedHealth(LivingEntity subject, float observed);
+
+        boolean isRawRead(LivingEntity subject);
+
+        <T> T rawRead(LivingEntity subject, Supplier<T> reader);
+
+        float clampHealthWrite(LivingEntity subject, float requested);
+
+        boolean commitHealthWrite(LivingEntity subject, float requested, DoublePredicate writer);
+
+        void recordCommittedHealth(LivingEntity subject, float health);
     }
 }

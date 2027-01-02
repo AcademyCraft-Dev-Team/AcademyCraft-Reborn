@@ -8,9 +8,6 @@ package org.academy.internal.client.render.vfxgraph.arc;
  * 插值近似 AUTO 控制柄（对视觉足够）。</p>
  */
 public final class BlenderCurves {
-    private BlenderCurves() {
-    }
-
     /**
      * 弧拱成长曲线：输入 age/生命周期(0..1)，输出控制柄上推乘数。端点近平展 → 寿命末满拱。
      */
@@ -19,7 +16,6 @@ public final class BlenderCurves {
             {0.677f, 0.394f},
             {1.000f, 1.000f},
     };
-
     /**
      * 管半径沿弧剖面：端粗 0.93 → 中细 0.475 → 端粗 0.925（复刻实测逐环半径）。
      */
@@ -30,7 +26,6 @@ public final class BlenderCurves {
             {0.814f, 0.625f},
             {1.000f, 0.925f},
     };
-
     /**
      * 管半径随 age 衰减：出生 1.0 → 临终 0（弧临死收缩）。
      */
@@ -39,7 +34,6 @@ public final class BlenderCurves {
             {0.695f, 0.763f},
             {1.000f, 0.000f},
     };
-
     /**
      * 粒子缩放随生命衰减：(0,1.0) → (0.659,0.769) → (1,0)。
      */
@@ -48,7 +42,6 @@ public final class BlenderCurves {
             {0.659f, 0.769f},
             {1.000f, 0.000f},
     };
-
     /**
      * 表面电弧噪声乘数 pa 沿弧剖面（Float Curve 无名，2026-08-23 从 .blend 提取）：脉冲——
      * 两端 0（噪声位移在端点消失，配合 Endpoint 吸附）、中段满幅 1。逐点再 × Random[0.4..2.2]。
@@ -61,12 +54,10 @@ public final class BlenderCurves {
             {0.900f, 0.000f},
             {1.000f, 0.000f},
     };
-
     /**
      * 接触电弧噪声乘数 shapep 沿弧剖面（Float Curve.007，同 pa 脉冲）。
      */
     public static final float[][] CONTACT_SHAPEP = NOISE_PA;
-
     /**
      * 电弧亮度随 age（Float Curve.004）：Light = 曲线(age/寿命)×亮度 + 0.33×亮度 → 先亮后灭闪烁。
      * (0,0)→(0.123,0.275)→(0.514,0.9125)→(0.796,0.594)→(1,0)。
@@ -78,7 +69,6 @@ public final class BlenderCurves {
             {0.7955f, 0.5938f},
             {1.000f, 0.000f},
     };
-
     /**
      * 接触电弧半径/发光随生命衰减（Float Curve.009）：接触弧管半径与 TLight 共用此曲线。
      */
@@ -87,7 +77,6 @@ public final class BlenderCurves {
             {0.7136f, 0.7438f},
             {1.000f, 0.000f},
     };
-
     /**
      * 表面电弧寿命沿弧变化（Float Curve.006）：删除阈值 = 曲线(factor)×3 + 20 帧（寿命沿弧变化）。
      */
@@ -98,7 +87,6 @@ public final class BlenderCurves {
             {0.8455f, 0.1938f},
             {1.000f, 0.000f},
     };
-
     /**
      * 接触电弧寿命沿弧变化（Float Curve.008）：删除阈值 = 曲线(factor)×3 + 6 帧。
      */
@@ -107,7 +95,6 @@ public final class BlenderCurves {
             {0.4955f, 0.7625f},
             {1.000f, 0.000f},
     };
-
     /**
      * 自由电弧（arc_bolt）亮度随 age 闪烁：出生即亮 → 抖动 → 临终熄灭。
      * 复刻真实闪电「先亮后灭、中途再闪」的观感，形状不变，仅亮度动态。
@@ -122,6 +109,9 @@ public final class BlenderCurves {
             {0.850f, 0.680f},
             {1.000f, 0.000f},
     };
+
+    private BlenderCurves() {
+    }
 
     /**
      * 对 FloatCurve 控制点做分段线性插值采样（AUTO 控制柄近似；x 越界钳制两端）。

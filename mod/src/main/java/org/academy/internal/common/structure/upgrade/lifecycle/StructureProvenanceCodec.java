@@ -11,7 +11,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class StructureProvenanceCodec {
-    private StructureProvenanceCodec() {}
+    private StructureProvenanceCodec() {
+    }
 
     public static CompoundTag encode(StructureProvenance.Metadata metadata) {
         var tag = new CompoundTag();
@@ -58,7 +59,7 @@ public final class StructureProvenanceCodec {
                 tag.contains("parent") ? Optional.of(decodeParent(compound(tag, "parent"))) : Optional.empty(),
                 tag.contains("owner") ? Optional.of(UUID.fromString(string(tag, "owner"))) : Optional.empty(),
                 Identifier.parse(string(tag, "skill")), new StructureProvenance.GridRotation(
-                        number(rotation, "x"), number(rotation, "y"), number(rotation, "z"), number(rotation, "w")),
+                number(rotation, "x"), number(rotation, "y"), number(rotation, "z"), number(rotation, "w")),
                 new StructureProvenance.RestorePolicy(Identifier.parse(string(policy, "id")),
                         readVersion(policy), parameters), longNumber(tag, "created"));
     }
@@ -83,7 +84,8 @@ public final class StructureProvenanceCodec {
 
     private static void require(CompoundTag tag, String key, byte type) {
         var value = tag.get(key);
-        if (value == null || value.getId() != type) throw new IllegalArgumentException("Invalid provenance field " + key);
+        if (value == null || value.getId() != type)
+            throw new IllegalArgumentException("Invalid provenance field " + key);
     }
 
     private static String string(CompoundTag tag, String key) {

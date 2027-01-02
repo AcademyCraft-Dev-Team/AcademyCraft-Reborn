@@ -8,7 +8,6 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 
 public final class FairWorkQueue<T> {
-    private record Assignment(Object owner, Object group) {}
     private final LinkedHashMap<Object, LinkedHashMap<Object, LinkedHashSet<T>>> owners = new LinkedHashMap<>();
     private final Map<T, Assignment> assignments = new HashMap<>();
 
@@ -40,8 +39,19 @@ public final class FairWorkQueue<T> {
         return task;
     }
 
-    public int size() { return assignments.size(); }
+    public int size() {
+        return assignments.size();
+    }
 
-    public void rotateStart() { next(); }
-    public void clear() { owners.clear(); assignments.clear(); }
+    public void rotateStart() {
+        next();
+    }
+
+    public void clear() {
+        owners.clear();
+        assignments.clear();
+    }
+
+    private record Assignment(Object owner, Object group) {
+    }
 }

@@ -20,6 +20,34 @@ class FragmentBodyTest {
     private static final CollisionWorld EMPTY = bounds -> List.of();
     private static final AABB FLOOR = new AABB(-100, -2, -100, 100, 0, 100);
 
+    private static CollisionWorld terrain(AABB... boxes) {
+        return bounds -> Arrays.stream(boxes).filter(box -> box.intersects(bounds)).toList();
+    }
+
+    private static void addBox(List<CutTriangle> output, int component, Vec3 center, Vec3 size) {
+        for (var triangle : cube().triangles()) {
+            var vertices = triangle.vertices().stream().map(vertex -> new CutVertex(
+                    new Vec3(vertex.position().x * size.x, vertex.position().y * size.y, vertex.position().z * size.z).add(center),
+                    vertex.u(), vertex.v(), vertex.normal(), vertex.color())).toList();
+            output.add(new CutTriangle(0, component, vertices.get(0), vertices.get(1), vertices.get(2)));
+        }
+    }
+
+    private static CutMesh cube() {
+        var points = new Vec3[]{new Vec3(-.5, -.5, -.5), new Vec3(.5, -.5, -.5), new Vec3(.5, .5, -.5), new Vec3(-.5, .5, -.5),
+                new Vec3(-.5, -.5, .5), new Vec3(.5, -.5, .5), new Vec3(.5, .5, .5), new Vec3(-.5, .5, .5)};
+        int[][] faces = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 4, 7, 3}, {1, 2, 6, 5}, {0, 1, 5, 4}, {3, 7, 6, 2}};
+        var triangles = new ArrayList<CutTriangle>();
+        for (var face : faces) {
+            var normal = points[face[1]].subtract(points[face[0]]).cross(points[face[2]].subtract(points[face[0]])).normalize();
+            var vertices = new CutVertex[4];
+            for (int i = 0; i < 4; i++) vertices[i] = new CutVertex(points[face[i]], 0, 0, normal, -1);
+            triangles.add(new CutTriangle(0, 0, vertices[0], vertices[1], vertices[2]));
+            triangles.add(new CutTriangle(0, 0, vertices[0], vertices[2], vertices[3]));
+        }
+        return new CutMesh(triangles);
+    }
+
     @Test
     void queryFailureCanSuspendWithoutDroppingOrMovingVisibleGeometry() {
         var body = FragmentBody.create(cube(), new Vec3(0, 10, 0), new Vec3(2, 0, 0));
@@ -165,33 +193,5 @@ class FragmentBodyTest {
         assertTrue(body.isBudgetLimited());
         assertTrue(body.isSleeping());
         assertEquals(2, body.snapshot().position().y, 1.0e-10);
-    }
-
-    private static CollisionWorld terrain(AABB... boxes) {
-        return bounds -> Arrays.stream(boxes).filter(box -> box.intersects(bounds)).toList();
-    }
-
-    private static void addBox(List<CutTriangle> output, int component, Vec3 center, Vec3 size) {
-        for (var triangle : cube().triangles()) {
-            var vertices = triangle.vertices().stream().map(vertex -> new CutVertex(
-                    new Vec3(vertex.position().x * size.x, vertex.position().y * size.y, vertex.position().z * size.z).add(center),
-                    vertex.u(), vertex.v(), vertex.normal(), vertex.color())).toList();
-            output.add(new CutTriangle(0, component, vertices.get(0), vertices.get(1), vertices.get(2)));
-        }
-    }
-
-    private static CutMesh cube() {
-        var points = new Vec3[]{new Vec3(-.5, -.5, -.5), new Vec3(.5, -.5, -.5), new Vec3(.5, .5, -.5), new Vec3(-.5, .5, -.5),
-                new Vec3(-.5, -.5, .5), new Vec3(.5, -.5, .5), new Vec3(.5, .5, .5), new Vec3(-.5, .5, .5)};
-        int[][] faces = {{0, 3, 2, 1}, {4, 5, 6, 7}, {0, 4, 7, 3}, {1, 2, 6, 5}, {0, 1, 5, 4}, {3, 7, 6, 2}};
-        var triangles = new ArrayList<CutTriangle>();
-        for (var face : faces) {
-            var normal = points[face[1]].subtract(points[face[0]]).cross(points[face[2]].subtract(points[face[0]])).normalize();
-            var vertices = new CutVertex[4];
-            for (int i = 0; i < 4; i++) vertices[i] = new CutVertex(points[face[i]], 0, 0, normal, -1);
-            triangles.add(new CutTriangle(0, 0, vertices[0], vertices[1], vertices[2]));
-            triangles.add(new CutTriangle(0, 0, vertices[0], vertices[2], vertices[3]));
-        }
-        return new CutMesh(triangles);
     }
 }

@@ -21,17 +21,6 @@ public final class ChunkLeapInspector {
     private ChunkLeapInspector() {
     }
 
-    public record Report(String dimensionId, int chunkX, int chunkZ,
-                         String surfaceBlock, int surfaceY, String biome,
-                         int entityCount, List<BlockTally> palette, boolean loaded) {
-        public static Report unloaded(String dimensionId, int chunkX, int chunkZ) {
-            return new Report(dimensionId, chunkX, chunkZ, "", 0, "", 0, List.of(), false);
-        }
-    }
-
-    public record BlockTally(String blockId, int count) {
-    }
-
     public static Report inspect(ServerLevel level, int chunkX, int chunkZ) {
         var dimensionId = level.dimension().identifier().toString();
         var chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
@@ -88,5 +77,16 @@ public final class ChunkLeapInspector {
 
     public static ChunkPos chunkOf(int blockX, int blockZ) {
         return new ChunkPos(blockX >> 4, blockZ >> 4);
+    }
+
+    public record Report(String dimensionId, int chunkX, int chunkZ,
+                         String surfaceBlock, int surfaceY, String biome,
+                         int entityCount, List<BlockTally> palette, boolean loaded) {
+        public static Report unloaded(String dimensionId, int chunkX, int chunkZ) {
+            return new Report(dimensionId, chunkX, chunkZ, "", 0, "", 0, List.of(), false);
+        }
+    }
+
+    public record BlockTally(String blockId, int count) {
     }
 }

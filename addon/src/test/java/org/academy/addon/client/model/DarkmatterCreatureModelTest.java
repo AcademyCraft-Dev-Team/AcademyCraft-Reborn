@@ -18,6 +18,47 @@ import static org.junit.jupiter.api.Assertions.*;
 class DarkmatterCreatureModelTest {
     private static final Path SOURCE = Path.of("docs/models/darkmatter_creature/darkmatter_creature.bbmodel");
 
+    private static DarkmatterCreatureRenderState pose(int head, int torso, int limbs, int additional, int distance) {
+        var state = new DarkmatterCreatureRenderState();
+        state.headModel = head;
+        state.torsoModel = torso;
+        state.limbsModel = limbs;
+        state.additionalModel = additional;
+        state.ageInTicks = 17.5f;
+        state.walkAnimationPos = 4;
+        state.walkAnimationSpeed = .6f;
+        state.swimming = true;
+        state.aimYaw = 28;
+        state.aimPitch = -12;
+        state.attackProgress = .45f;
+        state.gammaCatalyzed = true;
+        state.animationPhaseSeed = 13;
+        state.distanceToCameraSq = distance * distance;
+        return state;
+    }
+
+    private static List<PartPose> selectedPose(ModelPart root, DarkmatterCreatureRenderState state) {
+        var result = new ArrayList<PartPose>();
+        var all = root.getChild("all");
+        result.add(root.storePose());
+        result.add(all.storePose());
+        for (var branch : new ModelPart[]{all.getChild("head_" + state.headModel), all.getChild("torso_" + state.torsoModel),
+                all.getChild("limbs_" + state.limbsModel), all.getChild("additional_" + state.additionalModel)}) {
+            for (var part : branch.getAllParts()) result.add(part.storePose());
+        }
+        return result;
+    }
+
+    private static JsonObject child(JsonObject group, String name) {
+        for (var entry : group.getAsJsonArray("children")) {
+            if (entry.isJsonObject() && name.equals(entry.getAsJsonObject().get("name").getAsString())) {
+                return entry.getAsJsonObject();
+            }
+        }
+        fail("Missing Blockbench branch: " + name);
+        throw new AssertionError();
+    }
+
     @Test
     void blockbenchSourceKeepsEveryBlueprintBranchExportableAndTextureCoordinatesInBounds() throws Exception {
         var project = JsonParser.parseString(Files.readString(SOURCE)).getAsJsonObject();
@@ -55,21 +96,24 @@ class DarkmatterCreatureModelTest {
         state.walkAnimationSpeed = .6f;
         state.walkAnimationPos = 4.0f;
         state.swimming = true;
-        for (var head = 0; head < 3; head++) for (var torso = 0; torso < 3; torso++) {
-            for (var limbs = 0; limbs < 3; limbs++) for (var additional = 0; additional < 4; additional++) {
-                state.headModel = head;
-                state.torsoModel = torso;
-                state.limbsModel = limbs;
-                state.additionalModel = additional;
-                assertDoesNotThrow(() -> model.setupAnim(state));
-                for (var i = 0; i < 3; i++) {
-                    assertEquals(i == head, all.getChild("head_" + i).visible);
-                    assertEquals(i == torso, all.getChild("torso_" + i).visible);
-                    assertEquals(i == limbs, all.getChild("limbs_" + i).visible);
-                }
-                for (var i = 0; i < 4; i++) assertEquals(i == additional, all.getChild("additional_" + i).visible);
+        for (var head = 0; head < 3; head++)
+            for (var torso = 0; torso < 3; torso++) {
+                for (var limbs = 0; limbs < 3; limbs++)
+                    for (var additional = 0; additional < 4; additional++) {
+                        state.headModel = head;
+                        state.torsoModel = torso;
+                        state.limbsModel = limbs;
+                        state.additionalModel = additional;
+                        assertDoesNotThrow(() -> model.setupAnim(state));
+                        for (var i = 0; i < 3; i++) {
+                            assertEquals(i == head, all.getChild("head_" + i).visible);
+                            assertEquals(i == torso, all.getChild("torso_" + i).visible);
+                            assertEquals(i == limbs, all.getChild("limbs_" + i).visible);
+                        }
+                        for (var i = 0; i < 4; i++)
+                            assertEquals(i == additional, all.getChild("additional_" + i).visible);
+                    }
             }
-        }
     }
 
     @Test
@@ -95,25 +139,32 @@ class DarkmatterCreatureModelTest {
         var reference = new DarkmatterCreatureModel(referenceRoot);
         var lowRoot = DarkmatterCreatureModel.createLowDetailBodyLayer().bakeRoot();
         var low = new DarkmatterCreatureModel(lowRoot);
-        for (var distance : new int[]{8, 20, 28}) for (var head = 0; head < 3; head++) for (var torso = 0; torso < 3; torso++) {
-            for (var limbs = 0; limbs < 3; limbs++) for (var additional = 0; additional < 4; additional++) {
-                var a = pose(head, torso, limbs, additional, distance);
-                var b = pose((head + 1) % 3, (torso + 1) % 3, (limbs + 1) % 3, (additional + 1) % 4, distance == 8 ? 28 : 8);
-                reference.resetPose(); reference.setupAnim(a);
-                var expected = selectedPose(referenceRoot, a);
-                shared.setupAnim(a); shared.setupAnim(b); shared.setupAnim(a);
-                assertEquals(expected, selectedPose(root, a), "A -> B -> A with shared detailed rig");
-                low.setupAnim(b); low.setupAnim(a);
-                assertEquals(expected, selectedPose(lowRoot, a), "Low-detail geometry keeps identical joints and pose");
-                if (distance == 8) {
-                    reference.resetPose();
-                    reference.applyLocomotion(a.torsoModel, a.walkAnimationPos, a.walkAnimationSpeed, a.ageInTicks, a.swimming);
-                    reference.applyHeadPose(a.headModel, a.aimYaw, a.aimPitch, a.attackProgress, a.ageInTicks);
-                    reference.applyModulePose(a.additionalModel, a.aimYaw, a.attackProgress, a.ageInTicks, a.gammaCatalyzed);
-                    assertEquals(selectedPose(referenceRoot, a), selectedPose(root, a), "Near detail preserves the original public animation result");
+        for (var distance : new int[]{8, 20, 28})
+            for (var head = 0; head < 3; head++)
+                for (var torso = 0; torso < 3; torso++) {
+                    for (var limbs = 0; limbs < 3; limbs++)
+                        for (var additional = 0; additional < 4; additional++) {
+                            var a = pose(head, torso, limbs, additional, distance);
+                            var b = pose((head + 1) % 3, (torso + 1) % 3, (limbs + 1) % 3, (additional + 1) % 4, distance == 8 ? 28 : 8);
+                            reference.resetPose();
+                            reference.setupAnim(a);
+                            var expected = selectedPose(referenceRoot, a);
+                            shared.setupAnim(a);
+                            shared.setupAnim(b);
+                            shared.setupAnim(a);
+                            assertEquals(expected, selectedPose(root, a), "A -> B -> A with shared detailed rig");
+                            low.setupAnim(b);
+                            low.setupAnim(a);
+                            assertEquals(expected, selectedPose(lowRoot, a), "Low-detail geometry keeps identical joints and pose");
+                            if (distance == 8) {
+                                reference.resetPose();
+                                reference.applyLocomotion(a.torsoModel, a.walkAnimationPos, a.walkAnimationSpeed, a.ageInTicks, a.swimming);
+                                reference.applyHeadPose(a.headModel, a.aimYaw, a.aimPitch, a.attackProgress, a.ageInTicks);
+                                reference.applyModulePose(a.additionalModel, a.aimYaw, a.attackProgress, a.ageInTicks, a.gammaCatalyzed);
+                                assertEquals(selectedPose(referenceRoot, a), selectedPose(root, a), "Near detail preserves the original public animation result");
+                            }
+                        }
                 }
-            }
-        }
     }
 
     @Test
@@ -127,34 +178,5 @@ class DarkmatterCreatureModelTest {
         var count = new int[1];
         low.visit(new PoseStack(), (pose, path, index, cube) -> count[0]++);
         assertEquals(95, count[0]);
-    }
-
-    private static DarkmatterCreatureRenderState pose(int head, int torso, int limbs, int additional, int distance) {
-        var state = new DarkmatterCreatureRenderState();
-        state.headModel = head; state.torsoModel = torso; state.limbsModel = limbs; state.additionalModel = additional;
-        state.ageInTicks = 17.5f; state.walkAnimationPos = 4; state.walkAnimationSpeed = .6f;
-        state.swimming = true; state.aimYaw = 28; state.aimPitch = -12; state.attackProgress = .45f;
-        state.gammaCatalyzed = true; state.animationPhaseSeed = 13; state.distanceToCameraSq = distance * distance;
-        return state;
-    }
-
-    private static List<PartPose> selectedPose(ModelPart root, DarkmatterCreatureRenderState state) {
-        var result = new ArrayList<PartPose>(); var all = root.getChild("all");
-        result.add(root.storePose()); result.add(all.storePose());
-        for (var branch : new ModelPart[]{all.getChild("head_" + state.headModel), all.getChild("torso_" + state.torsoModel),
-                all.getChild("limbs_" + state.limbsModel), all.getChild("additional_" + state.additionalModel)}) {
-            for (var part : branch.getAllParts()) result.add(part.storePose());
-        }
-        return result;
-    }
-
-    private static JsonObject child(JsonObject group, String name) {
-        for (var entry : group.getAsJsonArray("children")) {
-            if (entry.isJsonObject() && name.equals(entry.getAsJsonObject().get("name").getAsString())) {
-                return entry.getAsJsonObject();
-            }
-        }
-        fail("Missing Blockbench branch: " + name);
-        throw new AssertionError();
     }
 }

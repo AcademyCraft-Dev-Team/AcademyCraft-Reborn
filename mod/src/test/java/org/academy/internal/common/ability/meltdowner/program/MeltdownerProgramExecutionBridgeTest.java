@@ -2,31 +2,65 @@ package org.academy.internal.common.ability.meltdowner.program;
 
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramInputView;
-import org.academy.api.common.ability.program.ProgramPortDefinition;
-import org.academy.api.common.ability.program.ProgramValueTypes;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.api.common.ability.program.ProgramActionTransaction;
-import org.academy.api.common.ability.program.ProgramVmResult;
+import org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.Map;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertNode;
 import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MeltdownerProgramExecutionBridgeTest {
+    private static ProgramGraph.Node node(
+            int id,
+            Identifier type,
+            JsonObject configuration
+    ) {
+        var nodeType = DeclaredProgramDefinitionFixture.require(
+                MeltdownerProgramNodeCatalog.MELTDOWNER).nodeLookup().find(type);
+        assertNotNull(nodeType, type.toString());
+        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
+    }
+
+    private static JsonObject powerConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("power", 0);
+        return configuration;
+    }
+
+    private static ProgramGraph.Node directionNode(
+            int id,
+            double x,
+            double y,
+            double z
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("x", x);
+        configuration.addProperty("y", y);
+        configuration.addProperty("z", z);
+        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
+    }
+
+    private static JsonObject blockPositionConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", 8);
+        configuration.addProperty("y", 70);
+        configuration.addProperty("z", 3);
+        return configuration;
+    }
+
+    private static ProgramGraph.Edge edgeToSkill(int fromNode, String fromPort, String toPort) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(fromNode, fromPort),
+                new ProgramGraph.Endpoint(2, toPort)
+        );
+    }
+
     @Test
     void missingSpatialAddressReturnsFalseWithoutInventingAPosition() {
         var step = MeltdownerProgramExecutionBridge.readAddress(new FakeRuntime(),
@@ -199,52 +233,6 @@ class MeltdownerProgramExecutionBridgeTest {
                 "electron:0.0,0.0,1.0:1.0:false",
                 "electron:0.0,0.0,1.0:1.0:false"), runtime.applied);
         transaction.release();
-    }
-
-    private static ProgramGraph.Node node(
-            int id,
-            Identifier type,
-            JsonObject configuration
-    ) {
-        var nodeType = DeclaredProgramDefinitionFixture.require(
-                MeltdownerProgramNodeCatalog.MELTDOWNER).nodeLookup().find(type);
-        assertNotNull(nodeType, type.toString());
-        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
-    }
-
-    private static JsonObject powerConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("power", 0);
-        return configuration;
-    }
-
-    private static ProgramGraph.Node directionNode(
-            int id,
-            double x,
-            double y,
-            double z
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
-    }
-
-    private static JsonObject blockPositionConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", 8);
-        configuration.addProperty("y", 70);
-        configuration.addProperty("z", 3);
-        return configuration;
-    }
-
-    private static ProgramGraph.Edge edgeToSkill(int fromNode, String fromPort, String toPort) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(fromNode, fromPort),
-                new ProgramGraph.Endpoint(2, toPort)
-        );
     }
 
     private static final class FakeRuntime implements MeltdownerProgramRuntime {

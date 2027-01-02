@@ -43,9 +43,8 @@ public final class BlockTransferRuntime {
     private static final Set<String> VANILLA_ENTITIES = Set.of("chest", "trapped_chest", "barrel", "furnace",
             "blast_furnace", "smoker", "hopper", "dispenser", "dropper", "shulker_box");
 
-    private BlockTransferRuntime() {}
-
-    private enum Preparation { SELECTION, TRANSLATION, DIRECT_PREVIEW, DIRECT }
+    private BlockTransferRuntime() {
+    }
 
     public static synchronized void register(Identifier id, BlockSpatialTransfers.Adapter adapter) {
         if (ADAPTERS.putIfAbsent(Objects.requireNonNull(id), Objects.requireNonNull(adapter)) != null) {
@@ -69,7 +68,7 @@ public final class BlockTransferRuntime {
     }
 
     public static BlockSpatialTransfers.Result directTranslation(LivingEntity actor, BlockPos source, BlockPos offset,
-            BiPredicate<ServerLevel, BlockPos> permission, boolean execute) {
+                                                                 BiPredicate<ServerLevel, BlockPos> permission, boolean execute) {
         var mode = execute ? Preparation.DIRECT : Preparation.DIRECT_PREVIEW;
         var binding = PrecisionTarget.current(actor);
         var world = binding == null ? actor.level().dimension() : binding.level().dimension();
@@ -97,8 +96,10 @@ public final class BlockTransferRuntime {
         var source = server.getLevel(request.source());
         var destination = server.getLevel(request.destination());
         if (source == null || destination == null) return failure(Status.UNAVAILABLE, "dimension_unavailable");
-        if (!actor.isAlive() || actor.isRemoved() || actor.isSpectator()) return failure(Status.DENIED, "actor_unavailable");
-        if (PLANS.values().stream().filter(plan -> plan.server == server).count() >= 128) return failure(Status.UNAVAILABLE, "plan_budget");
+        if (!actor.isAlive() || actor.isRemoved() || actor.isSpectator())
+            return failure(Status.DENIED, "actor_unavailable");
+        if (PLANS.values().stream().filter(plan -> plan.server == server).count() >= 128)
+            return failure(Status.UNAVAILABLE, "plan_budget");
         try {
             boolean direct = mode == Preparation.DIRECT || mode == Preparation.DIRECT_PREVIEW;
             var positions = expand(source, request.positions());
@@ -110,28 +111,36 @@ public final class BlockTransferRuntime {
             int width = maximum.getX() - origin.getX() + 1;
             int height = maximum.getY() - origin.getY() + 1;
             int depth = maximum.getZ() - origin.getZ() + 1;
-            if (Math.max(width, Math.max(height, depth)) > BlockSpatialTransfers.MAX_SPAN) return failure(Status.UNSUPPORTED, "selection_span");
+            if (Math.max(width, Math.max(height, depth)) > BlockSpatialTransfers.MAX_SPAN)
+                return failure(Status.UNSUPPORTED, "selection_span");
             var cells = new ArrayList<Cell>();
             var vacancies = new ArrayList<BlockPos>();
             for (var position : positions) {
                 if (!source.isLoaded(position) || direct && hasUnloadedNeighbors(source, position))
                     return failure(Status.UNAVAILABLE, "source_unloaded");
-                if (isTransferBlocked(actor, source, position, permission)) return failure(Status.DENIED, "source_permission");
+                if (isTransferBlocked(actor, source, position, permission))
+                    return failure(Status.DENIED, "source_permission");
                 var image = TransferCellPayload.read(source, position);
-                if (image.state().isAir()) { vacancies.add(position); continue; }
+                if (image.state().isAir()) {
+                    vacancies.add(position);
+                    continue;
+                }
                 var offset = rotate(position.subtract(origin), width, depth, request.rotation());
                 var target = request.anchor().offset(offset);
-                if (source == destination && positions.contains(target)) return failure(Status.BLOCKED, "selection_overlap");
+                if (source == destination && positions.contains(target))
+                    return failure(Status.BLOCKED, "selection_overlap");
                 if (!destination.isLoaded(target) || direct && hasUnloadedNeighbors(destination, target))
                     return failure(Status.UNAVAILABLE, "destination_unloaded");
-                if (isTransferBlocked(actor, destination, target, permission)) return failure(Status.DENIED, "destination_permission");
+                if (isTransferBlocked(actor, destination, target, permission))
+                    return failure(Status.DENIED, "destination_permission");
                 if (PayloadIsolation.locked(source, position) || PayloadIsolation.locked(destination, target)) {
                     return failure(Status.BLOCKED, "payload_locked");
                 }
                 String rejected = rejection(source, position, image, direct);
                 if (rejected != null) return failure(Status.UNSUPPORTED, rejected);
                 var before = TransferCellPayload.read(destination, target);
-                if (!replaceable(before) || direct && !before.state().isAir()) return failure(Status.BLOCKED, "destination_occupied");
+                if (!replaceable(before) || direct && !before.state().isAir())
+                    return failure(Status.BLOCKED, "destination_occupied");
                 if (!destination.getEntities((Entity) null, new AABB(target), entity -> entity.isAlive() && entity.isPickable()).isEmpty()) {
                     return failure(Status.BLOCKED, "destination_entity");
                 }
@@ -143,11 +152,13 @@ public final class BlockTransferRuntime {
 
                 if (direct && !(moved.state().hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
                         && moved.state().getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER)
-                        && !moved.state().canSurvive(destination, target)) return failure(Status.BLOCKED, "destination_support");
+                        && !moved.state().canSurvive(destination, target))
+                    return failure(Status.BLOCKED, "destination_support");
                 cells.add(new Cell(position, target, image, before, moved, source.getBlockEntity(position)));
             }
             if (cells.isEmpty()) return failure(Status.STALE, "source_empty");
-            if (mode == Preparation.DIRECT_PREVIEW) return new BlockSpatialTransfers.Result(Status.READY, null, "ready");
+            if (mode == Preparation.DIRECT_PREVIEW)
+                return new BlockSpatialTransfers.Result(Status.READY, null, "ready");
             var id = UUID.randomUUID();
             var preview = new BlockSpatialTransfers.Preview(id, cells.stream().map(Cell::from).toList(),
                     cells.stream().map(Cell::to).toList(), cells.size());
@@ -166,13 +177,16 @@ public final class BlockTransferRuntime {
             return failure(Status.STALE, "plan_expired");
         }
         PLANS.remove(id, plan);
-        if (!actor.isAlive() || actor.isRemoved() || actor.isSpectator()) return failure(Status.DENIED, "actor_unavailable");
+        if (!actor.isAlive() || actor.isRemoved() || actor.isSpectator())
+            return failure(Status.DENIED, "actor_unavailable");
         for (var position : plan.vacancies) {
-            if (!plan.source.isLoaded(position) || !plan.source.getBlockState(position).isAir()) return failure(Status.STALE, "source_changed");
+            if (!plan.source.isLoaded(position) || !plan.source.getBlockState(position).isAir())
+                return failure(Status.STALE, "source_changed");
         }
         var refreshed = new ArrayList<Cell>();
         for (var cell : plan.cells) {
-            if (!plan.source.isLoaded(cell.from) || !plan.destination.isLoaded(cell.to)) return failure(Status.UNAVAILABLE, "chunk_unloaded");
+            if (!plan.source.isLoaded(cell.from) || !plan.destination.isLoaded(cell.to))
+                return failure(Status.UNAVAILABLE, "chunk_unloaded");
             if (isTransferBlocked(actor, plan.source, cell.from, permission) || isTransferBlocked(actor, plan.destination, cell.to, permission)) {
                 return failure(Status.DENIED, "permission_changed");
             }
@@ -183,7 +197,8 @@ public final class BlockTransferRuntime {
             if (!current.state().equals(cell.source.state())
                     || cell.sourceEntity != null && plan.source.getBlockEntity(cell.from) != cell.sourceEntity
                     || cell.sourceEntity == null && !current.equals(cell.source)
-                    || !TransferCellPayload.read(plan.destination, cell.to).equals(cell.before)) return failure(Status.STALE, "source_changed");
+                    || !TransferCellPayload.read(plan.destination, cell.to).equals(cell.before))
+                return failure(Status.STALE, "source_changed");
 
             String rejected = rejection(plan.source, cell.from, current, cell.source.state().getBlock() instanceof BedBlock);
             if (rejected != null) return failure(Status.UNSUPPORTED, rejected);
@@ -258,7 +273,7 @@ public final class BlockTransferRuntime {
     }
 
     private static boolean isTransferBlocked(LivingEntity actor, ServerLevel level, BlockPos position,
-                                     BiPredicate<ServerLevel, BlockPos> permission) {
+                                             BiPredicate<ServerLevel, BlockPos> permission) {
         return position.getY() < level.getMinY() || position.getY() >= level.getMaxY()
                 || !level.getWorldBorder().isWithinBounds(position)
                 || (actor instanceof ServerPlayer player && !player.getAbilities().mayBuild)
@@ -272,7 +287,8 @@ public final class BlockTransferRuntime {
 
     private static @Nullable String rejection(ServerLevel source, BlockPos position, TransferBlockData image, boolean allowBeds) {
         if (image.state().getDestroySpeed(source, position) < 0) return "unbreakable";
-        if (!image.state().getFluidState().isEmpty() && !image.state().hasProperty(BlockStateProperties.WATERLOGGED)) return "fluid_unsupported";
+        if (!image.state().getFluidState().isEmpty() && !image.state().hasProperty(BlockStateProperties.WATERLOGGED))
+            return "fluid_unsupported";
         if (source.getBlockTicks().hasScheduledTick(position, image.state().getBlock()) && !TransferCellPayload.container(image.state())) {
             return "scheduled_tick_pending";
         }
@@ -323,12 +339,15 @@ public final class BlockTransferRuntime {
             }
             if (partner != null) {
                 if (!source.isLoaded(partner)) return null;
-                if (!source.getBlockState(partner).is(state.getBlock())) throw new IllegalArgumentException("Incomplete associated blocks");
+                if (!source.getBlockState(partner).is(state.getBlock()))
+                    throw new IllegalArgumentException("Incomplete associated blocks");
                 if (positions.add(partner)) queue.add(partner);
             }
-            if (positions.size() > BlockSpatialTransfers.MAX_CELLS) throw new IllegalArgumentException("Associated block budget");
+            if (positions.size() > BlockSpatialTransfers.MAX_CELLS)
+                throw new IllegalArgumentException("Associated block budget");
         }
-        if (!TransferCellPayload.completePairs(source, positions)) throw new IllegalArgumentException("Incomplete container");
+        if (!TransferCellPayload.completePairs(source, positions))
+            throw new IllegalArgumentException("Incomplete container");
         return List.copyOf(positions);
     }
 
@@ -352,17 +371,26 @@ public final class BlockTransferRuntime {
     }
 
     static MinecraftServer requireServer(LivingEntity actor) {
-        if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) throw new IllegalStateException("Block transfer requires server thread");
+        if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread())
+            throw new IllegalStateException("Block transfer requires server thread");
         return level.getServer();
     }
 
-    static BlockSpatialTransfers.Result failure(Status status, String detail) { return new BlockSpatialTransfers.Result(status, null, detail); }
+    static BlockSpatialTransfers.Result failure(Status status, String detail) {
+        return new BlockSpatialTransfers.Result(status, null, detail);
+    }
 
-    @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post event) {
         PLANS.values().removeIf(plan -> plan.server == event.getServer() && plan.expires <= event.getServer().overworld().getGameTime());
     }
 
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) { PLANS.values().removeIf(plan -> plan.server == event.getServer()); }
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        PLANS.values().removeIf(plan -> plan.server == event.getServer());
+    }
+
+    private enum Preparation {SELECTION, TRANSLATION, DIRECT_PREVIEW, DIRECT}
 
     record Cell(BlockPos from, BlockPos to, TransferBlockData source, TransferBlockData before,
                 TransferBlockData after, @Nullable BlockEntity sourceEntity) {
@@ -370,7 +398,9 @@ public final class BlockTransferRuntime {
             this(from, to, source, before, after, null);
         }
     }
+
     record Plan(MinecraftServer server, LivingEntity actor, ServerLevel source, ServerLevel destination,
                 List<Cell> cells, BlockSpatialTransfers.Preview preview, BlockSpatialTransfers.Request request,
-                List<BlockPos> vacancies, long expires) {}
+                List<BlockPos> vacancies, long expires) {
+    }
 }

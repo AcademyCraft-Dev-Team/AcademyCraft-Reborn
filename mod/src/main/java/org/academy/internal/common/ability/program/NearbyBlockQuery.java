@@ -94,6 +94,9 @@ record NearbyBlockQuery(Vec3 center, double radius, ProgramReach.Area area, int 
     }
 
     private record Section(LevelChunkSection blocks, double nearestSquared, int minX, int minY, int minZ,
-                           int maxX, int maxY, int maxZ) {}
-    private record Hit(int x, int y, int z, double distanceSquared) {}
+                           int maxX, int maxY, int maxZ) {
+    }
+
+    private record Hit(int x, int y, int z, double distanceSquared) {
+    }
 }

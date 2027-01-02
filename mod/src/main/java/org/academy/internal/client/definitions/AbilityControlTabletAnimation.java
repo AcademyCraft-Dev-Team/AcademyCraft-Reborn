@@ -38,6 +38,9 @@ public final class AbilityControlTabletAnimation {
             ))
             .build();
 
+    private AbilityControlTabletAnimation() {
+    }
+
     private static AnimationChannel rotation(Keyframe... keyframes) {
         return new AnimationChannel(AnimationChannel.Targets.ROTATION, keyframes);
     }
@@ -60,8 +63,5 @@ public final class AbilityControlTabletAnimation {
 
     private static Keyframe scaleKeyframe(float time, float x, float y) {
         return new Keyframe(time, KeyframeAnimations.scaleVec(x, y, 1.0F), AnimationChannel.Interpolations.LINEAR);
-    }
-
-    private AbilityControlTabletAnimation() {
     }
 }

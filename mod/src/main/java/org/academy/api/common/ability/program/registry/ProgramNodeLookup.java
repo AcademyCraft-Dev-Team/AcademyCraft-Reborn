@@ -8,8 +8,6 @@ import java.util.List;
 
 @FunctionalInterface
 public interface ProgramNodeLookup {
-    @Nullable ProgramNodeType<?> find(Identifier id);
-
     static ProgramNodeLookup firstOf(ProgramNodeLookup... lookups) {
         var chain = List.of(lookups);
         if (chain.isEmpty()) throw new IllegalArgumentException("Program node lookup chain is empty");
@@ -21,4 +19,6 @@ public interface ProgramNodeLookup {
             return null;
         };
     }
+
+    @Nullable ProgramNodeType<?> find(Identifier id);
 }

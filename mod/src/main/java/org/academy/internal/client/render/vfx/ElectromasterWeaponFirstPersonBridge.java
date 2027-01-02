@@ -60,7 +60,7 @@ public final class ElectromasterWeaponFirstPersonBridge {
     }
 
     public static void renderFirstPerson(PoseStack poseStack, SubmitNodeCollector collector,
-                                  LocalPlayer player, int packedLight, float partialTick) {
+                                         LocalPlayer player, int packedLight, float partialTick) {
         var data = player.getData(AttachmentTypes.IRON_SAND_DATA.get());
         if (!data.active()) return;
         var animations = ElectromasterWeaponVfx.IRON_SAND_SWEEPS.entries(player.getId());

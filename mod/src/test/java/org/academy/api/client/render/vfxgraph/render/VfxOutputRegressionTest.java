@@ -7,9 +7,9 @@ import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.block.BlockGeometryBuffer;
 import org.academy.api.client.render.vfxgraph.block.BlockGeometryFrame;
 import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
-import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.api.client.render.vfxgraph.runtime.EffectBudget;
 import org.academy.api.client.render.vfxgraph.runtime.TemporalGraphFrame;
+import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
 import org.academy.internal.common.ability.accelerator.skills.lv2.dirstrike.DirStrike;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -27,6 +27,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class VfxOutputRegressionTest {
     private final VfxGraphManager manager = VfxGraphManager.INSTANCE;
+
+    private static void addCurve(CurveBuffer curves, String layer) {
+        var curve = curves.add();
+        curve.setLayer(layer);
+        curve.addPoint(0, 0, 0, .1f, 0);
+        curve.addPoint(0, 1, 0, .1f, 0);
+    }
 
     @BeforeEach
     void setup() {
@@ -128,13 +135,6 @@ class VfxOutputRegressionTest {
             assertTrue(current.indices() > 0 && secondary.indices() > 0);
             assertEquals(RenderSpec.Blend.GLOW, secondary.spec().blend());
         }
-    }
-
-    private static void addCurve(CurveBuffer curves, String layer) {
-        var curve = curves.add();
-        curve.setLayer(layer);
-        curve.addPoint(0, 0, 0, .1f, 0);
-        curve.addPoint(0, 1, 0, .1f, 0);
     }
 
     @Test

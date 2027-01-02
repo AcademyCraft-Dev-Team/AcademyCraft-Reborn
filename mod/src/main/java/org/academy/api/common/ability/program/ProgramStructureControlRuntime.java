@@ -2,7 +2,8 @@ package org.academy.api.common.ability.program;
 
 public interface ProgramStructureControlRuntime {
 
-    default void closeStructureControls() {}
+    default void closeStructureControls() {
+    }
 
     default ProgramStructureOperationResult finishStructureMovement(ProgramStructureControl control) {
         return ProgramStructureOperationResult.completed("movement_window_completed");

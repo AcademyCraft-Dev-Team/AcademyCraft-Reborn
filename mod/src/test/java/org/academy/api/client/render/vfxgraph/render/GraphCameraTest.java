@@ -12,6 +12,10 @@ final class GraphCameraTest {
     private static final float FOV = (float) Math.toRadians(70.0);
     private static final float ASPECT = 16.0f / 9.0f;
 
+    private static GraphCamera cameraWithProjection(Matrix4f projection) {
+        return new GraphCamera(new Vector3f(), new Matrix4f(), projection);
+    }
+
     @Test
     void extendsConventionalFarPlane() {
         var camera = cameraWithProjection(new Matrix4f().setPerspective(FOV, ASPECT, 0.05f, 32.0f));
@@ -42,9 +46,5 @@ final class GraphCameraTest {
 
         assertEquals(expected, camera.relativeTo(muzzle));
         assertEquals(expected, camera.withMinimumFarPlane(512.0f).relativeTo(muzzle));
-    }
-
-    private static GraphCamera cameraWithProjection(Matrix4f projection) {
-        return new GraphCamera(new Vector3f(), new Matrix4f(), projection);
     }
 }

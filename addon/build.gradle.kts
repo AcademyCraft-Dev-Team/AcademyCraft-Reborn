@@ -13,6 +13,12 @@ val modVersion = libs.versions.academy.get()
 val misakaVersion = libs.versions.misaka.get()
 val isDev = (System.getProperty("isDev") ?: System.getenv("IS_DEV") ?: "false").toBoolean()
 val modId = "academy_addon"
+
+tasks.withType<Jar>().configureEach {
+    exclude("org/academy/addon/AddonSmokeLauncher*")
+    exclude("org/academy/addon/client/gui/screen/AddonScreenSmoke*")
+    exclude("org/academy/addon/client/hud/AddonHudSmoke*")
+}
 val academyModId = project.property("mod_id").toString()
 
 base {
@@ -93,6 +99,14 @@ neoForge {
             client()
             gameDirectory.set(rootProject.file("run/academy-addon-client"))
         }
+        register("clientUiSmoke") {
+            client()
+            environment("ALSOFT_DRIVERS", "null")
+            environment("SDL_AUDIO_DRIVER", "dummy")
+            gameDirectory.set(layout.buildDirectory.dir("ui-smoke/screen"))
+            systemProperty("academy.addon.screenSmoke", "true")
+            programArguments.addAll("--width", "854", "--height", "480")
+        }
         register("clientDev") {
             client()
             environment("IS_DEV", "true")
@@ -122,14 +136,18 @@ neoForge {
 }
 
 tasks.register("gameTestServer") {
+    description = "Runs the addon GameTest server."
     dependsOn("runGameTestServer")
 }
 
 val verifyPublicApi = tasks.register("verifyPublicApi") {
+    description = "Checks addon sources and bytecode for references to internal core classes."
     val sources = fileTree("src") { include("**/*.java", "**/*.kt") }
     val classes = files(sourceSets.main.get().output.classesDirs, sourceSets.test.get().output.classesDirs)
         .asFileTree.matching { include("**/*.class") }
     inputs.files(sources, classes)
+    val verified = layout.buildDirectory.file("verification/public-api.ok")
+    outputs.file(verified)
     doLast {
         val internal = Regex("""org[./]academy[./]internal\b""")
         val violations = (sources + classes).filter {
@@ -138,6 +156,7 @@ val verifyPublicApi = tasks.register("verifyPublicApi") {
         check(violations.isEmpty) {
             "Addon references core internals:\n" + violations.joinToString("\n")
         }
+        verified.get().asFile.writeText("OK\n")
     }
 }
 
@@ -151,9 +170,10 @@ dependencies {
     testImplementation(academyMainSourceSet.get().output)
     testImplementation(nativeMainSourceSet.get().output)
     implementation(libs.kotlinforforge)
-    implementation(libs.misaka)
+    implementation(project(":misaka-network"))
     implementation(libs.geckolib)
 
+    runtimeOnly(project(":native"))
     runtimeOnly(libs.jflac)
     runtimeOnly(libs.jlayer)
     runtimeOnly(libs.imgui.binding)
@@ -170,6 +190,7 @@ dependencies {
         runtimeOnly(libs.jade)
     }
 
+    testCompileOnly(libs.jspecify)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

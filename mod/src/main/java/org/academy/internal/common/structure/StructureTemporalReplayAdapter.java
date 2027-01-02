@@ -20,7 +20,8 @@ import java.util.Optional;
 public final class StructureTemporalReplayAdapter implements TemporalReplayAdapter {
     private static final int POSE_BYTES = 2 * Long.BYTES + 7 * Double.BYTES;
 
-    private StructureTemporalReplayAdapter() {}
+    private StructureTemporalReplayAdapter() {
+    }
 
     public static void register(TemporalService service) {
         var adapter = new StructureTemporalReplayAdapter();

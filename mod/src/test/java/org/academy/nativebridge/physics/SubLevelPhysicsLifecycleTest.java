@@ -15,7 +15,8 @@ final class SubLevelPhysicsLifecycleTest {
     @Test
     void invalidInertiaDoesNotLeaveAnUninitializedSubLevel() {
         var access = new FakePhysicsAccess();
-        try (var library = new NativePhysicsLibrary(access, () -> {})) {
+        try (var library = new NativePhysicsLibrary(access, () -> {
+        })) {
             var world = library.createWorld(PhysicsVector.ZERO, PhysicsVector.ZERO);
             var universe = new SubLevelPhysicsUniverse(world);
             var id = SubLevelId.random();

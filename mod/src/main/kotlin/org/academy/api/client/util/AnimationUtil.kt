@@ -1,10 +1,6 @@
 package org.academy.api.client.util
 
-import org.academy.api.client.gui.animation.Animator
-import org.academy.api.client.gui.animation.AnimatorListener
-import org.academy.api.client.gui.animation.EasingFunctions
-import org.academy.api.client.gui.animation.ObjectAnimator
-import org.academy.api.client.gui.animation.TimeInterpolator
+import org.academy.api.client.gui.animation.*
 import org.academy.api.client.gui.widget.Widget
 
 object AnimationUtil {
@@ -38,10 +34,10 @@ object AnimationUtil {
             widget.visibility = Widget.Visibility.VISIBLE
             widget.isEnabled = true
         }
-        widget.startAnimation(
+        widget.startPlacementAnimation(
             ObjectAnimator.ofFloat({ widget.alpha = it }, 0f, endAlpha).setDuration(alphaDuration)
         )
-        widget.startAnimation(
+        widget.startPlacementAnimation(
             ObjectAnimator.ofFloat({ widget.translationY = it }, Y_OFFSET, 0f)
                 .setDuration(translationDuration)
                 .setInterpolator(yInterpolator)
@@ -61,7 +57,7 @@ object AnimationUtil {
         val anim: ObjectAnimator = ObjectAnimator.ofFloat(
             { widget.translationY = it }, Y_OFFSET, 0f
         ).setDuration(DURATION).setInterpolator(EasingFunctions.EASE_OUT_BACK)
-        widget.startAnimation(anim)
+        widget.startPlacementAnimation(anim)
     }
 
     fun moveTranslationYHide(widget: Widget) {
@@ -69,11 +65,11 @@ object AnimationUtil {
         val anim: ObjectAnimator = ObjectAnimator.ofFloat(
             { widget.translationY = it }, startY, startY + Y_OFFSET
         ).setDuration(DURATION).setInterpolator(EasingFunctions.EASE_IN_CUBIC)
-        widget.startAnimation(anim)
+        widget.startPlacementAnimation(anim)
     }
 
     fun alphaShow(widget: Widget) {
-        widget.startAnimation(
+        widget.startPlacementAnimation(
             ObjectAnimator.ofFloat(
                 { widget.alpha = it }, 0f, 1f
             ).setDuration(DURATION)
@@ -86,7 +82,7 @@ object AnimationUtil {
                 { widget.alpha = it }, widget.alpha, 0f
             ).setDuration(DURATION)
         alphaAnim.addListener(createHideListener(widget, onEndCallback))
-        widget.startAnimation(alphaAnim)
+        widget.startPlacementAnimation(alphaAnim)
     }
 
     private fun createHideListener(widget: Widget, onEndCallback: Runnable): AnimatorListener {

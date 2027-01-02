@@ -31,29 +31,29 @@ import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.time.TemporalTimeline;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class TemporalLifecycleGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("temporal_lifecycle_function");
     private static final String XP_FIXTURE = "academy_temporal_xp_fixture";
 
-    private TemporalLifecycleGameTests() {}
+    private TemporalLifecycleGameTests() {
+    }
 
-    @SubscribeEvent public static void fixedAward(LivingExperienceDropEvent event) {
+    @SubscribeEvent
+    public static void fixedAward(LivingExperienceDropEvent event) {
 
         if (event.getEntity().entityTags().contains(XP_FIXTURE)) event.setDroppedExperience(3);
     }
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
+    @SubscribeEvent
+    public static void registerType(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
+    @SubscribeEvent
+    public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("time/lifecycle"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
         var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
@@ -243,9 +243,24 @@ public final class TemporalLifecycleGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).run(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal entity lifecycle"); }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            new Scenario(helper).run();
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Temporal entity lifecycle");
+        }
     }
 }

@@ -3,6 +3,33 @@ package org.academy.internal.common.ability.program;
 import org.academy.api.common.profiler.AcademyProfiler;
 
 public final class ProgramQueryProfiling implements AutoCloseable {
+    private static final ProgramQueryProfiling DISABLED = new ProgramQueryProfiling(false);
+    private final boolean enabled;
+
+    private ProgramQueryProfiling(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public static ProgramQueryProfiling begin(Zone zone) {
+        if (!AcademyProfiler.isCapturingZones()) return DISABLED;
+        AcademyProfiler.push(zone.label());
+        AcademyProfiler.incrementCounter(Counter.CALLS.label());
+        return new ProgramQueryProfiling(true);
+    }
+
+    public boolean enabled() {
+        return enabled;
+    }
+
+    public void count(Counter counter, int value) {
+        if (enabled) AcademyProfiler.incrementCounter(counter.label(), value);
+    }
+
+    @Override
+    public void close() {
+        if (enabled) AcademyProfiler.pop();
+    }
+
     public enum Zone {
         ENTITIES_AROUND("program.query.entities_around"),
         STRUCTURES_AROUND("program.query.structures_around"),
@@ -14,8 +41,14 @@ public final class ProgramQueryProfiling implements AutoCloseable {
         SUMMARY_SCAN("structure.query.summary_scan");
 
         private final String label;
-        Zone(String label) { this.label = label; }
-        public String label() { return label; }
+
+        Zone(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
     }
 
     public enum Counter {
@@ -26,29 +59,13 @@ public final class ProgramQueryProfiling implements AutoCloseable {
         COVERAGE_UNAVAILABLE("coverage_unavailable");
 
         private final String label;
-        Counter(String label) { this.label = label; }
-        public String label() { return label; }
-    }
 
-    private static final ProgramQueryProfiling DISABLED = new ProgramQueryProfiling(false);
-    private final boolean enabled;
+        Counter(String label) {
+            this.label = label;
+        }
 
-    private ProgramQueryProfiling(boolean enabled) { this.enabled = enabled; }
-
-    public static ProgramQueryProfiling begin(Zone zone) {
-        if (!AcademyProfiler.isCapturingZones()) return DISABLED;
-        AcademyProfiler.push(zone.label());
-        AcademyProfiler.incrementCounter(Counter.CALLS.label());
-        return new ProgramQueryProfiling(true);
-    }
-
-    public boolean enabled() { return enabled; }
-
-    public void count(Counter counter, int value) {
-        if (enabled) AcademyProfiler.incrementCounter(counter.label(), value);
-    }
-
-    @Override public void close() {
-        if (enabled) AcademyProfiler.pop();
+        public String label() {
+            return label;
+        }
     }
 }

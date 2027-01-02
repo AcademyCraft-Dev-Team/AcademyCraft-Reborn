@@ -1,13 +1,13 @@
 package org.academy.api.server.ability.external;
 
 import org.academy.AcademyAbilityEffects;
-
 import org.academy.api.server.ability.AbilityActorContext;
 
 import java.util.Optional;
 
 public final class ExternalAbilityService {
-    private ExternalAbilityService() { }
+    private ExternalAbilityService() {
+    }
 
     public static void registerProvider(ExternalAbilityProvider provider) {
         AcademyAbilityEffects.registerProvider(provider);

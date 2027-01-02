@@ -15,7 +15,7 @@ public record StructureCapabilities(Map<Capability, Support> entries) {
         EXTRACTION, ORIENTATION, PROVENANCE, GRID_RESTORATION, DAMAGE, IMPACT_FEED, FRACTURE
     }
 
-    public enum Readiness { SCAFFOLD, EXPERIMENTAL, VERIFIED }
+    public enum Readiness {SCAFFOLD, EXPERIMENTAL, VERIFIED}
 
     public record Support(Readiness readiness, boolean enabled, String reason) {
         public Support {

@@ -11,6 +11,28 @@ public final class MisakaHotSpringSoak {
     private int soakTicks;
     private @Nullable String soakPlayerName;
 
+    private static @Nullable ServerPlayer findPartner(MisakaSisterEntity sister) {
+        ServerPlayer best = null;
+        double bestDist = MisakaHotSpring.TOGETHER_RANGE * MisakaHotSpring.TOGETHER_RANGE;
+        var box = sister.getBoundingBox().inflate(MisakaHotSpring.TOGETHER_RANGE);
+        for (ServerPlayer serverPlayer : sister.level().getEntitiesOfClass(
+                ServerPlayer.class,
+                box,
+                player -> !player.isSpectator()
+        )) {
+            double dist = sister.distanceToSqr(serverPlayer);
+            if (dist > bestDist) {
+                continue;
+            }
+            if (!MisakaHotSpring.areSoakingTogether(sister, serverPlayer)) {
+                continue;
+            }
+            bestDist = dist;
+            best = serverPlayer;
+        }
+        return best;
+    }
+
     public void tick(MisakaSisterEntity sister) {
         if (!(sister.level() instanceof ServerLevel level) || !sister.isAwakened() || sister.isPassenger()) {
             reset();
@@ -51,28 +73,6 @@ public final class MisakaHotSpringSoak {
             MisakaInteractionFeedback.hotSpringComplete(sister, partner);
             reset();
         }
-    }
-
-    private static @Nullable ServerPlayer findPartner(MisakaSisterEntity sister) {
-        ServerPlayer best = null;
-        double bestDist = MisakaHotSpring.TOGETHER_RANGE * MisakaHotSpring.TOGETHER_RANGE;
-        var box = sister.getBoundingBox().inflate(MisakaHotSpring.TOGETHER_RANGE);
-        for (ServerPlayer serverPlayer : sister.level().getEntitiesOfClass(
-                ServerPlayer.class,
-                box,
-                player -> !player.isSpectator()
-        )) {
-            double dist = sister.distanceToSqr(serverPlayer);
-            if (dist > bestDist) {
-                continue;
-            }
-            if (!MisakaHotSpring.areSoakingTogether(sister, serverPlayer)) {
-                continue;
-            }
-            bestDist = dist;
-            best = serverPlayer;
-        }
-        return best;
     }
 
     private void reset() {

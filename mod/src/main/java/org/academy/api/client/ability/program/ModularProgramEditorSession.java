@@ -3,15 +3,15 @@ package org.academy.api.client.ability.program;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.api.common.ability.program.ProgramRunStatus;
 import org.academy.api.common.ability.program.ProgramPackage;
-import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.ProgramRunStatus;
 import org.academy.api.common.ability.program.ProgramRunTrace;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Set;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public interface ModularProgramEditorSession<S extends ProgramWindow> {
     Component title();
@@ -36,11 +36,16 @@ public interface ModularProgramEditorSession<S extends ProgramWindow> {
 
     void saveProgram(int slot, @Nullable AbilityProgram program, long expectedRevision);
 
-    default boolean supportsPackages() { return false; }
+    default boolean supportsPackages() {
+        return false;
+    }
 
-    default Map<String, ProgramPackage> packages() { return Map.of(); }
+    default Map<String, ProgramPackage> packages() {
+        return Map.of();
+    }
 
-    default void updatePackages(Map<String, ProgramPackage> packages) {}
+    default void updatePackages(Map<String, ProgramPackage> packages) {
+    }
 
     default void saveProgram(int slot, @Nullable AbilityProgram program, long expectedRevision,
                              Map<String, ProgramPackage> packages) {
@@ -49,9 +54,12 @@ public interface ModularProgramEditorSession<S extends ProgramWindow> {
 
     void closed(S screen);
 
-    default void observeRunStatus(S screen, int slot, boolean visible) {}
+    default void observeRunStatus(S screen, int slot, boolean visible) {
+    }
 
-    default @Nullable ProgramRunStatus runStatus(int slot) { return null; }
+    default @Nullable ProgramRunStatus runStatus(int slot) {
+        return null;
+    }
 
     default boolean showStarter() {
         return true;

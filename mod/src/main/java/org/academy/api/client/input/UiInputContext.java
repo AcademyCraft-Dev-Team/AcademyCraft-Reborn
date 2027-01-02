@@ -6,13 +6,15 @@ public final class UiInputContext {
     private static final ThreadLocal<@Nullable Integer> DEPTH = new ThreadLocal<>();
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
-    private UiInputContext() {}
+    private UiInputContext() {
+    }
 
     public static void run(Runnable action) {
         var previous = DEPTH.get();
         DEPTH.set(previous == null ? 1 : previous + 1);
-        try { action.run(); }
-        finally {
+        try {
+            action.run();
+        } finally {
             if (previous == null) DEPTH.remove();
             else DEPTH.set(previous);
         }

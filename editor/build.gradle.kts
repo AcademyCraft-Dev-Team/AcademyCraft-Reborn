@@ -23,6 +23,20 @@ neoForge {
         }
     }
     runs {
+        register("desktopUiSmoke") {
+            client()
+            environment("ALSOFT_DRIVERS", "null")
+            environment("SDL_AUDIO_DRIVER", "dummy")
+            mainClass.set("org.academy.desktop.launch.EditorEntrypoint")
+            sourceSet.set(sourceSets.main.get())
+            systemProperty("academy.desktop.main", "org.academy.desktop.platform.DesktopUiSmokeKt")
+            systemProperty("academy.desktop.smoke", "true")
+            val scenario = providers.gradleProperty("academyDesktopSmoke").orElse("slider").get()
+            require(scenario in setOf("slider", "empty", "failure"))
+            environment("ACADEMY_DESKTOP_SMOKE", scenario)
+            programArguments.add("--project-root=${rootProject.projectDir}")
+            gameDirectory.set(layout.buildDirectory.dir("ui-smoke/$scenario"))
+        }
         register("graphEditor") {
             client()
             environment("IS_DEV", "true")

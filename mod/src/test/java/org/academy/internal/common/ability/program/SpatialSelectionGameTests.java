@@ -51,6 +51,8 @@ import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProg
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.*;
@@ -60,7 +62,8 @@ import java.util.function.Supplier;
 public final class SpatialSelectionGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("spatial_selection");
 
-    private SpatialSelectionGameTests() {}
+    private SpatialSelectionGameTests() {
+    }
 
     @SubscribeEvent
     public static void registerType(RegisterEvent event) {
@@ -69,8 +72,9 @@ public final class SpatialSelectionGameTests {
 
     @SubscribeEvent
     public static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(TYPE, new Instance(GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
+        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf());
+        event.registerTest(TYPE, new Instance(GameTestData.<Holder<TestEnvironmentDefinition<?>>>of(
+                environment, Identifier.withDefaultNamespace("empty"),
                 80, 0, true, Rotation.NONE, false, 1, 1, false, 16)));
     }
 
@@ -143,6 +147,7 @@ public final class SpatialSelectionGameTests {
             ProgramProjectionIndex.distant(target, level, center.add(160, 0, 0), 128, 256, orbs.entityClass(), distant::add);
             helper.assertTrue(distant.size() == 384 && distant.stream().allMatch(orbs), "Wrong distant bucket: " + distant.size());
             blocks(helper, graph, frame, center);
+            topLayer(helper, actor);
             helper.succeed();
         } finally {
             authorized.clear();
@@ -286,6 +291,25 @@ public final class SpatialSelectionGameTests {
         return new ProgramGraph(nodes, edges);
     }
 
+    private static void topLayer(GameTestHelper helper, ServerPlayer actor) {
+        var level = helper.getLevel();
+        var original = actor.position();
+        var top = new Vec3(original.x, level.getMaxY() + 0.5, original.z);
+        var cell = new ProgramVector(top.x, top.y, top.z);
+        var above = new ProgramVector(top.x, top.y + 1, top.z);
+        try {
+            actor.snapTo(top.add(0, -3, 0));
+            helper.assertTrue(top.equals(TeleportSafety.findSafe(actor, level, top)), "Top landing shifted down");
+            var runtime = new ServerTeleportProgramRuntime(actor);
+            helper.assertTrue(runtime.isSpaceSafe(actor, cell.position(level.dimension().identifier())), "Top cell rejected");
+            helper.assertTrue(!runtime.isSpaceSafe(actor, above.position(level.dimension().identifier())), "Above top accepted");
+            helper.assertTrue(ProgramFactorBoxQuery.run(actor, "block", true, cell, above).size() == 1,
+                    "Expected only the top cell in a box crossing the build limit");
+        } finally {
+            actor.snapTo(original);
+        }
+    }
+
     private static void blocks(GameTestHelper helper, ProgramGraph graph, ProgramExecutionFrame frame, Vec3 center) {
         var level = helper.getLevel();
         var origin = BlockPos.containing(center);
@@ -359,9 +383,24 @@ public final class SpatialSelectionGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Spatial selection"); }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            verify(helper);
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Spatial selection");
+        }
     }
 }

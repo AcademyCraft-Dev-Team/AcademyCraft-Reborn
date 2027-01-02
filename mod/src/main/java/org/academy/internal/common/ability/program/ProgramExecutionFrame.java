@@ -12,9 +12,32 @@ import java.util.function.LongSupplier;
 
 public final class ProgramExecutionFrame implements ProgramRuntime.Frame {
     private final ProgramActionTransaction transaction;
+    private final @Nullable Object environment;
+    private final @Nullable ProgramInvocationContext invocation;
+    private final @Nullable LongSupplier gameTime;
+    private final Set<UUID> pendingWorkOrders = new HashSet<>();
     private @Nullable UUID executionId;
     private ProgramProjection.@Nullable Handles projections;
     private @Nullable ProgramOrientationControl orientation;
+    private @Nullable ExtensionProgramActions extensionActions;
+    private boolean soundsMuted;
+    public ProgramExecutionFrame(
+            ProgramActionTransaction transaction,
+            @Nullable Object environment
+    ) {
+        this(transaction, environment, null, null);
+    }
+    public ProgramExecutionFrame(
+            ProgramActionTransaction transaction,
+            @Nullable Object environment,
+            @Nullable ProgramInvocationContext invocation,
+            @Nullable LongSupplier gameTime
+    ) {
+        this.transaction = Objects.requireNonNull(transaction, "transaction");
+        this.environment = environment;
+        this.invocation = invocation;
+        this.gameTime = gameTime;
+    }
 
     public ProgramOrientationControl orientation() {
         if (orientation == null) orientation = new ProgramOrientationControl();
@@ -29,17 +52,11 @@ public final class ProgramExecutionFrame implements ProgramRuntime.Frame {
         if (projections == null) projections = new ProgramProjection.Handles();
         return projections;
     }
-    private @Nullable ExtensionProgramActions extensionActions;
 
     ExtensionProgramActions extensionActions() {
         if (extensionActions == null) extensionActions = new ExtensionProgramActions(this);
         return extensionActions;
     }
-    private final @Nullable Object environment;
-    private final @Nullable ProgramInvocationContext invocation;
-    private final @Nullable LongSupplier gameTime;
-    private boolean soundsMuted;
-    private final Set<UUID> pendingWorkOrders = new HashSet<>();
 
     public void markWorkPending(UUID order) {
         pendingWorkOrders.add(order);
@@ -47,25 +64,6 @@ public final class ProgramExecutionFrame implements ProgramRuntime.Frame {
 
     public boolean isWorkPending(UUID order) {
         return pendingWorkOrders.contains(order);
-    }
-
-    public ProgramExecutionFrame(
-            ProgramActionTransaction transaction,
-            @Nullable Object environment
-    ) {
-        this(transaction, environment, null, null);
-    }
-
-    public ProgramExecutionFrame(
-            ProgramActionTransaction transaction,
-            @Nullable Object environment,
-            @Nullable ProgramInvocationContext invocation,
-            @Nullable LongSupplier gameTime
-    ) {
-        this.transaction = Objects.requireNonNull(transaction, "transaction");
-        this.environment = environment;
-        this.invocation = invocation;
-        this.gameTime = gameTime;
     }
 
     public ProgramActionTransaction transaction() {

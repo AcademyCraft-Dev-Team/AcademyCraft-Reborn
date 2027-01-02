@@ -3,16 +3,13 @@ package org.academy.internal.common.network;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.bus.api.IEventBus;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.server.terminal.ControlTerminal;
 import org.jspecify.annotations.Nullable;
+import org.misaka.api.common.network.PlayChannel;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,21 +17,54 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
-@EventBusSubscriber
 public final class ControlTerminalPackets {
-    private ControlTerminalPackets() {}
+    private ControlTerminalPackets() {
+    }
 
-    public enum Action { OPEN, LEFT, RIGHT, CONFIGURE, REMOVE, TELEPORT, FOLLOW, ADD_FACTION, DELETE_FACTION, RESET }
-    public enum Mode { DIMENSION_TIME, ENTITY_TIME, AI, REMOVE, TELEPORT, REWIND }
-    public enum Ai { STUPOR, IMPRESSION, MISIDENTIFICATION, FACTION, RELEASE }
+    public static void register(IEventBus bus) {
+        Request.CHANNEL.register(bus, ControlTerminal::handle);
+        RewindRequest.CHANNEL.register(bus, ControlTerminal::handle);
+        State.CHANNEL.register(bus);
+        RewindState.CHANNEL.register(bus);
+    }
 
-    public enum Scope { ENTITY, SPHERE, DIMENSION }
-    public enum Operation { STATUS, APPLY, SELECT, RECORD, REWIND, PAUSE, RESUME, CLOSE }
-    public enum Result { NONE, SAVED, RECORDING, REWINDING, PAUSED, RESUMED, CLOSED, INVALID, MISSING, IMMUNE,
-        CONFLICT, UNAVAILABLE, EMPTY }
+    private static <T> void writeList(FriendlyByteBuf buffer, List<T> values,
+                                      BiConsumer<FriendlyByteBuf, T> writer) {
+        buffer.writeVarInt(values.size());
+        for (var value : values) writer.accept(buffer, value);
+    }
+
+    private static <T> List<T> readList(FriendlyByteBuf buffer, Function<FriendlyByteBuf, T> reader) {
+        int size = buffer.readVarInt();
+        if (size < 0 || size > 65536 || size > buffer.readableBytes())
+            throw new DecoderException("Invalid terminal list length");
+        var result = new ArrayList<T>(size);
+        for (int i = 0; i < size; i++) result.add(reader.apply(buffer));
+        return List.copyOf(result);
+    }
+
+    public enum Action {OPEN, LEFT, RIGHT, CONFIGURE, REMOVE, TELEPORT, FOLLOW, ADD_FACTION, DELETE_FACTION, RESET}
+
+    public enum Mode {DIMENSION_TIME, ENTITY_TIME, AI, REMOVE, TELEPORT, REWIND}
+
+    public enum Ai {STUPOR, IMPRESSION, MISIDENTIFICATION, FACTION, RELEASE}
+
+    public enum Scope {ENTITY, SPHERE, DIMENSION}
+
+    public enum Operation {STATUS, APPLY, SELECT, RECORD, REWIND, PAUSE, RESUME, CLOSE}
+
+    public enum Result {
+        NONE, SAVED, RECORDING, REWINDING, PAUSED, RESUMED, CLOSED, INVALID, MISSING, IMMUNE,
+        CONFLICT, UNAVAILABLE, EMPTY
+    }
 
     public record Options(Scope scope, TemporalTimeline.Profile profile, int radius, int ticks, double speed) {
         public static final Options DEFAULT = new Options(Scope.ENTITY, TemporalTimeline.Profile.MOTION, 8, 100, 1);
+
+        private static Options read(FriendlyByteBuf buf) {
+            return new Options(Scope.values()[buf.readVarInt()], TemporalTimeline.Profile.values()[buf.readVarInt()],
+                    buf.readVarInt(), buf.readVarInt(), buf.readDouble());
+        }
 
         public boolean valid() {
             return radius >= 1 && radius <= TemporalTimeline.MAX_RADIUS && ticks >= 1 && ticks <= TemporalTimeline.MAX_TICKS
@@ -48,15 +78,9 @@ public final class ControlTerminalPackets {
             buf.writeVarInt(ticks);
             buf.writeDouble(speed);
         }
-
-        private static Options read(FriendlyByteBuf buf) {
-            return new Options(Scope.values()[buf.readVarInt()], TemporalTimeline.Profile.values()[buf.readVarInt()],
-                    buf.readVarInt(), buf.readVarInt(), buf.readDouble());
-        }
     }
 
-    public record RewindRequest(Operation operation, Options options, @Nullable UUID id) implements CustomPacketPayload {
-        public static final Type<RewindRequest> TYPE = new Type<>(AcademyCraft.academy("control_terminal_rewind"));
+    public record RewindRequest(Operation operation, Options options, @Nullable UUID id) {
         public static final StreamCodec<FriendlyByteBuf, RewindRequest> CODEC = StreamCodec.of((buf, value) -> {
             buf.writeVarInt(value.operation.ordinal());
             value.options.write(buf);
@@ -64,15 +88,15 @@ public final class ControlTerminalPackets {
         }, buf -> new RewindRequest(Operation.values()[buf.readVarInt()], Options.read(buf),
                 buf.readNullable(in -> in.readUUID())));
 
-        @Override public Type<RewindRequest> type() { return TYPE; }
+        public static final PlayChannel.Serverbound<RewindRequest> CHANNEL =
+                new PlayChannel.Serverbound<>(AcademyCraft.academy("control_terminal_rewind"), "3", CODEC);
     }
 
     public record Timeline(UUID id, Scope scope, String subject, TemporalTimeline.Profile profile,
-                           TemporalTimeline.Mode mode, int available, int skipped) {}
+                           TemporalTimeline.Mode mode, int available, int skipped) {
+    }
 
-    public record RewindState(Options options, @Nullable UUID selected, List<Timeline> timelines, Result result)
-            implements CustomPacketPayload {
-        public static final Type<RewindState> TYPE = new Type<>(AcademyCraft.academy("control_terminal_rewind_state"));
+    public record RewindState(Options options, @Nullable UUID selected, List<Timeline> timelines, Result result) {
         public static final StreamCodec<FriendlyByteBuf, RewindState> CODEC = StreamCodec.of((buf, value) -> {
             value.options.write(buf);
             buf.writeNullable(value.selected, (out, id) -> out.writeUUID(id));
@@ -91,13 +115,13 @@ public final class ControlTerminalPackets {
                         TemporalTimeline.Profile.values()[in.readVarInt()], TemporalTimeline.Mode.values()[in.readVarInt()],
                         in.readVarInt(), in.readVarInt())), Result.values()[buf.readVarInt()]));
 
-        @Override public Type<RewindState> type() { return TYPE; }
+        public static final PlayChannel.Clientbound<RewindState> CHANNEL =
+                new PlayChannel.Clientbound<>(AcademyCraft.academy("control_terminal_rewind_state"), "3", CODEC, false);
     }
 
-    public record Request(Action action, Mode mode, Ai ai, int step, boolean drops, boolean group, boolean bypassProtection,
-                          String faction, String target, String dimension, double x, double y, double z)
-            implements CustomPacketPayload {
-        public static final Type<Request> TYPE = new Type<>(AcademyCraft.academy("control_terminal_request"));
+    public record Request(Action action, Mode mode, Ai ai, int step, boolean drops, boolean group,
+                          boolean bypassProtection,
+                          String faction, String target, String dimension, double x, double y, double z) {
         public static final StreamCodec<FriendlyByteBuf, Request> CODEC = StreamCodec.of((buf, value) -> {
             buf.writeVarInt(value.action.ordinal());
             buf.writeVarInt(value.mode.ordinal());
@@ -116,6 +140,8 @@ public final class ControlTerminalPackets {
                 Ai.values()[buf.readVarInt()],
                 buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readUtf(32), buf.readUtf(80),
                 buf.readUtf(256), buf.readDouble(), buf.readDouble(), buf.readDouble()));
+        public static final PlayChannel.Serverbound<Request> CHANNEL =
+                new PlayChannel.Serverbound<>(AcademyCraft.academy("control_terminal_request"), "3", CODEC);
 
         public Request(Action action, Mode mode, Ai ai, int step, boolean drops, boolean group,
                        String faction, String target, String dimension, double x, double y, double z) {
@@ -125,15 +151,12 @@ public final class ControlTerminalPackets {
         public static Request click(Action action) {
             return new Request(action, Mode.DIMENSION_TIME, Ai.STUPOR, 10, true, false, "", "", "", 0, 0, 0);
         }
-
-        @Override public Type<Request> type() { return TYPE; }
     }
 
-    public record State(Mode mode, Ai ai, int dimensionStep, int entityStep, boolean drops, boolean group, boolean bypassProtection,
+    public record State(Mode mode, Ai ai, int dimensionStep, int entityStep, boolean drops, boolean group,
+                        boolean bypassProtection,
                         String faction, List<String> factions, List<Identifier> dimensions,
-                        Identifier dimension, double rate, double x, double y, double z, boolean open)
-            implements CustomPacketPayload {
-        public static final Type<State> TYPE = new Type<>(AcademyCraft.academy("control_terminal_state"));
+                        Identifier dimension, double rate, double x, double y, double z, boolean open) {
         public static final StreamCodec<FriendlyByteBuf, State> CODEC = StreamCodec.of((buf, value) -> {
             buf.writeVarInt(value.mode.ordinal());
             buf.writeVarInt(value.ai.ordinal());
@@ -156,29 +179,7 @@ public final class ControlTerminalPackets {
                 readList(buf, FriendlyByteBuf::readIdentifier), buf.readIdentifier(), buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readBoolean()));
 
-        @Override public Type<State> type() { return TYPE; }
-    }
-
-    @SubscribeEvent
-    public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("3").playToServer(Request.TYPE, Request.CODEC, (packet, context) -> {
-            if (context.player() instanceof ServerPlayer player) ControlTerminal.handle(player, packet);
-        }).playToServer(RewindRequest.TYPE, RewindRequest.CODEC, (packet, context) -> {
-            if (context.player() instanceof ServerPlayer player) ControlTerminal.handle(player, packet);
-        }).playToClient(State.TYPE, State.CODEC).playToClient(RewindState.TYPE, RewindState.CODEC);
-    }
-
-    private static <T> void writeList(FriendlyByteBuf buffer, List<T> values,
-                                      BiConsumer<FriendlyByteBuf, T> writer) {
-        buffer.writeVarInt(values.size());
-        for (var value : values) writer.accept(buffer, value);
-    }
-
-    private static <T> List<T> readList(FriendlyByteBuf buffer, Function<FriendlyByteBuf, T> reader) {
-        int size = buffer.readVarInt();
-        if (size < 0 || size > 65536 || size > buffer.readableBytes()) throw new DecoderException("Invalid terminal list length");
-        var result = new ArrayList<T>(size);
-        for (int i = 0; i < size; i++) result.add(reader.apply(buffer));
-        return List.copyOf(result);
+        public static final PlayChannel.Clientbound<State> CHANNEL =
+                new PlayChannel.Clientbound<>(AcademyCraft.academy("control_terminal_state"), "3", CODEC, false);
     }
 }

@@ -84,6 +84,7 @@ import org.academy.internal.common.erosion.BeamErosion;
 import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.internal.common.erosion.ErosionFragment;
 import org.academy.internal.common.erosion.LivingErosion;
+import org.academy.internal.common.erosion.ZombieErosion;
 import org.academy.internal.common.network.SkillVfxPacket;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
@@ -95,6 +96,7 @@ import org.academy.internal.server.ability.HostileTargets;
 import org.joml.Quaternionf;
 import org.misaka.api.common.network.NetworkSystem;
 import org.misaka.api.common.network.packet.S2CPacket;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 import java.util.function.Consumer;
@@ -112,7 +114,7 @@ public final class HostileTargetGameTests {
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : List.of(
                 "routes", "selectors", "precision", "end_precision", "terrain", "automatic", "expiry", "protection",
-                "erosion_fragments", "erosion_pulse", "erosion_cruise", "erosion_rejected", "erosion_removed",
+                "erosion_fragments", "erosion_pulse", "erosion_cruise", "erosion_aim", "erosion_rejected", "erosion_removed",
                 "cta_friendly_fire", "cleanup", "cruise", "zero_dimension", "beam_reload", "beam_burst",
                 "cut_manual_open", "cut_manual_reflection", "cut_manual_deviation",
                 "cut_program_open", "cut_program_reflection", "cut_program_deviation", "cuts_burst", "cuts_staggered"
@@ -337,29 +339,29 @@ public final class HostileTargetGameTests {
         };
         loadTerrain.run();
         helper.startSequence().thenWaitUntil(ready).thenExecute(() -> {
-            DestroyBlocksSetting.setDestroyBlocksEnabled(owner, true);
-            for (int i = 0; i < skills.length; i++) {
-                var pos = base.south(3 * i);
-                var leaves = pos.east(2);
-                level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
-                var inventory = (Container) Objects.requireNonNull(level.getBlockEntity(pos));
-                inventory.setItem(0, new ItemStack(Items.NEEDLE.get(), 3));
-                level.setBlockAndUpdate(leaves.below(), Blocks.OAK_LOG.defaultBlockState());
-                level.setBlockAndUpdate(leaves, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
-                var skill = skills[i];
-                check(helper, skill.isEnabled(owner) && DestroyBlocksSetting.canDestroyBlocks(owner, skill),
-                        "Beam initially unavailable: " + skill.getKey());
-                var pulse = new MeltdownerBeamActions.Pulse(skill, 1, 0, 1, 1, false, false, true, false, 0, null);
-                var path = new LinearSegment(Vec3.atCenterOf(pos.west(2)), Vec3.atCenterOf(leaves.east(2)));
-                ProgramBeamRuntime.schedule(level, owner, path, pulse, 1, 2);
-            }
-            DestroyBlocksSetting.setDestroyBlocksEnabled(owner, false);
-            DestroyBlocksSetting.setSkillDestroyBlocksEnabled(owner, Skills.MINING_BEAM.get(), false);
-        }).thenExecuteAfter(12, verify).thenExecute(() -> {
-            finish.run();
-            unloadTerrain.run();
-        }).thenWaitUntil(() -> check(helper, level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null,
-                "Protected terrain did not unload")).thenExecuteAfter(40, loadTerrain)
+                    DestroyBlocksSetting.setDestroyBlocksEnabled(owner, true);
+                    for (int i = 0; i < skills.length; i++) {
+                        var pos = base.south(3 * i);
+                        var leaves = pos.east(2);
+                        level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
+                        var inventory = (Container) Objects.requireNonNull(level.getBlockEntity(pos));
+                        inventory.setItem(0, new ItemStack(Items.NEEDLE.get(), 3));
+                        level.setBlockAndUpdate(leaves.below(), Blocks.OAK_LOG.defaultBlockState());
+                        level.setBlockAndUpdate(leaves, Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.DISTANCE, 1));
+                        var skill = skills[i];
+                        check(helper, skill.isEnabled(owner) && DestroyBlocksSetting.canDestroyBlocks(owner, skill),
+                                "Beam initially unavailable: " + skill.getKey());
+                        var pulse = new MeltdownerBeamActions.Pulse(skill, 1, 0, 1, 1, false, false, true, false, 0, null);
+                        var path = new LinearSegment(Vec3.atCenterOf(pos.west(2)), Vec3.atCenterOf(leaves.east(2)));
+                        ProgramBeamRuntime.schedule(level, owner, path, pulse, 1, 2);
+                    }
+                    DestroyBlocksSetting.setDestroyBlocksEnabled(owner, false);
+                    DestroyBlocksSetting.setSkillDestroyBlocksEnabled(owner, Skills.MINING_BEAM.get(), false);
+                }).thenExecuteAfter(12, verify).thenExecute(() -> {
+                    finish.run();
+                    level.setChunkForced(chunk.x(), chunk.z(), false);
+                }).thenWaitUntil(() -> check(helper, level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null,
+                        "Protected terrain did not unload")).thenExecuteAfter(40, loadTerrain)
                 .thenWaitUntil(ready).thenExecuteAfter(30, () -> {
                     var rejoined = player(helper, 2, profile);
                     try {
@@ -376,15 +378,15 @@ public final class HostileTargetGameTests {
 
     private static State request(ServerPlayer player, Command command) {
         var packet = new Request(command);
-        packet.setPacketListener(player.connection);
-        ZeroDimensionTransferServer.handle(packet);
+        ZeroDimensionTransferServer.handle(packet, new ServerReceiveContext(player.connection));
         var replies = new ArrayList<State>();
         readReplies(player, buffer -> {
             if (NetworkSystem.getPacketTypeById(VarInt.read(buffer)).packetClass() == Response.class) {
                 replies.add(Response.CODEC.decode(buffer).state);
             }
         });
-        if (replies.size() != 1) throw new IllegalStateException("Expected one transfer response, got " + replies.size());
+        if (replies.size() != 1)
+            throw new IllegalStateException("Expected one transfer response, got " + replies.size());
         return replies.getFirst();
     }
 
@@ -393,7 +395,7 @@ public final class HostileTargetGameTests {
         var channel = (EmbeddedChannel) connection.channel();
         connection.flushChannel();
         channel.runPendingTasks();
-        for (Object message; (message = channel.readOutbound()) != null;) {
+        for (Object message; (message = channel.readOutbound()) != null; ) {
             try {
                 if (!(message instanceof S2CPacket wrapper)) continue;
                 var buffer = Unpooled.buffer();
@@ -527,15 +529,21 @@ public final class HostileTargetGameTests {
         var path = new LinearSegment(center.add(-4, 0, 0), center.add(3, 0, 0));
         var debris = fragment(helper, center.add(-2, -.5, -.5));
         var pulse = new MeltdownerBeamActions.Pulse(skill, 4, 0, 1, 1, false, false, false, false, 0, null);
+        check(helper, !LivingErosion.contacts(rider, path.start(), path.end(), .125f),
+                "Empty rider grid registered a material contact");
         MeltdownerBeamActions.firePulse(level, owner, path, pulse);
         check(helper, rider.getHealth() < 90 && horse.getHealth() == health, "Fragment, erosion or mount stole rider hit");
         var after = rider.getHealth();
         rider.setInvulnerableTime(0);
         rider.setData(AttachmentTypes.LIVING_EROSION, MaterialGrid.box(0, 0, 0, 16, 2, 16));
         center = rider.getBoundingBox().getCenter();
+        MeltdownerBeamActions.firePulse(level, owner, new LinearSegment(center.add(-4, 0, 0), center.add(3, 0, 0)), pulse);
+        check(helper, rider.getHealth() == after, "Narrow beam damaged a rider through missing material");
         MeltdownerBeamActions.damageAlong(level, owner, Skills.PARTICLE_WAVE_CANNON.get(),
                 center.add(-4, 0, 0), center.add(3, 0, 0), .125f, 4, 0, 1, 1, false);
         check(helper, rider.getHealth() < after, "Carved material blocked cannon damage");
+        check(helper, rider.getData(AttachmentTypes.LIVING_EROSION).count() == 16 * 2 * 16,
+                "Cannon melted material outside its core");
         rider.setPermanentlyInvulnerable(true);
         MeltdownerBeamActions.firePulse(level, owner, path, pulse);
         check(helper, horse.getHealth() < health, "Rejected damage consumed first hit");
@@ -547,6 +555,39 @@ public final class HostileTargetGameTests {
         debris.discard();
         rider.discard();
         horse.discard();
+    }
+
+    private static void erosionAim(GameTestHelper helper, ServerPlayer owner, Runnable finish) {
+        var target = helper.spawn(EntityTypes.ZOMBIE, 8, 3, 7);
+        target.setBaby(false);
+        target.setNoAi(true);
+        target.setNoGravity(true);
+        target.setHealth(18);
+        helper.getLevel().setBlockAndUpdate(target.blockPosition().above(3), Blocks.STONE.defaultBlockState());
+        enableMeltdowner(owner, Skills.AUTO_CRUISE_BEAM_CANNON.get());
+        owner.doTick();
+        check(helper, flashes(owner).isEmpty(), "Cruise flash emitted at lock");
+        var parts = new EnumMap<ZombieErosion.Part, MaterialGrid>(ZombieErosion.Part.class);
+        for (var part : ZombieErosion.PARTS) parts.put(part, MaterialGrid.EMPTY);
+        parts.put(ZombieErosion.Part.BODY, MaterialGrid.box(0, 0, 0, 16, 2, 16));
+        target.setData(AttachmentTypes.ZOMBIE_EROSION, Map.copyOf(parts));
+        var delay = Math.max(1, SingleHighSpeedElectronBeam.getConfiguredAttackDelayTicks(owner));
+        for (int i = 1; i < delay; i++) helper.runAfterDelay(i, owner::doTick);
+        helper.runAfterDelay(delay, () -> {
+            var aim = LivingErosion.aimPoint(target);
+            check(helper, aim.distanceTo(target.getBoundingBox().getCenter()) > .25, "Aim fixture still covers center");
+            owner.doTick();
+            var beams = flashes(owner);
+            check(helper, target.getHealth() < 18 && beams.size() == 1, "Cruise missed the remaining torso");
+            var beam = beams.getFirst();
+            var end = beam.position().add(Vec3.directionFromRotation(beam.xRot(), beam.yRot()).scale(beam.length()));
+            check(helper, end.distanceTo(aim) < .01, "Cruise flash missed the material selected at impact");
+            check(helper, target.getData(AttachmentTypes.ZOMBIE_EROSION).get(ZombieErosion.Part.BODY).count() < 16 * 2 * 16,
+                    "Cruise beam did not melt the selected material");
+            target.discard();
+            finish.run();
+            helper.succeed();
+        });
     }
 
     private static List<SkillVfxState.Beam> flashes(ServerPlayer player) {
@@ -589,7 +630,8 @@ public final class HostileTargetGameTests {
                             "Cruise flash delayed or aimed at stale position");
                 } else {
                     check(helper, beams.isEmpty(), "Premature, rejected or duplicate flash at " + elapsed);
-                    if (reject || elapsed < delay) check(helper, target.getHealth() == 90, "Unexpected damage at " + elapsed);
+                    if (reject || elapsed < delay)
+                        check(helper, target.getHealth() == 90, "Unexpected damage at " + elapsed);
                 }
                 if (elapsed > delay) {
                     target.discard();
@@ -709,7 +751,8 @@ public final class HostileTargetGameTests {
                 for (int i = 0; i < 72; i++) {
                     var entity = i < 64 ? EntityTypes.EXPERIENCE_ORB.create(end, EntitySpawnReason.COMMAND)
                             : EntityTypes.ENDERMAN.create(end, EntitySpawnReason.COMMAND);
-                    if (entity == null) throw helper.assertionException(Component.literal("Query fixture entity creation failed"));
+                    if (entity == null)
+                        throw helper.assertionException(Component.literal("Query fixture entity creation failed"));
                     entity.setPos(40.5, 160, 40.5);
                     check(helper, end.addFreshEntity(entity), "Could not fill query");
                     spawned.add(entity);
@@ -903,6 +946,10 @@ public final class HostileTargetGameTests {
                 }
                 case "erosion_fragments" -> {
                     erosionFragments(helper, finish);
+                    return;
+                }
+                case "erosion_aim" -> {
+                    erosionAim(helper, attacker, finish);
                     return;
                 }
                 case "erosion_cruise", "erosion_rejected", "erosion_removed" -> {

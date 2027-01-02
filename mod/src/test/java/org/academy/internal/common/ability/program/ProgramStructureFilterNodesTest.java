@@ -1,15 +1,18 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.api.common.structure.StructureBlockSummary;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
-import org.academy.api.common.ability.program.compile.ProgramBookCodec;
-import org.academy.internal.common.ability.program.registry.*;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
+import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +31,44 @@ class ProgramStructureFilterNodesTest {
     private static final StructureProvenance.Metadata METADATA = StructureProvenance.SkillCreation
             .resting(new UUID(0, 1), SKILL).capture(new UUID(0, 2), 0);
 
-    @Test void sourceModesDistinguishKnownUnmarkedFromUnavailableAndPreserveOrder() {
+    private static Object filter(String mode, List<ProgramStructureReference> values, Object resolver) {
+        return execute(CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE, sourceConfig(mode), inputs("structures", values), resolver)
+                .outputs().get("structures").value();
+    }
+
+    private static JsonObject sourceConfig(String mode) {
+        var config = new JsonObject();
+        config.addProperty("source_mode", mode);
+        return config;
+    }
+
+    private static ProgramNodeStep execute(Identifier id, JsonObject config, ProgramInputView inputs, Object resolver) {
+        var type = assertNode(CommonProgramNodeCatalog.INSTANCE, id);
+        var parsed = type.configurationCodec().parse(JsonOps.INSTANCE, config).getOrThrow();
+        @SuppressWarnings("unchecked") var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.find(id);
+        assertNotNull(executor, id.toString());
+        return executor.execute(new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), resolver), parsed, inputs);
+    }
+
+    private static ProgramInputView inputs(String name, Object value) {
+        return new ProgramInputView(Map.of(name, List.of(new ProgramValue<>(value instanceof List<?> ? ProgramValueTypes.STRUCTURE_SET
+                : ProgramValueTypes.STRUCTURE_REFERENCE, value))));
+    }
+
+    private static ProgramStructureReference reference(int id) {
+        return new ProgramStructureReference(new StructureRef(new UUID(0, id), WORLD, Identifier.parse("academy:native_sublevel"), 1), new UUID(1, id));
+    }
+
+    private static ProgramGraph.Node node(int id, Identifier type, JsonObject config) {
+        return new ProgramGraph.Node(id, type, 1, config);
+    }
+
+    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
+        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
+    }
+
+    @Test
+    void sourceModesDistinguishKnownUnmarkedFromUnavailableAndPreserveOrder() {
         ForwardingProgramTargetResolver resolver = Resolver::new;
         var values = List.of(OTHER, UNKNOWN, OWN, UNMARKED, OWN);
         assertEquals(List.of(OTHER, OWN), filter("marked", values, resolver));
@@ -46,7 +86,8 @@ class ProgramStructureFilterNodesTest {
                 inputs("structures", values), resolver).outputs().get("structures").value());
     }
 
-    @Test void fragmentAndAttributionAreMetadataPredicatesRatherThanControlGrants() {
+    @Test
+    void fragmentAndAttributionAreMetadataPredicatesRatherThanControlGrants() {
         var fragment = new StructureProvenance.Metadata(StructureProvenance.CreationKind.SKILL_FRAGMENT,
                 UUID.randomUUID(), METADATA.rootLineageId(), Optional.of(OWN.reference()), METADATA.ownerId(), SKILL,
                 METADATA.sourceGridRotation(), METADATA.restorePolicy(), 1);
@@ -58,7 +99,8 @@ class ProgramStructureFilterNodesTest {
         assertThrows(IllegalArgumentException.class, () -> new ProgramStructureSource(Optional.empty(), true));
     }
 
-    @Test void malformedConfigurationsFailAndEmptyContentNeverMatchesAll() {
+    @Test
+    void malformedConfigurationsFailAndEmptyContentNeverMatchesAll() {
         for (var selectors : List.of("", " ", "#", "Bad ID", "x".repeat(513))) {
             assertThrows(RuntimeException.class, () -> new ProgramStructureFilters.Blocks(selectors, "any"));
         }
@@ -67,13 +109,15 @@ class ProgramStructureFilterNodesTest {
         assertFalse(new ProgramStructureFilters.Blocks("minecraft:iron_block,#minecraft:logs", "all")
                 .matches(new StructureBlockSummary(Map.of(), 0)));
         assertFalse(new ProgramStructureFilters.Blocks("minecraft:iron_block", "any").matches(new StructureBlockSummary(Map.of(), 1)));
-        var config = new JsonObject(); config.addProperty("selectors", "minecraft:iron_block");
+        var config = new JsonObject();
+        config.addProperty("selectors", "minecraft:iron_block");
         assertEquals(List.of(), execute(CommonProgramNodeIds.FILTER_STRUCTURE_BLOCKS, config,
                 inputs("structures", List.of(UNKNOWN)), (ForwardingProgramTargetResolver) Resolver::new)
                 .outputs().get("structures").value());
     }
 
-    @Test void connectedConfigurationInputsUseTheSameWireNamesAndValidation() {
+    @Test
+    void connectedConfigurationInputsUseTheSameWireNamesAndValidation() {
         @SuppressWarnings("unchecked") var type = (ProgramNodeType<ProgramStructureFilters.Source>)
                 assertNode(CommonProgramNodeCatalog.INSTANCE, CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE);
         var stored = new ProgramStructureFilters.Source("owned_by_caster", SKILL.toString());
@@ -84,11 +128,16 @@ class ProgramStructureFilterNodesTest {
         assertThrows(RuntimeException.class, () -> type.resolveConfiguration(stored, invalid));
     }
 
-    @Test void allCategoriesRoundTripFiltersAndEmptyLoopsWithoutBypassingRejectedControl() throws Exception {
+    @Test
+    void allCategoriesRoundTripFiltersAndEmptyLoopsWithoutBypassingRejectedControl() throws Exception {
         for (String category : List.of("accelerator", "electromaster", "aeromanip")) {
             var definition = AbilityProgramDefinitions.require(Identifier.parse("academy:" + category));
             var runtimeClass = Class.forName("org.academy.internal.common.ability." + category + ".program."
-                    + switch (category) { case "accelerator" -> "Accelerator"; case "electromaster" -> "Electromaster"; default -> "Aeromanip"; } + "ProgramRuntime");
+                    + switch (category) {
+                case "accelerator" -> "Accelerator";
+                case "electromaster" -> "Electromaster";
+                default -> "Aeromanip";
+            } + "ProgramRuntime");
             var calls = new ArrayList<ProgramStructureReference>();
             var resolver = new Resolver();
             var runtime = Proxy.newProxyInstance(runtimeClass.getClassLoader(), new Class<?>[]{runtimeClass}, (proxy, method, args) -> {
@@ -100,9 +149,13 @@ class ProgramStructureFilterNodesTest {
             });
             for (var mode : List.of("fragment", "owned_by_caster")) {
                 calls.clear();
-                var point = new JsonObject(); point.addProperty("dimension", WORLD.toString());
-                point.addProperty("x", 0); point.addProperty("y", 64); point.addProperty("z", 0);
-                var radius = new JsonObject(); radius.addProperty("value", 8);
+                var point = new JsonObject();
+                point.addProperty("dimension", WORLD.toString());
+                point.addProperty("x", 0);
+                point.addProperty("y", 64);
+                point.addProperty("z", 0);
+                var radius = new JsonObject();
+                radius.addProperty("value", 8);
                 var graph = new ProgramGraph(List.of(
                         node(0, BaseAbilityProgramDefinition.entryId(definition.category()), new JsonObject()),
                         node(1, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, point),
@@ -121,7 +174,9 @@ class ProgramStructureFilterNodesTest {
                 assertNotNull(restored);
                 assertEquals(program, restored);
                 var capability = Identifier.parse("academy:" + switch (category) {
-                    case "accelerator" -> "kinetic_throw"; case "electromaster" -> "magnet_manipulation"; default -> "high_speed_jet";
+                    case "accelerator" -> "kinetic_throw";
+                    case "electromaster" -> "magnet_manipulation";
+                    default -> "high_speed_jet";
                 });
                 var compiled = assertCompiled(definition.compile(restored.graph(), Set.of(capability)));
                 var result = new ProgramVm.Session(compiled).run(0, 1000, definition.executors(),
@@ -143,39 +198,41 @@ class ProgramStructureFilterNodesTest {
         }
     }
 
-    private static Object filter(String mode, List<ProgramStructureReference> values, Object resolver) {
-        return execute(CommonProgramNodeIds.FILTER_STRUCTURE_SOURCE, sourceConfig(mode), inputs("structures", values), resolver)
-                .outputs().get("structures").value();
-    }
-    private static JsonObject sourceConfig(String mode) { var config = new JsonObject(); config.addProperty("source_mode", mode); return config; }
-    private static ProgramNodeStep execute(Identifier id, JsonObject config, ProgramInputView inputs, Object resolver) {
-        var type = assertNode(CommonProgramNodeCatalog.INSTANCE, id);
-        var parsed = type.configurationCodec().parse(JsonOps.INSTANCE, config).getOrThrow();
-        @SuppressWarnings("unchecked") var executor = (ProgramNodeExecutor<Object>) CommonProgramExecutors.INSTANCE.find(id);
-        assertNotNull(executor, id.toString());
-        return executor.execute(new ProgramVmContext(0, new HashMap<>(), new HashMap<>(), resolver), parsed, inputs);
-    }
-    private static ProgramInputView inputs(String name, Object value) {
-        return new ProgramInputView(Map.of(name, List.of(new ProgramValue<>(value instanceof List<?> ? ProgramValueTypes.STRUCTURE_SET
-                : ProgramValueTypes.STRUCTURE_REFERENCE, value))));
-    }
-    private static ProgramStructureReference reference(int id) {
-        return new ProgramStructureReference(new StructureRef(new UUID(0, id), WORLD, Identifier.parse("academy:native_sublevel"), 1), new UUID(1, id));
-    }
-    private static ProgramGraph.Node node(int id, Identifier type, JsonObject config) { return new ProgramGraph.Node(id, type, 1, config); }
-    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
-        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
-    }
     private static final class Resolver implements ProgramTargetResolver {
-        @Override public boolean isStructureValid(ProgramStructureReference reference) { return !reference.equals(UNKNOWN); }
-        @Override public Optional<ProgramStructureSource> structureSource(ProgramStructureReference reference) {
+        @Override
+        public boolean isStructureValid(ProgramStructureReference reference) {
+            return !reference.equals(UNKNOWN);
+        }
+
+        @Override
+        public Optional<ProgramStructureSource> structureSource(ProgramStructureReference reference) {
             if (reference.equals(UNKNOWN)) return Optional.empty();
             return Optional.of(new ProgramStructureSource(reference.equals(UNMARKED) ? Optional.empty() : Optional.of(METADATA), reference.equals(OWN)));
         }
-        @Override public List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius) { return List.of(OTHER, UNKNOWN, OWN, UNMARKED); }
-        @Override public Optional<ProgramWorldPosition> positionOf(@Nullable Object target) { return Optional.empty(); }
-        @Override public Optional<ProgramDirection> lookDirectionOf(@Nullable Object target) { return Optional.empty(); }
-        @Override public List<?> entitiesAround(ProgramWorldPosition center, double radius) { return List.of(); }
-        @Override public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double range) { return Optional.empty(); }
+
+        @Override
+        public List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius) {
+            return List.of(OTHER, UNKNOWN, OWN, UNMARKED);
+        }
+
+        @Override
+        public Optional<ProgramWorldPosition> positionOf(@Nullable Object target) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<ProgramDirection> lookDirectionOf(@Nullable Object target) {
+            return Optional.empty();
+        }
+
+        @Override
+        public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+            return List.of();
+        }
+
+        @Override
+        public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin, ProgramDirection direction, double range) {
+            return Optional.empty();
+        }
     }
 }

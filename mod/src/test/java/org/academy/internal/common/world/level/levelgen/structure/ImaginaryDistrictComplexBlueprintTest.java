@@ -10,23 +10,48 @@ import net.minecraft.world.level.block.Rotation;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.util.ArrayDeque;
-import java.util.EnumMap;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 import static org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictComplexBlueprint.Column;
 import static org.academy.internal.common.world.level.levelgen.structure.ImaginaryDistrictLayout.Module;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 final class ImaginaryDistrictComplexBlueprintTest {
+    private static EnumMap<Module, CompoundTag> loadTemplates() throws IOException {
+        var templates = new EnumMap<Module, CompoundTag>(Module.class);
+        for (var module : Module.values()) {
+            String path = "/data/academy/structure/" + module.id.getPath() + ".nbt";
+            try (var stream = ImaginaryDistrictComplexBlueprintTest.class.getResourceAsStream(path)) {
+                assertNotNull(stream, path);
+                templates.put(module, NbtIo.readCompressed(stream, NbtAccounter.create(4_000_000)));
+            }
+        }
+        return templates;
+    }
+
+    private static Set<BlockPos> walkableFrom(BlockPos start, HashMap<BlockPos, Column> columns) {
+        var visited = new HashSet<BlockPos>();
+        var pending = new ArrayDeque<BlockPos>();
+        visited.add(key(start));
+        pending.add(key(start));
+        while (!pending.isEmpty()) {
+            var pos = pending.removeFirst();
+            var from = columns.get(pos);
+            for (var direction : Direction.Plane.HORIZONTAL) {
+                var next = pos.relative(direction);
+                var column = columns.get(next);
+                if (column == null || column.poolDepth() != 0 || column.ironAt(1) || column.ironAt(2)
+                        || Math.abs(column.floor().getY() - from.floor().getY()) > 1 || !visited.add(next)) continue;
+                pending.addLast(next);
+            }
+        }
+        return visited;
+    }
+
+    private static BlockPos key(BlockPos pos) {
+        return new BlockPos(pos.getX(), 0, pos.getZ());
+    }
+
     @Test
     void packagedTemplatesConnectEveryRoomInAllRotations() throws IOException {
         var templates = loadTemplates();
@@ -83,40 +108,5 @@ final class ImaginaryDistrictComplexBlueprintTest {
         }
         assertEquals(Set.of(Module.RAMP, Module.STAIR), covered.keySet());
         assertTrue(covered.values().stream().allMatch(rotations -> rotations.size() == 4));
-    }
-
-    private static EnumMap<Module, CompoundTag> loadTemplates() throws IOException {
-        var templates = new EnumMap<Module, CompoundTag>(Module.class);
-        for (var module : Module.values()) {
-            String path = "/data/academy/structure/" + module.id.getPath() + ".nbt";
-            try (var stream = ImaginaryDistrictComplexBlueprintTest.class.getResourceAsStream(path)) {
-                assertNotNull(stream, path);
-                templates.put(module, NbtIo.readCompressed(stream, NbtAccounter.create(4_000_000)));
-            }
-        }
-        return templates;
-    }
-
-    private static Set<BlockPos> walkableFrom(BlockPos start, HashMap<BlockPos, Column> columns) {
-        var visited = new HashSet<BlockPos>();
-        var pending = new ArrayDeque<BlockPos>();
-        visited.add(key(start));
-        pending.add(key(start));
-        while (!pending.isEmpty()) {
-            var pos = pending.removeFirst();
-            var from = columns.get(pos);
-            for (var direction : Direction.Plane.HORIZONTAL) {
-                var next = pos.relative(direction);
-                var column = columns.get(next);
-                if (column == null || column.poolDepth() != 0 || column.ironAt(1) || column.ironAt(2)
-                        || Math.abs(column.floor().getY() - from.floor().getY()) > 1 || !visited.add(next)) continue;
-                pending.addLast(next);
-            }
-        }
-        return visited;
-    }
-
-    private static BlockPos key(BlockPos pos) {
-        return new BlockPos(pos.getX(), 0, pos.getZ());
     }
 }

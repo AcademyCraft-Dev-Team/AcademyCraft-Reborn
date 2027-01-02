@@ -58,6 +58,21 @@ class DarkmatterCreatureLocalizationTest {
             "screen.academy.darkmatter_creation.valid"
     );
 
+    private static JsonObject loadLanguage(String language) {
+        var path = "/assets/academy/lang/" + language + ".json";
+        var stream = DarkmatterCreatureLocalizationTest.class.getResourceAsStream(path);
+        assertNotNull(stream, path);
+        return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8))
+                .getAsJsonObject();
+    }
+
+    private static void collectMissing(JsonObject translations, String key,
+                                       ArrayList<String> missing) {
+        if (!translations.has(key) || translations.get(key).getAsString().isBlank()) {
+            missing.add(key);
+        }
+    }
+
     @Test
     void everyBuiltInPartModuleAndEditorFunctionHasEnglishAndChineseText() {
         for (var language : new String[]{"en_us", "zh_cn"}) {
@@ -73,21 +88,6 @@ class DarkmatterCreatureLocalizationTest {
             }
             SCREEN_KEYS.forEach(key -> collectMissing(translations, key, missing));
             assertTrue(missing.isEmpty(), language + " missing or blank: " + missing);
-        }
-    }
-
-    private static JsonObject loadLanguage(String language) {
-        var path = "/assets/academy/lang/" + language + ".json";
-        var stream = DarkmatterCreatureLocalizationTest.class.getResourceAsStream(path);
-        assertNotNull(stream, path);
-        return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8))
-                .getAsJsonObject();
-    }
-
-    private static void collectMissing(JsonObject translations, String key,
-                                       ArrayList<String> missing) {
-        if (!translations.has(key) || translations.get(key).getAsString().isBlank()) {
-            missing.add(key);
         }
     }
 }

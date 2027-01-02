@@ -101,6 +101,15 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
         }
     }
 
+    private static int maxStackForSlot(int slot) {
+        return switch (slot) {
+            case SLOT_SATELLITE -> 16;
+            case SLOT_OBSIDIAN -> 1;
+            case SLOT_TNT -> TNT_REQUIRED;
+            default -> 64;
+        };
+    }
+
     private boolean hasMenuOpen(ServerLevel serverLevel) {
         for (var player : serverLevel.players()) {
             if (player.containerMenu instanceof SatelliteLaunchPadMenu menu
@@ -650,15 +659,6 @@ public final class SatelliteLaunchPadBlockEntity extends BlockEntity
             case SLOT_OBSIDIAN -> stack.is(Items.OBSIDIAN);
             case SLOT_TNT -> stack.is(Items.TNT);
             default -> false;
-        };
-    }
-
-    private static int maxStackForSlot(int slot) {
-        return switch (slot) {
-            case SLOT_SATELLITE -> 16;
-            case SLOT_OBSIDIAN -> 1;
-            case SLOT_TNT -> TNT_REQUIRED;
-            default -> 64;
         };
     }
 

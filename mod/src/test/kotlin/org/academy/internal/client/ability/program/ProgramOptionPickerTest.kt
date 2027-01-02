@@ -4,11 +4,9 @@ import com.google.gson.JsonPrimitive
 import net.minecraft.network.chat.Component
 import org.academy.AcademyCraft
 import org.academy.api.client.gui.layout.ProgramEditorBounds
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class ProgramOptionPickerTest {
@@ -29,8 +27,10 @@ class ProgramOptionPickerTest {
         val catalog = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator")).editorCatalog()
         val variable = catalog.entry(CommonProgramNodeIds.VARIABLE_SET)!!
         val shared = catalog.entry(CommonProgramNodeIds.SHARED_VARIABLE_SET)!!
-        val long = ProgramConfigurationOptions.options(variable, "type", variable.defaultConfiguration().asJsonObject["type"])
-        val short = ProgramConfigurationOptions.options(shared, "type", shared.defaultConfiguration().asJsonObject["type"])
+        val long =
+            ProgramConfigurationOptions.options(variable, "type", variable.defaultConfiguration().asJsonObject["type"])
+        val short =
+            ProgramConfigurationOptions.options(shared, "type", shared.defaultConfiguration().asJsonObject["type"])
         assertTrue(ProgramOptionPicker.usesDropdown(long.size))
         assertFalse(ProgramOptionPicker.usesDropdown(short.size))
         assertEquals(short.last(), ProgramConfigurationOptions.step(short, short.first().value(), -1))

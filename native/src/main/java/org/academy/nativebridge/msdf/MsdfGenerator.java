@@ -15,43 +15,7 @@ public final class MsdfGenerator {
         MsdfNativeLibrary.load();
     }
 
-    private MsdfGenerator() {}
-
-    public static final class Bitmap implements AutoCloseable {
-        private final ByteBuffer pixels;
-        private final int width;
-        private final int height;
-        private final int advance;
-        private final float left;
-        private final float bottom;
-        private final float right;
-        private final float top;
-
-        private Bitmap(ByteBuffer pixels, int width, int height, int advance,
-                       float left, float bottom, float right, float top) {
-            this.pixels = pixels;
-            this.width = width;
-            this.height = height;
-            this.advance = advance;
-            this.left = left;
-            this.bottom = bottom;
-            this.right = right;
-            this.top = top;
-        }
-
-        public ByteBuffer getPixels() { return pixels; }
-        public int getWidth() { return width; }
-        public int getHeight() { return height; }
-        public int getAdvance() { return advance; }
-        public float getLeft() { return left; }
-        public float getBottom() { return bottom; }
-        public float getRight() { return right; }
-        public float getTop() { return top; }
-
-        @Override
-        public void close() {
-            MemoryUtil.memFree(pixels);
-        }
+    private MsdfGenerator() {
     }
 
     public static @Nullable Bitmap rasterize(FT_Face face, int glyphIndex, int codePoint,
@@ -125,4 +89,64 @@ public final class MsdfGenerator {
             long pointsAddress, int pointCount, long tagsAddress, long contoursAddress, int contourCount,
             int width, int height, double scale, double left, double bottom, double range,
             boolean orientContours, ByteBuffer pixels);
+
+    public static final class Bitmap implements AutoCloseable {
+        private final ByteBuffer pixels;
+        private final int width;
+        private final int height;
+        private final int advance;
+        private final float left;
+        private final float bottom;
+        private final float right;
+        private final float top;
+
+        private Bitmap(ByteBuffer pixels, int width, int height, int advance,
+                       float left, float bottom, float right, float top) {
+            this.pixels = pixels;
+            this.width = width;
+            this.height = height;
+            this.advance = advance;
+            this.left = left;
+            this.bottom = bottom;
+            this.right = right;
+            this.top = top;
+        }
+
+        public ByteBuffer getPixels() {
+            return pixels;
+        }
+
+        public int getWidth() {
+            return width;
+        }
+
+        public int getHeight() {
+            return height;
+        }
+
+        public int getAdvance() {
+            return advance;
+        }
+
+        public float getLeft() {
+            return left;
+        }
+
+        public float getBottom() {
+            return bottom;
+        }
+
+        public float getRight() {
+            return right;
+        }
+
+        public float getTop() {
+            return top;
+        }
+
+        @Override
+        public void close() {
+            MemoryUtil.memFree(pixels);
+        }
+    }
 }

@@ -18,16 +18,42 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
-import java.util.Base64;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramUpgradeBackupTest {
-    @TempDir Path gameDirectory;
+    @TempDir
+    Path gameDirectory;
+
+    private static AbilityProgram program(JsonObject configuration) {
+
+        return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "original draft", AcademyCraft.academy("backup_contract"),
+                new ProgramGraph(List.of(new ProgramGraph.Node(7, CommonProgramNodeIds.INTEGER_ADD, 1, configuration),
+                        new ProgramGraph.Node(21, AcademyCraft.academy("extension/unknown"), 3, new JsonObject())),
+                        List.of(new ProgramGraph.Edge(new ProgramGraph.Endpoint(7, "result"), new ProgramGraph.Endpoint(21, "input")))),
+                new ProgramEditorLayout(Map.of(7, new ProgramEditorLayout.NodePosition(-12.25, 45.5),
+                        21, new ProgramEditorLayout.NodePosition(192, -8))));
+    }
+
+    private static AbilityProgram candidate(AbilityProgram source) {
+        var config = new JsonObject();
+        config.addProperty("type", "integer");
+        config.addProperty("operator", "add");
+        return new AbilityProgram(source.schemaVersion(), source.id(), source.name(), source.category(),
+                new ProgramGraph(List.of(new ProgramGraph.Node(7, CommonProgramNodeIds.NUMERIC_ARITHMETIC, 1, config),
+                        source.graph().nodes().get(1)), source.graph().edges()), source.editorLayout());
+    }
+
+    private static AbilityProgram replaceConfiguration(AbilityProgram source, JsonObject configuration) {
+        return new AbilityProgram(source.schemaVersion(), source.id(), source.name(), source.category(),
+                new ProgramGraph(List.of(new ProgramGraph.Node(7, CommonProgramNodeIds.INTEGER_ADD, 1, configuration),
+                        source.graph().nodes().get(1)), source.graph().edges()), source.editorLayout());
+    }
+
+    private static String hash(byte[] bytes) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+    }
 
     @Test
     void archivesBothExactCodecsAndImportableTextBeforeReturningAClosedFile() throws Exception {
@@ -89,7 +115,9 @@ class ProgramUpgradeBackupTest {
         var second = ProgramUpgradeBackup.create(gameDirectory, 0, 1, source, candidate(source));
         assertNotEquals(first.path(), second.path());
         assertArrayEquals(bytes, Files.readAllBytes(first.path()));
-        try (var entries = Files.list(first.path().getParent())) { assertEquals(2, entries.count()); }
+        try (var entries = Files.list(first.path().getParent())) {
+            assertEquals(2, entries.count());
+        }
     }
 
     @Test
@@ -101,16 +129,21 @@ class ProgramUpgradeBackupTest {
         assertThrows(IOException.class, () -> ProgramUpgradeBackup.create(gameDirectory, 0, 1, source, candidate(source)));
         assertEquals("existing user file", Files.readString(blocked));
         assertArrayEquals(bytes, ProgramBookCodec.encodeProgram(source));
-        try (var entries = Files.list(gameDirectory)) { assertEquals(1, entries.count()); }
+        try (var entries = Files.list(gameDirectory)) {
+            assertEquals(1, entries.count());
+        }
     }
 
     @Test
     void fileCountBudgetRejectsWithoutDeletingOrOverwritingBackups() throws Exception {
         var folder = Files.createDirectories(gameDirectory.resolve("academy/program-upgrade-backups"));
-        for (int i = 0; i < ProgramUpgradeBackup.MAX_BACKUP_FILES; i++) Files.writeString(folder.resolve("prior-" + i), "keep");
+        for (int i = 0; i < ProgramUpgradeBackup.MAX_BACKUP_FILES; i++)
+            Files.writeString(folder.resolve("prior-" + i), "keep");
         var source = program(new JsonObject());
         assertThrows(IOException.class, () -> ProgramUpgradeBackup.create(gameDirectory, 0, 0, source, candidate(source)));
-        try (var entries = Files.list(folder)) { assertEquals(ProgramUpgradeBackup.MAX_BACKUP_FILES, entries.count()); }
+        try (var entries = Files.list(folder)) {
+            assertEquals(ProgramUpgradeBackup.MAX_BACKUP_FILES, entries.count());
+        }
         assertEquals("keep", Files.readString(folder.resolve("prior-0")));
     }
 
@@ -120,12 +153,14 @@ class ProgramUpgradeBackupTest {
         var prior = folder.resolve("prior.json");
         try (var file = FileChannel.open(prior, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
             file.position(ProgramUpgradeBackup.MAX_DIRECTORY_BYTES - 1);
-            assertEquals(1, file.write(ByteBuffer.wrap(new byte[] { 1 })));
+            assertEquals(1, file.write(ByteBuffer.wrap(new byte[]{1})));
         }
         var source = program(new JsonObject());
         assertThrows(IOException.class, () -> ProgramUpgradeBackup.create(gameDirectory, 0, 0, source, candidate(source)));
         assertEquals(ProgramUpgradeBackup.MAX_DIRECTORY_BYTES, Files.size(prior));
-        try (var entries = Files.list(folder)) { assertEquals(1, entries.count()); }
+        try (var entries = Files.list(folder)) {
+            assertEquals(1, entries.count());
+        }
     }
 
     @Test
@@ -135,7 +170,8 @@ class ProgramUpgradeBackupTest {
         assertThrows(IOException.class, () -> ProgramUpgradeBackup.create(gameDirectory, 0, -1, source, candidate(source)));
         var other = program(new JsonObject());
         assertThrows(IOException.class, () -> ProgramUpgradeBackup.create(gameDirectory, 0, 0, source, other));
-        var oversized = new JsonObject(); oversized.addProperty("payload", "x".repeat(9000));
+        var oversized = new JsonObject();
+        oversized.addProperty("payload", "x".repeat(9000));
         var tooLarge = program(oversized);
         assertThrows(IOException.class, () -> ProgramUpgradeBackup.create(gameDirectory, 0, 0, tooLarge, candidate(tooLarge)));
         assertFalse(Files.exists(gameDirectory.resolve("academy")));
@@ -155,32 +191,5 @@ class ProgramUpgradeBackupTest {
         var roundTrip = ProgramBookCodec.decodeProgram(ProgramBookCodec.encodeProgram(first)).program();
         assertNotNull(roundTrip);
         assertTrue(ProgramUpgradeBackup.sameProgram(first, roundTrip));
-    }
-
-    private static AbilityProgram program(JsonObject configuration) {
-
-        return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "original draft", AcademyCraft.academy("backup_contract"),
-                new ProgramGraph(List.of(new ProgramGraph.Node(7, CommonProgramNodeIds.INTEGER_ADD, 1, configuration),
-                        new ProgramGraph.Node(21, AcademyCraft.academy("extension/unknown"), 3, new JsonObject())),
-                        List.of(new ProgramGraph.Edge(new ProgramGraph.Endpoint(7, "result"), new ProgramGraph.Endpoint(21, "input")))),
-                new ProgramEditorLayout(Map.of(7, new ProgramEditorLayout.NodePosition(-12.25, 45.5),
-                        21, new ProgramEditorLayout.NodePosition(192, -8))));
-    }
-
-    private static AbilityProgram candidate(AbilityProgram source) {
-        var config = new JsonObject(); config.addProperty("type", "integer"); config.addProperty("operator", "add");
-        return new AbilityProgram(source.schemaVersion(), source.id(), source.name(), source.category(),
-                new ProgramGraph(List.of(new ProgramGraph.Node(7, CommonProgramNodeIds.NUMERIC_ARITHMETIC, 1, config),
-                        source.graph().nodes().get(1)), source.graph().edges()), source.editorLayout());
-    }
-
-    private static AbilityProgram replaceConfiguration(AbilityProgram source, JsonObject configuration) {
-        return new AbilityProgram(source.schemaVersion(), source.id(), source.name(), source.category(),
-                new ProgramGraph(List.of(new ProgramGraph.Node(7, CommonProgramNodeIds.INTEGER_ADD, 1, configuration),
-                        source.graph().nodes().get(1)), source.graph().edges()), source.editorLayout());
-    }
-
-    private static String hash(byte[] bytes) throws Exception {
-        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
     }
 }

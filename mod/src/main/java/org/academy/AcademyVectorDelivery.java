@@ -17,7 +17,8 @@ import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 
 public final class AcademyVectorDelivery {
-    private AcademyVectorDelivery() {}
+    private AcademyVectorDelivery() {
+    }
 
     public static VectorBlockThrow.Body spawn(ServerLevel level, Vec3 center, BlockState state) {
         return VectorDeliveryBody.spawn(level, center, state);

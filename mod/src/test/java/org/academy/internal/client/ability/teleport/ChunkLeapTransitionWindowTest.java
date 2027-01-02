@@ -2,11 +2,11 @@ package org.academy.internal.client.ability.teleport;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ChunkLeapTransitionWindowTest {
+    private static final long WINDOW = 15_000L;
+
     @Test
     void holdsTheOldSceneUntilReadyAndRevealsTheNewSceneUnderBlur() {
         var first = ChunkLeapTransition.frame(0, -1);
@@ -21,8 +21,6 @@ class ChunkLeapTransitionWindowTest {
         assertEquals(0, ready.strength());
         assertEquals(1, ready.reveal());
     }
-
-    private static final long WINDOW = 15_000L;
 
     @Test
     void neverArmedMeansNoAttribution() {

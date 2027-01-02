@@ -1,8 +1,6 @@
 package org.academy.internal.client.render.vfxgraph.arc;
 
 import org.academy.VfxSeriesTestRegistration;
-import org.academy.internal.client.render.vfxgraph.arc.CurveGenerator;
-
 import org.academy.api.client.render.graph.model.GraphParameter;
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.graph.type.Value;
@@ -30,6 +28,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ArcBoltReshuffleTest {
     private VfxBlockRegistry blocks;
     private VfxOperatorRegistry ops;
+
+    private static float maxDistanceFromAxis(ArcCurve arc) {
+        // 主轴 from=(0,0,0) → to=(0,1,0)；距主轴的垂直距离（x/z 平面）
+        var max = 0f;
+        for (var i = 0; i < arc.size(); i++) {
+            var d = (float) Math.sqrt(arc.x(i) * arc.x(i) + arc.z(i) * arc.z(i));
+            max = Math.max(max, d);
+        }
+        return max;
+    }
 
     @BeforeEach
     void setUp() {
@@ -162,15 +170,5 @@ class ArcBoltReshuffleTest {
                 List.of(),
                 params,
                 List.of("bO"));
-    }
-
-    private static float maxDistanceFromAxis(ArcCurve arc) {
-        // 主轴 from=(0,0,0) → to=(0,1,0)；距主轴的垂直距离（x/z 平面）
-        var max = 0f;
-        for (var i = 0; i < arc.size(); i++) {
-            var d = (float) Math.sqrt(arc.x(i) * arc.x(i) + arc.z(i) * arc.z(i));
-            max = Math.max(max, d);
-        }
-        return max;
     }
 }

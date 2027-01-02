@@ -3,7 +3,8 @@ package org.academy.api.common.vfx;
 import net.minecraft.world.phys.Vec3;
 
 public final class PlanarSheetOrientation {
-    private PlanarSheetOrientation() { }
+    private PlanarSheetOrientation() {
+    }
 
     public static float roll(Vec3 normal, Vec3 right) {
         var n = normal.normalize();

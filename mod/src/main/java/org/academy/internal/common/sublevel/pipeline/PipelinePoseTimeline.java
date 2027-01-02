@@ -15,6 +15,35 @@ public final class PipelinePoseTimeline {
     public static final double MAX_EXTRAPOLATION_LIMIT = 20.0;
     private static final double EPSILON = 1.0E-9;
 
+    private static StructurePose extrapolate(StructurePipeline.PoseFrame frame, double delta) {
+        var origin = frame.pose().worldOrigin().add(frame.linearVelocity().scale(delta));
+        var omega = frame.angularVelocity();
+        double angle = omega.length() * delta;
+        if (!(angle > EPSILON)) return new StructurePose(origin, frame.pose().rotation());
+        var axis = omega.normalize();
+        var rotation = new Quaterniond().fromAxisAngleRad(axis.x, axis.y, axis.z, angle)
+                .mul(frame.pose().rotation());
+        return new StructurePose(origin, rotation);
+    }
+
+    private static void validate(StructurePipeline.PoseFrame frame) {
+        if (frame == null || frame.epoch() == null || frame.epoch().reference() == null
+                || frame.epoch().runtimeId() == null || frame.epoch().revision() < 0
+                || frame.pose() == null || frame.linearVelocity() == null || frame.angularVelocity() == null) {
+            throw new IllegalArgumentException("Pose frame is incomplete");
+        }
+        if (frame.sequence() < 0 || frame.serverTick() < 0) {
+            throw new IllegalArgumentException("Pose frame identity must be nonnegative");
+        }
+        if (isNonFinite(frame.linearVelocity()) || isNonFinite(frame.angularVelocity())) {
+            throw new IllegalArgumentException("Pose frame velocity must be finite");
+        }
+    }
+
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
+    }
+
     public StructurePipeline.PoseSample sample(List<StructurePipeline.PoseFrame> history,
                                                double serverTick, double maximumExtrapolationTicks) {
         if (history == null || history.isEmpty()) throw new IllegalArgumentException("Pose history is required");
@@ -93,34 +122,5 @@ public final class PipelinePoseTimeline {
             }
         }
         return new StructurePipeline.PoseSample(epoch, last.pose(), last.sequence(), false, true);
-    }
-
-    private static StructurePose extrapolate(StructurePipeline.PoseFrame frame, double delta) {
-        var origin = frame.pose().worldOrigin().add(frame.linearVelocity().scale(delta));
-        var omega = frame.angularVelocity();
-        double angle = omega.length() * delta;
-        if (!(angle > EPSILON)) return new StructurePose(origin, frame.pose().rotation());
-        var axis = omega.normalize();
-        var rotation = new Quaterniond().fromAxisAngleRad(axis.x, axis.y, axis.z, angle)
-                .mul(frame.pose().rotation());
-        return new StructurePose(origin, rotation);
-    }
-
-    private static void validate(StructurePipeline.PoseFrame frame) {
-        if (frame == null || frame.epoch() == null || frame.epoch().reference() == null
-                || frame.epoch().runtimeId() == null || frame.epoch().revision() < 0
-                || frame.pose() == null || frame.linearVelocity() == null || frame.angularVelocity() == null) {
-            throw new IllegalArgumentException("Pose frame is incomplete");
-        }
-        if (frame.sequence() < 0 || frame.serverTick() < 0) {
-            throw new IllegalArgumentException("Pose frame identity must be nonnegative");
-        }
-        if (isNonFinite(frame.linearVelocity()) || isNonFinite(frame.angularVelocity())) {
-            throw new IllegalArgumentException("Pose frame velocity must be finite");
-        }
-    }
-
-    private static boolean isNonFinite(Vec3 value) {
-        return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

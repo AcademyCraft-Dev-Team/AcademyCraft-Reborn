@@ -19,7 +19,8 @@ import java.util.Collection;
 import java.util.List;
 
 final class ChunkLeapTravel {
-    private ChunkLeapTravel() {}
+    private ChunkLeapTravel() {
+    }
 
     static @Nullable Entity move(Entity subject, ServerLevel target, Vec3 position, boolean absoluteRotation) {
         return move(subject, target, position, absoluteRotation, null);

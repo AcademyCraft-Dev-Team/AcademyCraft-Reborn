@@ -31,6 +31,14 @@ public interface MisakaComputeAccess {
         TESTING_OVERRIDE.set(access);
     }
 
+    static float consumeRateStatic(ServerPlayer player, Identifier deviceId, float mskPerSecond) {
+        return get().consumeRate(player, deviceId, mskPerSecond);
+    }
+
+    static float cpPerMskStatic(MinecraftServer server) {
+        return get().cpPerMsk(server);
+    }
+
     float consumeRate(ServerPlayer player, Identifier deviceId, float mskPerSecond);
 
     default Snapshot snapshot(ServerPlayer player, UUID network, Identifier deviceId) {
@@ -40,6 +48,16 @@ public interface MisakaComputeAccess {
     default boolean trySelectNetwork(ServerPlayer player, UUID network) {
         return false;
     }
+
+    float playerBudgetMskPerSecond(ServerPlayer player);
+
+    int effectivePercent(ServerPlayer player, Identifier deviceId);
+
+    int lastPercent(ServerPlayer player, Identifier deviceId);
+
+    int remainingPercentSlots(ServerPlayer player);
+
+    float cpPerMsk(MinecraftServer server);
 
     record Snapshot(UUID selectedNetwork, UUID budgetNetwork, long revision, boolean access,
                     boolean admin, boolean integrated, boolean controllerActive, int active,
@@ -53,23 +71,5 @@ public interface MisakaComputeAccess {
         public int window() {
             return Math.floorDiv(tick - 1, WINDOW_TICKS);
         }
-    }
-
-    float playerBudgetMskPerSecond(ServerPlayer player);
-
-    int effectivePercent(ServerPlayer player, Identifier deviceId);
-
-    int lastPercent(ServerPlayer player, Identifier deviceId);
-
-    int remainingPercentSlots(ServerPlayer player);
-
-    float cpPerMsk(MinecraftServer server);
-
-    static float consumeRateStatic(ServerPlayer player, Identifier deviceId, float mskPerSecond) {
-        return get().consumeRate(player, deviceId, mskPerSecond);
-    }
-
-    static float cpPerMskStatic(MinecraftServer server) {
-        return get().cpPerMsk(server);
     }
 }

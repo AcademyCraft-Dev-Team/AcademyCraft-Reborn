@@ -40,7 +40,8 @@ public final class VectorOperationRuntime {
     private static final Map<MinecraftServer, State> SERVERS = new IdentityHashMap<>();
     private static boolean frozen;
 
-    private VectorOperationRuntime() {}
+    private VectorOperationRuntime() {
+    }
 
     public static CompoundTag copyPersistentDataForNewProjectile(CompoundTag sourceData) {
         var copy = Objects.requireNonNull(sourceData).copy();
@@ -63,7 +64,9 @@ public final class VectorOperationRuntime {
     }
 
     @SubscribeEvent
-    public static synchronized void onReady(AcademyRegistrationsReadyEvent ignored) { frozen = true; }
+    public static synchronized void onReady(AcademyRegistrationsReadyEvent ignored) {
+        frozen = true;
+    }
 
     private static ServerLevel requireServer(Projectile projectile) {
         Objects.requireNonNull(projectile);
@@ -133,7 +136,7 @@ public final class VectorOperationRuntime {
     }
 
     public static VectorOperationPreparation prepare(AbilityActorContext actor, VectorOperationAuthority authority,
-                                                      EffectHandle effect, VectorOperationRequest request) {
+                                                     EffectHandle effect, VectorOperationRequest request) {
         Objects.requireNonNull(actor);
         Objects.requireNonNull(authority);
         Objects.requireNonNull(effect);
@@ -212,7 +215,8 @@ public final class VectorOperationRuntime {
         if (unavailableClaim(state, actor, projectile)) {
             return finish(pending, VectorOperationResult.Status.REJECTED, "effect_already_claimed");
         }
-        if (state.claims.size() >= MAX_LEASES) return finish(pending, VectorOperationResult.Status.REJECTED, "operation_budget_exhausted");
+        if (state.claims.size() >= MAX_LEASES)
+            return finish(pending, VectorOperationResult.Status.REJECTED, "operation_budget_exhausted");
         try {
             if (pending.provider.bindingGeneration(projectile) != pending.bindingGeneration) {
                 return finish(pending, VectorOperationResult.Status.STALE, "provider_binding_changed");
@@ -235,7 +239,10 @@ public final class VectorOperationRuntime {
             projectile.syncPosition = true;
             var delegate = Objects.requireNonNull(pending.provider.start(actor, projectile, pending.request), "Provider returned no handle");
             claim.lease = new VectorControlLease(server.getTickCount(), pending.request.durationTicks(),
-                    () -> { requireThread(server); return server.getTickCount(); },
+                    () -> {
+                        requireThread(server);
+                        return server.getTickCount();
+                    },
                     () -> resolve(level, state, pending.effect) == projectile
                             && admission(actor, pending.authority, projectile, pending.request, pending.binding).isEmpty()
                             && pending.provider.bindingGeneration(projectile) == pending.bindingGeneration
@@ -287,7 +294,8 @@ public final class VectorOperationRuntime {
             if (claim.lease != null) claim.lease.stop();
             return true;
         }
-        if (actor == target || TeamRelations.areAllied(actor, target) || TeamRelations.areAllied(target, actor)) return true;
+        if (actor == target || TeamRelations.areAllied(actor, target) || TeamRelations.areAllied(target, actor))
+            return true;
         if (target instanceof LivingEntity living && actor instanceof ServerPlayer player
                 && FriendlyFireSetting.shouldPrevent(player, living)) return true;
         try {
@@ -375,17 +383,24 @@ public final class VectorOperationRuntime {
 
     private static final class State {
         final UUID session = UUID.randomUUID();
-        long generation;
         final LinkedHashMap<UUID, Observed> observed = new LinkedHashMap<>();
         final LinkedHashMap<UUID, Pending> plans = new LinkedHashMap<>();
         final Map<UUID, Claim> claims = new HashMap<>();
         final LinkedHashMap<UUID, DeniedImpact> deniedImpacts = new LinkedHashMap<>();
+        long generation;
     }
 
-    private record Observed(WeakReference<Projectile> reference, long generation) {}
-    private record DeniedImpact(WeakReference<Projectile> reference, long tick) {}
-    private record Selection(@Nullable ExternalEffectProvider provider, EffectDescriptor descriptor) {}
-    private record RequestKey(UUID actorId, UUID requestId) {}
+    private record Observed(WeakReference<Projectile> reference, long generation) {
+    }
+
+    private record DeniedImpact(WeakReference<Projectile> reference, long tick) {
+    }
+
+    private record Selection(@Nullable ExternalEffectProvider provider, EffectDescriptor descriptor) {
+    }
+
+    private record RequestKey(UUID actorId, UUID requestId) {
+    }
 
     private static final class Pending {
         final @Nullable PrecisionTarget binding;
@@ -420,6 +435,7 @@ public final class VectorOperationRuntime {
         final Pending pending;
         final WeakReference<Projectile> reference;
         @Nullable VectorControlLease lease;
+
         Claim(Pending pending, WeakReference<Projectile> reference) {
             this.pending = pending;
             this.reference = reference;

@@ -1,7 +1,5 @@
 package org.academy.api.common.structure;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.world.entity.Entity;
 
 import java.util.Objects;
@@ -9,8 +7,16 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiPredicate;
 
+import static org.academy.AcademyCraft.STRUCTURES;
+
 public final class StructureTraction {
-    private StructureTraction() {}
+    private StructureTraction() {
+    }
+
+    public static Acquisition tryAcquire(Entity actor, UUID controllerId, StructureHit hit,
+                                         Settings settings, BiPredicate<Entity, StructureHandle> permission) {
+        return STRUCTURES.controls().tryAcquire(actor, controllerId, hit, settings, permission);
+    }
 
     public enum Status {
         ACTIVE, OCCUPIED, NOT_AVAILABLE, NOT_VISIBLE, OUT_OF_RANGE, OUT_OF_BOUNDS,
@@ -47,10 +53,5 @@ public final class StructureTraction {
                 throw new IllegalArgumentException("Only active traction acquisitions carry a session");
             }
         }
-    }
-
-    public static Acquisition tryAcquire(Entity actor, UUID controllerId, StructureHit hit,
-                                         Settings settings, BiPredicate<Entity, StructureHandle> permission) {
-        return STRUCTURES.controls().tryAcquire(actor, controllerId, hit, settings, permission);
     }
 }

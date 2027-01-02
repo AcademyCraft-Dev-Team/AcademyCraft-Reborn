@@ -10,12 +10,9 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.config.NeoForgeClientConfig;
-import net.neoforged.neoforge.client.model.quad.BakedColors;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +21,6 @@ import java.util.*;
 
 final class BatchedBlockGeometry {
     private static final Map<NativeStructureView, Batch> CACHE = new WeakHashMap<>();
-    private static final CardinalLighting UNSHADED = new CardinalLighting(1, 1, 1, 1, 1, 1);
     private static final BlockTintSource WHITE = state -> -1;
     private static @Nullable Object cachedModels;
     private static boolean cachedAmbientOcclusion;
@@ -46,10 +42,10 @@ final class BatchedBlockGeometry {
             cachedAmbientOcclusion = ambientOcclusion;
             cachedCutoutLeaves = cutoutLeaves;
         }
-        return CACHE.computeIfAbsent(view, ignored -> build(blocks, ambientOcclusion, cutoutLeaves));
+        return CACHE.computeIfAbsent(view, local -> build(local, blocks, ambientOcclusion, cutoutLeaves));
     }
 
-    private static Batch build(List<NativeStructureProjectionRenderState.BlockRenderData> blocks,
+    private static Batch build(NativeStructureView view, List<NativeStructureProjectionRenderState.BlockRenderData> blocks,
                                boolean ambientOcclusion, boolean cutoutLeaves) {
         var minecraft = Minecraft.getInstance();
         var models = minecraft.getModelManager().getBlockStateModelSet();
@@ -61,12 +57,13 @@ final class BatchedBlockGeometry {
                 return Collections.nCopies(colors.getTintSources(state).size(), WHITE);
             }
         };
-        var renderer = new ModelBlockRenderer(ambientOcclusion, true, neutralColors);
+        var renderer = new ModelBlockRenderer(false, true, neutralColors);
         var random = RandomSource.createThreadLocalInstance();
         var cells = new ArrayList<Cell>();
         var included = new HashSet<BlockPos>();
         for (var block : blocks) {
-            var input = block.renderState();
+            if (view.erosionAt(block.localPosition()) != null) continue;
+            var input = new NativeStructureProjectionRenderState.LocalMovingBlockRenderState(view, block.localPosition());
             var state = input.blockState;
 
             if (state.hasBlockEntity() && !NativeStructureView.isSupportedState(state)
@@ -85,26 +82,15 @@ final class BatchedBlockGeometry {
             boolean forceOpaque = ModelBlockRenderer.forceOpaque(cutoutLeaves, state);
             BlockQuadOutput output = (x, y, z, quad, instance) -> {
                 var layer = forceOpaque ? ChunkSectionLayer.SOLID : quad.materialInfo().layer();
-                var vertexColors = BakedColors.of(
-                        ARGB.scaleRGB(ARGB.multiply(instance.getColor(), quad.bakedColors().color(0)), instance.getBrightness(0)),
-                        ARGB.scaleRGB(ARGB.multiply(instance.getColor(), quad.bakedColors().color(1)), instance.getBrightness(1)),
-                        ARGB.scaleRGB(ARGB.multiply(instance.getColor(), quad.bakedColors().color(2)), instance.getBrightness(2)),
-                        ARGB.scaleRGB(ARGB.multiply(instance.getColor(), quad.bakedColors().color(3)), instance.getBrightness(3)));
                 layers.computeIfAbsent(layer, ignored -> new ArrayList<>()).add(translate(quad,
                         block.localPosition().getX() + x, block.localPosition().getY() + y,
-                        block.localPosition().getZ() + z, vertexColors));
+                        block.localPosition().getZ() + z));
                 var lightInput = lightInputs.get(quad);
                 if (lightInput == null) unsupportedLighting[0] = true;
                 else lightLayers.computeIfAbsent(layer, ignored -> new ArrayList<>()).add(lightInput);
             };
-            var lighting = input.cardinalLighting;
-            input.cardinalLighting = UNSHADED;
-            try {
-                renderer.tesselateBlock(output, 0, 0, 0, input, block.localPosition(), state,
-                        model, state.getSeed(block.localPosition()));
-            } finally {
-                input.cardinalLighting = lighting;
-            }
+            renderer.tesselateBlock(output, 0, 0, 0, input, block.localPosition(), state,
+                    model, state.getSeed(block.localPosition()));
 
             if (unsupportedLighting[0]) continue;
             included.add(block.localPosition());
@@ -119,7 +105,7 @@ final class BatchedBlockGeometry {
     }
 
     private static @Nullable Map<BakedQuad, LightQuad> lightingInputs(List<BlockStateModelPart> parts,
-                                                           boolean ambientOcclusion, boolean nonEmissive) {
+                                                                      boolean ambientOcclusion, boolean nonEmissive) {
         var result = new IdentityHashMap<BakedQuad, LightQuad>();
         boolean perPart = NeoForgeClientConfig.INSTANCE
                 .handleAmbientOcclusionPerPart.getAsBoolean();
@@ -139,12 +125,13 @@ final class BatchedBlockGeometry {
                         partAo && quad.materialInfo().ambientOcclusion(), null))) continue;
                 return null;
             }
-            for (var face : Direction.values()) for (var quad : part.getQuads(face)) {
-                boolean quadAo = partAo && quad.materialInfo().ambientOcclusion();
+            for (var face : Direction.values())
+                for (var quad : part.getQuads(face)) {
+                    boolean quadAo = partAo && quad.materialInfo().ambientOcclusion();
 
-                if (putLightInput(result, new LightQuad(quad, quadAo, partAo ? null : face))) continue;
-                return null;
-            }
+                    if (putLightInput(result, new LightQuad(quad, quadAo, partAo ? null : face))) continue;
+                    return null;
+                }
         }
         return result;
     }
@@ -171,15 +158,20 @@ final class BatchedBlockGeometry {
         return false;
     }
 
-    private static BakedQuad translate(BakedQuad quad, float x, float y, float z, BakedColors colors) {
+    private static BakedQuad translate(BakedQuad quad, float x, float y, float z) {
         return new BakedQuad(
                 new Vector3f(quad.position0()).add(x, y, z), new Vector3f(quad.position1()).add(x, y, z),
                 new Vector3f(quad.position2()).add(x, y, z), new Vector3f(quad.position3()).add(x, y, z),
                 quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(),
-                quad.direction(), quad.materialInfo(), quad.bakedNormals(), colors);
+                quad.direction(), quad.materialInfo(), quad.bakedNormals(), quad.bakedColors());
     }
 
-    record LightQuad(BakedQuad quad, boolean ambientOcclusion, @Nullable Direction flatFace) {}
-    record Cell(BlockPos position, ChunkSectionLayer layer, List<BakedQuad> quads, List<LightQuad> lightQuads) {}
-    record Batch(List<Cell> cells, Set<BlockPos> positions) {}
+    record LightQuad(BakedQuad quad, boolean ambientOcclusion, @Nullable Direction flatFace) {
+    }
+
+    record Cell(BlockPos position, ChunkSectionLayer layer, List<BakedQuad> quads, List<LightQuad> lightQuads) {
+    }
+
+    record Batch(List<Cell> cells, Set<BlockPos> positions) {
+    }
 }

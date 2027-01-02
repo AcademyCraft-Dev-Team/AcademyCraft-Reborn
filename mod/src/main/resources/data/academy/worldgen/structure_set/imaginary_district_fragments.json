@@ -5,7 +5,11 @@
     "salt": 237821106,
     "separation": 32,
     "spacing": 160,
-    "locate_offset": [8, 0, 8]
+    "locate_offset": [
+      8,
+      0,
+      8
+    ]
   },
   "structures": [
     {

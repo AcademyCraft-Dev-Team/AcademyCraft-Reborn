@@ -26,6 +26,12 @@ public final class MisakaSleepInBedGoal extends Goal {
         setFlags(EnumSet.of(Flag.MOVE, Flag.JUMP, Flag.LOOK));
     }
 
+    private static boolean isAvailable(ServerLevel level, BlockPos pos) {
+        if (!level.isPositionEntityTicking(pos)) return false;
+        var state = level.getBlockState(pos);
+        return state.is(BlockTags.BEDS) && !state.getValueOrElse(BedBlock.OCCUPIED, true);
+    }
+
     @Override
     public boolean canUse() {
         if (cooldown > 0) {
@@ -110,11 +116,5 @@ public final class MisakaSleepInBedGoal extends Goal {
             }
         }
         return null;
-    }
-
-    private static boolean isAvailable(ServerLevel level, BlockPos pos) {
-        if (!level.isPositionEntityTicking(pos)) return false;
-        var state = level.getBlockState(pos);
-        return state.is(BlockTags.BEDS) && !state.getValueOrElse(BedBlock.OCCUPIED, true);
     }
 }

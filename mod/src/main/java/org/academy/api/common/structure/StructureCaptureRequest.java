@@ -1,16 +1,11 @@
 package org.academy.api.common.structure;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.structure.upgrade.StructureProvenance;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
 public record StructureCaptureRequest(
@@ -33,11 +28,6 @@ public record StructureCaptureRequest(
     public StructureCaptureRequest(List<BlockPos> positions, int maximumBlocks, int maximumSpan,
                                    BiPredicate<ServerLevel, BlockPos> permission, boolean physical) {
         this(positions, maximumBlocks, maximumSpan, permission, physical, Optional.empty());
-    }
-
-    public StructureCaptureRequest withSkillCreation(UUID ownerId, Identifier skillId) {
-        return new StructureCaptureRequest(positions, maximumBlocks, maximumSpan, permission, physical,
-                Optional.of(StructureProvenance.SkillCreation.resting(ownerId, skillId)));
     }
 
     public StructureCaptureRequest {
@@ -66,5 +56,10 @@ public record StructureCaptureRequest(
         var collected = new ArrayList<BlockPos>();
         for (var position : positions) collected.add(position);
         return new StructureCaptureRequest(collected, MAXIMUM_BLOCKS, MAXIMUM_SPAN, ALLOW, false);
+    }
+
+    public StructureCaptureRequest withSkillCreation(UUID ownerId, Identifier skillId) {
+        return new StructureCaptureRequest(positions, maximumBlocks, maximumSpan, permission, physical,
+                Optional.of(StructureProvenance.SkillCreation.resting(ownerId, skillId)));
     }
 }

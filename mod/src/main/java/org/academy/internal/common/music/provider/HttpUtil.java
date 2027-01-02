@@ -1,8 +1,8 @@
 package org.academy.internal.common.music.provider;
 
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import org.jspecify.annotations.Nullable;
 
 import java.io.BufferedReader;

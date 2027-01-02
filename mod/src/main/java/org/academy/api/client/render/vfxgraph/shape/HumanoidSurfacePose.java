@@ -41,10 +41,6 @@ public final class HumanoidSurfacePose {
         ROOTS.put(entityId, new Matrix4f(root));
     }
 
-    public interface ChestAttachment {
-        void academy$applyChestBend(PoseStack pose);
-    }
-
     public static void applyChestPose(ModelPart body, PoseStack pose) {
         body.translateAndRotate(pose);
         if ((Object) body instanceof ChestAttachment attachment) attachment.academy$applyChestBend(pose);
@@ -62,5 +58,9 @@ public final class HumanoidSurfacePose {
             matrices[i] = new Matrix4f(pose.last().pose());
         }
         POSES.put(entityId, matrices);
+    }
+
+    public interface ChestAttachment {
+        void academy$applyChestBend(PoseStack pose);
     }
 }

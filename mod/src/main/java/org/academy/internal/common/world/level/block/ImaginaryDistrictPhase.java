@@ -14,11 +14,7 @@ import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.WeakHashMap;
+import java.util.*;
 
 public final class ImaginaryDistrictPhase {
     private static final Map<ServerLevel, Set<BlockPos>> EXPLOSION_SNAPSHOTS = new WeakHashMap<>();

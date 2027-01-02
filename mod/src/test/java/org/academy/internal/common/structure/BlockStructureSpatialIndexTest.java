@@ -3,9 +3,7 @@ package org.academy.internal.common.structure;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class BlockStructureSpatialIndexTest {
     @Test

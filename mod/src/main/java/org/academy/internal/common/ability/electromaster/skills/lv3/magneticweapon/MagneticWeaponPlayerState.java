@@ -73,6 +73,31 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
         }
     }
 
+    private static Map<ModifierKey, AttributeModifier> collectModifiers(ItemStack stack, boolean include) {
+        var modifiers = new LinkedHashMap<ModifierKey, AttributeModifier>();
+        if (!include || stack.isEmpty()) return modifiers;
+        stack.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) ->
+                modifiers.put(new ModifierKey(attribute, modifier.id()), modifier));
+        return modifiers;
+    }
+
+    private static Map<ModifierKey, ModifierSnapshot> snapshotModifiers(
+            ServerPlayer player,
+            Set<ModifierKey> keys
+    ) {
+        var snapshots = new LinkedHashMap<ModifierKey, ModifierSnapshot>();
+        for (var key : keys) {
+            var instance = player.getAttribute(key.attribute());
+            if (instance == null) continue;
+            var modifier = instance.getModifier(key.id());
+            snapshots.put(key, new ModifierSnapshot(
+                    modifier,
+                    modifier != null && instance.getPermanentModifiers().contains(modifier)
+            ));
+        }
+        return snapshots;
+    }
+
     private void activate(int weaponSlot) {
         if (originalSprinting) player.setSprinting(false);
         if (syntheticFallDistance >= 0.0f) player.fallDistance = syntheticFallDistance;
@@ -126,31 +151,6 @@ final class MagneticWeaponPlayerState implements AutoCloseable {
             }
             if (player.isSprinting() != originalSprinting) player.setSprinting(originalSprinting);
         }
-    }
-
-    private static Map<ModifierKey, AttributeModifier> collectModifiers(ItemStack stack, boolean include) {
-        var modifiers = new LinkedHashMap<ModifierKey, AttributeModifier>();
-        if (!include || stack.isEmpty()) return modifiers;
-        stack.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) ->
-                modifiers.put(new ModifierKey(attribute, modifier.id()), modifier));
-        return modifiers;
-    }
-
-    private static Map<ModifierKey, ModifierSnapshot> snapshotModifiers(
-            ServerPlayer player,
-            Set<ModifierKey> keys
-    ) {
-        var snapshots = new LinkedHashMap<ModifierKey, ModifierSnapshot>();
-        for (var key : keys) {
-            var instance = player.getAttribute(key.attribute());
-            if (instance == null) continue;
-            var modifier = instance.getModifier(key.id());
-            snapshots.put(key, new ModifierSnapshot(
-                    modifier,
-                    modifier != null && instance.getPermanentModifiers().contains(modifier)
-            ));
-        }
-        return snapshots;
     }
 
     private record ModifierKey(Holder<Attribute> attribute, Identifier id) {

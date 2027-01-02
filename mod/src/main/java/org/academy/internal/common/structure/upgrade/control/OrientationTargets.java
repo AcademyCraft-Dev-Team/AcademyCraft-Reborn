@@ -11,7 +11,8 @@ public final class OrientationTargets {
     private static final double TWO_PI = 2.0 * Math.PI;
     private static final double HEADING_EPSILON = 1.0E-9;
 
-    private OrientationTargets() {}
+    private OrientationTargets() {
+    }
 
     public static StructurePose axisAngle(Vec3 axis, double radians) {
         var unit = unitAxis(axis);
@@ -103,23 +104,6 @@ public final class OrientationTargets {
         };
     }
 
-    public record Baselines(Optional<StructurePose> captured, Optional<StructurePose> backendLocalGrid) {
-        public Baselines {
-            Objects.requireNonNull(captured, "captured").ifPresent(OrientationTargets::requireRotation);
-            Objects.requireNonNull(backendLocalGrid, "backendLocalGrid").ifPresent(OrientationTargets::requireRotation);
-        }
-    }
-
-    public record Resolved(StructurePose rotation, StructureOrientation.BaselineSource source) {
-        public Resolved {
-            requireRotation(rotation);
-            Objects.requireNonNull(source, "source");
-            if (source == StructureOrientation.BaselineSource.NOT_APPLICABLE) {
-                throw new IllegalArgumentException("resolved reset requires a baseline source");
-            }
-        }
-    }
-
     private static StructurePose uprightHeading(StructurePose current) {
         var forward = current.localToWorldDirection(new Vec3(0, 0, 1));
         double yaw;
@@ -178,5 +162,22 @@ public final class OrientationTargets {
 
     private static boolean firstNonzeroNegative(double x, double y, double z) {
         return x != 0.0 ? x < 0.0 : y != 0.0 ? y < 0.0 : z < 0.0;
+    }
+
+    public record Baselines(Optional<StructurePose> captured, Optional<StructurePose> backendLocalGrid) {
+        public Baselines {
+            Objects.requireNonNull(captured, "captured").ifPresent(OrientationTargets::requireRotation);
+            Objects.requireNonNull(backendLocalGrid, "backendLocalGrid").ifPresent(OrientationTargets::requireRotation);
+        }
+    }
+
+    public record Resolved(StructurePose rotation, StructureOrientation.BaselineSource source) {
+        public Resolved {
+            requireRotation(rotation);
+            Objects.requireNonNull(source, "source");
+            if (source == StructureOrientation.BaselineSource.NOT_APPLICABLE) {
+                throw new IllegalArgumentException("resolved reset requires a baseline source");
+            }
+        }
     }
 }

@@ -15,13 +15,7 @@ import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class MisakaComputeIndex extends SavedData {
@@ -41,20 +35,17 @@ public final class MisakaComputeIndex extends SavedData {
             MisakaComputeIndex::new,
             CODEC
     );
-
-    private boolean dirty;
-    private boolean topologyDirty;
     private final Map<BlockPos, UUID> nodeToNetworkId = new HashMap<>();
     private final Map<UUID, Float> networkTotalMskPerSecond = new HashMap<>();
     private final Map<UUID, Contributors> contributors = new HashMap<>();
     private final Map<UUID, String> networkReconstructionPrivilege = new HashMap<>();
-
     private final Map<UUID, UUID> networkReconstructionSister = new HashMap<>();
     private final Map<NetworkGroupKey, Float> groupMskPerSecond = new HashMap<>();
     private final Map<UUID, List<UUID>> networkSisterOrder = new HashMap<>();
     private final Map<String, UUID> playerNameToUuid = new HashMap<>();
-
     private final Map<UUID, Boolean> coverageContributing = new HashMap<>();
+    private boolean dirty;
+    private boolean topologyDirty;
 
     public MisakaComputeIndex() {
         dirty = true;
@@ -71,6 +62,35 @@ public final class MisakaComputeIndex extends SavedData {
             return override;
         }
         return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+    }
+
+    public static List<String> parseGroupKey(@Nullable String key) {
+        if (key == null || key.isEmpty()) {
+            return List.of();
+        }
+        return Arrays.asList(key.split(GROUP_KEY_SEP, -1));
+    }
+
+    public static String encodeGroupKey(@Nullable List<String> names) {
+        if (names == null || names.isEmpty()) {
+            return UNASSIGNED;
+        }
+        return String.join(GROUP_KEY_SEP, names);
+    }
+
+    private static String groupKey(MisakaSisterRecord record) {
+        var names = FavorService.benevolentNames(record);
+        return encodeGroupKey(names);
+    }
+
+    private static String privilegeName(MisakaSisterRecord record) {
+        String closest = record.lastInteractedBenevolentPlayerName == null
+                ? UNASSIGNED
+                : record.lastInteractedBenevolentPlayerName;
+        if (closest.isEmpty() || !FavorService.isPrivilegePlayer(record, closest)) {
+            return UNASSIGNED;
+        }
+        return closest;
     }
 
     public void markDirty() {
@@ -151,23 +171,6 @@ public final class MisakaComputeIndex extends SavedData {
 
     Contributors contributors(UUID networkId) {
         return contributors.getOrDefault(networkId, Contributors.EMPTY);
-    }
-
-    record Contributors(int active, int starving, int incapacitated, int uncovered, boolean controllerActive) {
-        static final Contributors EMPTY = new Contributors(0, 0, 0, 0, false);
-
-        Contributors add(boolean controller, boolean hungry, boolean down, boolean covered) {
-            if (down) return new Contributors(active, starving, incapacitated + 1, uncovered, controllerActive);
-            if (hungry) return new Contributors(active, starving + 1, incapacitated, uncovered, controllerActive);
-            if (!covered) return new Contributors(active, starving, incapacitated, uncovered + 1, controllerActive);
-            return new Contributors(active + 1, starving, incapacitated, uncovered, controllerActive || controller);
-        }
-
-        Contributors move(boolean controller, boolean covered) {
-            int delta = covered ? 1 : -1;
-            return new Contributors(active + delta, starving, incapacitated, uncovered - delta,
-                    controller ? covered : controllerActive);
-        }
     }
 
     public Map<NetworkGroupKey, Float> benevolentGroups() {
@@ -276,35 +279,6 @@ public final class MisakaComputeIndex extends SavedData {
         dirty = value;
     }
 
-    public static List<String> parseGroupKey(@Nullable String key) {
-        if (key == null || key.isEmpty()) {
-            return List.of();
-        }
-        return Arrays.asList(key.split(GROUP_KEY_SEP, -1));
-    }
-
-    public static String encodeGroupKey(@Nullable List<String> names) {
-        if (names == null || names.isEmpty()) {
-            return UNASSIGNED;
-        }
-        return String.join(GROUP_KEY_SEP, names);
-    }
-
-    private static String groupKey(MisakaSisterRecord record) {
-        var names = FavorService.benevolentNames(record);
-        return encodeGroupKey(names);
-    }
-
-    private static String privilegeName(MisakaSisterRecord record) {
-        String closest = record.lastInteractedBenevolentPlayerName == null
-                ? UNASSIGNED
-                : record.lastInteractedBenevolentPlayerName;
-        if (closest.isEmpty() || !FavorService.isPrivilegePlayer(record, closest)) {
-            return UNASSIGNED;
-        }
-        return closest;
-    }
-
     private void rebuild(MinecraftServer server) {
         nodeToNetworkId.clear();
         networkTotalMskPerSecond.clear();
@@ -405,6 +379,23 @@ public final class MisakaComputeIndex extends SavedData {
         var resolved = MisakaNetworkRegistry.get(level.getServer()).resolveOrCreate(level, immutable);
         nodeToNetworkId.put(immutable, resolved);
         return resolved;
+    }
+
+    record Contributors(int active, int starving, int incapacitated, int uncovered, boolean controllerActive) {
+        static final Contributors EMPTY = new Contributors(0, 0, 0, 0, false);
+
+        Contributors add(boolean controller, boolean hungry, boolean down, boolean covered) {
+            if (down) return new Contributors(active, starving, incapacitated + 1, uncovered, controllerActive);
+            if (hungry) return new Contributors(active, starving + 1, incapacitated, uncovered, controllerActive);
+            if (!covered) return new Contributors(active, starving, incapacitated, uncovered + 1, controllerActive);
+            return new Contributors(active + 1, starving, incapacitated, uncovered, controllerActive || controller);
+        }
+
+        Contributors move(boolean controller, boolean covered) {
+            int delta = covered ? 1 : -1;
+            return new Contributors(active + delta, starving, incapacitated, uncovered - delta,
+                    controller ? covered : controllerActive);
+        }
     }
 
     public record NetworkGroupKey(UUID networkId, String groupKey) {

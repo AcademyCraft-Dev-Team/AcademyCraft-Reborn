@@ -20,18 +20,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class VfxSystemSimulatorTest {
     private VfxBlockRegistry blocks;
 
-    @BeforeEach
-    void setUp() {
-        blocks = new VfxBlockRegistry();
-        VfxBlocks.registerAll(new SimpleNodeRegistry(), blocks);
-    }
-
     private static VfxBlock block(String id, String type, Map<String, String> props) {
         return new VfxBlock(id, type, props, List.of());
     }
 
     private static VfxContext ctx(String id, VfxContextType type, VfxBlock... blocks) {
         return new VfxContext(id, type, "", List.of(blocks), 0f, 0f);
+    }
+
+    @BeforeEach
+    void setUp() {
+        blocks = new VfxBlockRegistry();
+        VfxBlocks.registerAll(new SimpleNodeRegistry(), blocks);
     }
 
     /**

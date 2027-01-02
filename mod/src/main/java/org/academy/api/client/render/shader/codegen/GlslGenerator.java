@@ -43,6 +43,82 @@ public final class GlslGenerator {
         this.generators = generators;
     }
 
+    /**
+     * 计算图所需的 sampler 绑定槽位：SAMPLER 黑板参数（按声明序）与
+     * {@code texture.sample} 节点的 {@code texture} 属性，按标识去重分配
+     * {@code Sampler0..SamplerN-1}。空串标识也占位（运行时绑兜底纹理）。
+     */
+    public static List<SamplerBinding> samplePlan(Graph graph) {
+        var seen = new LinkedHashSet<String>();
+        for (var p : graph.parameters()) {
+            if (p.type() == ValueType.SAMPLER) {
+                var value = p.defaultValue();
+                seen.add(value.type() == ValueType.SAMPLER ? value.asSampler() : "");
+            }
+        }
+        for (var n : graph.nodes()) {
+            if ("texture.sample".equals(n.type())) {
+                seen.add(n.properties().getOrDefault("texture", ""));
+            }
+        }
+        var bindings = new ArrayList<SamplerBinding>();
+        var index = 0;
+        for (var identifier : seen) {
+            bindings.add(new SamplerBinding(SamplerBinding.uniformName(index++), identifier));
+        }
+        return List.copyOf(bindings);
+    }
+
+    private static Expr inputExpr(GraphNode node, Port port, Map<String, Edge> inputEdges, Map<String, Expr> outputExprs) {
+        var edge = inputEdges.get(node.id() + ':' + port.id());
+        if (edge == null) {
+            return GlslLiterals.of(port.defaultValue());
+        }
+        var expr = outputExprs.get(edge.from().nodeId() + ':' + edge.from().portId());
+        if (expr == null) {
+            throw new IllegalStateException("missing expression for " + edge.from().nodeId() + ':' + edge.from().portId());
+        }
+        return expr;
+    }
+
+    private static Port requirePort(GraphNode node) {
+        for (var port : node.ports()) {
+            if (port.id().equals(OUTPUT_PORT)) return port;
+        }
+        throw new IllegalStateException("missing port " + OUTPUT_PORT + " on node " + node.id());
+    }
+
+    private static String assembleFragment(Map<String, Uniform> paramUniforms, Set<String> helpers,
+                                           GlslWriter body, List<SamplerBinding> samplers) {
+        var w = new GlslWriter();
+        w.line("#version 330");
+        w.line("#extension GL_ARB_separate_shader_objects : require");
+        w.blank();
+        w.line("layout(std140) uniform " + UNIFORM_BLOCK_NAME + " {");
+        w.push();
+        w.line("float " + TIME_MEMBER + ';');
+        for (var u : paramUniforms.values()) {
+            w.line(GlslType.of(u.type()) + ' ' + u.name() + ';');
+        }
+        w.pop();
+        w.line("};");
+        w.blank();
+        for (var s : samplers) {
+            w.line("uniform sampler2D " + s.uniformName() + ';');
+        }
+        w.line("layout(location = 0) in vec2 " + UV_VARYING + ';');
+        w.line("layout(location = 0) out vec4 fragColor;");
+        for (var helper : helpers) {
+            w.blank();
+            w.raw(helper);
+        }
+        w.blank();
+        w.line("void main() {");
+        w.raw(body.toString());
+        w.line("}");
+        return w.toString();
+    }
+
     public GlslProgram generate(Graph graph, CompiledGraph compiled) {
         Map<String, Uniform> paramUniforms = new LinkedHashMap<>();
         Map<String, Curve> curves = new LinkedHashMap<>();
@@ -121,82 +197,6 @@ public final class GlslGenerator {
         body.line("fragColor = " + color.code() + ';');
 
         return new GlslProgram(VERTEX_TEMPLATE, assembleFragment(paramUniforms, helpers, body, samplerBindings));
-    }
-
-    /**
-     * 计算图所需的 sampler 绑定槽位：SAMPLER 黑板参数（按声明序）与
-     * {@code texture.sample} 节点的 {@code texture} 属性，按标识去重分配
-     * {@code Sampler0..SamplerN-1}。空串标识也占位（运行时绑兜底纹理）。
-     */
-    public static List<SamplerBinding> samplePlan(Graph graph) {
-        var seen = new LinkedHashSet<String>();
-        for (var p : graph.parameters()) {
-            if (p.type() == ValueType.SAMPLER) {
-                var value = p.defaultValue();
-                seen.add(value.type() == ValueType.SAMPLER ? value.asSampler() : "");
-            }
-        }
-        for (var n : graph.nodes()) {
-            if ("texture.sample".equals(n.type())) {
-                seen.add(n.properties().getOrDefault("texture", ""));
-            }
-        }
-        var bindings = new ArrayList<SamplerBinding>();
-        var index = 0;
-        for (var identifier : seen) {
-            bindings.add(new SamplerBinding(SamplerBinding.uniformName(index++), identifier));
-        }
-        return List.copyOf(bindings);
-    }
-
-    private static Expr inputExpr(GraphNode node, Port port, Map<String, Edge> inputEdges, Map<String, Expr> outputExprs) {
-        var edge = inputEdges.get(node.id() + ':' + port.id());
-        if (edge == null) {
-            return GlslLiterals.of(port.defaultValue());
-        }
-        var expr = outputExprs.get(edge.from().nodeId() + ':' + edge.from().portId());
-        if (expr == null) {
-            throw new IllegalStateException("missing expression for " + edge.from().nodeId() + ':' + edge.from().portId());
-        }
-        return expr;
-    }
-
-    private static Port requirePort(GraphNode node) {
-        for (var port : node.ports()) {
-            if (port.id().equals(OUTPUT_PORT)) return port;
-        }
-        throw new IllegalStateException("missing port " + OUTPUT_PORT + " on node " + node.id());
-    }
-
-    private static String assembleFragment(Map<String, Uniform> paramUniforms, Set<String> helpers,
-                                           GlslWriter body, List<SamplerBinding> samplers) {
-        var w = new GlslWriter();
-        w.line("#version 330");
-        w.line("#extension GL_ARB_separate_shader_objects : require");
-        w.blank();
-        w.line("layout(std140) uniform " + UNIFORM_BLOCK_NAME + " {");
-        w.push();
-        w.line("float " + TIME_MEMBER + ';');
-        for (var u : paramUniforms.values()) {
-            w.line(GlslType.of(u.type()) + ' ' + u.name() + ';');
-        }
-        w.pop();
-        w.line("};");
-        w.blank();
-        for (var s : samplers) {
-            w.line("uniform sampler2D " + s.uniformName() + ';');
-        }
-        w.line("layout(location = 0) in vec2 " + UV_VARYING + ';');
-        w.line("layout(location = 0) out vec4 fragColor;");
-        for (var helper : helpers) {
-            w.blank();
-            w.raw(helper);
-        }
-        w.blank();
-        w.line("void main() {");
-        w.raw(body.toString());
-        w.line("}");
-        return w.toString();
     }
 
     private record Uniform(String name, ValueType type) {

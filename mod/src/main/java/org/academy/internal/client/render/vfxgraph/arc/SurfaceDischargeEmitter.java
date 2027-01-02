@@ -39,6 +39,51 @@ public final class SurfaceDischargeEmitter {
         return new Emitter(block);
     }
 
+    private static void append(ArcCurve arc, SurfaceProjector surface,
+                               float cx, float cz, float angle, float length, float width,
+                               long seed, int frame, boolean sky, int limit, int generation, TraceShape shape) {
+        var point = new Vector3f();
+        var previous = new Vector3f();
+        var stroke = arc.size() == 0 ? 0 : arc.segment(arc.size() - 1) + 1;
+        var hasPrevious = false;
+        var segments = Math.clamp((int) Math.ceil(length * 3), 6, limit);
+        var cos = (float) Math.cos(angle);
+        var sin = (float) Math.sin(angle);
+        shape.configure(seed, frame);
+        for (var i = 0; i <= segments; i++) {
+            var u = (float) i / segments;
+            var bend = shape.sample(u) * length;
+            var x = cx + cos * length * u - sin * bend;
+            var z = cz + sin * length * u + cos * bend;
+            surface.project(x, 0.08f, z, point);
+            if (!Float.isFinite(point.y)) {
+                stroke++;
+                hasPrevious = false;
+                continue;
+            }
+            var thickness = width * (0.45f + 0.55f * (float) Math.sin(u * Math.PI));
+            // At block steps, follow the riser before the tread instead of cutting diagonally through blocks.
+            if (!sky && hasPrevious && Math.abs(point.y - previous.y) > 0.3f) {
+                if (point.y > previous.y) {
+                    arc.addPoint(previous.x, point.y, previous.z, thickness, generation, stroke);
+                } else {
+                    arc.addPoint(point.x, previous.y, point.z, thickness, generation, stroke);
+                }
+            }
+            arc.addPoint(point.x, point.y, point.z, thickness, generation, stroke);
+            previous.set(point);
+            hasPrevious = true;
+        }
+    }
+
+    private static float value(VfxBlock block, SimContext context, String key, float fallback, float min, float max) {
+        return BlockProps.resolve(block, context, key, fallback, min, max);
+    }
+
+    private static PropertySpec number(String id, float value) {
+        return new PropertySpec(id, id.replace('_', ' '), ValueType.FLOAT, Value.of(value), Optional.empty());
+    }
+
     private record Layout(long seed, int frame, float height, float groundRadius, float cloudRadius,
                           int cloudCount, int groundArcs, int cloudArcs, float width, int segments,
                           boolean forks, SurfaceProjector ground) {
@@ -176,43 +221,6 @@ public final class SurfaceDischargeEmitter {
         }
     }
 
-    private static void append(ArcCurve arc, SurfaceProjector surface,
-                               float cx, float cz, float angle, float length, float width,
-                               long seed, int frame, boolean sky, int limit, int generation, TraceShape shape) {
-        var point = new Vector3f();
-        var previous = new Vector3f();
-        var stroke = arc.size() == 0 ? 0 : arc.segment(arc.size() - 1) + 1;
-        var hasPrevious = false;
-        var segments = Math.clamp((int) Math.ceil(length * 3), 6, limit);
-        var cos = (float) Math.cos(angle);
-        var sin = (float) Math.sin(angle);
-        shape.configure(seed, frame);
-        for (var i = 0; i <= segments; i++) {
-            var u = (float) i / segments;
-            var bend = shape.sample(u) * length;
-            var x = cx + cos * length * u - sin * bend;
-            var z = cz + sin * length * u + cos * bend;
-            surface.project(x, 0.08f, z, point);
-            if (!Float.isFinite(point.y)) {
-                stroke++;
-                hasPrevious = false;
-                continue;
-            }
-            var thickness = width * (0.45f + 0.55f * (float) Math.sin(u * Math.PI));
-            // At block steps, follow the riser before the tread instead of cutting diagonally through blocks.
-            if (!sky && hasPrevious && Math.abs(point.y - previous.y) > 0.3f) {
-                if (point.y > previous.y) {
-                    arc.addPoint(previous.x, point.y, previous.z, thickness, generation, stroke);
-                } else {
-                    arc.addPoint(point.x, previous.y, point.z, thickness, generation, stroke);
-                }
-            }
-            arc.addPoint(point.x, point.y, point.z, thickness, generation, stroke);
-            previous.set(point);
-            hasPrevious = true;
-        }
-    }
-
     /**
      * Reused scratch spine: uneven corners, directional drift and fine nonperiodic crawl.
      */
@@ -248,13 +256,5 @@ public final class SurfaceDischargeEmitter {
                     + (unit(crawlSeed, cell + 121) * 2f - 1f) * (cursor - cell);
             return spine + fine * 0.025f * Math.min(1f, u * 12);
         }
-    }
-
-    private static float value(VfxBlock block, SimContext context, String key, float fallback, float min, float max) {
-        return BlockProps.resolve(block, context, key, fallback, min, max);
-    }
-
-    private static PropertySpec number(String id, float value) {
-        return new PropertySpec(id, id.replace('_', ' '), ValueType.FLOAT, Value.of(value), Optional.empty());
     }
 }

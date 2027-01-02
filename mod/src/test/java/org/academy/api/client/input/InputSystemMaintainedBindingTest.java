@@ -12,6 +12,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 class InputSystemMaintainedBindingTest {
     private static final String BINDING = "input_system_test_maintained";
 
+    private static InputSystem.BindingContext context(int action) {
+        return new InputSystem.BindingContext(
+                InputSystem.InputType.KEYBOARD,
+                InputConstants.KEY_G,
+                action,
+                InputConstants.MOD_ALT
+        );
+    }
+
     @AfterEach
     void tearDown() {
         InputSystem.removeKeyBinding(BINDING);
@@ -58,14 +67,5 @@ class InputSystemMaintainedBindingTest {
         InputSystem.setKeyBindingEnabled(BINDING, false);
 
         assertEquals(1, stops.get());
-    }
-
-    private static InputSystem.BindingContext context(int action) {
-        return new InputSystem.BindingContext(
-                InputSystem.InputType.KEYBOARD,
-                InputConstants.KEY_G,
-                action,
-                InputConstants.MOD_ALT
-        );
     }
 }

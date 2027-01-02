@@ -19,6 +19,18 @@ class ExternalVitalFlowIndexTest {
     private static final String HIT = Type.getMethodDescriptor(Type.VOID_TYPE, Type.getType(ServerPlayer.class),
             Type.getType(ServerPlayer.class), Type.getType(DamageSource.class));
 
+    private static ExternalVitalFlowIndex index(Class<?>... fixtures) throws IOException {
+        var index = new ExternalVitalFlowIndex();
+        for (var type : fixtures) {
+            try (var stream = Objects.requireNonNull(type.getResourceAsStream("/" + Type.getInternalName(type) + ".class"))) {
+                byte[] data = stream.readAllBytes();
+                index.inspect(data, new String(data, StandardCharsets.ISO_8859_1));
+            }
+        }
+        index.finish();
+        return index;
+    }
+
     @Test
     void connectsSameStateAcrossClassesRegardlessOfScanOrder() throws IOException {
         var index = index(Commands.class, Storage.class);
@@ -46,24 +58,16 @@ class ExternalVitalFlowIndexTest {
         }
     }
 
-    private static ExternalVitalFlowIndex index(Class<?>... fixtures) throws IOException {
-        var index = new ExternalVitalFlowIndex();
-        for (var type : fixtures) {
-            try (var stream = Objects.requireNonNull(type.getResourceAsStream("/" + Type.getInternalName(type) + ".class"))) {
-                byte[] data = stream.readAllBytes();
-                index.inspect(data, new String(data, StandardCharsets.ISO_8859_1));
-            }
-        }
-        index.finish();
-        return index;
-    }
-
     record Pulse(int player, int amount, Object context) implements CustomPacketPayload {
-        @Override public CustomPacketPayload.Type<Pulse> type() { throw new UnsupportedOperationException(); }
+        @Override
+        public CustomPacketPayload.Type<Pulse> type() {
+            throw new UnsupportedOperationException();
+        }
     }
 
     static class Storage {
-        static void send(ServerPlayer player, CustomPacketPayload payload) {}
+        static void send(ServerPlayer player, CustomPacketPayload payload) {
+        }
 
         static int read(ServerPlayer player) {
             for (var tag : player.entityTags()) {
@@ -103,7 +107,8 @@ class ExternalVitalFlowIndexTest {
             if (player.getHealth() < floor) player.setHealth(floor);
         }
 
-        static void synchronize(ServerPlayer player) {}
+        static void synchronize(ServerPlayer player) {
+        }
     }
 
     static class Commands {

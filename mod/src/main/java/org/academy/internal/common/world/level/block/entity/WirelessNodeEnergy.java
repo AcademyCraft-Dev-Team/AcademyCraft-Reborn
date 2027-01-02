@@ -15,10 +15,6 @@ final class WirelessNodeEnergy {
     private final WirelessNodeBlockEntity node;
     private final EnumMap<Direction, Port> ports = new EnumMap<>(Direction.class);
     private final Port unsided = new Port(null);
-    private int budgetTick = Integer.MIN_VALUE;
-    private int inputUsed;
-    private int outputUsed;
-
     private final SnapshotJournal<Snapshot> journal = new SnapshotJournal<>() {
         @Override
         protected Snapshot createSnapshot() {
@@ -38,8 +34,9 @@ final class WirelessNodeEnergy {
             node.markEnergyChanged();
         }
     };
-
-    private record Snapshot(int energy, int input, int output) {}
+    private int budgetTick = Integer.MIN_VALUE;
+    private int inputUsed;
+    private int outputUsed;
 
     WirelessNodeEnergy(WirelessNodeBlockEntity node) {
         this.node = node;
@@ -89,6 +86,9 @@ final class WirelessNodeEnergy {
             outputUsed += extracted;
         }
         return extracted;
+    }
+
+    private record Snapshot(int energy, int input, int output) {
     }
 
     private final class Port implements EnergyHandler {

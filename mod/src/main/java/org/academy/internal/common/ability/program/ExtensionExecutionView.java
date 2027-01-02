@@ -15,8 +15,8 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
     private final ProgramNodeExtension<?> extension;
     private final int nodeId;
     private final Identifier nodeType;
-    private boolean active = true;
     private final List<PrecisionTarget> bindings = new ArrayList<>();
+    private boolean active = true;
 
     ExtensionExecutionView(ProgramVmContext vm, ProgramNodeExtension<?> extension) {
         this.vm = vm;
@@ -25,13 +25,33 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
         nodeType = vm.nodeType();
     }
 
-    @Override public long gameTime() { return vm.gameTime(); }
-    @Override public int nodeId() { return nodeId; }
-    @Override public Identifier nodeType() { return nodeType; }
-    @Override public Optional<ProgramTargetResolver> targetResolver() { return vm.targetResolver(); }
-    @Override public Optional<UUID> launchedProjectile() { return active ? vm.launchedProjectile() : Optional.empty(); }
+    @Override
+    public long gameTime() {
+        return vm.gameTime();
+    }
 
-    @Override public Optional<ProgramFactor> localProjection(ProgramFactor.Projection handle) {
+    @Override
+    public int nodeId() {
+        return nodeId;
+    }
+
+    @Override
+    public Identifier nodeType() {
+        return nodeType;
+    }
+
+    @Override
+    public Optional<ProgramTargetResolver> targetResolver() {
+        return vm.targetResolver();
+    }
+
+    @Override
+    public Optional<UUID> launchedProjectile() {
+        return active ? vm.launchedProjectile() : Optional.empty();
+    }
+
+    @Override
+    public Optional<ProgramFactor> localProjection(ProgramFactor.Projection handle) {
         if (!active || !(targetResolver().map(ProgramTargetResolver::caster).orElse(null)
                 instanceof ServerPlayer player)) return Optional.empty();
         var projection = ProgramProjection.handles(vm).find(handle);
@@ -42,7 +62,8 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
                 : new ProgramFactor.Vector(ProgramVector.addressed(handle.address())));
     }
 
-    @Override public Optional<PrecisionTarget> precisionTarget(ProgramFactor factor) {
+    @Override
+    public Optional<PrecisionTarget> precisionTarget(ProgramFactor factor) {
         if (!active || !(targetResolver().map(ProgramTargetResolver::caster).orElse(null)
                 instanceof ServerPlayer player)) return Optional.empty();
         var target = CheckedProgramTarget.resolve(vm, player, factor, extension.role() == ProgramNodeRole.QUERY);
@@ -78,5 +99,7 @@ final class ExtensionExecutionView implements ProgramExecutionContext {
         frame.extensionActions().stage(nodeId, extension.scope(), action, List.copyOf(bindings));
     }
 
-    void close() { active = false; }
+    void close() {
+        active = false;
+    }
 }

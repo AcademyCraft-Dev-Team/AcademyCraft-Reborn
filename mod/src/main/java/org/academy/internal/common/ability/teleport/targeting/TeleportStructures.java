@@ -14,14 +14,16 @@ import java.util.HashSet;
 import java.util.List;
 
 public final class TeleportStructures {
-    private TeleportStructures() {}
+    private TeleportStructures() {
+    }
 
     public static List<OrientationBackendAccess.Body> intersecting(ServerLevel host, AABB bounds) {
         var result = new ArrayList<OrientationBackendAccess.Body>();
         var seen = new HashSet<StructureRef>();
         for (var access : StructureBackendRouter.orientationBackends(host)) {
             var nearby = access.nearby(host, bounds, 8 - result.size());
-            if (!nearby.complete()) throw new IllegalArgumentException("Structure teleport selection exceeds its loaded body budget");
+            if (!nearby.complete())
+                throw new IllegalArgumentException("Structure teleport selection exceeds its loaded body budget");
             for (var body : nearby.bodies()) if (seen.add(body.reference())) result.add(body);
         }
         return List.copyOf(result);

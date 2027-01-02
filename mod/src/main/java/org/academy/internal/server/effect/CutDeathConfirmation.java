@@ -3,6 +3,10 @@ package org.academy.internal.server.effect;
 final class CutDeathConfirmation {
     private State state = State.PREPARED;
 
+    private static boolean confirmedDeath(boolean acceptedDeath, float health) {
+        return acceptedDeath && Float.isFinite(health) && health <= 0.0f;
+    }
+
     boolean complete(boolean damageApplied, boolean acceptedDeath, float health) {
         if (state != State.PREPARED) return false;
         var confirmed = damageApplied && confirmedDeath(acceptedDeath, health);
@@ -25,10 +29,6 @@ final class CutDeathConfirmation {
 
     State state() {
         return state;
-    }
-
-    private static boolean confirmedDeath(boolean acceptedDeath, float health) {
-        return acceptedDeath && Float.isFinite(health) && health <= 0.0f;
     }
 
     enum State {

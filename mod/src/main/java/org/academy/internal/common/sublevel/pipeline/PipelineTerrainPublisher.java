@@ -11,52 +11,6 @@ public final class PipelineTerrainPublisher {
     public static final int MAX_PUBLICATION_SECTIONS = 4_096;
     private final Map<ServerLevel, Map<UUID, PublicationState>> hosts = new WeakHashMap<>();
 
-    public synchronized StructurePipeline.TerrainReceipt publish(@Nullable ServerLevel host,
-                                                                 StructurePipeline.TerrainPublication publication) {
-        if (host == null) return new StructurePipeline.TerrainReceipt(
-                StructurePipeline.PublicationStatus.UNAVAILABLE, -1, "host_required");
-        var server = host.getServer();
-        if (server == null || !server.isSameThread()) {
-            throw new IllegalStateException("Terrain publication requires the owning server thread");
-        }
-        if (server.getLevel(host.dimension()) != host) {
-            return new StructurePipeline.TerrainReceipt(
-                    StructurePipeline.PublicationStatus.UNAVAILABLE, -1, "host_unregistered");
-        }
-        validate(publication);
-        var runtimeId = publication.epoch().runtimeId();
-        var states = hosts.computeIfAbsent(host, ignored -> new HashMap<>());
-        var previous = states.get(runtimeId);
-        var receipt = evaluate(publication, previous);
-        if (receipt.status() == StructurePipeline.PublicationStatus.APPLIED) {
-            states.put(runtimeId, new PublicationState(publication.epoch().reference(),
-                    publication.epoch().revision(), publication.coverageGeneration(),
-                    sourceRevisions(publication), requiredKeys(publication)));
-        }
-        return receipt;
-    }
-
-    public synchronized boolean coverageComplete(@Nullable ServerLevel host, @Nullable UUID runtimeId) {
-        if (host == null || runtimeId == null) return false;
-        var states = hosts.get(host);
-        var state = states == null ? null : states.get(runtimeId);
-        return state != null && state.sourceRevisions().keySet().containsAll(state.required());
-    }
-
-    public synchronized int publishedSectionCount(ServerLevel host, UUID runtimeId) {
-        var states = hosts.get(host);
-        var state = states == null ? null : states.get(runtimeId);
-        return state == null ? 0 : state.sourceRevisions().size();
-    }
-
-    public synchronized void clear(@Nullable ServerLevel host) {
-        if (host != null) hosts.remove(host);
-    }
-
-    public synchronized void clearAll() {
-        hosts.clear();
-    }
-
     public static StructurePipeline.TerrainReceipt evaluate(StructurePipeline.@Nullable TerrainPublication publication,
                                                             @Nullable PublicationState previous) {
         if (publication == null) {
@@ -154,6 +108,52 @@ public final class PipelineTerrainPublisher {
             revisions.put(section.sectionKey(), section.sourceRevision());
         }
         return revisions;
+    }
+
+    public synchronized StructurePipeline.TerrainReceipt publish(@Nullable ServerLevel host,
+                                                                 StructurePipeline.TerrainPublication publication) {
+        if (host == null) return new StructurePipeline.TerrainReceipt(
+                StructurePipeline.PublicationStatus.UNAVAILABLE, -1, "host_required");
+        var server = host.getServer();
+        if (server == null || !server.isSameThread()) {
+            throw new IllegalStateException("Terrain publication requires the owning server thread");
+        }
+        if (server.getLevel(host.dimension()) != host) {
+            return new StructurePipeline.TerrainReceipt(
+                    StructurePipeline.PublicationStatus.UNAVAILABLE, -1, "host_unregistered");
+        }
+        validate(publication);
+        var runtimeId = publication.epoch().runtimeId();
+        var states = hosts.computeIfAbsent(host, ignored -> new HashMap<>());
+        var previous = states.get(runtimeId);
+        var receipt = evaluate(publication, previous);
+        if (receipt.status() == StructurePipeline.PublicationStatus.APPLIED) {
+            states.put(runtimeId, new PublicationState(publication.epoch().reference(),
+                    publication.epoch().revision(), publication.coverageGeneration(),
+                    sourceRevisions(publication), requiredKeys(publication)));
+        }
+        return receipt;
+    }
+
+    public synchronized boolean coverageComplete(@Nullable ServerLevel host, @Nullable UUID runtimeId) {
+        if (host == null || runtimeId == null) return false;
+        var states = hosts.get(host);
+        var state = states == null ? null : states.get(runtimeId);
+        return state != null && state.sourceRevisions().keySet().containsAll(state.required());
+    }
+
+    public synchronized int publishedSectionCount(ServerLevel host, UUID runtimeId) {
+        var states = hosts.get(host);
+        var state = states == null ? null : states.get(runtimeId);
+        return state == null ? 0 : state.sourceRevisions().size();
+    }
+
+    public synchronized void clear(@Nullable ServerLevel host) {
+        if (host != null) hosts.remove(host);
+    }
+
+    public synchronized void clearAll() {
+        hosts.clear();
     }
 
     public record PublicationState(StructureRef reference, long revision,

@@ -5,12 +5,7 @@ import org.academy.api.common.ability.program.ProgramPackage;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Base64;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 record ProgramPackageDraft(Map<String, ProgramPackage> base, Map<String, ProgramPackage> target,
                            Map<String, ProgramPackage> submitted) {
@@ -18,30 +13,6 @@ record ProgramPackageDraft(Map<String, ProgramPackage> base, Map<String, Program
         base = Map.copyOf(base);
         target = Map.copyOf(target);
         submitted = Map.copyOf(submitted);
-    }
-
-    @Nullable Map<String, ProgramPackage> rebase(Map<String, ProgramPackage> server) {
-        var merged = new HashMap<>(server);
-        var names = new HashSet<>(base.keySet());
-        names.addAll(target.keySet());
-        names.addAll(submitted.keySet());
-        for (var name : names) {
-            var before = base.get(name);
-            var wanted = target.get(name);
-            var sent = submitted.get(name);
-            if (Objects.equals(before, wanted) && Objects.equals(before, sent)) continue;
-            var current = server.get(name);
-            if (!Objects.equals(current, before) && !Objects.equals(current, sent) && !Objects.equals(current, wanted)) {
-                return null;
-            }
-            if (wanted == null) merged.remove(name);
-            else merged.put(name, wanted);
-        }
-        return Map.copyOf(merged);
-    }
-
-    List<String> encode() {
-        return List.of(encode(base), encode(target), encode(submitted));
     }
 
     static @Nullable ProgramPackageDraft decode(List<String> values, Identifier category) {
@@ -69,5 +40,29 @@ record ProgramPackageDraft(Map<String, ProgramPackage> base, Map<String, Program
             throw new IllegalArgumentException("Invalid package draft");
         }
         return book.packages();
+    }
+
+    @Nullable Map<String, ProgramPackage> rebase(Map<String, ProgramPackage> server) {
+        var merged = new HashMap<>(server);
+        var names = new HashSet<>(base.keySet());
+        names.addAll(target.keySet());
+        names.addAll(submitted.keySet());
+        for (var name : names) {
+            var before = base.get(name);
+            var wanted = target.get(name);
+            var sent = submitted.get(name);
+            if (Objects.equals(before, wanted) && Objects.equals(before, sent)) continue;
+            var current = server.get(name);
+            if (!Objects.equals(current, before) && !Objects.equals(current, sent) && !Objects.equals(current, wanted)) {
+                return null;
+            }
+            if (wanted == null) merged.remove(name);
+            else merged.put(name, wanted);
+        }
+        return Map.copyOf(merged);
+    }
+
+    List<String> encode() {
+        return List.of(encode(base), encode(target), encode(submitted));
     }
 }

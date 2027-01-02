@@ -8,7 +8,10 @@ import java.util.Set;
 
 public interface MisakaTrackedEntityState {
     Entity academy$trackedEntity();
+
     ServerEntity academy$serverEntity();
+
     Set<ServerPlayerConnection> academy$seenBy();
+
     int academy$effectiveRange();
 }

@@ -1,9 +1,9 @@
 package org.academy.internal.client.animation;
 
-import org.academy.api.client.animation.MotionCurves;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
+import org.academy.api.client.animation.MotionCurves;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -23,114 +23,6 @@ public final class KinematicPlayerRig {
     public static final float MAX_PELVIS_Y_UP = -2.2f;
 
     private KinematicPlayerRig() {
-    }
-
-    public static final class PoseTarget {
-        public float pelvisX;
-        public float pelvisY;
-        public float pelvisZ;
-
-        public float torsoPitch;
-        public float torsoYaw;
-        public float torsoRoll;
-
-        public float headPitchAdd;
-        public float headYawAdd;
-        public float headRollAdd;
-
-        public float rightArmX;
-        public float rightArmY;
-        public float rightArmZ;
-        public float rightElbowBend;
-        public float rightForearmTwist;
-        public float rightArmWeight;
-
-        public float leftArmX;
-        public float leftArmY;
-        public float leftArmZ;
-        public float leftElbowBend;
-        public float leftForearmTwist;
-        public float leftArmWeight;
-
-        public float rightLegX;
-        public float rightLegY;
-        public float rightLegZ;
-        public float rightKneeBend;
-
-        public float leftLegX;
-        public float leftLegY;
-        public float leftLegZ;
-        public float leftKneeBend;
-        public float legWeight;
-
-        public float headLookStabilize = 0.78f;
-
-        public boolean pinFeetToGround = true;
-
-        public void reset() {
-            pelvisX = pelvisY = pelvisZ = 0.0f;
-            torsoPitch = torsoYaw = torsoRoll = 0.0f;
-            headPitchAdd = headYawAdd = headRollAdd = 0.0f;
-            rightArmX = rightArmY = rightArmZ = rightElbowBend = rightForearmTwist = rightArmWeight = 0.0f;
-            leftArmX = leftArmY = leftArmZ = leftElbowBend = leftForearmTwist = leftArmWeight = 0.0f;
-            rightLegX = rightLegY = rightLegZ = rightKneeBend = 0.0f;
-            leftLegX = leftLegY = leftLegZ = leftKneeBend = 0.0f;
-            legWeight = 0.0f;
-            headLookStabilize = 0.78f;
-            pinFeetToGround = true;
-        }
-
-        public void mirrorInPlace() {
-            pelvisX = -pelvisX;
-            torsoYaw = -torsoYaw;
-            torsoRoll = -torsoRoll;
-            headYawAdd = -headYawAdd;
-            headRollAdd = -headRollAdd;
-
-            float rx = rightArmX, ry = rightArmY, rz = rightArmZ, reb = rightElbowBend, rft = rightForearmTwist, rw = rightArmWeight;
-            rightArmX = leftArmX;
-            rightArmY = -leftArmY;
-            rightArmZ = -leftArmZ;
-            rightElbowBend = leftElbowBend;
-            rightForearmTwist = -leftForearmTwist;
-            rightArmWeight = leftArmWeight;
-
-            leftArmX = rx;
-            leftArmY = -ry;
-            leftArmZ = -rz;
-            leftElbowBend = reb;
-            leftForearmTwist = -rft;
-            leftArmWeight = rw;
-
-            float rlx = rightLegX, rly = rightLegY, rlz = rightLegZ, rkb = rightKneeBend;
-            rightLegX = leftLegX;
-            rightLegY = -leftLegY;
-            rightLegZ = -leftLegZ;
-            rightKneeBend = leftKneeBend;
-
-            leftLegX = rlx;
-            leftLegY = -rly;
-            leftLegZ = -rlz;
-            leftKneeBend = rkb;
-        }
-    }
-
-    public record SolvedPart(float x, float y, float z, float xRot, float yRot, float zRot) {
-    }
-
-    public record SolvedRig(
-            SolvedPart head,
-            SolvedPart body,
-            SolvedPart rightArm,
-            SolvedPart leftArm,
-            SolvedPart rightLeg,
-            SolvedPart leftLeg,
-            JointBendField bodyBend,
-            JointBendField rightArmBend,
-            JointBendField leftArmBend,
-            JointBendField rightLegBend,
-            JointBendField leftLegBend
-    ) {
     }
 
     public static void clearBends(HumanoidModel<?> model) {
@@ -407,5 +299,113 @@ public final class KinematicPlayerRig {
         part.xRot = solved.xRot();
         part.yRot = solved.yRot();
         part.zRot = solved.zRot();
+    }
+
+    public static final class PoseTarget {
+        public float pelvisX;
+        public float pelvisY;
+        public float pelvisZ;
+
+        public float torsoPitch;
+        public float torsoYaw;
+        public float torsoRoll;
+
+        public float headPitchAdd;
+        public float headYawAdd;
+        public float headRollAdd;
+
+        public float rightArmX;
+        public float rightArmY;
+        public float rightArmZ;
+        public float rightElbowBend;
+        public float rightForearmTwist;
+        public float rightArmWeight;
+
+        public float leftArmX;
+        public float leftArmY;
+        public float leftArmZ;
+        public float leftElbowBend;
+        public float leftForearmTwist;
+        public float leftArmWeight;
+
+        public float rightLegX;
+        public float rightLegY;
+        public float rightLegZ;
+        public float rightKneeBend;
+
+        public float leftLegX;
+        public float leftLegY;
+        public float leftLegZ;
+        public float leftKneeBend;
+        public float legWeight;
+
+        public float headLookStabilize = 0.78f;
+
+        public boolean pinFeetToGround = true;
+
+        public void reset() {
+            pelvisX = pelvisY = pelvisZ = 0.0f;
+            torsoPitch = torsoYaw = torsoRoll = 0.0f;
+            headPitchAdd = headYawAdd = headRollAdd = 0.0f;
+            rightArmX = rightArmY = rightArmZ = rightElbowBend = rightForearmTwist = rightArmWeight = 0.0f;
+            leftArmX = leftArmY = leftArmZ = leftElbowBend = leftForearmTwist = leftArmWeight = 0.0f;
+            rightLegX = rightLegY = rightLegZ = rightKneeBend = 0.0f;
+            leftLegX = leftLegY = leftLegZ = leftKneeBend = 0.0f;
+            legWeight = 0.0f;
+            headLookStabilize = 0.78f;
+            pinFeetToGround = true;
+        }
+
+        public void mirrorInPlace() {
+            pelvisX = -pelvisX;
+            torsoYaw = -torsoYaw;
+            torsoRoll = -torsoRoll;
+            headYawAdd = -headYawAdd;
+            headRollAdd = -headRollAdd;
+
+            float rx = rightArmX, ry = rightArmY, rz = rightArmZ, reb = rightElbowBend, rft = rightForearmTwist, rw = rightArmWeight;
+            rightArmX = leftArmX;
+            rightArmY = -leftArmY;
+            rightArmZ = -leftArmZ;
+            rightElbowBend = leftElbowBend;
+            rightForearmTwist = -leftForearmTwist;
+            rightArmWeight = leftArmWeight;
+
+            leftArmX = rx;
+            leftArmY = -ry;
+            leftArmZ = -rz;
+            leftElbowBend = reb;
+            leftForearmTwist = -rft;
+            leftArmWeight = rw;
+
+            float rlx = rightLegX, rly = rightLegY, rlz = rightLegZ, rkb = rightKneeBend;
+            rightLegX = leftLegX;
+            rightLegY = -leftLegY;
+            rightLegZ = -leftLegZ;
+            rightKneeBend = leftKneeBend;
+
+            leftLegX = rlx;
+            leftLegY = -rly;
+            leftLegZ = -rlz;
+            leftKneeBend = rkb;
+        }
+    }
+
+    public record SolvedPart(float x, float y, float z, float xRot, float yRot, float zRot) {
+    }
+
+    public record SolvedRig(
+            SolvedPart head,
+            SolvedPart body,
+            SolvedPart rightArm,
+            SolvedPart leftArm,
+            SolvedPart rightLeg,
+            SolvedPart leftLeg,
+            JointBendField bodyBend,
+            JointBendField rightArmBend,
+            JointBendField leftArmBend,
+            JointBendField rightLegBend,
+            JointBendField leftLegBend
+    ) {
     }
 }

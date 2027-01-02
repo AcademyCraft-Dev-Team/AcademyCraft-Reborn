@@ -12,7 +12,9 @@ public record VectorOperationResult(Status status, String reason, Optional<Abili
         Objects.requireNonNull(handle);
     }
 
-    public boolean applied() { return status == Status.APPLIED || status == Status.ALREADY_APPLIED; }
+    public boolean applied() {
+        return status == Status.APPLIED || status == Status.ALREADY_APPLIED;
+    }
 
-    public enum Status { PREPARED, APPLIED, ALREADY_APPLIED, REJECTED, STALE, FAILED, PARTIAL_FAILURE }
+    public enum Status {PREPARED, APPLIED, ALREADY_APPLIED, REJECTED, STALE, FAILED, PARTIAL_FAILURE}
 }

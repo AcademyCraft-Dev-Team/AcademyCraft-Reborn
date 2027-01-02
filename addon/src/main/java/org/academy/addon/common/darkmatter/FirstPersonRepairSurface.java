@@ -5,7 +5,8 @@ import org.joml.Matrix4fc;
 final class FirstPersonRepairSurface {
     private static final float HAND_PROJECTION_Y = (float) (1 / Math.tan(Math.toRadians(35)));
 
-    private FirstPersonRepairSurface() { }
+    private FirstPersonRepairSurface() {
+    }
 
     static float projectionScale(Matrix4fc worldProjection) {
         float projectionY = Math.abs(worldProjection.m11());

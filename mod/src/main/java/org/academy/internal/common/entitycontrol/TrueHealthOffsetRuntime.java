@@ -34,7 +34,8 @@ public final class TrueHealthOffsetRuntime {
     private static final String SAVE_KEY = "academy_true_health_offset";
     private static final Set<LivingEntity> ACTIVE = Collections.newSetFromMap(new IdentityHashMap<>());
     private static final ClassValue<Boolean> BASE_HEALTH_READER = new ClassValue<>() {
-        @Override protected Boolean computeValue(Class<?> type) {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
             try {
                 return type.getMethod("getHealth").getDeclaringClass() == LivingEntity.class;
             } catch (ReflectiveOperationException ignored) {
@@ -43,7 +44,8 @@ public final class TrueHealthOffsetRuntime {
         }
     };
 
-    private TrueHealthOffsetRuntime() {}
+    private TrueHealthOffsetRuntime() {
+    }
 
     public static float effectiveHealth(LivingEntity entity) {
         if (!VitalSuppressionService.isRawRead(entity)) {
@@ -122,7 +124,8 @@ public final class TrueHealthOffsetRuntime {
         var state = new HealthOffsetState(maximum, expected, entity.level().getGameTime());
         access.academy$setHealthOffset(state);
         float observed = useCombatReader ? effectiveHealth(entity) : entity.getHealth();
-        if (!Float.isFinite(observed) || Math.abs(observed - expected) > 0.05f) {
+        float tolerance = Math.max(0.05f, Math.ulp(Math.max(Math.abs(observed), Math.abs(expected))) * 2.0f);
+        if (!Float.isFinite(observed) || Math.abs(observed - expected) > tolerance) {
             access.academy$setHealthOffset(previous);
             return false;
         }
@@ -165,7 +168,10 @@ public final class TrueHealthOffsetRuntime {
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
         if (state == null) return;
         double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
-        if (!Double.isFinite(offset) || offset < 0) { clear(entity); return; }
+        if (!Double.isFinite(offset) || offset < 0) {
+            clear(entity);
+            return;
+        }
         var tag = new CompoundTag();
         tag.putLong("value", state.encodedOffset);
         tag.putLong("mask", state.mask);
@@ -182,16 +188,25 @@ public final class TrueHealthOffsetRuntime {
             clear(entity);
             return;
         }
-        if (entity.isRemoved()) { ACTIVE.remove(entity); return; }
+        if (entity.isRemoved()) {
+            ACTIVE.remove(entity);
+            return;
+        }
         var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
-        if (state == null) { ACTIVE.remove(entity); return; }
+        if (state == null) {
+            ACTIVE.remove(entity);
+            return;
+        }
         if (entity.dead) {
             state.dead = true;
             state.encodedOffset = Double.doubleToRawLongBits(state.maximum) ^ state.mask;
         }
         state.advance(entity.level().getGameTime(), EntityControlApi.getTrueMaxHealth(entity));
         double offset = Double.longBitsToDouble(state.encodedOffset ^ state.mask);
-        if (!state.dead && offset <= 0) { clear(entity); return; }
+        if (!state.dead && offset <= 0) {
+            clear(entity);
+            return;
+        }
         float ceiling = (float) Math.max(0, state.maximum - offset);
         if (EntityControlApi.getAuthoritativeHealth(entity) > ceiling && needsPhysicalClamp(entity, ceiling)) {
             HealthLossGuards.maintenance(entity,
@@ -201,7 +216,8 @@ public final class TrueHealthOffsetRuntime {
     }
 
     private static boolean needsPhysicalClamp(LivingEntity entity, float ceiling) {
-        if (!overridesHealth(entity) || !"vanilla".equals(EntityControlApi.describeTrueHealthLocator(entity))) return true;
+        if (!overridesHealth(entity) || !"vanilla".equals(EntityControlApi.describeTrueHealthLocator(entity)))
+            return true;
 
         return entity.getEntityData().get(LivingEntity.DATA_HEALTH_ID) > ceiling;
     }
@@ -230,7 +246,10 @@ public final class TrueHealthOffsetRuntime {
         long now = entity.level().getGameTime();
         long hit = saved.getLongOr("hit", now - 400);
         if (!Double.isFinite(maximum) || maximum <= 0 || !Double.isFinite(offset)
-                || offset < 0 || offset > maximum || hit > now) { clear(entity); return; }
+                || offset < 0 || offset > maximum || hit > now) {
+            clear(entity);
+            return;
+        }
         var state = new HealthOffsetState(maximum, maximum - offset, hit);
         state.advancedAt = Math.clamp(saved.getLongOr("advanced", hit), hit, now);
         state.dead = saved.getBooleanOr("dead", false);
@@ -253,5 +272,7 @@ public final class TrueHealthOffsetRuntime {
     }
 
     @SubscribeEvent
-    public static void stop(ServerStoppedEvent ignored) { ACTIVE.clear(); }
+    public static void stop(ServerStoppedEvent ignored) {
+        ACTIVE.clear();
+    }
 }

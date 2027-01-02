@@ -32,13 +32,35 @@ public final class StructurePlacementEvent extends Event implements ICancellable
         this.item = Objects.requireNonNull(item, "item").copyWithCount(1);
     }
 
-    public ServerPlayer actor() { return actor; }
-    public StructureHit hit() { return hit; }
-    public SpaceContext context() { return context; }
-    public InteractionHand hand() { return hand; }
-    public SpaceBlockRef target() { return target; }
-    public StructureBlockData before() { return before; }
-    public BlockState proposedState() { return proposedState; }
+    public ServerPlayer actor() {
+        return actor;
+    }
 
-    public ItemStack item() { return item.copy(); }
+    public StructureHit hit() {
+        return hit;
+    }
+
+    public SpaceContext context() {
+        return context;
+    }
+
+    public InteractionHand hand() {
+        return hand;
+    }
+
+    public SpaceBlockRef target() {
+        return target;
+    }
+
+    public StructureBlockData before() {
+        return before;
+    }
+
+    public BlockState proposedState() {
+        return proposedState;
+    }
+
+    public ItemStack item() {
+        return item.copy();
+    }
 }

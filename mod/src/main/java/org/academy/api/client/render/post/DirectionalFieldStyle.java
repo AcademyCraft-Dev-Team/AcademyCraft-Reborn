@@ -19,13 +19,13 @@ public record DirectionalFieldStyle(float surfaceStrength, float airStrength, fl
                 Math.round(graph.floatParameter("field_scatter_count", DEFAULT.scatterSamples)));
     }
 
+    private static float finiteClamp(float value, float fallback, float minimum, float maximum) {
+        return Math.clamp(Float.isFinite(value) ? value : fallback, minimum, maximum);
+    }
+
     public DirectionalFieldStyle phase(float alpha, float beta) {
         float a = finiteClamp(alpha, 0.5f, 0, 1), b = finiteClamp(beta, 0.5f, 0, 1);
         return new DirectionalFieldStyle(surfaceStrength * (0.55f + 0.45f * b),
                 airStrength * (0.60f + 0.40f * a), edgeWidth, scatterSamples);
-    }
-
-    private static float finiteClamp(float value, float fallback, float minimum, float maximum) {
-        return Math.clamp(Float.isFinite(value) ? value : fallback, minimum, maximum);
     }
 }

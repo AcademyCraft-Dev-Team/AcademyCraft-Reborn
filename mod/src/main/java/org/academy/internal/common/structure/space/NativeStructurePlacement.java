@@ -28,7 +28,8 @@ import java.util.function.Supplier;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class NativeStructurePlacement {
-    private NativeStructurePlacement() {}
+    private NativeStructurePlacement() {
+    }
 
     public static boolean canPlace(ItemStack stack) {
         return NativeStructurePlacementPolicy.canPlace(stack);
@@ -114,16 +115,16 @@ public final class NativeStructurePlacement {
                     placement.authorizeWrite(checked.state, () -> {
                         outcome.stage = "actual-write-authorization";
                         boolean authorized = current.equals(revalidate.get())
-                            && allowedActor(player, host) && player.position().equals(actorPosition)
-                            && player.getEyePosition().equals(actorEye) && player.getLookAngle().equals(actorLook)
-                            && player.isSecondaryUseActive() == secondaryUse && creative == player.hasInfiniteMaterials()
-                            && inventorySlot(player, hand) == handSlot && player.getItemInHand(hand) == actualStack
-                            && ItemStack.matches(actualStack, remaining) && ItemStack.matches(escrow, receipt)
-                            && player.getItemInHand(otherHand) == otherStack && ItemStack.matches(otherStack, expectedOtherStack)
-                            && !player.getCooldowns().isOnCooldown(receipt) && runtime.isPresented(handle.reference())
-                            && checked.before.equals(handle.world().read(checked.position))
-                            && hostMayPlace(player, host, handle, checked.position)
-                            && checked.collision.stillValid();
+                                && allowedActor(player, host) && player.position().equals(actorPosition)
+                                && player.getEyePosition().equals(actorEye) && player.getLookAngle().equals(actorLook)
+                                && player.isSecondaryUseActive() == secondaryUse && creative == player.hasInfiniteMaterials()
+                                && inventorySlot(player, hand) == handSlot && player.getItemInHand(hand) == actualStack
+                                && ItemStack.matches(actualStack, remaining) && ItemStack.matches(escrow, receipt)
+                                && player.getItemInHand(otherHand) == otherStack && ItemStack.matches(otherStack, expectedOtherStack)
+                                && !player.getCooldowns().isOnCooldown(receipt) && runtime.isPresented(handle.reference())
+                                && checked.before.equals(handle.world().read(checked.position))
+                                && hostMayPlace(player, host, handle, checked.position)
+                                && checked.collision.stillValid();
                         if (authorized) outcome.stage = "authorized-write";
                         return authorized;
                     });
@@ -272,7 +273,8 @@ public final class NativeStructurePlacement {
     }
 
     private record Candidate(BlockPos position, StructureBlockData before, BlockState state,
-                             NativeStructurePlacementCollision.Guard collision) {}
+                             NativeStructurePlacementCollision.Guard collision) {
+    }
 
     private static final class Outcome {
         private boolean placed;

@@ -22,35 +22,6 @@ public final class DimensionEffectsConfig {
     public DimensionRule pvp = new DimensionRule();
     public DimensionRule blockDestruction = new DimensionRule();
 
-    public static final class DimensionRule {
-        public Set<String> whitelist = new HashSet<>();
-        public Set<String> blacklist = new HashSet<>();
-
-        private void validate(String name) {
-            validateDimensions(name + ".whitelist", whitelist);
-            validateDimensions(name + ".blacklist", blacklist);
-        }
-
-        private static void validateDimensions(String name, Set<String> dimensions) {
-            if (dimensions == null) {
-                throw new IllegalArgumentException(name + " must be a dimensions array");
-            }
-            for (var dimension : dimensions) {
-                if (dimension == null || !dimension.contains(":") || Identifier.tryParse(dimension) == null) {
-                    throw new IllegalArgumentException(name + " contains an invalid dimension ID: " + dimension);
-                }
-            }
-        }
-    }
-
-    public void validate() {
-        if (pvp == null || blockDestruction == null) {
-            throw new IllegalArgumentException("pvp and blockDestruction rules must not be null");
-        }
-        pvp.validate("pvp");
-        blockDestruction.validate("blockDestruction");
-    }
-
     public static DimensionEffectsConfig load(Path file) {
         var gson = new GsonBuilder().setPrettyPrinting().create();
         try {
@@ -87,5 +58,34 @@ public final class DimensionEffectsConfig {
             default -> throw new IllegalArgumentException(name + " contains an invalid legacy mode: " + mode);
         };
         rule.add(destination, rule.has("dimensions") ? rule.get("dimensions") : new JsonArray());
+    }
+
+    public void validate() {
+        if (pvp == null || blockDestruction == null) {
+            throw new IllegalArgumentException("pvp and blockDestruction rules must not be null");
+        }
+        pvp.validate("pvp");
+        blockDestruction.validate("blockDestruction");
+    }
+
+    public static final class DimensionRule {
+        public Set<String> whitelist = new HashSet<>();
+        public Set<String> blacklist = new HashSet<>();
+
+        private static void validateDimensions(String name, Set<String> dimensions) {
+            if (dimensions == null) {
+                throw new IllegalArgumentException(name + " must be a dimensions array");
+            }
+            for (var dimension : dimensions) {
+                if (dimension == null || !dimension.contains(":") || Identifier.tryParse(dimension) == null) {
+                    throw new IllegalArgumentException(name + " contains an invalid dimension ID: " + dimension);
+                }
+            }
+        }
+
+        private void validate(String name) {
+            validateDimensions(name + ".whitelist", whitelist);
+            validateDimensions(name + ".blacklist", blacklist);
+        }
     }
 }

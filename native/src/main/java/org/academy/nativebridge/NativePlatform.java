@@ -7,7 +7,8 @@ import java.util.Objects;
 import java.util.function.Function;
 
 public final class NativePlatform {
-    private NativePlatform() {}
+    private NativePlatform() {
+    }
 
     public static String currentPlatform() {
         return detectPlatform(System::getProperty);

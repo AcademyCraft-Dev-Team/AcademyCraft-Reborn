@@ -108,15 +108,6 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
         types = Map.copyOf(result);
     }
 
-    @Override
-    public @Nullable ProgramNodeType<?> find(Identifier id) {
-        return types.get(id);
-    }
-
-    public Map<Identifier, ProgramNodeType<?>> types() {
-        return types;
-    }
-
     private static ProgramNodeSchema querySchema() {
         return new ProgramNodeSchema(
                 List.of(),
@@ -470,6 +461,129 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
+    @Override
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
+        return types.get(id);
+    }
+
+    public Map<Identifier, ProgramNodeType<?>> types() {
+        return types;
+    }
+
+    public enum ChargeTier {
+        INSTANT("instant"), HALF("half"), FULL("full");
+
+        private static final Codec<ChargeTier> CODEC = Codec.STRING.xmap(
+                ChargeTier::byName, ChargeTier::wireName);
+        private final String wireName;
+
+        ChargeTier(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static ChargeTier byName(String value) {
+            for (var tier : values()) if (tier.wireName.equals(value)) return tier;
+            throw new IllegalArgumentException("Unknown Laminar Cut charge tier " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum ChargeAcceleration {
+        STANDARD("standard", 1.0f),
+        ACCELERATED("accelerated", 1.5f),
+        INSTANT("instant", 2.0f);
+
+        private static final Codec<ChargeAcceleration> CODEC = Codec.STRING.xmap(
+                ChargeAcceleration::byName, ChargeAcceleration::wireName);
+        private final String wireName;
+        private final float costMultiplier;
+
+        ChargeAcceleration(String wireName, float costMultiplier) {
+            this.wireName = wireName;
+            this.costMultiplier = costMultiplier;
+        }
+
+        private static ChargeAcceleration byName(String value) {
+            for (var acceleration : values()) {
+                if (acceleration.wireName.equals(value)) return acceleration;
+            }
+            throw new IllegalArgumentException(
+                    "Unknown Laminar Cut charge acceleration " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public float costMultiplier() {
+            return costMultiplier;
+        }
+    }
+
+    public enum BladePlaneMode {
+        DISABLED("disabled"),
+        DIRECTION("direction"),
+        RANDOM("random");
+
+        private static final Codec<BladePlaneMode> CODEC = Codec.STRING.xmap(
+                BladePlaneMode::byName, BladePlaneMode::wireName);
+        private final String wireName;
+
+        BladePlaneMode(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static BladePlaneMode byName(String value) {
+            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
+            throw new IllegalArgumentException("Unknown Laminar Cut blade plane mode " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum NozzleTargetType {
+        ENTITY("entity", "entity", ProgramValueTypes.ENTITY_REFERENCE),
+        BLOCK("block", "block", ProgramValueTypes.BLOCK_POSITION);
+
+        private static final Codec<NozzleTargetType> CODEC = Codec.STRING.xmap(
+                NozzleTargetType::byName, NozzleTargetType::wireName);
+        private final String wireName;
+        private final String port;
+        private final ProgramValueType valueType;
+
+        NozzleTargetType(String wireName, String port, ProgramValueType valueType) {
+            this.wireName = wireName;
+            this.port = port;
+            this.valueType = valueType;
+        }
+
+        private static NozzleTargetType byName(String value) {
+            for (var type : values()) if (type.wireName.equals(value)) return type;
+            throw new IllegalArgumentException("Unknown nozzle target type " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public String port() {
+            return port;
+        }
+
+        public ProgramValueType valueType() {
+            return valueType;
+        }
+    }
+
+    private enum EmptyConfiguration {
+        INSTANCE
+    }
+
     public record PowerConfiguration(float power) {
         public static final Codec<PowerConfiguration> CODEC = Codec.floatRange(0.0f, 2.0f)
                 .fieldOf("power")
@@ -576,120 +690,6 @@ public final class AeromanipProgramNodeCatalog implements ProgramNodeLookup {
                         Codec.BOOL.optionalFieldOf("restore_when_settled", true)
                                 .forGetter(LaunchStructureConfiguration::restoreWhenSettled)
                 ).apply(instance, LaunchStructureConfiguration::new));
-    }
-
-    public enum ChargeTier {
-        INSTANT("instant"), HALF("half"), FULL("full");
-
-        private static final Codec<ChargeTier> CODEC = Codec.STRING.xmap(
-                ChargeTier::byName, ChargeTier::wireName);
-        private final String wireName;
-
-        ChargeTier(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static ChargeTier byName(String value) {
-            for (var tier : values()) if (tier.wireName.equals(value)) return tier;
-            throw new IllegalArgumentException("Unknown Laminar Cut charge tier " + value);
-        }
-    }
-
-    public enum ChargeAcceleration {
-        STANDARD("standard", 1.0f),
-        ACCELERATED("accelerated", 1.5f),
-        INSTANT("instant", 2.0f);
-
-        private static final Codec<ChargeAcceleration> CODEC = Codec.STRING.xmap(
-                ChargeAcceleration::byName, ChargeAcceleration::wireName);
-        private final String wireName;
-        private final float costMultiplier;
-
-        ChargeAcceleration(String wireName, float costMultiplier) {
-            this.wireName = wireName;
-            this.costMultiplier = costMultiplier;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public float costMultiplier() {
-            return costMultiplier;
-        }
-
-        private static ChargeAcceleration byName(String value) {
-            for (var acceleration : values()) {
-                if (acceleration.wireName.equals(value)) return acceleration;
-            }
-            throw new IllegalArgumentException(
-                    "Unknown Laminar Cut charge acceleration " + value);
-        }
-    }
-
-    public enum BladePlaneMode {
-        DISABLED("disabled"),
-        DIRECTION("direction"),
-        RANDOM("random");
-
-        private static final Codec<BladePlaneMode> CODEC = Codec.STRING.xmap(
-                BladePlaneMode::byName, BladePlaneMode::wireName);
-        private final String wireName;
-
-        BladePlaneMode(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static BladePlaneMode byName(String value) {
-            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
-            throw new IllegalArgumentException("Unknown Laminar Cut blade plane mode " + value);
-        }
-    }
-
-    public enum NozzleTargetType {
-        ENTITY("entity", "entity", ProgramValueTypes.ENTITY_REFERENCE),
-        BLOCK("block", "block", ProgramValueTypes.BLOCK_POSITION);
-
-        private static final Codec<NozzleTargetType> CODEC = Codec.STRING.xmap(
-                NozzleTargetType::byName, NozzleTargetType::wireName);
-        private final String wireName;
-        private final String port;
-        private final ProgramValueType valueType;
-
-        NozzleTargetType(String wireName, String port, ProgramValueType valueType) {
-            this.wireName = wireName;
-            this.port = port;
-            this.valueType = valueType;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public String port() {
-            return port;
-        }
-
-        public ProgramValueType valueType() {
-            return valueType;
-        }
-
-        private static NozzleTargetType byName(String value) {
-            for (var type : values()) if (type.wireName.equals(value)) return type;
-            throw new IllegalArgumentException("Unknown nozzle target type " + value);
-        }
-    }
-
-    private enum EmptyConfiguration {
-        INSTANCE
     }
 
     private record FixedNodeType<C>(

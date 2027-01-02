@@ -26,7 +26,8 @@ public final class BeyondDimensionsSpatialCompat {
                 try {
                     var key = new ItemStackKey(resource.toStack());
                     var remainder = storage.insert(key, count, false).amount();
-                    if (remainder < 0 || remainder > count) throw new IllegalStateException("Invalid storage remainder");
+                    if (remainder < 0 || remainder > count)
+                        throw new IllegalStateException("Invalid storage remainder");
                     return count - remainder;
                 } catch (LinkageError | RuntimeException failure) {
                     disable(failure);

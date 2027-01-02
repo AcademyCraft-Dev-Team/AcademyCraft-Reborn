@@ -15,14 +15,32 @@ import org.junit.jupiter.api.Test;
 import java.util.Collections;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructureViewTest {
     private static final UUID STRUCTURE_ID = UUID.fromString("2248566d-8878-4f65-a955-a7e59b66b46e");
     private static final UUID RUNTIME_ID = UUID.fromString("3d59d251-7fa2-470d-b676-54be59a015a9");
+
+    private static RegistryFriendlyByteBuf buffer() {
+        return new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.OTHER);
+    }
+
+    private static void writeHeader(RegistryFriendlyByteBuf buffer, long generation, long revision,
+                                    double originX, double rotationX, double rotationW) {
+        buffer.writeUUID(STRUCTURE_ID);
+        buffer.writeIdentifier(Identifier.withDefaultNamespace("overworld"));
+        buffer.writeIdentifier(Identifier.fromNamespaceAndPath("academy", "native_level"));
+        buffer.writeVarLong(generation);
+        buffer.writeUUID(RUNTIME_ID);
+        buffer.writeVarLong(revision);
+        buffer.writeDouble(originX);
+        buffer.writeDouble(0);
+        buffer.writeDouble(0);
+        buffer.writeDouble(rotationX);
+        buffer.writeDouble(0);
+        buffer.writeDouble(0);
+        buffer.writeDouble(rotationW);
+    }
 
     @Test
     void emptyViewHasOneByteWireRepresentationAndAnImmutableCellList() {
@@ -59,10 +77,14 @@ class NativeStructureViewTest {
         for (var size : new int[]{-1, NativeStructureView.MAX_CELLS + 1, Integer.MAX_VALUE}) {
             var buffer = buffer();
             try {
-                buffer.writeVarInt(65_536); buffer.writeVarInt(size); buffer.writeByte(97);
+                buffer.writeVarInt(65_536);
+                buffer.writeVarInt(size);
+                buffer.writeByte(97);
                 assertThrows(DecoderException.class, () -> NativeStructureView.STREAM_CODEC.decode(buffer));
                 assertEquals(1, buffer.readableBytes());
-            } finally { buffer.release(); }
+            } finally {
+                buffer.release();
+            }
         }
     }
 
@@ -103,26 +125,5 @@ class NativeStructureViewTest {
                 buffer.release();
             }
         }
-    }
-
-    private static RegistryFriendlyByteBuf buffer() {
-        return new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.OTHER);
-    }
-
-    private static void writeHeader(RegistryFriendlyByteBuf buffer, long generation, long revision,
-                                    double originX, double rotationX, double rotationW) {
-        buffer.writeUUID(STRUCTURE_ID);
-        buffer.writeIdentifier(Identifier.withDefaultNamespace("overworld"));
-        buffer.writeIdentifier(Identifier.fromNamespaceAndPath("academy", "native_level"));
-        buffer.writeVarLong(generation);
-        buffer.writeUUID(RUNTIME_ID);
-        buffer.writeVarLong(revision);
-        buffer.writeDouble(originX);
-        buffer.writeDouble(0);
-        buffer.writeDouble(0);
-        buffer.writeDouble(rotationX);
-        buffer.writeDouble(0);
-        buffer.writeDouble(0);
-        buffer.writeDouble(rotationW);
     }
 }

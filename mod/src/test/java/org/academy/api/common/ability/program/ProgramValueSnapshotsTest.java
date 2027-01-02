@@ -14,6 +14,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class ProgramValueSnapshotsTest {
     private static final Identifier OVERWORLD = Identifier.parse("minecraft:overworld");
 
+    private static ProgramStructureReference structure() {
+        return new ProgramStructureReference(new StructureRef(UUID.randomUUID(), OVERWORLD,
+                Identifier.parse("academy:native"), 0), UUID.randomUUID());
+    }
+
     @Test
     void allSupportedValueDomainsHaveAConcreteSnapshotRepresentation() {
         var identity = new Object();
@@ -145,10 +150,5 @@ class ProgramValueSnapshotsTest {
         nullMember.add(null);
         assertThrows(IllegalArgumentException.class, () -> ProgramValueSnapshots.snapshot(
                 new ProgramValue<>(ProgramValueTypes.ENTITY_SET, nullMember)));
-    }
-
-    private static ProgramStructureReference structure() {
-        return new ProgramStructureReference(new StructureRef(UUID.randomUUID(), OVERWORLD,
-                Identifier.parse("academy:native"), 0), UUID.randomUUID());
     }
 }

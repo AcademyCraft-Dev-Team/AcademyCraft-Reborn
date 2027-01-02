@@ -2,7 +2,6 @@ package org.academy.internal.client.render.vfxgraph.arc;
 
 import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
 
-
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class ArcSupport {

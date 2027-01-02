@@ -6,11 +6,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class SkillSystems {
-    @FunctionalInterface
-    public interface Provider {
-        SkillSystem of(ServerPlayer player);
-    }
-
     private static volatile @Nullable Provider provider;
 
     private SkillSystems() {
@@ -24,5 +19,10 @@ public final class SkillSystems {
         var current = provider;
         if (current == null) throw new IllegalStateException("Skill system backend is not registered");
         return Objects.requireNonNull(current.of(player), "skill system");
+    }
+
+    @FunctionalInterface
+    public interface Provider {
+        SkillSystem of(ServerPlayer player);
     }
 }

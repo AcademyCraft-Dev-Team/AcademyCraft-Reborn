@@ -17,12 +17,6 @@ class ChunkVerticalBandTest {
     private static final int NETHER_MIN = 0;
     private static final int NETHER_MAX = 127;
 
-    /**
-     * Stands in for a level's height range without booting a real ServerLevel.
-     */
-    private record Range(int min, int max) {
-    }
-
     private static ChunkVerticalBand overlap(Range first, Range second) {
         return new ChunkVerticalBand(Math.max(first.min(), second.min()),
                 Math.min(first.max(), second.max()));
@@ -75,5 +69,11 @@ class ChunkVerticalBandTest {
         assertEquals(-4, band.minSectionY());
         assertEquals(19, band.maxSectionY());
         assertEquals(24, band.height() / 16, "24 sections span the overworld range");
+    }
+
+    /**
+     * Stands in for a level's height range without booting a real ServerLevel.
+     */
+    private record Range(int min, int max) {
     }
 }

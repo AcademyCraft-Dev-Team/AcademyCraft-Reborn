@@ -11,6 +11,12 @@ class SpacialExcisionFieldTest {
     private static final Vec3 START = Vec3.ZERO;
     private static final Vec3 END = new Vec3(10.0, 0.0, 0.0);
 
+    private static AABB midpointBounds(double y, double z) {
+        double x = 5.0;
+        return new AABB(x - 0.05, y - 0.05, z - 0.05,
+                x + 0.05, y + 0.05, z + 0.05);
+    }
+
     @Test
     void originalThreeByThreeCrackDamageRangeIsSmallerThanTheAttractionRange() {
         assertTrue(SpacialExcision.Field.intersectsExpandedAabb(
@@ -55,11 +61,5 @@ class SpacialExcisionFieldTest {
         assertTrue(near.length() <= SpacialExcision.Field.MAX_PULL_SPEED + EPSILON);
         assertEquals(Vec3.ZERO, SpacialExcision.Field.pulledVelocity(
                 Vec3.ZERO, midpointBounds(0.0, 3.6), START, END));
-    }
-
-    private static AABB midpointBounds(double y, double z) {
-        double x = 5.0;
-        return new AABB(x - 0.05, y - 0.05, z - 0.05,
-                x + 0.05, y + 0.05, z + 0.05);
     }
 }

@@ -9,15 +9,15 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import org.academy.api.common.ability.data.SkillData;
-import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.render.Render;
+import org.academy.api.common.ability.data.SkillData;
 import org.academy.internal.client.render.entitycut.VanillaEntitySnapshot;
+import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.skills.lv3.Cloudroom;
 

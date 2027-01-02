@@ -3,12 +3,9 @@ package org.academy.internal.client.gui.screen
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
-import org.academy.api.client.gui.animation.EasingFunctions
-import org.academy.api.client.gui.animation.ObjectAnimator
 import org.academy.api.client.gui.dsl.fill
 import org.academy.api.client.gui.dsl.image
 import org.academy.api.client.gui.dsl.lp
-import org.academy.api.client.gui.dsl.matchParent
 import org.academy.api.client.gui.screen.ContainerUiScreen
 import org.academy.api.client.gui.widget.FillWidget
 import org.academy.api.client.gui.widget.FrameLayoutWidget
@@ -32,18 +29,19 @@ class OmniCraftingTableScreen(
         content: FrameLayoutWidget,
         pageInv: FrameLayoutWidget
     ) {
-        val duration = 600L
-
-        val fluidFill = pageInv.fill(0xFF88D8FF.toInt(), "imag_phase_fluid") {
-            lp {
-                size(FLUID_WIDTH, FLUID_HEIGHT)
-                margin(FLUID_X, FLUID_Y, 0f, 0f)
+        pageInv.apply {
+            fluidFill = fill(0xFF88D8FF.toInt(), "imag_phase_fluid") {
+                lp {
+                    size(FLUID_WIDTH, FLUID_HEIGHT)
+                    margin(FLUID_X, FLUID_Y, 0f, 0f)
+                }
             }
-        }
-        this.fluidFill = fluidFill
 
-        pageInv.image(R.textures.gui.omni_crafting.ui_omni_crafting, "omni_crafting_work_area") {
-            matchParent()
+            image(R.textures.gui.omni_crafting.ui_omni_crafting, "omni_crafting_work_area") {
+                lp {
+                    matchParent()
+                }
+            }
         }
 
         setupWirelessPage(
@@ -54,15 +52,8 @@ class OmniCraftingTableScreen(
             mainPos,
             createButtonPage(R.textures.gui.icon.icon_wireless)
         )
-        buttonGroupPage.startAnimation(
-            ObjectAnimator.ofFloat({ buttonGroupPage.alpha = it }, 0f, 1f)
-                .setDuration(duration - 100)
-        )
-        buttonGroupPage.startAnimation(
-            ObjectAnimator.ofFloat({ buttonGroupPage.translationY = it }, 20f, 0f)
-                .setDuration(duration)
-                .setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
-        )
+
+        buttonGroupPage.animatePageButtons()
     }
 
     override fun containerTick() {

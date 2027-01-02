@@ -5,7 +5,8 @@ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
 
 public final class ProjectileClearance {
-    private ProjectileClearance() {}
+    private ProjectileClearance() {
+    }
 
     public static double radius(Entity projectile) {
 

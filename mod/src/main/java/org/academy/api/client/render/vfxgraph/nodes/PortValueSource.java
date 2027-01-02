@@ -13,6 +13,13 @@ import org.jspecify.annotations.Nullable;
  */
 public interface PortValueSource {
     /**
+     * 无绑定的空实现：所有端口恒返回 null（块用属性默认值）。
+     */
+    static PortValueSource none() {
+        return (portId, particleIndex, buffer, ctx) -> null;
+    }
+
+    /**
      * 求值块输入端口值；无数据流绑定返回 null。
      *
      * @param portId        端口 id（如 {@code vx}）
@@ -21,11 +28,4 @@ public interface PortValueSource {
      * @param ctx           模拟帧上下文
      */
     @Nullable Value eval(String portId, int particleIndex, ParticleBuffer buffer, SimContext ctx);
-
-    /**
-     * 无绑定的空实现：所有端口恒返回 null（块用属性默认值）。
-     */
-    static PortValueSource none() {
-        return (portId, particleIndex, buffer, ctx) -> null;
-    }
 }

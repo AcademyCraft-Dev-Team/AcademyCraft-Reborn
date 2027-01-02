@@ -5,20 +5,35 @@ import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureSimulationBudget;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.WeakHashMap;
+import java.util.*;
 
 public final class SubLevelSimulationBudget implements StructureSimulationBudget {
     public static final int MAX_METRIC_TICKS = 200;
     public static final int MAX_METRICS_PER_TICK = 512;
     private static final Map<ServerLevel, HostState> HOSTS = new WeakHashMap<>();
+
+    private static Limits requireLimits(Limits limits) {
+        Objects.requireNonNull(limits, "limits");
+        if (limits.targetTickNanos() <= 0 || limits.terrainSections() < 0 || limits.geometryCells() < 0
+                || limits.contactPairs() <= 0 || limits.snapshotBytes() < 0) {
+            throw new IllegalArgumentException("Simulation limits must be positive and bounded");
+        }
+        return limits;
+    }
+
+    private static void requireHost(ServerLevel host) {
+        Objects.requireNonNull(host, "host");
+        if (host.getServer() == null || !host.getServer().isSameThread()) {
+            throw new IllegalStateException("Simulation budget requires the owning server thread");
+        }
+        if (host.getServer().getLevel(host.dimension()) != host) {
+            throw new IllegalArgumentException("Simulation host is not the registered server level");
+        }
+    }
+
+    private static synchronized HostState state(ServerLevel host) {
+        return HOSTS.computeIfAbsent(host, ignored -> new HostState());
+    }
 
     public synchronized DirtyVersion version(ServerLevel host, StructureRef reference) {
         requireHost(host);
@@ -80,10 +95,14 @@ public final class SubLevelSimulationBudget implements StructureSimulationBudget
         var state = state(host);
         var current = state.version(reference);
         var next = switch (part) {
-            case CONTENT -> new DirtyVersion(current.content() + 1, current.collision(), current.pose(), current.terrain());
-            case COLLISION -> new DirtyVersion(current.content(), current.collision() + 1, current.pose(), current.terrain());
-            case POSE -> new DirtyVersion(current.content(), current.collision(), current.pose() + 1, current.terrain());
-            case TERRAIN -> new DirtyVersion(current.content(), current.collision(), current.pose(), current.terrain() + 1);
+            case CONTENT ->
+                    new DirtyVersion(current.content() + 1, current.collision(), current.pose(), current.terrain());
+            case COLLISION ->
+                    new DirtyVersion(current.content(), current.collision() + 1, current.pose(), current.terrain());
+            case POSE ->
+                    new DirtyVersion(current.content(), current.collision(), current.pose() + 1, current.terrain());
+            case TERRAIN ->
+                    new DirtyVersion(current.content(), current.collision(), current.pose(), current.terrain() + 1);
         };
         state.putVersion(reference, next);
         return next;
@@ -115,29 +134,6 @@ public final class SubLevelSimulationBudget implements StructureSimulationBudget
 
     public synchronized void clear() {
         HOSTS.clear();
-    }
-
-    private static Limits requireLimits(Limits limits) {
-        Objects.requireNonNull(limits, "limits");
-        if (limits.targetTickNanos() <= 0 || limits.terrainSections() < 0 || limits.geometryCells() < 0
-                || limits.contactPairs() <= 0 || limits.snapshotBytes() < 0) {
-            throw new IllegalArgumentException("Simulation limits must be positive and bounded");
-        }
-        return limits;
-    }
-
-    private static void requireHost(ServerLevel host) {
-        Objects.requireNonNull(host, "host");
-        if (host.getServer() == null || !host.getServer().isSameThread()) {
-            throw new IllegalStateException("Simulation budget requires the owning server thread");
-        }
-        if (host.getServer().getLevel(host.dimension()) != host) {
-            throw new IllegalArgumentException("Simulation host is not the registered server level");
-        }
-    }
-
-    private static synchronized HostState state(ServerLevel host) {
-        return HOSTS.computeIfAbsent(host, ignored -> new HostState());
     }
 
     private static final class HostState {

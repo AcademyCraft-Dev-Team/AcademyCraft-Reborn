@@ -7,6 +7,8 @@ import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.render.Canvas
 
 open class ProgressBarWidget : AbstractWidget() {
+    override val canRecordLocally get() = javaClass == ProgressBarWidget::class.java
+
     var max: Float = 100f
         protected set
     var min: Float = 0f
@@ -15,14 +17,19 @@ open class ProgressBarWidget : AbstractWidget() {
         protected set
 
     var backgroundColor: Int = 0x40000000
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var progressColor: Int = -0x1
         protected set
 
     var orientation: Orientation = Orientation.HORIZONTAL
         protected set
 
-    override fun renderInternal(context: Canvas) {
-        super.renderInternal(context)
+    override fun drawLocal(context: Canvas) {
+        super.drawLocal(context)
 
         val width = width
         val height = height
@@ -108,7 +115,7 @@ open class ProgressBarWidget : AbstractWidget() {
         }
         if (this.max != max) {
             this.max = max
-            setProgress(progress)
+            if (progress in this.min..this.max) invalidate() else setProgress(progress)
         }
         return this
     }
@@ -120,7 +127,7 @@ open class ProgressBarWidget : AbstractWidget() {
         }
         if (this.min != min) {
             this.min = min
-            setProgress(progress)
+            if (progress in this.min..this.max) invalidate() else setProgress(progress)
         }
         return this
     }

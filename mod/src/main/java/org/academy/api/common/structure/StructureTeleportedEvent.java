@@ -13,12 +13,24 @@ public final class StructureTeleportedEvent extends Event {
     private final List<Relocation> relocations;
 
     public StructureTeleportedEvent(ServerLevel host, Entity actor, List<Relocation> relocations) {
-        this.host = host; this.actor = actor; this.relocations = List.copyOf(relocations);
+        this.host = host;
+        this.actor = actor;
+        this.relocations = List.copyOf(relocations);
     }
-    public ServerLevel host() { return host; }
-    public Entity actor() { return actor; }
-    public List<Relocation> relocations() { return relocations; }
+
+    public ServerLevel host() {
+        return host;
+    }
+
+    public Entity actor() {
+        return actor;
+    }
+
+    public List<Relocation> relocations() {
+        return relocations;
+    }
 
     public record Relocation(StructureRef reference, UUID runtimeId, StructurePose sourcePose,
-                             StructurePose destinationPose) {}
+                             StructurePose destinationPose) {
+    }
 }

@@ -10,8 +10,6 @@ import java.util.Objects;
 
 public sealed interface DevelopmentSource
         permits DevelopmentSource.BlockDevelopmentSource, DevelopmentSource.TabletDevelopmentSource {
-    String cacheKey();
-
     StreamCodec<ByteBuf, DevelopmentSource> CODEC = StreamCodec.of(
             (buffer, source) -> {
                 if (source instanceof TabletDevelopmentSource(var hand)) {
@@ -42,6 +40,8 @@ public sealed interface DevelopmentSource
     static DevelopmentSource tablet(InteractionHand hand) {
         return new TabletDevelopmentSource(hand);
     }
+
+    String cacheKey();
 
     record BlockDevelopmentSource(BlockPos blockPos) implements DevelopmentSource {
         public String cacheKey() {

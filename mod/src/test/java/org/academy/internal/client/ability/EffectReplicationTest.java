@@ -1,7 +1,6 @@
 package org.academy.internal.client.ability;
-import org.academy.internal.common.network.EffectUpdateQueue;
 
-import org.academy.internal.client.ability.EffectSequence;
+import org.academy.internal.common.network.EffectUpdateQueue;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -56,5 +55,32 @@ class EffectReplicationTest {
         queue.offer(6, "c", 40);
         assertEquals(2, queue.size());
         assertEquals(2, queue.dropped());
+    }
+
+    @Test
+    void twoObserversCoalesceAndCancelIndependentlyAtCapacity() {
+        var first = new EffectUpdateQueue<Long>(256);
+        var second = new EffectUpdateQueue<Long>(256);
+        for (long id = 1; id <= 256; id++) {
+            first.offer(id, id, 10);
+            second.offer(id, id, 10);
+        }
+        first.cancel(1);
+        first.offer(2, 999L, 11);
+        second.offer(257, 257L, 11);
+        var a = new ArrayList<Long>();
+        var b = new ArrayList<Long>();
+        first.drain(11, 10, 8, a::add);
+        second.drain(11, 10, 8, b::add);
+        assertEquals(List.of(999L, 3L, 4L, 5L, 6L, 7L, 8L, 9L), a);
+        assertEquals(List.of(2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L), b);
+        assertEquals(0, first.dropped());
+        assertEquals(1, second.dropped());
+        first.drain(21, 10, 8, a::add);
+        second.drain(21, 10, 8, b::add);
+        assertEquals(8, a.size());
+        assertEquals(257L, b.getLast());
+        assertEquals(0, first.size());
+        assertEquals(0, second.size());
     }
 }

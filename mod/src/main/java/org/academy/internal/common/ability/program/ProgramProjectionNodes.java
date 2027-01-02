@@ -26,7 +26,8 @@ import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 
 @EventBusSubscriber
 public final class ProgramProjectionNodes {
-    private ProgramProjectionNodes() {}
+    private ProgramProjectionNodes() {
+    }
 
     @SubscribeEvent
     public static void register(RegisterEvent event) {
@@ -41,61 +42,8 @@ public final class ProgramProjectionNodes {
         return Stream.concat(Catalog.NODES.stream(), Catalog.LOADING.stream()).toList();
     }
 
-    static final class Catalog {
-        static final String LOAD_CHUNK = "action/phase_load_chunk";
-        static final String CHUNK_STATUS = "query/phase_chunk_status";
-        private static final List<ProgramPortDefinition> ADDRESS = List.of(
-                requiredInput("dimension", TEXT), requiredInput("position", VECTOR));
-        static final List<Node> LOADING = List.of(
-                new Node(LOAD_CHUNK, new ProgramNodeSchema(List.of(
-                        new ProgramPortDefinition("flow", FLOW, true, UNBOUNDED_CONNECTIONS),
-                        requiredInput("dimension", TEXT), requiredInput("position", VECTOR)), List.of(
-                        new ProgramPortDefinition("flow", FLOW, false, 1),
-                        output("value", FACTOR), output("blocks", FACTOR_COLLECTION), output("available", BOOLEAN))),
-                        ProgramProjectionNodes::load),
-                new Node(CHUNK_STATUS, new ProgramNodeSchema(ADDRESS,
-                        List.of(output("available", BOOLEAN), output("reason", TEXT), output("ticks", FLOAT))),
-                        ProgramProjectionNodes::chunkStatus));
-        static final List<Node> NODES = List.of(
-                query("phase_coordinate", ADDRESS,
-                        List.of(output("value", FACTOR), output("blocks", FACTOR_COLLECTION), output("available", BOOLEAN)),
-                        ProgramProjectionNodes::coordinate),
-                query("phase_origin", List.of(requiredInput("value", FACTOR), optionalInput("direction", VECTOR),
-                                optionalInput("radius", FLOAT)),
-                        List.of(output("targets", FACTOR_COLLECTION)), ProgramProjectionNodes::origin),
-                query("phase_targets", List.of(optionalInput("dimension", TEXT), optionalInput("entity_kind", TEXT),
-                                optionalInput("cursor", TEXT)),
-                        List.of(output("targets", FACTOR_COLLECTION), output("cursor", TEXT)), ProgramProjectionNodes::targets),
-                query("phase_status", List.of(requiredInput("value", FACTOR), optionalInput("destination", FACTOR)),
-                        List.of(output("available", BOOLEAN), output("executable", BOOLEAN), output("reason", TEXT)),
-                        ProgramProjectionNodes::status));
-    }
-
-    record Node(String path, ProgramNodeSchema schema, ProgramNodeExecution<Boolean> execution)
-            implements ProgramNodeExtension<Boolean> {
-        Identifier id() { return AcademyCraft.academy("program/core/" + path); }
-        @Override public Codec<Boolean> configurationCodec() { return MapCodec.unit(false).codec(); }
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(Boolean ignored) { return schema; }
-        @Override public List<ProgramConfigurationPort> configurationPorts(Boolean ignored) { return List.of(); }
-        boolean loadsChunk() { return Catalog.LOAD_CHUNK.equals(path); }
-        @Override public ProgramNodeRole role() { return loadsChunk() ? ProgramNodeRole.ACTION : ProgramNodeRole.QUERY; }
-        @Override public ProgramNodePurity purity() { return loadsChunk() ? ProgramNodePurity.ACTION : ProgramNodePurity.WORLD_QUERY; }
-        @Override public ProgramNodeScope scope() {
-            if (loadsChunk() || Catalog.CHUNK_STATUS.equals(path)) {
-                return new ProgramNodeScope(Set.of(), Set.of(ProgramSpacePolicy.crossingSkill().orElseThrow()));
-            }
-            return ProgramNodeScope.COMMON;
-        }
-        @Override public ProgramNodeEditorMetadata editorMetadata() {
-            var group = loadsChunk() ? ProgramNodeEditorMetadata.Group.ACTION : ProgramNodeEditorMetadata.Group.TARGET;
-            return new ProgramNodeEditorMetadata(new JsonObject(), group,
-                    "screen.academy.program.node." + path.replace('/', '.'), "screen.academy.program.port.");
-        }
-    }
-
     private static Node query(String path, List<ProgramPortDefinition> inputs,
-            List<ProgramPortDefinition> outputs, ProgramNodeExecution<Boolean> executor) {
+                              List<ProgramPortDefinition> outputs, ProgramNodeExecution<Boolean> executor) {
         return new Node("query/" + path, new ProgramNodeSchema(inputs, outputs), executor);
     }
 
@@ -107,7 +55,8 @@ public final class ProgramProjectionNodes {
 
     private static ProgramNodeStep load(ProgramExecutionContext context, Boolean ignored, ProgramInputView inputs) {
         var address = address(inputs);
-        if (address == null) throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_INVALID, "dimension", null);
+        if (address == null)
+            throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_INPUT_INVALID, "dimension", null);
         if (!((ExtensionExecutionView) context).prepareChunk(address)) return ProgramNodeStep.retry(1);
 
         return ProgramNodeStep.next("flow", coordinate(context, ignored, inputs).outputs());
@@ -204,5 +153,91 @@ public final class ProgramProjectionNodes {
 
     private static ProgramProjection.Handles handles(ProgramExecutionContext context) {
         return ((ExtensionExecutionView) context).projections();
+    }
+
+    static final class Catalog {
+        static final String LOAD_CHUNK = "action/phase_load_chunk";
+        static final String CHUNK_STATUS = "query/phase_chunk_status";
+        private static final List<ProgramPortDefinition> ADDRESS = List.of(
+                requiredInput("dimension", TEXT), requiredInput("position", VECTOR));
+        static final List<Node> LOADING = List.of(
+                new Node(LOAD_CHUNK, new ProgramNodeSchema(List.of(
+                        new ProgramPortDefinition("flow", FLOW, true, UNBOUNDED_CONNECTIONS),
+                        requiredInput("dimension", TEXT), requiredInput("position", VECTOR)), List.of(
+                        new ProgramPortDefinition("flow", FLOW, false, 1),
+                        output("value", FACTOR), output("blocks", FACTOR_COLLECTION), output("available", BOOLEAN))),
+                        ProgramProjectionNodes::load),
+                new Node(CHUNK_STATUS, new ProgramNodeSchema(ADDRESS,
+                        List.of(output("available", BOOLEAN), output("reason", TEXT), output("ticks", FLOAT))),
+                        ProgramProjectionNodes::chunkStatus));
+        static final List<Node> NODES = List.of(
+                query("phase_coordinate", ADDRESS,
+                        List.of(output("value", FACTOR), output("blocks", FACTOR_COLLECTION), output("available", BOOLEAN)),
+                        ProgramProjectionNodes::coordinate),
+                query("phase_origin", List.of(requiredInput("value", FACTOR), optionalInput("direction", VECTOR),
+                                optionalInput("radius", FLOAT)),
+                        List.of(output("targets", FACTOR_COLLECTION)), ProgramProjectionNodes::origin),
+                query("phase_targets", List.of(optionalInput("dimension", TEXT), optionalInput("entity_kind", TEXT),
+                                optionalInput("cursor", TEXT)),
+                        List.of(output("targets", FACTOR_COLLECTION), output("cursor", TEXT)), ProgramProjectionNodes::targets),
+                query("phase_status", List.of(requiredInput("value", FACTOR), optionalInput("destination", FACTOR)),
+                        List.of(output("available", BOOLEAN), output("executable", BOOLEAN), output("reason", TEXT)),
+                        ProgramProjectionNodes::status));
+    }
+
+    record Node(String path, ProgramNodeSchema schema, ProgramNodeExecution<Boolean> execution)
+            implements ProgramNodeExtension<Boolean> {
+        Identifier id() {
+            return AcademyCraft.academy("program/core/" + path);
+        }
+
+        @Override
+        public Codec<Boolean> configurationCodec() {
+            return MapCodec.unit(false).codec();
+        }
+
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeSchema schema(Boolean ignored) {
+            return schema;
+        }
+
+        @Override
+        public List<ProgramConfigurationPort> configurationPorts(Boolean ignored) {
+            return List.of();
+        }
+
+        boolean loadsChunk() {
+            return Catalog.LOAD_CHUNK.equals(path);
+        }
+
+        @Override
+        public ProgramNodeRole role() {
+            return loadsChunk() ? ProgramNodeRole.ACTION : ProgramNodeRole.QUERY;
+        }
+
+        @Override
+        public ProgramNodePurity purity() {
+            return loadsChunk() ? ProgramNodePurity.ACTION : ProgramNodePurity.WORLD_QUERY;
+        }
+
+        @Override
+        public ProgramNodeScope scope() {
+            if (loadsChunk() || Catalog.CHUNK_STATUS.equals(path)) {
+                return new ProgramNodeScope(Set.of(), Set.of(ProgramSpacePolicy.crossingSkill().orElseThrow()));
+            }
+            return ProgramNodeScope.COMMON;
+        }
+
+        @Override
+        public ProgramNodeEditorMetadata editorMetadata() {
+            var group = loadsChunk() ? ProgramNodeEditorMetadata.Group.ACTION : ProgramNodeEditorMetadata.Group.TARGET;
+            return new ProgramNodeEditorMetadata(new JsonObject(), group,
+                    "screen.academy.program.node." + path.replace('/', '.'), "screen.academy.program.port.");
+        }
     }
 }

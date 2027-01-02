@@ -16,21 +16,6 @@ final class StartupClassIndexes {
     private static final Logger LOGGER = LoggerFactory.getLogger(StartupClassIndexes.class);
     private @Nullable Indexes indexes;
 
-    synchronized Indexes get() {
-        if (indexes == null) {
-            indexes = scan(visitor -> {
-                for (var file : FMLLoader.getCurrent().getLoadingModList().getModFiles()) {
-                    try {
-                        file.getFile().getContents().visitContent(visitor);
-                    } catch (RuntimeException | LinkageError failure) {
-                        LOGGER.warn("Could not scan {} for Academy startup indexes", file, failure);
-                    }
-                }
-            });
-        }
-        return indexes;
-    }
-
     static Indexes scan(Consumer<JarResourceVisitor> visitContent) {
         var vitality = new VectorHealthFieldIndex();
         var flows = new ExternalVitalFlowIndex();
@@ -90,7 +75,23 @@ final class StartupClassIndexes {
         return new Indexes(vitality, flows, Set.copyOf(deathCallbacks), attachments, Set.copyOf(inputMutations), customHealth);
     }
 
+    synchronized Indexes get() {
+        if (indexes == null) {
+            indexes = scan(visitor -> {
+                for (var file : FMLLoader.getCurrent().getLoadingModList().getModFiles()) {
+                    try {
+                        file.getFile().getContents().visitContent(visitor);
+                    } catch (RuntimeException | LinkageError failure) {
+                        LOGGER.warn("Could not scan {} for Academy startup indexes", file, failure);
+                    }
+                }
+            });
+        }
+        return indexes;
+    }
+
     record Indexes(VectorHealthFieldIndex vitality, ExternalVitalFlowIndex flows, Set<String> deathCallbacks,
                    ExternalAttachmentFieldIndex attachments, Set<String> inputMutations,
-                   CustomHealthEntityIndex customHealth) {}
+                   CustomHealthEntityIndex customHealth) {
+    }
 }

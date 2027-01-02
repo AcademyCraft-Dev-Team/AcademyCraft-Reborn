@@ -63,6 +63,45 @@ public final class HighSpeedJetNozzle extends Entity {
     private boolean temporary;
     private @Nullable ProgramProjection projection;
 
+    public HighSpeedJetNozzle(EntityType<? extends HighSpeedJetNozzle> type, Level level) {
+        super(type, level);
+        noPhysics = true;
+        setNoGravity(true);
+    }
+
+    static boolean insideCapsule(@Nullable Vec3 point, @Nullable Vec3 start, @Nullable Vec3 end, double radius) {
+        if (point == null || start == null || end == null || !Double.isFinite(radius)) return false;
+        var segment = end.subtract(start);
+        var lengthSqr = segment.lengthSqr();
+        var t = lengthSqr <= 1.0e-8 ? 0.0
+                : Math.clamp(
+                point.subtract(start).dot(segment) / lengthSqr, 0.0, 1.0);
+        return point.distanceToSqr(start.add(segment.scale(t)))
+                <= Math.max(0.0, radius) * Math.max(0.0, radius);
+    }
+
+    private static @Nullable StructureRef readStructureSupport(ValueInput input) {
+        var id = input.getString("academy_structure_support_id")
+                .map(HighSpeedJetNozzle::parseUuid)
+                .orElse(null);
+        if (id == null) return null;
+        var dimension = input.getString("academy_structure_support_dimension")
+                .map(Identifier::tryParse).orElse(null);
+        var backend = input.getString("academy_structure_support_backend")
+                .map(Identifier::tryParse).orElse(null);
+        if (dimension == null || backend == null) return null;
+        var generation = input.getLongOr("academy_structure_support_generation", 0L);
+        return generation < 0 ? null : new StructureRef(id, dimension, backend, generation);
+    }
+
+    private static @Nullable UUID parseUuid(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
     public void bindProjection(ProgramProjection handle) {
         if (!temporary || handle.level() != level()) throw ProgramProjection.unavailable();
         projection = handle;
@@ -74,12 +113,6 @@ public final class HighSpeedJetNozzle extends Entity {
         if (!isEntityMounted()) return projection.blockAvailable(player, true);
         return supportEntity() instanceof LivingEntity living
                 && projection.permits(player, living, true);
-    }
-
-    public HighSpeedJetNozzle(EntityType<? extends HighSpeedJetNozzle> type, Level level) {
-        super(type, level);
-        noPhysics = true;
-        setNoGravity(true);
     }
 
     @Override
@@ -191,9 +224,6 @@ public final class HighSpeedJetNozzle extends Entity {
         return structureSupport != null;
     }
 
-    public record StructureMount(StructureRef reference, BlockPos offset, Direction face) {
-    }
-
     public Optional<StructureMount> structureMount() {
         return structureSupport == null || structureSupportOffset == null || structureSupportFace == null
                 ? Optional.empty()
@@ -214,7 +244,7 @@ public final class HighSpeedJetNozzle extends Entity {
                 || !expected.reference().backend().equals(child.backend())
                 || !expected.reference().dimension().equals(child.dimension())
                 || !HighSpeedJetStructureService
-                        .resolvesSupportCell(host, child, childOffset)) return false;
+                .resolvesSupportCell(host, child, childOffset)) return false;
         attachToStructure(expectedOwner, child, childOffset, childFace);
         missingSupportTicks = 0;
         return true;
@@ -425,17 +455,6 @@ public final class HighSpeedJetNozzle extends Entity {
         setXRot((float) -Math.toDegrees(Math.asin(Math.clamp(normalized.y, -1.0, 1.0))));
     }
 
-    static boolean insideCapsule(@Nullable Vec3 point, @Nullable Vec3 start, @Nullable Vec3 end, double radius) {
-        if (point == null || start == null || end == null || !Double.isFinite(radius)) return false;
-        var segment = end.subtract(start);
-        var lengthSqr = segment.lengthSqr();
-        var t = lengthSqr <= 1.0e-8 ? 0.0
-                : Math.clamp(
-                point.subtract(start).dot(segment) / lengthSqr, 0.0, 1.0);
-        return point.distanceToSqr(start.add(segment.scale(t)))
-                <= Math.max(0.0, radius) * Math.max(0.0, radius);
-    }
-
     @Override
     public boolean isAttackable() {
         return true;
@@ -527,25 +546,6 @@ public final class HighSpeedJetNozzle extends Entity {
         output.putFloat("academy_direction_pitch", getXRot());
     }
 
-    private static @Nullable StructureRef readStructureSupport(ValueInput input) {
-        var id = input.getString("academy_structure_support_id")
-                .map(HighSpeedJetNozzle::parseUuid)
-                .orElse(null);
-        if (id == null) return null;
-        var dimension = input.getString("academy_structure_support_dimension")
-                .map(Identifier::tryParse).orElse(null);
-        var backend = input.getString("academy_structure_support_backend")
-                .map(Identifier::tryParse).orElse(null);
-        if (dimension == null || backend == null) return null;
-        var generation = input.getLongOr("academy_structure_support_generation", 0L);
-        return generation < 0 ? null : new StructureRef(id, dimension, backend, generation);
-    }
-
-    private static @Nullable UUID parseUuid(String value) {
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
+    public record StructureMount(StructureRef reference, BlockPos offset, Direction face) {
     }
 }

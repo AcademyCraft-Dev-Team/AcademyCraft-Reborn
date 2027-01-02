@@ -11,7 +11,8 @@ import java.util.function.BooleanSupplier;
 public final class TemporalBoundaryProtection {
     private static volatile boolean boundaryHookActive;
 
-    private TemporalBoundaryProtection() {}
+    private TemporalBoundaryProtection() {
+    }
 
     public static void markBoundaryHookActive() {
         boundaryHookActive = true;
@@ -53,7 +54,8 @@ public final class TemporalBoundaryProtection {
             this.ownedControl = ownedControl;
         }
 
-        @Override public void cancel() {
+        @Override
+        public void cancel() {
             if (ownedControl.getAsBoolean()) {
                 original.cancel();
                 super.cancel();

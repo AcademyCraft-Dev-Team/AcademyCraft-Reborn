@@ -59,11 +59,7 @@ import org.academy.internal.common.entitycontrol.EntityControlApi;
 import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
 import org.academy.internal.server.entity.SurvivalDefense;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 @EventBusSubscriber
 public final class DamagePenetrationGameTests {
@@ -331,13 +327,15 @@ public final class DamagePenetrationGameTests {
             AbilityCategories.ELECTROMASTER.get().addCharge(target, 5);
             closeTo(helper, target.getHealth(), 990,
                     "Unattributed public charge API also uses VEC-grade settlement");
-            helper.assertTrue(target.getLastDamageSource().is(DamageTypes.ELECTRO_DAMAGE),
+            var unattributed = target.getLastDamageSource();
+            helper.assertTrue(unattributed != null && unattributed.is(DamageTypes.ELECTRO_DAMAGE),
                     "Unattributed discharge still uses electrodamage");
 
             reset(target, false, 0);
             target.setHealth(1);
             AbilityCategories.ELECTROMASTER.get().addCharge(target, 5, arc);
-            helper.assertTrue(target.isDeadOrDying() && target.getLastDamageSource().getEntity() == attacker,
+            var lethal = target.getLastDamageSource();
+            helper.assertTrue(target.isDeadOrDying() && lethal != null && lethal.getEntity() == attacker,
                     "A lethal discharge retains normal death completion and kill attribution");
         } finally {
             target.discard();
@@ -474,20 +472,6 @@ public final class DamagePenetrationGameTests {
         }
     }
 
-    private static final class CountingCow extends Cow {
-        private int damageCalls;
-
-        private CountingCow(ServerLevel level) {
-            super(EntityTypes.COW, level);
-        }
-
-        @Override
-        public void actuallyHurt(ServerLevel level, DamageSource source, float amount) {
-            damageCalls++;
-            super.actuallyHurt(level, source, amount);
-        }
-    }
-
     private static void verify(GameTestHelper helper) {
         var attacker = player(helper, "penetration-owner");
         var defender = player(helper, "penetration-target");
@@ -508,6 +492,20 @@ public final class DamagePenetrationGameTests {
             helper.getLevel().getServer().getPlayerList().remove(attacker);
         }
         helper.succeed();
+    }
+
+    private static final class CountingCow extends Cow {
+        private int damageCalls;
+
+        private CountingCow(ServerLevel level) {
+            super(EntityTypes.COW, level);
+        }
+
+        @Override
+        public void actuallyHurt(ServerLevel level, DamageSource source, float amount) {
+            damageCalls++;
+            super.actuallyHurt(level, source, amount);
+        }
     }
 
     public record Hit(ResourceKey<DamageType> type, Skill skill) {

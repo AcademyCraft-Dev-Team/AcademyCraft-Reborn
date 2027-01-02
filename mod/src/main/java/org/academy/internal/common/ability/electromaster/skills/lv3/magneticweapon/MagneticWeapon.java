@@ -8,7 +8,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -47,8 +46,8 @@ import org.academy.internal.client.render.vfxgraph.arc.ArcCurveBuilder;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
@@ -63,11 +62,9 @@ import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 
@@ -87,6 +84,18 @@ public class MagneticWeapon extends Skill {
                 .dependsOn(Skills.MAGNET_MANIPULATION));
     }
 
+    public static boolean isSupportedWeapon(ItemStack stack) {
+        return !stack.isEmpty() && (stack.is(ItemTags.SWORDS)
+                || stack.is(ItemTags.AXES)
+                || stack.is(ItemTags.SPEARS)
+                || stack.is(ItemTags.TRIDENT_ENCHANTABLE)
+                || stack.is(ItemTags.MACE_ENCHANTABLE));
+    }
+
+    static float maceFallDistance(double attackDistance) {
+        return Double.isFinite(attackDistance) ? (float) Math.max(0.0, attackDistance) : 0.0f;
+    }
+
     @Override
     public void initClient() {
         var key = getKey();
@@ -104,18 +113,6 @@ public class MagneticWeapon extends Skill {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    public static boolean isSupportedWeapon(ItemStack stack) {
-        return !stack.isEmpty() && (stack.is(ItemTags.SWORDS)
-                || stack.is(ItemTags.AXES)
-                || stack.is(ItemTags.SPEARS)
-                || stack.is(ItemTags.TRIDENT_ENCHANTABLE)
-                || stack.is(ItemTags.MACE_ENCHANTABLE));
-    }
-
-    static float maceFallDistance(double attackDistance) {
-        return Double.isFinite(attackDistance) ? (float) Math.max(0.0, attackDistance) : 0.0f;
-    }
-
     @EventBusSubscriber(Dist.CLIENT)
     public static final class BladeEvents {
         private BladeEvents() {
@@ -131,6 +128,20 @@ public class MagneticWeapon extends Skill {
     }
 
     public static final class Client {
+
+        public static final String KEY = SkillNames.MAGNETIC_WEAPON + "_toggle";
+        public static Config CONFIG = new Config();
+
+        private static void onToggle() {
+            if (AbilitySystemClient.beginToggleRequest(Skills.MAGNETIC_WEAPON.get())) {
+                MisakaNetworkClient.send(TogglePacket.INSTANCE);
+            }
+        }
+
+        private static boolean isActive() {
+            var player = Minecraft.getInstance().player;
+            return player != null && player.getData(AttachmentTypes.MAGNETIC_WEAPON_DATA.get()).active();
+        }
 
         public static final class MagneticWeaponBladeArcVfx {
             private static final double FULL_EFFECT_DISTANCE_SQR = 32.0 * 32.0;
@@ -152,6 +163,10 @@ public class MagneticWeapon extends Skill {
             private Vec3 impactHalfSize = new Vec3(0.4, 0.7, 0.4);
             private float removedAt = Float.NaN;
 
+            private MagneticWeaponBladeArcVfx(MagneticWeaponBlade blade) {
+                this.blade = blade;
+            }
+
             public static void spawn(MagneticWeaponBlade blade) {
                 var adapter = new MagneticWeaponBladeArcVfx(blade);
                 var effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/magnetic_weapon"),
@@ -160,10 +175,6 @@ public class MagneticWeapon extends Skill {
                 effect.bindGameTime("time");
                 effect.bindFrame(adapter::sample);
                 effect.setRenderDistance(48);
-            }
-
-            private MagneticWeaponBladeArcVfx(MagneticWeaponBlade blade) {
-                this.blade = blade;
             }
 
             private static Vec3 normalizedOr(Vec3 vector, Vec3 fallback) {
@@ -407,20 +418,6 @@ public class MagneticWeapon extends Skill {
             }
         }
 
-        public static final String KEY = SkillNames.MAGNETIC_WEAPON + "_toggle";
-        public static Config CONFIG = new Config();
-
-        private static void onToggle() {
-            if (AbilitySystemClient.beginToggleRequest(Skills.MAGNETIC_WEAPON.get())) {
-                MisakaNetworkClient.send(TogglePacket.INSTANCE);
-            }
-        }
-
-        private static boolean isActive() {
-            var player = Minecraft.getInstance().player;
-            return player != null && player.getData(AttachmentTypes.MAGNETIC_WEAPON_DATA.get()).active();
-        }
-
         public static class Config extends KeyBindingConfig {
             public static final class Action implements TypeHandler<Config> {
                 public static final TypeHandler<Config> INSTANCE = new Action();
@@ -442,6 +439,64 @@ public class MagneticWeapon extends Skill {
     }
 
     public static final class Server {
+        private static final Map<Player, Context> CONTEXT_MAP = createContextMap();
+
+        private Server() {
+        }
+
+        public static float calculateDamage(float attackDamage, float playerMultiplier) {
+            return Math.max(0.0f, attackDamage) * 0.6f * Math.max(0.0f, playerMultiplier);
+        }
+
+        public static boolean isActive(ServerPlayer player) {
+            return CONTEXT_MAP.containsKey(player) && Skills.MAGNETIC_WEAPON.get().isEnabled(player);
+        }
+
+        public static void forceDisable(ServerPlayer player) {
+            var context = CONTEXT_MAP.remove(player);
+            if (context != null) context.end(false);
+            var skill = Skills.MAGNETIC_WEAPON.get();
+            var system = AbilitySystemServer.getSystem(player);
+            var data = skill.getRuntimeData(player).orElse(null);
+            if (data != null && data.isEnabled()) {
+                system.toggleSkill(player.getUUID(), skill.getKeyString());
+            }
+            system.releaseMaintenanceOccupation(player.getUUID(), skill.getKeyString());
+            clearData(player);
+        }
+
+        @SubscribePacket
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
+            if (isActive(player)) {
+                forceDisable(player);
+                return;
+            }
+            var weaponSlot = findFirstHotbarWeaponSlot(player);
+            if (weaponSlot < 0) return;
+
+            var skill = Skills.MAGNETIC_WEAPON.get();
+            if (!skill.isEnabled(player)) skill.toggle(player);
+            if (!skill.isEnabled(player)) return;
+            var context = new Context(player, weaponSlot);
+            CONTEXT_MAP.put(player, context);
+            AbilitySystemServer.registerContext(context);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 10);
+            SkillSounds.MAGNETIC_WEAPON_DRAW.play(player);
+        }
+
+        private static int findFirstHotbarWeaponSlot(ServerPlayer player) {
+            for (var slot = 0; slot < 9; slot++) {
+                if (isSupportedWeapon(player.getInventory().getItem(slot))) return slot;
+            }
+            return -1;
+        }
+
+        private static void clearData(ServerPlayer player) {
+            player.setData(AttachmentTypes.MAGNETIC_WEAPON_DATA.get(), Data.DEFAULT);
+            player.syncData(AttachmentTypes.MAGNETIC_WEAPON_DATA.get());
+        }
+
         public static final class Routing {
             private static final double MAX_DETOUR_RATIO = 2.0;
             private static final int MAX_DETOURS = 6;
@@ -617,7 +672,8 @@ public class MagneticWeapon extends Skill {
                     var point = from.lerp(to, fraction);
                     var blade = bladeAt(point, direction, phase, fraction, sweep);
                     if (blocks && intersectsBlocks(level, blade)) return point;
-                    if (ownerBox != null && fraction * length > OWNER_START_SKIP && intersects(blade, ownerBox)) return point;
+                    if (ownerBox != null && fraction * length > OWNER_START_SKIP && intersects(blade, ownerBox))
+                        return point;
                 }
                 return null;
             }
@@ -648,64 +704,6 @@ public class MagneticWeapon extends Skill {
                     return new AABB(center.x - x, center.y - y, center.z - z, center.x + x, center.y + y, center.z + z);
                 }
             }
-        }
-
-        private static final Map<Player, Context> CONTEXT_MAP = createContextMap();
-
-        private Server() {
-        }
-
-        public static float calculateDamage(float attackDamage, float playerMultiplier) {
-            return Math.max(0.0f, attackDamage) * 0.6f * Math.max(0.0f, playerMultiplier);
-        }
-
-        public static boolean isActive(ServerPlayer player) {
-            return CONTEXT_MAP.containsKey(player) && Skills.MAGNETIC_WEAPON.get().isEnabled(player);
-        }
-
-        public static void forceDisable(ServerPlayer player) {
-            var context = CONTEXT_MAP.remove(player);
-            if (context != null) context.end(false);
-            var skill = Skills.MAGNETIC_WEAPON.get();
-            var system = AbilitySystemServer.getSystem(player);
-            var data = skill.getRuntimeData(player).orElse(null);
-            if (data != null && data.isEnabled()) {
-                system.toggleSkill(player.getUUID(), skill.getKeyString());
-            }
-            system.releaseMaintenanceOccupation(player.getUUID(), skill.getKeyString());
-            clearData(player);
-        }
-
-        @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
-            if (isActive(player)) {
-                forceDisable(player);
-                return;
-            }
-            var weaponSlot = findFirstHotbarWeaponSlot(player);
-            if (weaponSlot < 0) return;
-
-            var skill = Skills.MAGNETIC_WEAPON.get();
-            if (!skill.isEnabled(player)) skill.toggle(player);
-            if (!skill.isEnabled(player)) return;
-            var context = new Context(player, weaponSlot);
-            CONTEXT_MAP.put(player, context);
-            AbilitySystemServer.registerContext(context);
-            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.ELECTRO_MAGNET_CHANNEL, 10);
-            SkillSounds.MAGNETIC_WEAPON_DRAW.play(player);
-        }
-
-        private static int findFirstHotbarWeaponSlot(ServerPlayer player) {
-            for (var slot = 0; slot < 9; slot++) {
-                if (isSupportedWeapon(player.getInventory().getItem(slot))) return slot;
-            }
-            return -1;
-        }
-
-        private static void clearData(ServerPlayer player) {
-            player.setData(AttachmentTypes.MAGNETIC_WEAPON_DATA.get(), Data.DEFAULT);
-            player.syncData(AttachmentTypes.MAGNETIC_WEAPON_DATA.get());
         }
 
         public static final class Context extends ServerContext {
@@ -786,12 +784,12 @@ public class MagneticWeapon extends Skill {
                         syncData();
                         return;
                     }
-                    var radius = skill.scaledRange(player, milestone >= 2 ? 20.0f : RADIUS);
+                    var radius = ForcedEvolution.phase(player).range * skill.scaledRange(player, milestone >= 2 ? 20.0f : RADIUS);
                     level.getEntitiesOfClass(
-                            LivingEntity.class,
-                            player.getBoundingBox().inflate(radius),
-                            entity -> isEnemy(player, entity) && player.hasLineOfSight(entity)
-                    ).stream().min(Comparator.comparingDouble(player::distanceToSqr))
+                                    LivingEntity.class,
+                                    player.getBoundingBox().inflate(radius),
+                                    entity -> isEnemy(player, entity) && player.hasLineOfSight(entity)
+                            ).stream().min(Comparator.comparingDouble(player::distanceToSqr))
                             .ifPresent(target -> startAttack(target, stack));
                 }
                 syncData();
@@ -942,17 +940,11 @@ public class MagneticWeapon extends Skill {
         );
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.MAGNETIC_WEAPON_TOGGLE.get();
         }
     }
 }

@@ -14,6 +14,11 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureOrientationControlTest {
+    private static ProgramStructureOrientationRuntime.SpinRequest spin(double speed, int ticks) {
+        return new ProgramStructureOrientationRuntime.SpinRequest(new ProgramDirection(0, 1, 0),
+                StructureOrientation.AxisFrame.WORLD, speed, ticks, StructureOrientation.StopMode.BRAKE);
+    }
+
     @Test
     void serverRejectsBroadApiSpeedsAndPreservesFiniteBrakingTimeWithoutClampingIntent() {
         assertNull(ProgramStructureOrientationControl.spinRejection(spin(-2.0, 1_160)));
@@ -37,9 +42,12 @@ class ProgramStructureOrientationControlTest {
                     assertEquals(ProgramStructureOperationResult.Status.PENDING, result.result().status());
                     assertEquals(id.orElseThrow(), result.operationId());
                 }
-                case COMPLETED -> assertEquals(ProgramStructureOperationResult.Status.COMPLETED, result.result().status());
-                case UNSUPPORTED -> assertEquals(ProgramStructureOperationResult.Status.UNAVAILABLE, result.result().status());
-                default -> assertEquals(ProgramStructureOperationResult.Status.REJECTED, result.result().status(), status.name());
+                case COMPLETED ->
+                        assertEquals(ProgramStructureOperationResult.Status.COMPLETED, result.result().status());
+                case UNSUPPORTED ->
+                        assertEquals(ProgramStructureOperationResult.Status.UNAVAILABLE, result.result().status());
+                default ->
+                        assertEquals(ProgramStructureOperationResult.Status.REJECTED, result.result().status(), status.name());
             }
         }
         var id = UUID.randomUUID();
@@ -53,16 +61,14 @@ class ProgramStructureOrientationControlTest {
     void sessionTerminationReleasesOnlyTheFramesOrientationRuntime() {
         var closed = new int[1];
         var runtime = new ProgramStructureOrientationRuntime() {
-            @Override public void closeOrientationCommands() { closed[0]++; }
+            @Override
+            public void closeOrientationCommands() {
+                closed[0]++;
+            }
         };
         ServerProgramExecution.closeOrientationCommands(new ProgramExecutionFrame(new ProgramActionTransaction(), runtime));
         assertEquals(1, closed[0]);
         ServerProgramExecution.closeOrientationCommands(new ProgramExecutionFrame(new ProgramActionTransaction(), new Object()));
         assertEquals(1, closed[0], "other ability runtimes have no angular cleanup to invoke");
-    }
-
-    private static ProgramStructureOrientationRuntime.SpinRequest spin(double speed, int ticks) {
-        return new ProgramStructureOrientationRuntime.SpinRequest(new ProgramDirection(0, 1, 0),
-                StructureOrientation.AxisFrame.WORLD, speed, ticks, StructureOrientation.StopMode.BRAKE);
     }
 }

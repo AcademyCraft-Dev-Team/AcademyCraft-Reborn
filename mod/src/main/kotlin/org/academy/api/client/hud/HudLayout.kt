@@ -183,7 +183,7 @@ object HudLayout {
     fun availableRegions(): List<Region> = Region.entries.filter { region ->
         when (region) {
             Region.DARKMATTER_COMBAT -> ClientAddonHooks.hasCombatStatus(region.configKey)
-            Region.MENTAL_CONTROL -> ClientAddonHooks.hudOverlays().any { it.id() == region.configKey }
+            Region.MENTAL_CONTROL -> HudLayers.registered().any { it.id() == region.configKey }
             else -> true
         }
     }

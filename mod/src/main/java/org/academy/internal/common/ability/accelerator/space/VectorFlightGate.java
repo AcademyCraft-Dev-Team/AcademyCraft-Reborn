@@ -15,13 +15,7 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.server.time.TemporalEntityTracking;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -66,25 +60,6 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
         var gate = new VectorFlightGate(actor, entry, incoming, exit, outgoing, callback);
         gates.add(gate);
         return gate;
-    }
-
-    private boolean valid() {
-        return !closed && level.getServer().getTickCount() - created < (incoming == null ? 160 : 200)
-                && passed.size() < (incoming == null ? 1 : 3) && VectorSpaceRuntime.live(owner, level)
-                && hasChunkAt(level, BlockPos.containing(entry)) && hasChunkAt(level, BlockPos.containing(exit));
-    }
-
-    @Override public boolean tick() {
-        if (valid()) return true;
-        stop();
-        return false;
-    }
-
-    @Override public void stop() {
-        if (closed) return;
-        closed = true;
-        var gates = ACTIVE.get(owner);
-        if (gates != null && gates.remove(this) && gates.isEmpty()) ACTIVE.remove(owner);
     }
 
     static void closeFor(LivingEntity actor) {
@@ -159,22 +134,6 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
         return selected.route(shot, point, velocity, motion.length() * (1 - first));
     }
 
-    private @Nullable Flight route(Projectile shot, Vec3 point, Vec3 velocity, double distance) {
-        if (VectorProjectileFlight.unsupported(owner, shot)
-                || EntityMotionGuard.wouldBlockTeleportFrom(owner, shot)) return null;
-        var path = incoming == null ? new VectorSpaceEffects.Path(point, outgoing.scale(velocity.length()))
-                : VectorSpaceEffects.transformPath(entry, incoming, exit, outgoing, point, velocity);
-        var destination = path.position();
-        var remainder = path.velocity().scale(distance / velocity.length());
-        var box = shot.getBoundingBox().move(destination.subtract(shot.position()));
-        if (!VectorSpaceRuntime.loaded(level, box.expandTowards(remainder))
-                || !VectorSpaceRuntime.permitted(level, owner, point)
-                || !VectorSpaceRuntime.permitted(level, owner, destination)
-                || !level.noCollision(shot, box) || !apply(level, owner, shot, destination, path.velocity())) return null;
-        passed.add(shot.getUUID());
-        return new Flight(shot, TemporalEntityTracking.clipMotion(shot, remainder), this);
-    }
-
     static boolean crossed(ServerLevel level, Projectile shot) {
         var tick = CROSSED.get(shot);
         return tick != null && tick == level.getServer().getTickCount();
@@ -213,6 +172,44 @@ public final class VectorFlightGate implements AbilityExecutionHandle {
         } finally {
             if (!moved) CROSSED.remove(shot);
         }
+    }
+
+    private boolean valid() {
+        return !closed && level.getServer().getTickCount() - created < (incoming == null ? 160 : 200)
+                && passed.size() < (incoming == null ? 1 : 3) && VectorSpaceRuntime.live(owner, level)
+                && hasChunkAt(level, BlockPos.containing(entry)) && hasChunkAt(level, BlockPos.containing(exit));
+    }
+
+    @Override
+    public boolean tick() {
+        if (valid()) return true;
+        stop();
+        return false;
+    }
+
+    @Override
+    public void stop() {
+        if (closed) return;
+        closed = true;
+        var gates = ACTIVE.get(owner);
+        if (gates != null && gates.remove(this) && gates.isEmpty()) ACTIVE.remove(owner);
+    }
+
+    private @Nullable Flight route(Projectile shot, Vec3 point, Vec3 velocity, double distance) {
+        if (VectorProjectileFlight.unsupported(owner, shot)
+                || EntityMotionGuard.wouldBlockTeleportFrom(owner, shot)) return null;
+        var path = incoming == null ? new VectorSpaceEffects.Path(point, outgoing.scale(velocity.length()))
+                : VectorSpaceEffects.transformPath(entry, incoming, exit, outgoing, point, velocity);
+        var destination = path.position();
+        var remainder = path.velocity().scale(distance / velocity.length());
+        var box = shot.getBoundingBox().move(destination.subtract(shot.position()));
+        if (!VectorSpaceRuntime.loaded(level, box.expandTowards(remainder))
+                || !VectorSpaceRuntime.permitted(level, owner, point)
+                || !VectorSpaceRuntime.permitted(level, owner, destination)
+                || !level.noCollision(shot, box) || !apply(level, owner, shot, destination, path.velocity()))
+            return null;
+        passed.add(shot.getUUID());
+        return new Flight(shot, TemporalEntityTracking.clipMotion(shot, remainder), this);
     }
 
     public record Flight(Projectile shot, Vec3 remainder, VectorFlightGate gate) {

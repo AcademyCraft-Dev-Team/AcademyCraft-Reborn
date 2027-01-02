@@ -3,11 +3,7 @@ package org.academy.internal.common.ability.accelerator.movement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
-import java.util.ArrayDeque;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Predicate;
 
 record KineticLiftSelection(List<BlockPos> positions, double height) {

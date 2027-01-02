@@ -12,33 +12,9 @@ import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEnt
 import org.academy.internal.server.world.level.storage.WirelessNetworkData.NodeConfig;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public final class WirelessRelocation {
-    private record Site(ServerLevel level, BlockPos pos) {
-        @Nullable BlockEntity loadedEntity() {
-            var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
-            return chunk == null ? null : chunk.getBlockEntity(pos);
-        }
-    }
-
-    private record Move(BlockEntity entity, @Nullable Site target) {}
-
-    private static final class State {
-        final Map<ServerLevel, Map<BlockPos, NodeConfig>> configs = new HashMap<>();
-        final Map<Site, @Nullable BlockPos> parents = new HashMap<>();
-        final Map<BlockPos, UUID> bindings = new HashMap<>();
-        final Map<UUID, @Nullable BlockPos> sisters = new HashMap<>();
-
-        Map<BlockPos, NodeConfig> nodes(ServerLevel level) {
-            return configs.computeIfAbsent(level, ignored -> new HashMap<>());
-        }
-    }
-
     private final Map<Site, Move> moves = new HashMap<>();
     private final Map<ServerLevel, Set<BlockPos>> affected = new HashMap<>();
     private final Set<BlockPos> bindingSlots = new HashSet<>();
@@ -53,7 +29,8 @@ public final class WirelessRelocation {
         var source = new Site(from, entity.getBlockPos().immutable());
         var move = new Move(entity, destination == null ? null : new Site(to, destination.immutable()));
         var previous = moves.putIfAbsent(source, move);
-        if (previous != null && !previous.equals(move)) throw new IllegalArgumentException("Conflicting wireless moves");
+        if (previous != null && !previous.equals(move))
+            throw new IllegalArgumentException("Conflicting wireless moves");
     }
 
     public boolean validate() {
@@ -233,5 +210,26 @@ public final class WirelessRelocation {
         state.parents.forEach((site, parent) -> {
             if (site.loadedEntity() instanceof WirelessUser user) user.setConnectedNodePosition(parent);
         });
+    }
+
+    private record Site(ServerLevel level, BlockPos pos) {
+        @Nullable BlockEntity loadedEntity() {
+            var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            return chunk == null ? null : chunk.getBlockEntity(pos);
+        }
+    }
+
+    private record Move(BlockEntity entity, @Nullable Site target) {
+    }
+
+    private static final class State {
+        final Map<ServerLevel, Map<BlockPos, NodeConfig>> configs = new HashMap<>();
+        final Map<Site, @Nullable BlockPos> parents = new HashMap<>();
+        final Map<BlockPos, UUID> bindings = new HashMap<>();
+        final Map<UUID, @Nullable BlockPos> sisters = new HashMap<>();
+
+        Map<BlockPos, NodeConfig> nodes(ServerLevel level) {
+            return configs.computeIfAbsent(level, ignored -> new HashMap<>());
+        }
     }
 }

@@ -12,13 +12,13 @@ import com.geckolib.cache.model.BakedGeoModel;
 import com.geckolib.renderer.base.GeoRenderState;
 import it.unimi.dsi.fastutil.objects.Reference2DoubleMaps;
 import net.minecraft.resources.Identifier;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.jspecify.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-import org.academy.api.common.ability.SkillCastPoseId;
 public final class SkillCastAnimations {
     public static final Identifier ANIMATION_RESOURCE = Identifier.fromNamespaceAndPath("academy", "entity/skill_cast");
 

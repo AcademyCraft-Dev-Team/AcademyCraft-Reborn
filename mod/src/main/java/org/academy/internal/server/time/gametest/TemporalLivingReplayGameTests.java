@@ -39,13 +39,16 @@ import java.util.Set;
 public final class TemporalLivingReplayGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("temporal_living_replay_function");
 
-    private TemporalLivingReplayGameTests() {}
+    private TemporalLivingReplayGameTests() {
+    }
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
+    @SubscribeEvent
+    public static void registerType(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
+    @SubscribeEvent
+    public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("time/living_replay"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
         var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
@@ -67,14 +70,14 @@ public final class TemporalLivingReplayGameTests {
         private final Mob immune;
         private final TemporalService service;
         private final TemporalImmunityLease immunity;
-        private @Nullable TemporalImmunityLease gap;
-        private int gapTick;
         private final Inventory inventory;
         private final ItemStack plain = new ItemStack(Items.APPLE, 3);
         private final ItemStack named = new ItemStack(Items.APPLE, 3);
         private final ItemStack helmet = new ItemStack(Items.IRON_HELMET);
         private final ItemStack main = new ItemStack(Items.CARROT);
         private final ItemStack off = new ItemStack(Items.STICK);
+        private @Nullable TemporalImmunityLease gap;
+        private int gapTick;
         private @Nullable TemporalTimeline timeline;
         private double speed;
 
@@ -166,7 +169,7 @@ public final class TemporalLivingReplayGameTests {
                     && target.getAirSupply() == 189 && target.getTicksFrozen() == 7, "Missing recorded vital state");
             var effect = target.getEffect(MobEffects.SPEED);
             helper.assertTrue(effect != null && effect.getDuration() == 4 && effect.getAmplifier() == 1
-                    && !target.hasEffect(MobEffects.GLOWING) && target.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed,
+                            && !target.hasEffect(MobEffects.GLOWING) && target.getAttributeValue(Attributes.MOVEMENT_SPEED) == speed,
                     "Effect duration, amplifier or attribute was not restored");
             var hidden = Objects.requireNonNull(effect).hiddenEffect;
             helper.assertTrue(hidden != null && hidden.getDuration() == 80, "Lost the previous effect layer");
@@ -187,7 +190,7 @@ public final class TemporalLivingReplayGameTests {
         private void verifyComponents() {
             var active = Objects.requireNonNull(timeline);
             helper.assertTrue(active.skippedChanges() > 0 && inventory.getItem(9) == named
-                    && inventory.getItem(10) == plain && named.getHoverName().getString().equals("After"),
+                            && inventory.getItem(10) == plain && named.getHoverName().getString().equals("After"),
                     "A component conflict did not reject the entire rearrangement");
             helper.assertTrue(player.getHealth() == player.getMaxHealth(), "An inventory conflict blocked health replay");
             active.close();
@@ -200,7 +203,7 @@ public final class TemporalLivingReplayGameTests {
         private void verifyCursor() {
             var active = Objects.requireNonNull(timeline);
             helper.assertTrue(active.skippedChanges() > 0 && inventory.getItem(9) == plain
-                    && inventory.getItem(10) == named && player.inventoryMenu.getCarried().is(Items.PAPER),
+                            && inventory.getItem(10) == named && player.inventoryMenu.getCarried().is(Items.PAPER),
                     "Rewound an active cursor transaction");
             player.inventoryMenu.setCarried(ItemStack.EMPTY);
             active.close();
@@ -240,9 +243,24 @@ public final class TemporalLivingReplayGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Session(helper).start(); }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal state and inventory"); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            new Session(helper).start();
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Temporal state and inventory");
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
     }
 }

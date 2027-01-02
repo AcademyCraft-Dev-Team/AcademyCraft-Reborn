@@ -31,13 +31,6 @@ import java.util.*;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class VectorBlockThrow implements AutoCloseable {
-    public interface Body {
-        Optional<Vec3> center();
-        boolean steer(Vec3 displacement);
-        StructureRef reference();
-        boolean retire();
-    }
-
     public static final double RANGE = 24;
     private static final double SPEED = 1.25;
     private static final double HALF_BLOCK = 0.499;
@@ -60,7 +53,6 @@ public final class VectorBlockThrow implements AutoCloseable {
     private int stalledTicks;
     private boolean retired;
     private State state = State.FLYING;
-
     private VectorBlockThrow(ServerPlayer player, Body body, ItemStack reserved, boolean consumed,
                              Vec3 origin, Vec3 aim, boolean directional, boolean damage, boolean breakBlocks,
                              int maxFlightTicks) {
@@ -120,10 +112,11 @@ public final class VectorBlockThrow implements AutoCloseable {
         var withinRange = Double.isFinite(range)
                 ? origin.distanceToSqr(target) <= range * range + 1E-8
                 : origin.distanceToSqr(target) <= MAX_PROJECTED_RANGE * MAX_PROJECTED_RANGE + 1E-8
-                        && player.level().mayInteract(player, destination);
+                && player.level().mayInteract(player, destination);
         if (!(slot.getItem() instanceof BlockItem item) || !player.isAlive() || !player.mayBuild()
                 || !withinRange
-                || !canTarget(player, destination, directional)) throw new IllegalArgumentException("Invalid vector block launch");
+                || !canTarget(player, destination, directional))
+            throw new IllegalArgumentException("Invalid vector block launch");
         var reserved = slot.copyWithCount(1);
         var block = reserved.getOrDefault(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY)
                 .apply(item.getBlock().defaultBlockState());
@@ -137,9 +130,28 @@ public final class VectorBlockThrow implements AutoCloseable {
         var flightLimit = Double.isFinite(range)
                 ? MAX_FLIGHT_TICKS
                 : Math.clamp((int) Math.ceil(origin.distanceTo(finalAim) / SPEED) + 40,
-                        MAX_FLIGHT_TICKS, MAX_PROJECTED_FLIGHT_TICKS);
+                MAX_FLIGHT_TICKS, MAX_PROJECTED_FLIGHT_TICKS);
         return new VectorBlockThrow(player, body, reserved, consumed, origin, finalAim,
                 directional, damage, breakBlocks, flightLimit);
+    }
+
+    private static boolean available(ServerLevel level, BlockPos pos) {
+        return level.isInWorldBounds(pos) && hasChunkAt(level, pos) && level.getWorldBorder().isWithinBounds(pos)
+                && !AcademyVectorDelivery.privateBlockPosition(level, pos);
+    }
+
+    private static boolean canModify(ServerPlayer player, BlockPos pos) {
+        var level = player.level();
+        return player.mayBuild() && level.mayInteract(player, pos)
+                && !player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer());
+    }
+
+    private static boolean mayBreak(ServerPlayer player) {
+        return AcademyVectorDelivery.canDestroyBlocks(player);
+    }
+
+    private static boolean canBreak(ServerPlayer player, BlockPos pos) {
+        return mayBreak(player) && player.level().getBlockState(pos).getDestroySpeed(player.level(), pos) >= 0;
     }
 
     public State tick() {
@@ -199,25 +211,6 @@ public final class VectorBlockThrow implements AutoCloseable {
                 : service.path(authority, request, (block, view, pos, distance) -> false);
     }
 
-    private static boolean available(ServerLevel level, BlockPos pos) {
-        return level.isInWorldBounds(pos) && hasChunkAt(level, pos) && level.getWorldBorder().isWithinBounds(pos)
-                && !AcademyVectorDelivery.privateBlockPosition(level, pos);
-    }
-
-    private static boolean canModify(ServerPlayer player, BlockPos pos) {
-        var level = player.level();
-        return player.mayBuild() && level.mayInteract(player, pos)
-                && !player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer());
-    }
-
-    private static boolean mayBreak(ServerPlayer player) {
-        return AcademyVectorDelivery.canDestroyBlocks(player);
-    }
-
-    private static boolean canBreak(ServerPlayer player, BlockPos pos) {
-        return mayBreak(player) && player.level().getBlockState(pos).getDestroySpeed(player.level(), pos) >= 0;
-    }
-
     private void place(BlockPos pos, boolean replace) {
         if (!available(level, pos) || !canModify(player, pos)) {
             close();
@@ -242,12 +235,6 @@ public final class VectorBlockThrow implements AutoCloseable {
         } else close();
     }
 
-    public static final class DeliveryPlacement extends BlockPlaceContext {
-        private DeliveryPlacement(ServerPlayer player, ItemStack stack, BlockHitResult hit) {
-            super(player.level(), player, InteractionHand.MAIN_HAND, stack, hit);
-        }
-    }
-
     private void hitAlongPath(Vec3 from, Vec3 to) {
         var candidates = level.getEntitiesOfClass(LivingEntity.class, new AABB(from, to).inflate(HALF_BLOCK),
                 entity -> entity != player && entity.isAlive() && !entity.isSpectator());
@@ -265,10 +252,27 @@ public final class VectorBlockThrow implements AutoCloseable {
         state = State.FAILED;
         if ((retired || body.retire()) && consumed) {
             var remainder = reserved.copy();
-            if (player.level() == level && player.isAlive() && !player.hasDisconnected()) player.getInventory().add(remainder);
+            if (player.level() == level && player.isAlive() && !player.hasDisconnected())
+                player.getInventory().add(remainder);
             if (!remainder.isEmpty()) Block.popResource(level, BlockPos.containing(center), remainder);
         }
     }
 
-    public enum State { FLYING, PLACED, FAILED }
+    public enum State {FLYING, PLACED, FAILED}
+
+    public interface Body {
+        Optional<Vec3> center();
+
+        boolean steer(Vec3 displacement);
+
+        StructureRef reference();
+
+        boolean retire();
+    }
+
+    public static final class DeliveryPlacement extends BlockPlaceContext {
+        private DeliveryPlacement(ServerPlayer player, ItemStack stack, BlockHitResult hit) {
+            super(player.level(), player, InteractionHand.MAIN_HAND, stack, hit);
+        }
+    }
 }

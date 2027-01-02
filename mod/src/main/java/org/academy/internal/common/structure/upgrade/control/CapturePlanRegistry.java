@@ -3,84 +3,15 @@ package org.academy.internal.common.structure.upgrade.control;
 import org.academy.api.common.structure.upgrade.StructureExtraction;
 import org.jspecify.annotations.Nullable;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 public final class CapturePlanRegistry {
     public static final int MAX_ENTRIES = 64;
-
-    public enum Outcome { READY, MISSING, EXPIRED, DENIED, CONFLICT, REPEATED }
-
-    public enum Registration { REGISTERED, CAPACITY }
-
-    public record Lookup(Outcome outcome, @Nullable Entry entry) {
-        public Lookup {
-            Objects.requireNonNull(outcome, "outcome");
-            if ((outcome == Outcome.READY) == (entry == null)) {
-                throw new IllegalArgumentException("Only a ready lookup carries an entry");
-            }
-        }
-
-        static Lookup of(Outcome outcome, @Nullable Entry entry) {
-            return new Lookup(outcome, entry);
-        }
-    }
-
-    public record Bind(Outcome outcome, StructureExtraction.@Nullable Plan plan) {
-        public Bind {
-            Objects.requireNonNull(outcome, "outcome");
-            if ((outcome == Outcome.READY || outcome == Outcome.REPEATED) == (plan == null)) {
-                throw new IllegalArgumentException("Only a bound or repeated outcome carries a plan");
-            }
-        }
-
-        static Bind of(Outcome outcome, StructureExtraction.@Nullable Plan plan) {
-            return new Bind(outcome, plan);
-        }
-    }
-
-    public static final class Entry {
-        private final StructureExtraction.CapturePlan preview;
-        private final CaptureSourceSnapshot source;
-        private long expiresAt;
-        private StructureExtraction.@Nullable Plan bound;
-        private @Nullable UUID captureOperationId;
-
-        private Entry(StructureExtraction.CapturePlan preview, CaptureSourceSnapshot source) {
-            this.preview = preview;
-            this.source = source;
-            this.expiresAt = preview.expiresAtGameTime();
-        }
-
-        public StructureExtraction.CapturePlan preview() {
-            return preview;
-        }
-
-        public CaptureSourceSnapshot source() {
-            return source;
-        }
-
-        public Optional<UUID> captureOperationId() {
-            return Optional.ofNullable(captureOperationId);
-        }
-
-        public long expiresAt() {
-            return expiresAt;
-        }
-
-        public boolean bound() {
-            return bound != null;
-        }
-
-        public Optional<StructureExtraction.Plan> boundPlan() {
-            return Optional.ofNullable(bound);
-        }
-    }
-
     private final Map<UUID, Entry> entries = new LinkedHashMap<>();
+
+    private static void requireTick(long tick) {
+        if (tick < 0) throw new IllegalArgumentException("Game time cannot be negative");
+    }
 
     public synchronized Registration register(StructureExtraction.CapturePlan plan, CaptureSourceSnapshot source,
                                               long now) {
@@ -160,7 +91,71 @@ public final class CapturePlanRegistry {
         return entries.size();
     }
 
-    private static void requireTick(long tick) {
-        if (tick < 0) throw new IllegalArgumentException("Game time cannot be negative");
+    public enum Outcome {READY, MISSING, EXPIRED, DENIED, CONFLICT, REPEATED}
+
+    public enum Registration {REGISTERED, CAPACITY}
+
+    public record Lookup(Outcome outcome, @Nullable Entry entry) {
+        public Lookup {
+            Objects.requireNonNull(outcome, "outcome");
+            if ((outcome == Outcome.READY) == (entry == null)) {
+                throw new IllegalArgumentException("Only a ready lookup carries an entry");
+            }
+        }
+
+        static Lookup of(Outcome outcome, @Nullable Entry entry) {
+            return new Lookup(outcome, entry);
+        }
+    }
+
+    public record Bind(Outcome outcome, StructureExtraction.@Nullable Plan plan) {
+        public Bind {
+            Objects.requireNonNull(outcome, "outcome");
+            if ((outcome == Outcome.READY || outcome == Outcome.REPEATED) == (plan == null)) {
+                throw new IllegalArgumentException("Only a bound or repeated outcome carries a plan");
+            }
+        }
+
+        static Bind of(Outcome outcome, StructureExtraction.@Nullable Plan plan) {
+            return new Bind(outcome, plan);
+        }
+    }
+
+    public static final class Entry {
+        private final StructureExtraction.CapturePlan preview;
+        private final CaptureSourceSnapshot source;
+        private long expiresAt;
+        private StructureExtraction.@Nullable Plan bound;
+        private @Nullable UUID captureOperationId;
+
+        private Entry(StructureExtraction.CapturePlan preview, CaptureSourceSnapshot source) {
+            this.preview = preview;
+            this.source = source;
+            this.expiresAt = preview.expiresAtGameTime();
+        }
+
+        public StructureExtraction.CapturePlan preview() {
+            return preview;
+        }
+
+        public CaptureSourceSnapshot source() {
+            return source;
+        }
+
+        public Optional<UUID> captureOperationId() {
+            return Optional.ofNullable(captureOperationId);
+        }
+
+        public long expiresAt() {
+            return expiresAt;
+        }
+
+        public boolean bound() {
+            return bound != null;
+        }
+
+        public Optional<StructureExtraction.Plan> boundPlan() {
+            return Optional.ofNullable(bound);
+        }
     }
 }

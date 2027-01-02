@@ -32,7 +32,8 @@ import java.util.List;
 public final class NativeStructureMiningPolicyGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("native_structure_mining_policy_function");
 
-    private NativeStructureMiningPolicyGameTests() {}
+    private NativeStructureMiningPolicyGameTests() {
+    }
 
     @SubscribeEvent
     private static void registerType(RegisterEvent event) {

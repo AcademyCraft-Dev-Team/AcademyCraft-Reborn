@@ -6,11 +6,12 @@ import org.academy.api.common.structure.StructurePhysicsControl;
 import org.academy.api.common.structure.StructurePose;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class PipelineSubstepControlTest {
-    private final PipelineSubstepControl controller = new PipelineSubstepControl();
     private static final StructurePose POSE = StructurePose.identity(new Vec3(10, 64, -5));
+    private final PipelineSubstepControl controller = new PipelineSubstepControl();
 
     private static StructureMotionState motion() {
         return new StructureMotionState(POSE, new Vec3(1, 0, 0), Vec3.ZERO,

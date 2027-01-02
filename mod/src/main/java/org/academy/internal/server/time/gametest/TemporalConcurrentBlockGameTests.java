@@ -40,13 +40,16 @@ public final class TemporalConcurrentBlockGameTests {
     private static final BlockPos MIDDLE = new BlockPos(3, 3, 3);
     private static final BlockPos RIGHT = new BlockPos(5, 3, 3);
 
-    private TemporalConcurrentBlockGameTests() {}
+    private TemporalConcurrentBlockGameTests() {
+    }
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
+    @SubscribeEvent
+    public static void registerType(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
+    @SubscribeEvent
+    public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("time/concurrent_blocks"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
         var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
@@ -160,9 +163,24 @@ public final class TemporalConcurrentBlockGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Concurrent and dimension block replay"); }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            verify(helper);
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Concurrent and dimension block replay");
+        }
     }
 }

@@ -15,6 +15,12 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TerrainCoveragePlanTest {
+    private static SubLevelRuntime.TerrainDemand terrainDemand(int index, int distanceBand, int activity, boolean covered) {
+        int x = index / 8, y = index % 8 + 4;
+        return new SubLevelRuntime.TerrainDemand(new SubLevelId(new UUID(0, index + 1)),
+                new AABB(x * 16 + 2, y * 16 + 2, 2, x * 16 + 3, y * 16 + 3, 3), distanceBand, activity, covered);
+    }
+
     @Test
     void separatedBodiesKeepTheirOwnRequiredSectionsWithoutEnumeratingTheGap() {
         var first = new AABB(8, 65, 8, 9, 66, 9);
@@ -189,9 +195,10 @@ class TerrainCoveragePlanTest {
     void oversizedSolidBodyCannotReserveItsPartialPrefixAndStarveASmallerBody() {
         var large = new ArrayList<TerrainColliderCache.SectionKey>();
 
-        for (int x = 0; x < 9; x++) for (int y = 0; y < 8; y++) {
-            large.add(new TerrainColliderCache.SectionKey(x, y, 0));
-        }
+        for (int x = 0; x < 9; x++)
+            for (int y = 0; y < 8; y++) {
+                large.add(new TerrainColliderCache.SectionKey(x, y, 0));
+            }
         var small = List.of(new TerrainColliderCache.SectionKey(20, 4, 0));
         var admission = new TerrainColliderCache.AdmissionBudget(64, 28_000);
         assertTrue(TerrainColliderCache.planRequiredChunks(large).bounded());
@@ -305,11 +312,5 @@ class TerrainCoveragePlanTest {
         assertEquals(2, SubLevelRuntime.terrainActivityPriority(false, rest));
         assertEquals(2, SubLevelRuntime.terrainActivityPriority(false, sleeping));
         assertEquals(2, SubLevelRuntime.terrainActivityPriority(false, null));
-    }
-
-    private static SubLevelRuntime.TerrainDemand terrainDemand(int index, int distanceBand, int activity, boolean covered) {
-        int x = index / 8, y = index % 8 + 4;
-        return new SubLevelRuntime.TerrainDemand(new SubLevelId(new UUID(0, index + 1)),
-                new AABB(x * 16 + 2, y * 16 + 2, 2, x * 16 + 3, y * 16 + 3, 3), distanceBand, activity, covered);
     }
 }

@@ -6,12 +6,13 @@ import net.minecraft.network.Connection;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.neoforged.neoforge.client.ClientHooks;
+import org.academy.internal.common.network.NativeStructureRequestSequence;
 import org.academy.internal.common.network.NativeStructureUsePacket;
 import org.academy.internal.common.network.NativeStructureUseResultPacket;
-import org.academy.internal.common.network.NativeStructureRequestSequence;
 import org.academy.internal.common.structure.space.NativeStructurePlacementPolicy;
-import org.misaka.MisakaNetworkClient;
 import org.jspecify.annotations.Nullable;
+import org.misaka.MisakaNetworkClient;
+import org.misaka.api.client.network.ClientReceiveContext;
 
 import java.lang.ref.WeakReference;
 import java.util.Objects;
@@ -27,7 +28,8 @@ public final class NativeStructureClientInteraction {
     private static NativeStructureRequestSequence requests = new NativeStructureRequestSequence();
     private static @Nullable NativeStructureUseResultPacket lastAcknowledgement;
 
-    private NativeStructureClientInteraction() {}
+    private NativeStructureClientInteraction() {
+    }
 
     public static boolean tryUse(Minecraft minecraft) {
         synchronizeConnection(minecraft);
@@ -41,6 +43,7 @@ public final class NativeStructureClientInteraction {
         if (!input.current()) return true;
         if (picked == null) return false;
 
+        minecraft.rightClickDelay = 4;
         if (player.isPassenger()) return true;
         var state = picked.projection().view().getBlockState(picked.structureHit().block().localPosition());
         var selection = NativeStructurePlacementPolicy.selectAction(player.getMainHandItem(),
@@ -71,7 +74,8 @@ public final class NativeStructureClientInteraction {
                 var latest = NativeStructureRaycast.pick(player, player.blockInteractionRange(), 1.0F).orElse(null);
                 if (!input.current() || latest == null || !latest.structureHit().block().equals(picked.structureHit().block())
                         || latest.projection().view().getBlockState(latest.localPosition()) != state
-                        || requests.highest() == Long.MAX_VALUE || !NativeStructureInputSync.send(minecraft)) return true;
+                        || requests.highest() == Long.MAX_VALUE || !NativeStructureInputSync.send(minecraft))
+                    return true;
                 MisakaNetworkClient.send(new NativeStructureUsePacket(requests.next(), latest.structureHit(), hand));
                 if (inputEvent.shouldSwingHand()) player.swing(hand, swingAnimation, false);
                 return true;
@@ -92,10 +96,10 @@ public final class NativeStructureClientInteraction {
         return true;
     }
 
-    public static void accept(NativeStructureUseResultPacket packet) {
+    public static void accept(NativeStructureUseResultPacket packet, ClientReceiveContext received) {
         var minecraft = Minecraft.getInstance();
 
-        if (minecraft.getConnection() == null || packet.getPacketListener() != minecraft.getConnection()) return;
+        if (minecraft.getConnection() == null || received.listener() != minecraft.getConnection()) return;
         synchronizeConnection(minecraft);
         if (requests.acknowledge(packet.requestId())) {
 

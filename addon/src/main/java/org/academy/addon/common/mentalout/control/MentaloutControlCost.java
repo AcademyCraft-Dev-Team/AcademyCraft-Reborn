@@ -1,11 +1,7 @@
 package org.academy.addon.common.mentalout.control;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.AgeableMob;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ambient.AmbientCreature;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.animal.fish.WaterAnimal;
@@ -23,7 +19,9 @@ public final class MentaloutControlCost {
     private static final double BASE_MAX_HEALTH_THRESHOLD = 10.0;
     private static final double THRESHOLD_GROWTH = 4.0;
     private static final float BASE_COST_MULTIPLIER = 0.5f;
-    private static final float COST_GROWTH = 2.0f;
+    private static final double LOG_COST_SLOPE = 1.5;
+    private static final float MAX_COST_MULTIPLIER = 16.0f;
+    private static final float MAX_SINGLE_ENTITY_CP_RATIO = 0.30f;
 
     private static final Set<Class<?>> GENERIC_SUPERCLASSES = Set.of(
             Object.class,
@@ -40,6 +38,7 @@ public final class MentaloutControlCost {
             Player.class
     );
 
+    @SuppressWarnings("unused")
     private MentaloutControlCost() {
     }
 
@@ -76,7 +75,6 @@ public final class MentaloutControlCost {
         boolean includesSubject = false;
         if (roster != null) {
             for (var member : roster) {
-                if (member == null) continue;
                 if (member == subject || member.getUUID().equals(subject.getUUID())) {
                     includesSubject = true;
                 }
@@ -100,18 +98,25 @@ public final class MentaloutControlCost {
         };
     }
 
+    public static float capSingleEntityCost(ServerPlayer controller, float rawCost) {
+        if (!Float.isFinite(rawCost) || rawCost <= 0.0f) return 0.0f;
+        var system = ABILITIES.system(controller);
+        if (system == null) return rawCost;
+        float maxCp = system.getPlayerMaxCP(controller.getUUID());
+        if (!Float.isFinite(maxCp) || maxCp <= 0.0f) return rawCost;
+        return Math.min(rawCost, maxCp * MAX_SINGLE_ENTITY_CP_RATIO);
+    }
+
     static float multiplierFor(float maxHealth, float abilityStrength) {
-        var safeHealth = Float.isFinite(maxHealth) ? Math.max(0.0, maxHealth) : Double.MAX_VALUE;
+        var safeHealth = Float.isFinite(maxHealth) ? Math.max(0.0, maxHealth) : Double.POSITIVE_INFINITY;
         var safeStrength = Float.isFinite(abilityStrength) && abilityStrength > 0.0f
                 ? abilityStrength
                 : 1.0f;
         var threshold = BASE_MAX_HEALTH_THRESHOLD * safeStrength;
-        var multiplier = BASE_COST_MULTIPLIER;
-        while (safeHealth > threshold && multiplier < Float.MAX_VALUE / COST_GROWTH) {
-            threshold *= THRESHOLD_GROWTH;
-            multiplier *= COST_GROWTH;
-            if (!Double.isFinite(threshold)) break;
-        }
-        return multiplier;
+        if (safeHealth <= threshold) return BASE_COST_MULTIPLIER;
+        if (!Double.isFinite(safeHealth)) return MAX_COST_MULTIPLIER;
+        double steps = Math.log(safeHealth / threshold) / Math.log(THRESHOLD_GROWTH);
+        double scaled = BASE_COST_MULTIPLIER + LOG_COST_SLOPE * steps;
+        return (float) Math.min(MAX_COST_MULTIPLIER, Math.max(BASE_COST_MULTIPLIER, scaled));
     }
 }

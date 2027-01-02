@@ -44,6 +44,7 @@ import java.util.function.Predicate;
 
 @EventBusSubscriber
 public final class EntityExecutionRuntime {
+    public static final int ABYSS_DEATH_GRACE_TICKS = 20;
     private static final Map<Entity, Session> PREPARING = Collections.synchronizedMap(new IdentityHashMap<>());
     private static final WeakIdentitySet<Entity> TERMINAL = new WeakIdentitySet<>();
     private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
@@ -56,19 +57,19 @@ public final class EntityExecutionRuntime {
     }
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks) {
+                                                            DamageSource source, Identifier reason, int delayTicks) {
         double maximumDistance = Math.min(128.0, actor.distanceTo(target) + 4.0);
         return authorize(actor, target, source, reason, delayTicks,
                 () -> actor.distanceToSqr(target) <= maximumDistance * maximumDistance);
     }
 
     public static @Nullable EntityExecutionHandle authorize(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid) {
+                                                            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid) {
         return prepare(actor, target, source, reason, delayTicks, authorizationStillValid, false);
     }
 
     public static @Nullable EntityExecutionHandle prepare(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid, boolean stalledDeath) {
+                                                          DamageSource source, Identifier reason, int delayTicks, BooleanSupplier authorizationStillValid, boolean stalledDeath) {
         Objects.requireNonNull(actor, "actor");
         Objects.requireNonNull(target, "target");
         Objects.requireNonNull(source, "source");
@@ -105,8 +106,6 @@ public final class EntityExecutionRuntime {
         }
     }
 
-    public static final int ABYSS_DEATH_GRACE_TICKS = 20;
-
     public static void completeAbyss(ServerPlayer actor, LivingEntity target, DamageSource source,
                                      Identifier reason, BooleanSupplier stillValid) {
         if (!CallerAuthority.after(EntityExecutionRuntime.class, "completeAbyss")
@@ -115,7 +114,7 @@ public final class EntityExecutionRuntime {
     }
 
     public static @Nullable EntityExecutionHandle scheduleAbyssExecution(ServerPlayer actor, LivingEntity target,
-            DamageSource source, Identifier reason, BooleanSupplier stillValid, int graceTicks) {
+                                                                         DamageSource source, Identifier reason, BooleanSupplier stillValid, int graceTicks) {
         if (!(target.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) return null;
         if (actor == target || isTerminal(target)) return null;
         if (target.isRemoved() || target.dead || EntityDeathRuntime.hasCompletedDeath(target)) return null;
@@ -133,7 +132,7 @@ public final class EntityExecutionRuntime {
     }
 
     private static @Nullable EntityExecutionHandle completeLethal(LivingEntity actor, LivingEntity target,
-            DamageSource source, Identifier reason, BooleanSupplier stillValid, boolean deathCompleted) {
+                                                                  DamageSource source, Identifier reason, BooleanSupplier stillValid, boolean deathCompleted) {
         try {
             if (actor == target || isTerminal(target) || !(target.level() instanceof ServerLevel level)) return null;
             if (source.getEntity() != actor && PvpSetting.resolveAttacker(source) != actor) return null;
@@ -176,7 +175,7 @@ public final class EntityExecutionRuntime {
     }
 
     public static boolean completeTerminalRemoval(ServerPlayer actor, LivingEntity target, DamageSource source,
-                                                   UUID indexedId) {
+                                                  UUID indexedId) {
         if (!(target.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
                 || actor.level().getServer() != level.getServer()
                 || !ControlTerminal.authorizesRemoval(actor, target)) return false;
@@ -322,13 +321,13 @@ public final class EntityExecutionRuntime {
         private final BooleanSupplier authorizationStillValid;
         private final boolean lethalCompletion;
         private final boolean abyssGrace;
-        private @Nullable UUID indexedId;
-        private boolean skipDeathProcedure;
         private final List<EntityExecutionProvider> providers = new ArrayList<>();
         private final Map<String, String> controllers = new HashMap<>();
         private final Set<String> reports = new LinkedHashSet<>();
         private final @Nullable PrecisionTarget binding;
         private final Set<UUID> waitingClients = new HashSet<>();
+        private @Nullable UUID indexedId;
+        private boolean skipDeathProcedure;
         private volatile EntityExecutionState state = EntityExecutionState.PREPARING;
         private volatile EntityExecutionReceipt receipt;
         private @Nullable EntityExecutionReferences references;
@@ -372,20 +371,20 @@ public final class EntityExecutionRuntime {
             return !(target.getUUID().equals(targetId) && target.getId() == targetEntityId
                     && !MisakaVitalState.protects(target)
                     && (actor.level() == level || !lethalCompletion && binding != null && binding.entity() == target
-                            && binding.level() == level && binding.valid()
-                            || lethalCompletion && ProgramDamage
-                            .permitsLethal(context.source(), actor, target))
+                    && binding.level() == level && binding.valid()
+                    || lethalCompletion && ProgramDamage
+                    .permitsLethal(context.source(), actor, target))
                     && target.level() == level && actor.isAlive()
                     && (lethalCompletion || abyssGrace
-                            ? TrueHealthOffsetRuntime.effectiveHealth(target) <= 0
-                            : target.isAlive())
+                    ? TrueHealthOffsetRuntime.effectiveHealth(target) <= 0
+                    : target.isAlive())
                     && !actor.isSpectator()
-                    && !(target instanceof Player player && (player.isCreative() || player.isSpectator()))
+                    && !(target instanceof Player victim && (victim.isCreative() || victim.isSpectator()))
                     && !actor.isRemoved() && !target.isRemoved()
-                    && !(actor instanceof ServerPlayer player && player.hasDisconnected())
+                    && !(actor instanceof ServerPlayer serverPlayer && serverPlayer.hasDisconnected())
                     && level.getEntity(target.getUUID()) == target
                     && !(actor instanceof Player player && (CtaFriendlyFireWhitelist.shouldProtect(player, target)
-                            || PvpSetting.shouldPrevent(player, target)))
+                    || PvpSetting.shouldPrevent(player, target)))
                     && authorizationStillValid.getAsBoolean());
         }
 
@@ -473,7 +472,8 @@ public final class EntityExecutionRuntime {
             var target = context.target();
             boolean worldRemaining = false;
             try {
-                if (!(target instanceof ServerPlayer)) EntityExecutionWorldCleanup.removeReferences(level, target, cleanupId());
+                if (!(target instanceof ServerPlayer))
+                    EntityExecutionWorldCleanup.removeReferences(level, target, cleanupId());
                 if (references != null) references.clean();
             } catch (RuntimeException exception) {
                 worldRemaining = true;
@@ -514,27 +514,42 @@ public final class EntityExecutionRuntime {
 
         private void broadcast(int phase, int delayTicks) {
             var packet = EntityExecutionStatePacket.of(context, phase, delayTicks);
-            for (var observer : level.players()) {
-                if (!ServerPlayerUtil.isOnline(observer)) continue;
+            MisakaNetworkServer.broadcast(level.players(), observer -> {
+                if (!ServerPlayerUtil.isOnline(observer)) return false;
                 if (phase == EntityExecutionStatePacket.REMOVED && removalBroadcastStarted) {
-                    if (!waitingClients.contains(observer.getUUID())) continue;
-                } else {
-                    if (observer.distanceToSqr(context.target()) > 256.0 * 256.0) continue;
-                    if (phase == EntityExecutionStatePacket.REMOVED) waitingClients.add(observer.getUUID());
+                    return waitingClients.contains(observer.getUUID());
                 }
-                MisakaNetworkServer.send(observer, packet);
-            }
+                if (observer.distanceToSqr(context.target()) > 256.0 * 256.0) return false;
+                if (phase == EntityExecutionStatePacket.REMOVED) waitingClients.add(observer.getUUID());
+                return true;
+            }, packet);
             if (phase == EntityExecutionStatePacket.REMOVED) removalBroadcastStarted = true;
         }
 
-        @Override public UUID executionId() { return context.executionId(); }
-        @Override public EntityExecutionState state() { return state; }
-        @Override public EntityExecutionReceipt receipt() { return receipt; }
-        @Override public boolean tick() { return state == EntityExecutionState.PREPARING; }
+        @Override
+        public UUID executionId() {
+            return context.executionId();
+        }
+
+        @Override
+        public EntityExecutionState state() {
+            return state;
+        }
+
+        @Override
+        public EntityExecutionReceipt receipt() {
+            return receipt;
+        }
+
+        @Override
+        public boolean tick() {
+            return state == EntityExecutionState.PREPARING;
+        }
 
         @Override
         public void cancel() {
-            if (!level.getServer().isSameThread()) throw new IllegalStateException("Execution cancellation requires server thread");
+            if (!level.getServer().isSameThread())
+                throw new IllegalStateException("Execution cancellation requires server thread");
             if (state != EntityExecutionState.PREPARING) return;
             state = EntityExecutionState.CANCELLED;
             PREPARING.remove(context.target());

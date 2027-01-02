@@ -29,83 +29,6 @@ public final class BlockStructureTransferState {
         this.discardAfterRollback = discardAfterRollback;
     }
 
-    public boolean discardAfterRollback() {
-        return discardAfterRollback;
-    }
-
-    public void beforeWrite(ServerLevel level, BlockPos position) {
-        attempted.add(new Cell(position.immutable(), readImage(level, position), null));
-    }
-
-    public void writeCell(ServerLevel level, BlockPos position, BlockState state,
-                          @Nullable CompoundTag blockEntityData, int flags) {
-        if (rollbackBlocked || imageVersion != IMAGE_VERSION
-                || attempted.stream().anyMatch(cell -> cell.position.equals(position))) {
-            throw new IllegalStateException("Cannot append to this transfer at " + position);
-        }
-        var prepared = prepare(level, position, state, blockEntityData);
-        var cell = new Cell(position.immutable(), readImage(level, position), prepared.image);
-        attempted.add(cell);
-        writePrepared(level, position, prepared, flags);
-        cell.writeCompleted = true;
-        if (mismatches(level, position, cell.after)) {
-            throw new IllegalStateException("Block payload changed during write at " + position);
-        }
-    }
-
-    public boolean matchesAfterImages(ServerLevel level) {
-        if (rollbackBlocked || imageVersion != IMAGE_VERSION) return false;
-        try {
-            for (var cell : attempted) {
-                if (!cell.writeCompleted || cell.rolledBack
-                        || mismatches(level, cell.position, cell.after)) return false;
-            }
-            return true;
-        } catch (RuntimeException failure) {
-            return false;
-        }
-    }
-
-    public boolean canRollback(ServerLevel level) {
-        if (rollbackBlocked || imageVersion != IMAGE_VERSION) return false;
-        try {
-            for (var cell : attempted) if (cannotRollback(level, cell)) return false;
-            return true;
-        } catch (RuntimeException failure) { return false; }
-    }
-
-    public boolean rollback(ServerLevel level, int flags) {
-        if (!rollbackBlocked && imageVersion == IMAGE_VERSION && restoreCells(level, flags)) return true;
-        rollbackBlocked = true;
-        return false;
-    }
-
-    private boolean restoreCells(ServerLevel level, int flags) {
-        try {
-            for (var cell : attempted) {
-                if (cannotRollback(level, cell)) return false;
-            }
-            for (var index = attempted.size() - 1; index >= 0; index--) {
-                var cell = attempted.get(index);
-
-                if (cannotRollback(level, cell)) return false;
-                if (mismatches(level, cell.position, cell.before)) {
-                    write(level, cell.position, cell.before.state, cell.before.blockEntityData, flags);
-                }
-                if (mismatches(level, cell.position, cell.before)) return false;
-                cell.rolledBack = true;
-            }
-
-            for (var cell : attempted) {
-                if (mismatches(level, cell.position, cell.before)) return false;
-            }
-            attempted.clear();
-            return true;
-        } catch (RuntimeException failure) {
-            return false;
-        }
-    }
-
     private static boolean cannotRollback(ServerLevel level, Cell cell) {
         if (cell.after == null) return true;
         if (cell.rolledBack) return mismatches(level, cell.position, cell.before);
@@ -124,7 +47,7 @@ public final class BlockStructureTransferState {
     }
 
     private static PreparedWrite prepare(ServerLevel level, BlockPos position, BlockState state,
-                                          @Nullable CompoundTag blockEntityData) {
+                                         @Nullable CompoundTag blockEntityData) {
         BlockEntity restored = null;
         if (blockEntityData != null) {
             var data = blockEntityData.copy();
@@ -149,7 +72,7 @@ public final class BlockStructureTransferState {
     }
 
     private static void writePrepared(ServerLevel level, BlockPos position, PreparedWrite prepared,
-                                       int flags) {
+                                      int flags) {
         PayloadIsolation.write(level, position,
                 () -> writePermitted(level, position, prepared, flags));
     }
@@ -196,6 +119,104 @@ public final class BlockStructureTransferState {
                 || !Objects.equals(actual.blockEntityData, expected.blockEntityData);
     }
 
+    public static BlockStructureTransferState load(ValueInput input) {
+        var result = new BlockStructureTransferState(input.getBooleanOr("discard_after_rollback", false));
+        result.imageVersion = input.getIntOr("image_version", 0);
+        result.rollbackBlocked = input.getBooleanOr("rollback_blocked", false);
+        for (var child : input.childrenListOrEmpty("attempted")) {
+            var afterState = child.read("after_state", SavedBlockState.CODEC).orElse(null);
+            var cell = new Cell(new BlockPos(child.getIntOr("x", 0),
+                    child.getIntOr("y", 0), child.getIntOr("z", 0)),
+                    new Image(child.read("state", SavedBlockState.CODEC).orElseThrow(),
+                            child.read("block_entity", CompoundTag.CODEC).orElse(null)),
+                    afterState == null ? null : new Image(afterState,
+                            child.read("after_block_entity", CompoundTag.CODEC).orElse(null)));
+            cell.writeCompleted = child.getBooleanOr("write_completed", false);
+            cell.rolledBack = child.getBooleanOr("rolled_back", false);
+            result.attempted.add(cell);
+        }
+        return result;
+    }
+
+    public boolean discardAfterRollback() {
+        return discardAfterRollback;
+    }
+
+    public void beforeWrite(ServerLevel level, BlockPos position) {
+        attempted.add(new Cell(position.immutable(), readImage(level, position), null));
+    }
+
+    public void writeCell(ServerLevel level, BlockPos position, BlockState state,
+                          @Nullable CompoundTag blockEntityData, int flags) {
+        if (rollbackBlocked || imageVersion != IMAGE_VERSION
+                || attempted.stream().anyMatch(cell -> cell.position.equals(position))) {
+            throw new IllegalStateException("Cannot append to this transfer at " + position);
+        }
+        var prepared = prepare(level, position, state, blockEntityData);
+        var cell = new Cell(position.immutable(), readImage(level, position), prepared.image);
+        attempted.add(cell);
+        writePrepared(level, position, prepared, flags);
+        cell.writeCompleted = true;
+        if (mismatches(level, position, cell.after)) {
+            throw new IllegalStateException("Block payload changed during write at " + position);
+        }
+    }
+
+    public boolean matchesAfterImages(ServerLevel level) {
+        if (rollbackBlocked || imageVersion != IMAGE_VERSION) return false;
+        try {
+            for (var cell : attempted) {
+                if (!cell.writeCompleted || cell.rolledBack
+                        || mismatches(level, cell.position, cell.after)) return false;
+            }
+            return true;
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    public boolean canRollback(ServerLevel level) {
+        if (rollbackBlocked || imageVersion != IMAGE_VERSION) return false;
+        try {
+            for (var cell : attempted) if (cannotRollback(level, cell)) return false;
+            return true;
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
+    public boolean rollback(ServerLevel level, int flags) {
+        if (!rollbackBlocked && imageVersion == IMAGE_VERSION && restoreCells(level, flags)) return true;
+        rollbackBlocked = true;
+        return false;
+    }
+
+    private boolean restoreCells(ServerLevel level, int flags) {
+        try {
+            for (var cell : attempted) {
+                if (cannotRollback(level, cell)) return false;
+            }
+            for (var index = attempted.size() - 1; index >= 0; index--) {
+                var cell = attempted.get(index);
+
+                if (cannotRollback(level, cell)) return false;
+                if (mismatches(level, cell.position, cell.before)) {
+                    write(level, cell.position, cell.before.state, cell.before.blockEntityData, flags);
+                }
+                if (mismatches(level, cell.position, cell.before)) return false;
+                cell.rolledBack = true;
+            }
+
+            for (var cell : attempted) {
+                if (mismatches(level, cell.position, cell.before)) return false;
+            }
+            attempted.clear();
+            return true;
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
     public void save(ValueOutput output) {
         output.putBoolean("discard_after_rollback", discardAfterRollback);
         output.putInt("image_version", imageVersion);
@@ -217,25 +238,6 @@ public final class BlockStructureTransferState {
             child.putBoolean("write_completed", cell.writeCompleted);
             child.putBoolean("rolled_back", cell.rolledBack);
         }
-    }
-
-    public static BlockStructureTransferState load(ValueInput input) {
-        var result = new BlockStructureTransferState(input.getBooleanOr("discard_after_rollback", false));
-        result.imageVersion = input.getIntOr("image_version", 0);
-        result.rollbackBlocked = input.getBooleanOr("rollback_blocked", false);
-        for (var child : input.childrenListOrEmpty("attempted")) {
-            var afterState = child.read("after_state", SavedBlockState.CODEC).orElse(null);
-            var cell = new Cell(new BlockPos(child.getIntOr("x", 0),
-                    child.getIntOr("y", 0), child.getIntOr("z", 0)),
-                    new Image(child.read("state", SavedBlockState.CODEC).orElseThrow(),
-                            child.read("block_entity", CompoundTag.CODEC).orElse(null)),
-                    afterState == null ? null : new Image(afterState,
-                            child.read("after_block_entity", CompoundTag.CODEC).orElse(null)));
-            cell.writeCompleted = child.getBooleanOr("write_completed", false);
-            cell.rolledBack = child.getBooleanOr("rolled_back", false);
-            result.attempted.add(cell);
-        }
-        return result;
     }
 
     private record Image(BlockState state, @Nullable CompoundTag blockEntityData) {

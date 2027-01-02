@@ -37,14 +37,14 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.data.AbilityData;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.api.common.vanilla.OpenScreenPacket;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.misaka.api.common.network.NetworkSystem;
 import org.misaka.api.common.network.packet.S2CPacket;
-import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
-import org.academy.api.common.gametest.GameTestData;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -138,6 +138,38 @@ public final class ChunkSwapGameTests {
         private SwapTest(TestData<Holder<TestEnvironmentDefinition<?>>> info, SwapScenario scenario) {
             super(info);
             this.scenario = scenario;
+        }
+
+        private static <T> List<T> drain(Connection connection, EmbeddedChannel channel, Class<T> type) {
+            connection.flushChannel();
+            channel.runPendingTasks();
+            var packets = new ArrayList<T>();
+            for (Object message; (message = channel.readOutbound()) != null; ) {
+                if (!(message instanceof S2CPacket wrapper)) continue;
+                var buffer = Unpooled.buffer();
+                try {
+                    wrapper.write(buffer);
+                    var packetType = NetworkSystem.getPacketTypeById(VarInt.read(buffer));
+                    if (packetType.packetClass() == type) packets.add(type.cast(packetType.codec().decode(buffer)));
+                } finally {
+                    buffer.release();
+                }
+            }
+            return packets;
+        }
+
+        private static void releaseAcrossLevels(ServerLevel overworld, ServerLevel nether, int targetChunkX) {
+            overworld.setChunkForced(CROSS_DIMENSION_SOURCE_CHUNK_X, CHUNK_A_Z, false);
+            nether.setChunkForced(targetChunkX, CHUNK_A_Z, false);
+        }
+
+        private static void release(ServerLevel level, int chunkAX, int chunkBX) {
+            level.setChunkForced(chunkAX, CHUNK_A_Z, false);
+            level.setChunkForced(chunkBX, CHUNK_A_Z, false);
+        }
+
+        private static void fail(GameTestHelper helper, String message) {
+            helper.assertTrue(false, message);
         }
 
         @Override
@@ -255,24 +287,6 @@ public final class ChunkSwapGameTests {
                 cleanup.run();
                 throw failure;
             }
-        }
-
-        private static <T> List<T> drain(Connection connection, EmbeddedChannel channel, Class<T> type) {
-            connection.flushChannel();
-            channel.runPendingTasks();
-            var packets = new ArrayList<T>();
-            for (Object message; (message = channel.readOutbound()) != null;) {
-                if (!(message instanceof S2CPacket wrapper)) continue;
-                var buffer = Unpooled.buffer();
-                try {
-                    wrapper.write(buffer);
-                    var packetType = NetworkSystem.getPacketTypeById(VarInt.read(buffer));
-                    if (packetType.packetClass() == type) packets.add(type.cast(packetType.codec().decode(buffer)));
-                } finally {
-                    buffer.release();
-                }
-            }
-            return packets;
         }
 
         private void endPlayerPreload(GameTestHelper helper, ServerLevel overworld) {
@@ -407,16 +421,6 @@ public final class ChunkSwapGameTests {
             });
         }
 
-        private static void releaseAcrossLevels(ServerLevel overworld, ServerLevel nether, int targetChunkX) {
-            overworld.setChunkForced(CROSS_DIMENSION_SOURCE_CHUNK_X, CHUNK_A_Z, false);
-            nether.setChunkForced(targetChunkX, CHUNK_A_Z, false);
-        }
-
-        private static void release(ServerLevel level, int chunkAX, int chunkBX) {
-            level.setChunkForced(chunkAX, CHUNK_A_Z, false);
-            level.setChunkForced(chunkBX, CHUNK_A_Z, false);
-        }
-
         /**
          * Plants a distinct block plus a filled chest in each chunk and verifies a true round trip.
          */
@@ -505,10 +509,6 @@ public final class ChunkSwapGameTests {
             helper.assertTrue(after.is(Blocks.EMERALD_BLOCK),
                     "the block must survive a section write/read round trip (found " + after + ")");
             helper.succeed();
-        }
-
-        private static void fail(GameTestHelper helper, String message) {
-            helper.assertTrue(false, message);
         }
 
         @Override

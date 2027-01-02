@@ -1,18 +1,15 @@
 package org.academy.internal.client.gui.layout
 
+import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.layout.ProgramEditorVariant
 import org.academy.api.client.gui.layout.buildProgramEditorLayout
-import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.widget.FillWidget
 import org.academy.api.client.gui.widget.Widget
 import org.academy.api.client.gui.widget.WidgetContainer
 import org.academy.internal.client.gui.screen.LocationTeleportBook
 import org.academy.internal.client.gui.screen.parseLocationTeleportCoordinates
 import org.academy.internal.common.skilldata.LocationTeleportData.Mark
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class UiLayoutsTest {

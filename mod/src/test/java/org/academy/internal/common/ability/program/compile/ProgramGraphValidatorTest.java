@@ -26,118 +26,6 @@ class ProgramGraphValidatorTest {
     private static final Identifier INTEGER_PIPE = AcademyCraft.academy("program_node/integer_pipe");
     private static final Identifier BOOLEAN_VALUE = AcademyCraft.academy("program_node/boolean_value");
 
-    @Test
-    void acceptsCategoryAuthorizedProgram() {
-        var types = baseTypes();
-        var graph = new ProgramGraph(
-                List.of(node(1, ENTRY), node(2, ACTION)),
-                List.of(edge(1, "flow", 2, "flow"))
-        );
-
-        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
-
-        assertTrue(result.valid());
-    }
-
-    @Test
-    void acceptsUniqueOpenActionFlowRootWithoutExplicitEntry() {
-        var types = baseTypes();
-        var graph = new ProgramGraph(
-                List.of(node(2, ACTION)),
-                List.of()
-        );
-
-        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
-
-        assertTrue(result.valid(), () -> result.diagnostics().toString());
-    }
-
-    @Test
-    void rejectsAmbiguousOpenActionFlowRootsWithoutExplicitEntry() {
-        var types = baseTypes();
-        var graph = new ProgramGraph(
-                List.of(node(2, ACTION), node(3, ACTION)),
-                List.of()
-        );
-
-        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
-
-        assertFalse(result.valid());
-        assertHas(result.diagnostics(), ProgramDiagnosticCode.NO_ENTRY);
-    }
-
-    @Test
-    void reportsOpenActionFlowAsFlowTopologyInsteadOfMissingData() {
-        var types = baseTypes();
-        var graph = new ProgramGraph(
-                List.of(node(1, ENTRY), node(2, ACTION)),
-                List.of()
-        );
-
-        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
-
-        assertFalse(result.valid());
-        assertHas(result.diagnostics(), ProgramDiagnosticCode.UNREACHABLE_FLOW_NODE);
-        assertFalse(result.diagnostics().stream().anyMatch(diagnostic ->
-                diagnostic.code() == ProgramDiagnosticCode.MISSING_INPUT));
-    }
-
-    @Test
-    void rejectsNodeFromAnotherCategoryAndMissingCapability() {
-        var types = baseTypes();
-        var graph = new ProgramGraph(
-                List.of(node(1, ENTRY), node(2, ACTION)),
-                List.of(edge(1, "flow", 2, "flow"))
-        );
-
-        var wrongCategory = validate(graph, types, MELTDOWNER, Set.of(CONTROL));
-        var missingCapability = validate(graph, types, TEST_CATEGORY, Set.of());
-
-        assertHas(wrongCategory.diagnostics(), ProgramDiagnosticCode.CATEGORY_MISMATCH);
-        assertHas(missingCapability.diagnostics(), ProgramDiagnosticCode.CAPABILITY_MISSING);
-    }
-
-    @Test
-    void allowsControlFlowLoopsButRejectsDataCycles() {
-        var types = baseTypes();
-        var flowLoop = new ProgramGraph(
-                List.of(node(1, ENTRY), node(2, LOOP), node(3, ACTION)),
-                List.of(
-                        edge(1, "flow", 2, "flow"),
-                        edge(2, "body", 3, "flow"),
-                        edge(3, "flow", 2, "flow")
-                )
-        );
-        var dataCycle = new ProgramGraph(
-                List.of(node(1, ENTRY), node(2, INTEGER_PIPE), node(3, INTEGER_PIPE)),
-                List.of(
-                        edge(2, "value", 3, "value"),
-                        edge(3, "value", 2, "value")
-                )
-        );
-
-        var flowResult = validate(flowLoop, types, TEST_CATEGORY, Set.of(CONTROL));
-        var dataResult = validate(dataCycle, types, TEST_CATEGORY, Set.of(CONTROL));
-
-        assertTrue(flowResult.valid());
-        assertHas(dataResult.diagnostics(), ProgramDiagnosticCode.DATA_CYCLE);
-    }
-
-    @Test
-    void reportsTypedPortAndRequiredInputErrors() {
-        var types = baseTypes();
-        var graph = new ProgramGraph(
-                List.of(node(1, ENTRY), node(2, BOOLEAN_VALUE), node(3, INTEGER_PIPE)),
-                List.of(edge(2, "value", 3, "value"))
-        );
-
-        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
-
-        assertFalse(result.valid());
-        assertHas(result.diagnostics(), ProgramDiagnosticCode.TYPE_MISMATCH);
-        assertHas(result.diagnostics(), ProgramDiagnosticCode.MISSING_INPUT);
-    }
-
     private static Map<Identifier, ProgramNodeType<?>> baseTypes() {
         var types = new HashMap<Identifier, ProgramNodeType<?>>();
         types.put(ENTRY, type(
@@ -256,6 +144,118 @@ class ProgramGraphValidatorTest {
     ) {
         assertTrue(diagnostics.stream().anyMatch(diagnostic -> diagnostic.code() == code),
                 () -> "Expected " + code + " in " + diagnostics);
+    }
+
+    @Test
+    void acceptsCategoryAuthorizedProgram() {
+        var types = baseTypes();
+        var graph = new ProgramGraph(
+                List.of(node(1, ENTRY), node(2, ACTION)),
+                List.of(edge(1, "flow", 2, "flow"))
+        );
+
+        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
+
+        assertTrue(result.valid());
+    }
+
+    @Test
+    void acceptsUniqueOpenActionFlowRootWithoutExplicitEntry() {
+        var types = baseTypes();
+        var graph = new ProgramGraph(
+                List.of(node(2, ACTION)),
+                List.of()
+        );
+
+        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
+
+        assertTrue(result.valid(), () -> result.diagnostics().toString());
+    }
+
+    @Test
+    void rejectsAmbiguousOpenActionFlowRootsWithoutExplicitEntry() {
+        var types = baseTypes();
+        var graph = new ProgramGraph(
+                List.of(node(2, ACTION), node(3, ACTION)),
+                List.of()
+        );
+
+        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
+
+        assertFalse(result.valid());
+        assertHas(result.diagnostics(), ProgramDiagnosticCode.NO_ENTRY);
+    }
+
+    @Test
+    void reportsOpenActionFlowAsFlowTopologyInsteadOfMissingData() {
+        var types = baseTypes();
+        var graph = new ProgramGraph(
+                List.of(node(1, ENTRY), node(2, ACTION)),
+                List.of()
+        );
+
+        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
+
+        assertFalse(result.valid());
+        assertHas(result.diagnostics(), ProgramDiagnosticCode.UNREACHABLE_FLOW_NODE);
+        assertFalse(result.diagnostics().stream().anyMatch(diagnostic ->
+                diagnostic.code() == ProgramDiagnosticCode.MISSING_INPUT));
+    }
+
+    @Test
+    void rejectsNodeFromAnotherCategoryAndMissingCapability() {
+        var types = baseTypes();
+        var graph = new ProgramGraph(
+                List.of(node(1, ENTRY), node(2, ACTION)),
+                List.of(edge(1, "flow", 2, "flow"))
+        );
+
+        var wrongCategory = validate(graph, types, MELTDOWNER, Set.of(CONTROL));
+        var missingCapability = validate(graph, types, TEST_CATEGORY, Set.of());
+
+        assertHas(wrongCategory.diagnostics(), ProgramDiagnosticCode.CATEGORY_MISMATCH);
+        assertHas(missingCapability.diagnostics(), ProgramDiagnosticCode.CAPABILITY_MISSING);
+    }
+
+    @Test
+    void allowsControlFlowLoopsButRejectsDataCycles() {
+        var types = baseTypes();
+        var flowLoop = new ProgramGraph(
+                List.of(node(1, ENTRY), node(2, LOOP), node(3, ACTION)),
+                List.of(
+                        edge(1, "flow", 2, "flow"),
+                        edge(2, "body", 3, "flow"),
+                        edge(3, "flow", 2, "flow")
+                )
+        );
+        var dataCycle = new ProgramGraph(
+                List.of(node(1, ENTRY), node(2, INTEGER_PIPE), node(3, INTEGER_PIPE)),
+                List.of(
+                        edge(2, "value", 3, "value"),
+                        edge(3, "value", 2, "value")
+                )
+        );
+
+        var flowResult = validate(flowLoop, types, TEST_CATEGORY, Set.of(CONTROL));
+        var dataResult = validate(dataCycle, types, TEST_CATEGORY, Set.of(CONTROL));
+
+        assertTrue(flowResult.valid());
+        assertHas(dataResult.diagnostics(), ProgramDiagnosticCode.DATA_CYCLE);
+    }
+
+    @Test
+    void reportsTypedPortAndRequiredInputErrors() {
+        var types = baseTypes();
+        var graph = new ProgramGraph(
+                List.of(node(1, ENTRY), node(2, BOOLEAN_VALUE), node(3, INTEGER_PIPE)),
+                List.of(edge(2, "value", 3, "value"))
+        );
+
+        var result = validate(graph, types, TEST_CATEGORY, Set.of(CONTROL));
+
+        assertFalse(result.valid());
+        assertHas(result.diagnostics(), ProgramDiagnosticCode.TYPE_MISMATCH);
+        assertHas(result.diagnostics(), ProgramDiagnosticCode.MISSING_INPUT);
     }
 
     private enum Unit {

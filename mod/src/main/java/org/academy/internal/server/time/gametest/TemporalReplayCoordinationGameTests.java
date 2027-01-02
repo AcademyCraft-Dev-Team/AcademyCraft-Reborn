@@ -34,13 +34,16 @@ public final class TemporalReplayCoordinationGameTests {
     private static final Set<TemporalChannel> CHANNELS = Set.of(TemporalChannel.ENTITY, TemporalChannel.ACADEMY_SCHEDULER);
     private static final TemporalPauseSource SOURCE = TemporalPauseSource.ACADEMY_PAUSE;
 
-    private TemporalReplayCoordinationGameTests() {}
+    private TemporalReplayCoordinationGameTests() {
+    }
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
+    @SubscribeEvent
+    public static void registerType(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
+    @SubscribeEvent
+    public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(AcademyCraft.academy("time/replay_coordination"),
                 new TestEnvironmentDefinition.AllOf(List.of()));
         var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"),
@@ -198,13 +201,13 @@ public final class TemporalReplayCoordinationGameTests {
 
         private void verifyRates(double targetRate, double residentRate) {
             helper.assertTrue(service.isImmune(hardImmune, SOURCE) && !service.isRateImmune(hardImmune, SOURCE)
-                    && service.isRateImmune(rateImmune, SOURCE) && hardImmune.getHealth() == 6 && rateImmune.getHealth() == 8,
+                            && service.isRateImmune(rateImmune, SOURCE) && hardImmune.getHealth() == 6 && rateImmune.getHealth() == 8,
                     "Rewind changed an immune actor or its immunity");
             for (var channel : CHANNELS) {
                 helper.assertTrue(service.effectiveScale(target, channel) == targetRate
-                        && service.effectiveScale(resident, channel) == residentRate
-                        && service.effectiveScale(hardImmune, channel) == 2
-                        && service.effectiveScale(rateImmune, channel) == 1,
+                                && service.effectiveScale(resident, channel) == residentRate
+                                && service.effectiveScale(hardImmune, channel) == 2
+                                && service.effectiveScale(rateImmune, channel) == 1,
                         "Lost rate or pause contribution for " + channel);
             }
         }
@@ -222,7 +225,11 @@ public final class TemporalReplayCoordinationGameTests {
 
         private void cleanup() {
             for (var lease : leases.reversed()) {
-                try { lease.close(); } catch (Exception error) { throw new IllegalStateException(error); }
+                try {
+                    lease.close();
+                } catch (Exception error) {
+                    throw new IllegalStateException(error);
+                }
             }
             leases.clear();
             for (var mob : List.of(target, resident, hardImmune, rateImmune)) mob.discard();
@@ -231,9 +238,24 @@ public final class TemporalReplayCoordinationGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).run(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal replay coordination"); }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            new Scenario(helper).run();
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Temporal replay coordination");
+        }
     }
 }

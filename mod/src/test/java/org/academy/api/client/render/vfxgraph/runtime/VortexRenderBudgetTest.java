@@ -1,6 +1,6 @@
 package org.academy.api.client.render.vfxgraph.runtime;
-import org.academy.internal.client.render.vfxgraph.wind.VortexRenderBudget;
 
+import org.academy.internal.client.render.vfxgraph.wind.VortexRenderBudget;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

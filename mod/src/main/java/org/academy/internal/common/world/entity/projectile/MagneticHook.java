@@ -70,6 +70,14 @@ public final class MagneticHook extends AbstractArrow implements ItemSupplier, M
         setBaseDamage(0.0);
     }
 
+    private static @Nullable UUID parseUuid(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
@@ -275,13 +283,5 @@ public final class MagneticHook extends AbstractArrow implements ItemSupplier, M
         output.putInt("academy_attachment_x_milli", (int) Math.round(offset.x * 1_000.0));
         output.putInt("academy_attachment_y_milli", (int) Math.round(offset.y * 1_000.0));
         output.putInt("academy_attachment_z_milli", (int) Math.round(offset.z * 1_000.0));
-    }
-
-    private static @Nullable UUID parseUuid(String value) {
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
     }
 }

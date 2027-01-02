@@ -15,28 +15,24 @@ import java.util.UUID;
 
 public final class MisakaNetworkAllocations extends SavedData {
     public static final int CURRENT_DATA_VERSION = 2;
-
     private static final Codec<Map<UUID, Integer>> PLAYER_PERCENTS_CODEC =
             Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, Codec.INT).xmap(
                     MisakaNetworkAllocations::clampPlayerPercents,
                     map -> map
             );
-
     public static final Codec<MisakaNetworkAllocations> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf("data_version", 0).forGetter(data -> data.dataVersion),
             Codec.unboundedMap(Codec.STRING, PLAYER_PERCENTS_CODEC)
                     .fieldOf("allocations")
                     .forGetter(MisakaNetworkAllocations::encodeAllocations)
     ).apply(instance, MisakaNetworkAllocations::fromCodec));
-
     public static final SavedDataType<MisakaNetworkAllocations> SAVED_DATA_TYPE = new SavedDataType<>(
             AcademyCraft.academy("misaka_network_allocations"),
             MisakaNetworkAllocations::new,
             CODEC
     );
-
-    private int dataVersion = CURRENT_DATA_VERSION;
     private final Map<UUID, Map<UUID, Integer>> byNetworkId = new HashMap<>();
+    private int dataVersion = CURRENT_DATA_VERSION;
 
     public MisakaNetworkAllocations() {
     }
@@ -56,12 +52,6 @@ public final class MisakaNetworkAllocations extends SavedData {
         }
         data.dataVersion = CURRENT_DATA_VERSION;
         return data;
-    }
-
-    private Map<String, Map<UUID, Integer>> encodeAllocations() {
-        var out = new HashMap<String, Map<UUID, Integer>>();
-        byNetworkId.forEach((id, percents) -> out.put(id.toString(), Map.copyOf(percents)));
-        return out;
     }
 
     public static Map<UUID, Integer> clampPlayerPercents(@Nullable Map<UUID, Integer> raw) {
@@ -102,6 +92,12 @@ public final class MisakaNetworkAllocations extends SavedData {
 
     public static MisakaNetworkAllocations get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+    }
+
+    private Map<String, Map<UUID, Integer>> encodeAllocations() {
+        var out = new HashMap<String, Map<UUID, Integer>>();
+        byNetworkId.forEach((id, percents) -> out.put(id.toString(), Map.copyOf(percents)));
+        return out;
     }
 
     public Map<UUID, Integer> get(@Nullable UUID networkId) {

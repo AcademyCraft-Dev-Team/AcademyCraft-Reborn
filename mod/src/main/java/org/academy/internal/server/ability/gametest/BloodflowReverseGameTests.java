@@ -24,11 +24,11 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.gametest.GameTestData;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.accelerator.skills.lv5.BloodflowReverse;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.common.core.particles.ParticleTypes;
-import org.academy.api.common.gametest.GameTestData;
+import org.academy.internal.server.ability.AbilitySystemServer;
 
 import java.util.List;
 import java.util.Objects;

@@ -1,8 +1,7 @@
 package org.academy.api.server.effect;
 
-import org.academy.AcademyAbilityEffects;
-
 import net.minecraft.world.entity.LivingEntity;
+import org.academy.AcademyAbilityEffects;
 import org.academy.api.common.effect.CutPlane;
 
 import java.util.UUID;

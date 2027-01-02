@@ -1,20 +1,14 @@
 package org.academy.internal.common.network.misaka;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import org.academy.internal.common.network.PacketTypes;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.UUID;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class MisakaTrackingPacket extends Packet<ClientPacketListener, MisakaTrackingPacket> {
+public final class MisakaTrackingPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, MisakaTrackingPacket> CODEC = StreamCodec.of(
             MisakaTrackingPacket::encode, MisakaTrackingPacket::decode);
 
@@ -60,10 +54,5 @@ public final class MisakaTrackingPacket extends Packet<ClientPacketListener, Mis
 
     private static UUID readUuid(ByteBuf buffer) {
         return new UUID(buffer.readLong(), buffer.readLong());
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, MisakaTrackingPacket> getPacketType() {
-        return PacketTypes.MISAKA_TRACKING.get();
     }
 }

@@ -3,7 +3,8 @@ package org.academy.api.common.structure;
 import net.minecraft.world.phys.AABB;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class StructurePhysicsAdoptionTest {
     @Test

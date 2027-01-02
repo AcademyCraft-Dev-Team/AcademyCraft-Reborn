@@ -19,6 +19,7 @@ import java.util.*;
 public final class PortableAbilityResources {
     public static final String CURIO_SLOT = "charm";
     private static final String OCCUPATION_PREFIX = "item_charge/";
+    private static volatile @Nullable Provider provider;
 
     private PortableAbilityResources() {
     }
@@ -38,7 +39,8 @@ public final class PortableAbilityResources {
             CuriosApi.getCuriosInventory(subject).flatMap(handler -> handler.getStacksHandler(CURIO_SLOT))
                     .ifPresent(handler -> {
                         var stacks = handler.getStacks();
-                        for (int index = 0; index < stacks.getSlots(); index++) add(result, seen, stacks.getStackInSlot(index), type);
+                        for (int index = 0; index < stacks.getSlots(); index++)
+                            add(result, seen, stacks.getStackInSlot(index), type);
                     });
         }
         return List.copyOf(result);
@@ -51,7 +53,7 @@ public final class PortableAbilityResources {
     }
 
     public static AbilityResourceAccount account(LivingEntity subject, AbilityResourceItem.Type type,
-                                                  AbilityResourceAccount intrinsic, Runnable changed) {
+                                                 AbilityResourceAccount intrinsic, Runnable changed) {
         return new OrderedResourceAccount(() -> {
             var accounts = new ArrayList<AbilityResourceAccount>();
             accounts.add(intrinsic);
@@ -63,9 +65,18 @@ public final class PortableAbilityResources {
     private static AbilityResourceAccount itemAccount(ItemStack stack, Runnable changed) {
         var item = (AbilityResourceItem) stack.getItem();
         return new AbilityResourceAccount() {
-            @Override public double current() { return item.getResourceStored(stack); }
-            @Override public double capacity() { return item.getResourceCapacity(stack); }
-            @Override public boolean tryConsume(double amount) {
+            @Override
+            public double current() {
+                return item.getResourceStored(stack);
+            }
+
+            @Override
+            public double capacity() {
+                return item.getResourceCapacity(stack);
+            }
+
+            @Override
+            public boolean tryConsume(double amount) {
                 if (!Double.isFinite(amount) || amount < 0 || current() + 1.0e-4 < amount) return false;
                 if (amount > 0) {
                     float extracted = item.extractResource(stack, (float) amount, false);
@@ -77,7 +88,9 @@ public final class PortableAbilityResources {
                 }
                 return true;
             }
-            @Override public double recover(double amount) {
+
+            @Override
+            public double recover(double amount) {
                 if (!Double.isFinite(amount) || amount <= 0) return 0;
                 float received = item.receiveResource(stack, (float) Math.min(Float.MAX_VALUE, amount), false);
                 if (received > 0) changed.run();
@@ -107,14 +120,6 @@ public final class PortableAbilityResources {
         return itemId != null && BuiltInRegistries.ITEM.getValue(itemId) instanceof AbilityResourceItem;
     }
 
-    public interface Provider {
-        AbilityResourceItem.@Nullable Type resourceType(AbilityCategory category);
-        boolean canFill(ServerPlayer player, ItemStack stack);
-        float fill(ServerPlayer player, ItemStack stack, float limit);
-    }
-
-    private static volatile @Nullable Provider provider;
-
     private static Provider provider() {
         return Objects.requireNonNull(provider, "PortableAbilityResources has not been initialized");
     }
@@ -122,5 +127,13 @@ public final class PortableAbilityResources {
     public static synchronized void install(Provider implementation) {
         if (provider != null) throw new IllegalStateException("PortableAbilityResources already initialized");
         provider = Objects.requireNonNull(implementation);
+    }
+
+    public interface Provider {
+        AbilityResourceItem.@Nullable Type resourceType(AbilityCategory category);
+
+        boolean canFill(ServerPlayer player, ItemStack stack);
+
+        float fill(ServerPlayer player, ItemStack stack, float limit);
     }
 }

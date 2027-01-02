@@ -26,9 +26,9 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.academy.AcademyCraft;
 import org.academy.api.common.wireless.WirelessNode;
 import org.academy.api.common.wireless.WirelessUser;
-import org.academy.internal.server.wireless.WirelessManager;
 import org.academy.internal.common.util.EnergyChargeHelper;
 import org.academy.internal.server.misaka.MisakaNetworkCoverage;
+import org.academy.internal.server.wireless.WirelessManager;
 import org.academy.internal.server.world.level.storage.WirelessNetworkData;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -40,13 +40,16 @@ import static net.minecraft.world.level.block.Block.UPDATE_NEIGHBORS;
 
 public final class WirelessNodeBlockEntity extends BlockEntity
         implements WirelessNode, WirelessUser, Container, OwnedDevice {
-    private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
     private static final Logger LOGGER = AcademyCraft.getLogger();
-
     private static final int MAX_ENERGY = 2_400_000;
     private static final int TRANSFER_RATE = 20000;
     private static final long MISSING_CONFIG_RETRY_INTERVAL = 600L;
+    private static final Direction[] SIDES = Direction.values();
     public final AnimationState coreState = new AnimationState();
+    public final EnergyRate inputRate = new EnergyRate();
+    public final EnergyRate outputRate = new EnergyRate();
+    private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
+    private final WirelessNodeEnergy wired = new WirelessNodeEnergy(this);
     public WirelessNetworkData.@Nullable NodeConfig cachedConfig = null;
     public NonNullList<ItemStack> items = NonNullList.withSize(2, ItemStack.EMPTY);
     public int connectedUsersCount;
@@ -54,10 +57,6 @@ public final class WirelessNodeBlockEntity extends BlockEntity
     public int radius;
     public int ticks;
     private int energyStored = 5000;
-    private static final Direction[] SIDES = Direction.values();
-    private final WirelessNodeEnergy wired = new WirelessNodeEnergy(this);
-    public final EnergyRate inputRate = new EnergyRate();
-    public final EnergyRate outputRate = new EnergyRate();
     private int faceModes;
     private @Nullable List<BlockCapabilityCache<EnergyHandler, @Nullable Direction>> feNeighbors;
     private long nextMissingConfigRetryTick = Long.MIN_VALUE;
@@ -154,18 +153,6 @@ public final class WirelessNodeBlockEntity extends BlockEntity
         }
     }
 
-    public enum FaceMode {
-        OUTPUT, INPUT, DISABLED;
-
-        public FaceMode next() {
-            return switch (this) {
-                case OUTPUT -> INPUT;
-                case INPUT -> DISABLED;
-                case DISABLED -> OUTPUT;
-            };
-        }
-    }
-
     public FaceMode faceMode(@Nullable Direction side) {
         if (side == null) return faceModes == 0 ? FaceMode.OUTPUT : FaceMode.DISABLED;
         return switch ((faceModes >>> (side.ordinal() * 2)) & 3) {
@@ -203,7 +190,8 @@ public final class WirelessNodeBlockEntity extends BlockEntity
             for (var side : SIDES) {
                 feNeighbors.add(BlockCapabilityCache.create(
                         Capabilities.Energy.BLOCK, level, worldPosition.relative(side), side.getOpposite(),
-                        () -> !isRemoved(), () -> {}));
+                        () -> !isRemoved(), () -> {
+                        }));
             }
         }
         int start = Math.floorMod(level.getServer().getTickCount(), feNeighbors.size());
@@ -446,5 +434,17 @@ public final class WirelessNodeBlockEntity extends BlockEntity
     @Override
     public int getEnergyTransferRate() {
         return TRANSFER_RATE;
+    }
+
+    public enum FaceMode {
+        OUTPUT, INPUT, DISABLED;
+
+        public FaceMode next() {
+            return switch (this) {
+                case OUTPUT -> INPUT;
+                case INPUT -> DISABLED;
+                case DISABLED -> OUTPUT;
+            };
+        }
     }
 }

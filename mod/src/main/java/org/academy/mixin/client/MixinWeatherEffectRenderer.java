@@ -15,7 +15,8 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(WeatherEffectRenderer.class)
 public abstract class MixinWeatherEffectRenderer {
-    @Unique private double academy$weatherTime;
+    @Unique
+    private double academy$weatherTime;
 
     @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void academy$sampleWeatherTime(ClientLevel level, float partialTick, Vec3 ignoredCamera,
@@ -35,7 +36,8 @@ public abstract class MixinWeatherEffectRenderer {
         academy$applyWeatherTime(args);
     }
 
-    @Unique private void academy$applyWeatherTime(Args args) {
+    @Unique
+    private void academy$applyWeatherTime(Args args) {
         long whole = (long) Math.floor(academy$weatherTime);
         args.set(1, whole);
         args.set(7, (float) (academy$weatherTime - whole));

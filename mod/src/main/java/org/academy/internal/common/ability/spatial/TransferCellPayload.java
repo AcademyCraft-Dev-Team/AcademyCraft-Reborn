@@ -23,10 +23,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
 import java.util.HexFormat;
-import java.util.TreeSet;
+import java.util.Map;
 
 public final class TransferCellPayload {
-    private TransferCellPayload() {}
+    private TransferCellPayload() {
+    }
 
     public static boolean container(BlockState state) {
         return state.is(Blocks.CHEST) || state.is(Blocks.TRAPPED_CHEST) || state.is(Blocks.BARREL);
@@ -46,7 +47,7 @@ public final class TransferCellPayload {
     }
 
     static @Nullable String classifyAdmission(boolean entity, boolean supportedContainer, boolean waterlogged,
-                                               boolean fluid, boolean scheduledTick, float hardness) {
+                                              boolean fluid, boolean scheduledTick, float hardness) {
         if (entity && !supportedContainer) return "block_entity_not_supported";
         if (fluid && !waterlogged) return "fluid_not_supported";
 
@@ -60,7 +61,11 @@ public final class TransferCellPayload {
 
     public static TransferBlockData normalize(TransferBlockData data) {
         var tag = data.blockEntityData();
-        if (tag != null) { tag.putInt("x", 0); tag.putInt("y", 0); tag.putInt("z", 0); }
+        if (tag != null) {
+            tag.putInt("x", 0);
+            tag.putInt("y", 0);
+            tag.putInt("z", 0);
+        }
         return new TransferBlockData(data.state(), tag);
     }
 
@@ -82,13 +87,15 @@ public final class TransferCellPayload {
         var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), tag);
         var state = input.read("state", SavedBlockState.CODEC).orElseThrow();
         var entity = tag.getCompound("block_entity").orElse(null);
-        if (state.hasBlockEntity() == (entity == null)) throw new IllegalStateException("Incomplete block entity transfer image");
+        if (state.hasBlockEntity() == (entity == null))
+            throw new IllegalStateException("Incomplete block entity transfer image");
         return normalize(new TransferBlockData(state, entity));
     }
 
     public static void write(ServerLevel level, BlockPos pos, TransferBlockData data, int flags) {
         PayloadIsolation.write(level, pos, () -> BlockTransferState.write(level, pos, data.state(), data.blockEntityData(), flags));
-        if (!read(level, pos).equals(normalize(data))) throw new IllegalStateException("Payload write mismatch at " + pos);
+        if (!read(level, pos).equals(normalize(data)))
+            throw new IllegalStateException("Payload write mismatch at " + pos);
     }
 
     public static String digest(TransferBlockData data) {
@@ -98,17 +105,25 @@ public final class TransferCellPayload {
     static String digestEntity(@Nullable CompoundTag entity) {
         var tag = entity == null ? null : entity.copy();
         if (tag == null) return "";
-        tag.putInt("x", 0); tag.putInt("y", 0); tag.putInt("z", 0);
+        tag.putInt("x", 0);
+        tag.putInt("y", 0);
+        tag.putInt("z", 0);
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(canonical(tag).getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     private static String canonical(Tag tag) {
         if (tag instanceof CompoundTag compound) {
             var out = new StringBuilder("{");
-            for (var key : new TreeSet<>(compound.keySet())) out.append(key.length()).append(':').append(key).append(canonical(compound.get(key)));
+            var entries = compound.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList();
+            for (var entry : entries) {
+                var key = entry.getKey();
+                out.append(key.length()).append(':').append(key).append(canonical(entry.getValue()));
+            }
             return out.append('}').toString();
         }
         if (tag instanceof ListTag list) {

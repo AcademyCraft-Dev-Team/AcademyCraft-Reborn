@@ -2,7 +2,7 @@ package org.academy.internal.common.ability.program;
 
 import com.google.gson.JsonObject;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
 import org.junit.jupiter.api.Test;

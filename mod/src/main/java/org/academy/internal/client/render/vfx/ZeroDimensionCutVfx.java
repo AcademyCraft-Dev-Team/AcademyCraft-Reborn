@@ -20,13 +20,6 @@ import java.util.Deque;
 
 public final class ZeroDimensionCutVfx implements SkillVfxStates.OneShot {
     private static final float[][] GLOW = VertexUtil.Cylinder.getCylinderVertexBuffer(0, 1, 0.5f, 16, false);
-
-    private record Cut(SkillVfxState.DimensionCut data, long started) {
-    }
-
-    private record Sample(SkillVfxState.DimensionCut cut, double age) {
-    }
-
     private final Deque<Cut> cuts = new ArrayDeque<>();
     private final TemporalEffectHistory.Projection<Sample> history =
             TemporalEffectHistory.Projection.early(2L << 20, 128L << 10);
@@ -38,39 +31,6 @@ public final class ZeroDimensionCutVfx implements SkillVfxStates.OneShot {
         var effect = new ZeroDimensionCutVfx();
         SkillVfxStates.registerOneShot(effect);
         VfxContexts.register(effect::submit);
-    }
-
-    @Override
-    public void reset() {
-        cuts.clear();
-        history.clear();
-    }
-
-    @Override
-    public void accept(SkillVfxState state, long tick) {
-        var level = Minecraft.getInstance().level;
-        if (level == null || !(state instanceof SkillVfxState.DimensionCut cut)) return;
-        if (cuts.size() >= 64) cuts.removeFirst();
-        cuts.addLast(new Cut(cut, level.getGameTime()));
-    }
-
-    private void submit(FrameContext context, PoseStack poses, SubmitNodeCollector output) {
-        var level = Minecraft.getInstance().level;
-        if (level == null) return;
-        history.beginFrame();
-        var camera = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.pos;
-        var iterator = cuts.iterator();
-        while (iterator.hasNext()) {
-            var instance = iterator.next();
-            double age = level.getGameTime() - instance.started + context.partialTick();
-            if (age < 0 || age >= instance.data.lifetimeTicks()) {
-                iterator.remove();
-                continue;
-            }
-            var sample = new Sample(instance.data, age);
-            if (history.live(instance.data.position(), 160, null, () -> sample)) draw(poses, output, camera, sample);
-        }
-        history.replay(context.partialTick(), sample -> draw(poses, output, camera, sample));
     }
 
     private static void draw(PoseStack poses, SubmitNodeCollector output, Vec3 camera, Sample sample) {
@@ -117,5 +77,44 @@ public final class ZeroDimensionCutVfx implements SkillVfxStates.OneShot {
         var glow = GlowEffect.getAfter().getBuffer(Render.RenderTypes.POS_COLOR_QUADS_GLOW_POST);
         CylinderRenderer.renderCylinder(poses.last(), glow, GLOW, 0, 1, 0, 1, 0xf000f0, 0);
         poses.popPose();
+    }
+
+    @Override
+    public void reset() {
+        cuts.clear();
+        history.clear();
+    }
+
+    @Override
+    public void accept(SkillVfxState state, long tick) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !(state instanceof SkillVfxState.DimensionCut cut)) return;
+        if (cuts.size() >= 64) cuts.removeFirst();
+        cuts.addLast(new Cut(cut, level.getGameTime()));
+    }
+
+    private void submit(FrameContext context, PoseStack poses, SubmitNodeCollector output) {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return;
+        history.beginFrame();
+        var camera = Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.pos;
+        var iterator = cuts.iterator();
+        while (iterator.hasNext()) {
+            var instance = iterator.next();
+            double age = level.getGameTime() - instance.started + context.partialTick();
+            if (age < 0 || age >= instance.data.lifetimeTicks()) {
+                iterator.remove();
+                continue;
+            }
+            var sample = new Sample(instance.data, age);
+            if (history.live(instance.data.position(), 160, null, () -> sample)) draw(poses, output, camera, sample);
+        }
+        history.replay(context.partialTick(), sample -> draw(poses, output, camera, sample));
+    }
+
+    private record Cut(SkillVfxState.DimensionCut data, long started) {
+    }
+
+    private record Sample(SkillVfxState.DimensionCut cut, double age) {
     }
 }

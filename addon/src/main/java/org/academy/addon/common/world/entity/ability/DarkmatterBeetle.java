@@ -18,7 +18,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.FlyingMoveControl;
@@ -46,6 +45,7 @@ import org.academy.addon.common.darkmatter.DarkmatterCreaturePartType;
 import org.academy.addon.common.darkmatter.DarkmatterCreatureRegistries;
 import org.academy.addon.common.darkmatter.TargetAssignmentSnapshot;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
+import org.academy.addon.common.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.addon.common.darkmatter.skills.lv4.DarkmatterCreation;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.world.entity.projectile.DarkmatterCreatureProjectile;
@@ -96,7 +96,7 @@ public final class DarkmatterBeetle extends Monster {
             DarkmatterBeetle.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DEGRADED = SynchedEntityData.defineId(
             DarkmatterBeetle.class, EntityDataSerializers.BOOLEAN);
-
+    private final BeetleFiringPositions firingPositions = new BeetleFiringPositions();
     private @Nullable UUID ownerUUID;
     private int blueprintVersion = DarkmatterCreatureBlueprint.VERSION;
     private int blueprintSlot;
@@ -118,7 +118,6 @@ public final class DarkmatterBeetle extends Monster {
     private float averageGammaPower;
     private int outOfRangeTicks;
     private int outOfCombatTicks;
-    private final BeetleFiringPositions firingPositions = new BeetleFiringPositions();
     private @Nullable UUID recentHeadTarget;
     private int recentHeadAttackTick = Integer.MIN_VALUE;
     private int nextHeadAttackTick;
@@ -132,8 +131,6 @@ public final class DarkmatterBeetle extends Monster {
         xpReward = 0;
     }
 
-    public void markVisualEstablished() { visualEstablished = true; }
-
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 10.0)
@@ -143,6 +140,36 @@ public final class DarkmatterBeetle extends Monster {
                 .add(Attributes.FOLLOW_RANGE, 17.0)
                 .add(Attributes.FLYING_SPEED, 0.32)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.0);
+    }
+
+    private static int modelId(String raw, DarkmatterCreaturePartType.BodySlot slot) {
+        return modelId(Identifier.tryParse(raw), slot);
+    }
+
+    private static int modelId(@Nullable Identifier id, DarkmatterCreaturePartType.BodySlot slot) {
+        return id == null ? -1 : DarkmatterCreatureRegistries.part(id)
+                .filter(type -> type.slot() == slot).map(DarkmatterCreaturePartType::clientModelId).orElse(-1);
+    }
+
+    private static boolean hurtWithPenetration(
+            ServerLevel level,
+            LivingEntity target,
+            DamageSource source,
+            float damage,
+            float penetration
+    ) {
+        return DarkmatterModifierRuntime.hurtWithPenetration(level, target, source, damage,
+                PENETRATION_ID, Math.clamp(penetration, 0.0f, 0.5f));
+    }
+
+    private static List<String> parseModules(@Nullable String raw) {
+        if (raw == null || raw.isBlank()) return List.of();
+        return Arrays.stream(raw.split(";")).filter(value -> !value.isBlank())
+                .limit(32).toList();
+    }
+
+    public void markVisualEstablished() {
+        visualEstablished = true;
     }
 
     @Override
@@ -244,15 +271,6 @@ public final class DarkmatterBeetle extends Monster {
                     var id = Identifier.tryParse(module);
                     return id == null || DarkmatterCreatureRegistries.module(id).isEmpty();
                 }));
-    }
-
-    private static int modelId(String raw, DarkmatterCreaturePartType.BodySlot slot) {
-        return modelId(Identifier.tryParse(raw), slot);
-    }
-
-    private static int modelId(@Nullable Identifier id, DarkmatterCreaturePartType.BodySlot slot) {
-        return id == null ? -1 : DarkmatterCreatureRegistries.part(id)
-                .filter(type -> type.slot() == slot).map(DarkmatterCreaturePartType::clientModelId).orElse(-1);
     }
 
     private boolean hasRegisteredHead() {
@@ -692,7 +710,7 @@ public final class DarkmatterBeetle extends Monster {
     }
 
     private boolean isCommandedTarget(ServerPlayer owner, LivingEntity target,
-                                       @Nullable TargetAssignmentSnapshot<LivingEntity> sensorAssignments) {
+                                      @Nullable TargetAssignmentSnapshot<LivingEntity> sensorAssignments) {
         if (!DarkmatterTargeting.isAttackableBy(owner, target)) return false;
         var guard = limbs.equals(LIMBS_GUARD_KEY)
                 || modules.contains(MODULE_GUARD_KEY);
@@ -761,31 +779,6 @@ public final class DarkmatterBeetle extends Monster {
             DarkmatterGraphEffects.creatureContact(target);
         }
         return hurt;
-    }
-
-    private static boolean hurtWithPenetration(
-            ServerLevel level,
-            LivingEntity target,
-            DamageSource source,
-            float damage,
-            float penetration
-    ) {
-        var armor = target.getAttribute(Attributes.ARMOR);
-        if (armor == null || penetration <= 0.0f) {
-            return DarkmatterTargeting.hurt(level, target, source, damage);
-        }
-        var previous = armor.getModifier(PENETRATION_ID);
-        if (previous != null) armor.removeModifier(PENETRATION_ID);
-        armor.addTransientModifier(new AttributeModifier(
-                PENETRATION_ID,
-                -Math.clamp(penetration, 0.0f, 0.5f),
-                AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
-        try {
-            return DarkmatterTargeting.hurt(level, target, source, damage);
-        } finally {
-            armor.removeModifier(PENETRATION_ID);
-            if (previous != null) armor.addTransientModifier(previous);
-        }
     }
 
     private float alphaPower(int points) {
@@ -907,11 +900,5 @@ public final class DarkmatterBeetle extends Monster {
                 "academy_output_adjustment_bypassed", outputAdjustmentBypassed ? 1 : 0);
         output.putString("academy_modules", String.join(";", modules));
         ContainerHelper.saveAllItems(output.child("academy_cargo"), cargo, false);
-    }
-
-    private static List<String> parseModules(@Nullable String raw) {
-        if (raw == null || raw.isBlank()) return List.of();
-        return Arrays.stream(raw.split(";")).filter(value -> !value.isBlank())
-                .limit(32).toList();
     }
 }

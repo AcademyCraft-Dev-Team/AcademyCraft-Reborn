@@ -9,7 +9,8 @@ import java.util.Collections;
 import java.util.Iterator;
 
 public final class DamageRegion {
-    private DamageRegion() {}
+    private DamageRegion() {
+    }
 
     public static AABB bounds(Vec3 center, double radius) {
         return new AABB(center, center).inflate(Math.max(radius, 1.0e-6));

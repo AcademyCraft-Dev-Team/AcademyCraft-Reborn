@@ -41,6 +41,9 @@ public final class Teleport extends AbilityCategory {
     }
 
     public static final class Client {
+        private Client() {
+        }
+
         public static final class TeleportCursorRenderer {
             private static final float MODEL_SCALE = 1.0f / 16.0f;
             private static final float TEXTURE_SIZE = 64.0f;
@@ -297,9 +300,6 @@ public final class Teleport extends AbilityCategory {
             private record Point(float x, float y, float z) {
                 private static final Point ZERO = new Point(0, 0, 0);
             }
-        }
-
-        private Client() {
         }
     }
 }

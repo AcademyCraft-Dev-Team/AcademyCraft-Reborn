@@ -15,7 +15,8 @@ import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
 public final class AcademyArcDischarge {
-    private AcademyArcDischarge() {}
+    private AcademyArcDischarge() {
+    }
 
     public static boolean fire(LivingEntity caster, @Nullable LivingEntity target, Skill skill, float damage) {
         if (!(caster.level() instanceof ServerLevel level) || target == null

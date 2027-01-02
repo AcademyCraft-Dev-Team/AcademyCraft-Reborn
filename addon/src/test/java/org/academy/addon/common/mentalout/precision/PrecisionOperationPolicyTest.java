@@ -1,7 +1,5 @@
 package org.academy.addon.common.mentalout.precision;
 
-import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
-
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

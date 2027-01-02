@@ -17,7 +17,8 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StructureProvenanceLedgerTest {
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
     private static StructureRef reference(long generation) {
         return new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
@@ -134,7 +135,9 @@ class StructureProvenanceLedgerTest {
 
     @Test
     void successiveSplitsKeepRootOwnerPolicyAndGridButHaveDistinctCreationAndDirectParent() throws IOException {
-        var root = reference(3); var child = reference(4); var original = metadata();
+        var root = reference(3);
+        var child = reference(4);
+        var original = metadata();
         var first = LiveStructureProvenance.fragment(root, original, UUID.randomUUID(), 60);
         var second = LiveStructureProvenance.fragment(child, first, UUID.randomUUID(), 70);
         assertEquals(StructureProvenance.CreationKind.SKILL_FRAGMENT, second.source());

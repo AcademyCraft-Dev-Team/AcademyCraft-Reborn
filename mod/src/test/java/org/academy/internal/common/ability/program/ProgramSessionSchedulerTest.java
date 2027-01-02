@@ -1,22 +1,18 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.compile.CompiledProgram;
-import org.academy.internal.common.ability.program.compile.ProgramCompiler;
-import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.internal.common.ability.program.compile.ProgramCompiler;
+import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,6 +23,100 @@ class ProgramSessionSchedulerTest {
     private static final Identifier YIELD = AcademyCraft.academy("test/scheduler_yield");
     private static final Identifier LOOP = AcademyCraft.academy("test/scheduler_loop");
     private static final Identifier STOP = AcademyCraft.academy("test/scheduler_stop");
+
+    private static CompiledProgram compile(List<Identifier> flowNodes) {
+        var nodes = new ArrayList<ProgramGraph.Node>();
+        var edges = new ArrayList<ProgramGraph.Edge>();
+        nodes.add(node(0, ENTRY));
+        for (var index = 0; index < flowNodes.size(); index++) {
+            var id = index + 1;
+            nodes.add(node(id, flowNodes.get(index)));
+            edges.add(edge(id - 1, id));
+        }
+        if (flowNodes.size() == 1 && flowNodes.getFirst().equals(LOOP)) {
+            edges.add(edge(1, 1));
+        }
+        var types = Map.<Identifier, ProgramNodeType<?>>of(
+                ENTRY, type(ProgramNodeRole.ENTRY, false),
+                YIELD, type(ProgramNodeRole.SUSPEND, true),
+                LOOP, type(ProgramNodeRole.ACTION, true),
+                STOP, type(ProgramNodeRole.ACTION, false)
+        );
+        var result = ProgramCompiler.compile(
+                new ProgramGraph(nodes, edges),
+                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT),
+                types::get
+        );
+        assertTrue(result.valid(), () -> result.diagnostics().toString());
+        return Objects.requireNonNull(result.program());
+    }
+
+    private static Map<Identifier, ProgramNodeExecutor<?>> executors() {
+        return Map.of(
+                YIELD, (_, _, _) -> ProgramNodeStep.yield("flow", 3),
+                LOOP, (_, _, _) -> ProgramNodeStep.next("flow"),
+                STOP, (_, _, _) -> ProgramNodeStep.stop()
+        );
+    }
+
+    private static ProgramNodeType<Unit> type(ProgramNodeRole role, boolean hasFlowOutput) {
+        return new ProgramNodeType<>() {
+            @Override
+            public Codec<Unit> configurationCodec() {
+                return MapCodec.unit(Unit.INSTANCE).codec();
+            }
+
+            @Override
+            public int schemaVersion() {
+                return 1;
+            }
+
+            @Override
+            public ProgramNodeSchema schema(Unit configuration) {
+                return new ProgramNodeSchema(
+                        role == ProgramNodeRole.ENTRY
+                                ? List.of()
+                                : List.of(role == ProgramNodeRole.ACTION && hasFlowOutput
+                                ? new ProgramPortDefinition(
+                                "flow", ProgramValueTypes.FLOW, true, 2)
+                                : ProgramPortDefinition.requiredInput(
+                                "flow", ProgramValueTypes.FLOW)),
+                        hasFlowOutput || role == ProgramNodeRole.ENTRY
+                                ? List.of(ProgramPortDefinition.output(
+                                "flow", ProgramValueTypes.FLOW))
+                                : List.of()
+                );
+            }
+
+            @Override
+            public ProgramNodeRole role() {
+                return role;
+            }
+
+            @Override
+            public ProgramNodePurity purity() {
+                return role == ProgramNodeRole.SUSPEND
+                        ? ProgramNodePurity.SUSPEND
+                        : ProgramNodePurity.ACTION;
+            }
+
+            @Override
+            public ProgramNodeScope scope() {
+                return ProgramNodeScope.COMMON;
+            }
+        };
+    }
+
+    private static ProgramGraph.Node node(int id, Identifier type) {
+        return new ProgramGraph.Node(id, type, 1, new JsonObject());
+    }
+
+    private static ProgramGraph.Edge edge(int from, int to) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(from, "flow"),
+                new ProgramGraph.Endpoint(to, "flow")
+        );
+    }
 
     @Test
     void resumesYieldedProgramAndReportsCompletion() {
@@ -173,100 +263,6 @@ class ProgramSessionSchedulerTest {
         assertTrue(scheduler.contains("second"));
         scheduler.tick("second", 0);
         assertEquals(0, scheduler.size());
-    }
-
-    private static CompiledProgram compile(List<Identifier> flowNodes) {
-        var nodes = new ArrayList<ProgramGraph.Node>();
-        var edges = new ArrayList<ProgramGraph.Edge>();
-        nodes.add(node(0, ENTRY));
-        for (var index = 0; index < flowNodes.size(); index++) {
-            var id = index + 1;
-            nodes.add(node(id, flowNodes.get(index)));
-            edges.add(edge(id - 1, id));
-        }
-        if (flowNodes.size() == 1 && flowNodes.getFirst().equals(LOOP)) {
-            edges.add(edge(1, 1));
-        }
-        var types = Map.<Identifier, ProgramNodeType<?>>of(
-                ENTRY, type(ProgramNodeRole.ENTRY, false),
-                YIELD, type(ProgramNodeRole.SUSPEND, true),
-                LOOP, type(ProgramNodeRole.ACTION, true),
-                STOP, type(ProgramNodeRole.ACTION, false)
-        );
-        var result = ProgramCompiler.compile(
-                new ProgramGraph(nodes, edges),
-                new ProgramCompileContext(CATEGORY, Set.of(), ProgramLimits.DEFAULT),
-                types::get
-        );
-        assertTrue(result.valid(), () -> result.diagnostics().toString());
-        return Objects.requireNonNull(result.program());
-    }
-
-    private static Map<Identifier, ProgramNodeExecutor<?>> executors() {
-        return Map.of(
-                YIELD, (_, _, _) -> ProgramNodeStep.yield("flow", 3),
-                LOOP, (_, _, _) -> ProgramNodeStep.next("flow"),
-                STOP, (_, _, _) -> ProgramNodeStep.stop()
-        );
-    }
-
-    private static ProgramNodeType<Unit> type(ProgramNodeRole role, boolean hasFlowOutput) {
-        return new ProgramNodeType<>() {
-            @Override
-            public Codec<Unit> configurationCodec() {
-                return MapCodec.unit(Unit.INSTANCE).codec();
-            }
-
-            @Override
-            public int schemaVersion() {
-                return 1;
-            }
-
-            @Override
-            public ProgramNodeSchema schema(Unit configuration) {
-                return new ProgramNodeSchema(
-                        role == ProgramNodeRole.ENTRY
-                                ? List.of()
-                                : List.of(role == ProgramNodeRole.ACTION && hasFlowOutput
-                                ? new ProgramPortDefinition(
-                                "flow", ProgramValueTypes.FLOW, true, 2)
-                                : ProgramPortDefinition.requiredInput(
-                                "flow", ProgramValueTypes.FLOW)),
-                        hasFlowOutput || role == ProgramNodeRole.ENTRY
-                                ? List.of(ProgramPortDefinition.output(
-                                "flow", ProgramValueTypes.FLOW))
-                                : List.of()
-                );
-            }
-
-            @Override
-            public ProgramNodeRole role() {
-                return role;
-            }
-
-            @Override
-            public ProgramNodePurity purity() {
-                return role == ProgramNodeRole.SUSPEND
-                        ? ProgramNodePurity.SUSPEND
-                        : ProgramNodePurity.ACTION;
-            }
-
-            @Override
-            public ProgramNodeScope scope() {
-                return ProgramNodeScope.COMMON;
-            }
-        };
-    }
-
-    private static ProgramGraph.Node node(int id, Identifier type) {
-        return new ProgramGraph.Node(id, type, 1, new JsonObject());
-    }
-
-    private static ProgramGraph.Edge edge(int from, int to) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(from, "flow"),
-                new ProgramGraph.Endpoint(to, "flow")
-        );
     }
 
     private enum Unit {

@@ -10,7 +10,8 @@ import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 
 public final class HostileProjectiles {
-    private HostileProjectiles() {}
+    private HostileProjectiles() {
+    }
 
     public static boolean sweptIntersectsSphere(Vec3 start, Vec3 end, Vec3 center, double radius) {
         return sphereEntry(start, end, center, radius) != null;

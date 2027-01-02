@@ -1,11 +1,7 @@
 package org.academy.internal.common.structure.space;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.server.level.ChunkLevel;
-import net.minecraft.server.level.FullChunkStatus;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.Ticket;
-import net.minecraft.server.level.TicketType;
+import net.minecraft.server.level.*;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.TicketStorage;
 import net.neoforged.neoforge.registries.DeferredHolder;

@@ -4,12 +4,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityReference;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.entity.projectile.FishingHook;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ShulkerBullet;
-import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.vector.EffectDescriptor;
 import org.academy.api.common.ability.vector.EffectFidelity;
@@ -72,11 +72,23 @@ final class StandardProjectileEffectProvider implements ExternalEffectProvider {
         throw new NoSuchMethodException(name);
     }
 
-    @Override
-    public Identifier id() { return ID; }
+    static boolean supportsType(Class<? extends Projectile> type) {
+
+        return !FireworkRocketEntity.class.isAssignableFrom(type)
+                && !FishingHook.class.isAssignableFrom(type)
+                && !ShulkerBullet.class.isAssignableFrom(type)
+                && !ThrownTrident.class.isAssignableFrom(type) && STANDARD.get(type);
+    }
 
     @Override
-    public int priority() { return Integer.MIN_VALUE; }
+    public Identifier id() {
+        return ID;
+    }
+
+    @Override
+    public int priority() {
+        return Integer.MIN_VALUE;
+    }
 
     @Override
     public Optional<EffectDescriptor> describe(Projectile projectile) {
@@ -88,14 +100,6 @@ final class StandardProjectileEffectProvider implements ExternalEffectProvider {
                         : "custom_flight_owner_or_collision_requires_provider"));
     }
 
-    static boolean supportsType(Class<? extends Projectile> type) {
-
-        return !FireworkRocketEntity.class.isAssignableFrom(type)
-                && !FishingHook.class.isAssignableFrom(type)
-                && !ShulkerBullet.class.isAssignableFrom(type)
-                && !ThrownTrident.class.isAssignableFrom(type) && STANDARD.get(type);
-    }
-
     @Override
     public String rejectionReason(AbilityActorContext actor, Projectile projectile, VectorOperationRequest request) {
         return request.velocity().lengthSqr() <= 1.0E-8 ? "stationary_control_requires_motion_hook" : "";
@@ -103,7 +107,7 @@ final class StandardProjectileEffectProvider implements ExternalEffectProvider {
 
     @Override
     public AbilityExecutionHandle start(AbilityActorContext actor, Projectile projectile,
-                                         VectorOperationRequest request) {
+                                        VectorOperationRequest request) {
         if (!VectorProjectileStateAdapter.resumeFlight(projectile, request.velocity())) {
             throw new IllegalArgumentException("Projectile did not accept motion");
         }
@@ -117,7 +121,9 @@ final class StandardProjectileEffectProvider implements ExternalEffectProvider {
             }
 
             @Override
-            public void stop() { stopped = true; }
+            public void stop() {
+                stopped = true;
+            }
         };
     }
 }

@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -28,11 +27,11 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcActions;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcTargeting;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
 import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
 import org.academy.internal.common.ability.shared.linear.LinearReflectionResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
@@ -40,11 +39,9 @@ import org.academy.internal.server.ability.ElectromasterGraphEffects;
 import org.academy.internal.server.team.TeamRelations;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -144,14 +141,14 @@ public final class ThunderLance extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(StartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(StartPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             Skills.THUNDER_LANCE.get().executeActive(player, (context, _) -> fireQuick(player, context.milestone()));
         }
 
         @SubscribePacket
-        public static void handle(QuickPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(QuickPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             Skills.THUNDER_LANCE.get().executeActive(player, _ -> QUICK_CP_COST,
                     (context, _) -> fireQuick(player, context.milestone()));
         }
@@ -160,7 +157,8 @@ public final class ThunderLance extends Skill {
             var level = player.level();
             var look = player.getLookAngle();
             var handPos = calculateHandPosition(player.position(), look);
-            var targetPos = player.getEyePosition().add(look.scale(Skills.THUNDER_LANCE.get()
+            var phase = ForcedEvolution.phase(player);
+            var targetPos = player.getEyePosition().add(look.scale(phase.range * Skills.THUNDER_LANCE.get()
                     .scaledRange(player, milestone >= 2 ? 40.0 : QUICK_RANGE)));
 
             var system = AbilitySystemServer.getSystem(player);
@@ -172,10 +170,10 @@ public final class ThunderLance extends Skill {
             var payload = LinearAttackPayload.builder(
                             player,
                             Skills.THUNDER_LANCE.get(),
-                            source,
-                            milestone >= 2 ? QUICK_RADIUS * 1.2f : QUICK_RADIUS
+                            phase.source(source),
+                            phase.range * (milestone >= 2 ? QUICK_RADIUS * 1.2f : QUICK_RADIUS)
                     )
-                    .damage(_ -> damage)
+                    .damage(_ -> damage * phase.damage)
                     .targetFilter(ElectromasterArcTargeting::canDamageAlongArc)
                     .build();
             var resolved = LinearReflectionResolver.resolve(
@@ -185,9 +183,9 @@ public final class ThunderLance extends Skill {
             );
 
             ElectromasterGraphEffects.spawnBolt(level, resolved.outbound().start(), resolved.outbound().end(),
-                    ElectromasterGraphEffects.BoltStyle.LANCE);
+                    ElectromasterGraphEffects.BoltStyle.LANCE, phase.range);
             resolved.returnSegment().ifPresent(segment -> ElectromasterGraphEffects.spawnBolt(
-                    level, segment.start(), segment.end(), ElectromasterGraphEffects.BoltStyle.LANCE));
+                    level, segment.start(), segment.end(), ElectromasterGraphEffects.BoltStyle.LANCE, phase.range));
             SkillSounds.THUNDER_LANCE_BOLT.play(level, handPos);
 
             var result = LinearAttackExecutor.execute(level, resolved, payload);
@@ -204,7 +202,7 @@ public final class ThunderLance extends Skill {
             var origin = hits.stream().filter(LivingEntity.class::isInstance)
                     .map(LivingEntity.class::cast).findFirst().orElse(null);
             if (origin == null) return;
-            var chainRadius = Skills.THUNDER_LANCE.get().scaledRange(player, 6.0f);
+            var chainRadius = ForcedEvolution.phase(player).range * Skills.THUNDER_LANCE.get().scaledRange(player, 6.0f);
             level.getEntitiesOfClass(LivingEntity.class,
                             origin.getBoundingBox().inflate(chainRadius), candidate -> candidate != player
                                     && !hits.contains(candidate) && candidate.isAlive()
@@ -212,38 +210,26 @@ public final class ThunderLance extends Skill {
                                     && !PvpSetting.shouldPrevent(player, candidate))
                     .stream().min(Comparator.comparingDouble(origin::distanceToSqr))
                     .ifPresent(target -> {
-                            if (ElectromasterArcActions.strikeChain(level, player, source, origin, target, damage * 0.4f)) {
-                                SkillSounds.THUNDER_LANCE_BRANCH.play(target);
-                            }
-                        });
+                        if (ElectromasterArcActions.strikeChain(level, player, source, origin, target, damage * 0.4f)) {
+                            SkillSounds.THUNDER_LANCE_BRANCH.play(target);
+                        }
+                    });
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.THUNDER_LANCE_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class QuickPacket extends Packet<ServerGamePacketListenerImpl, QuickPacket> {
+    public static final class QuickPacket implements Serverbound {
         public static final QuickPacket INSTANCE = new QuickPacket();
         public static final StreamCodec<ByteBuf, QuickPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private QuickPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, QuickPacket> getPacketType() {
-            return PacketTypes.THUNDER_LANCE_QUICK.get();
         }
     }
 }

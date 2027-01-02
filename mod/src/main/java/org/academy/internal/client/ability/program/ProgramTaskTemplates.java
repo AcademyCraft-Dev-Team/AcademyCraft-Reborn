@@ -31,7 +31,8 @@ public final class ProgramTaskTemplates {
     private static final Identifier EMPTY_COLLECTION = AcademyCraft.academy("program/core/collection/factor_empty");
     private static final Identifier COMPARE_SIZE = AcademyCraft.academy("program/core/collection/factor_size_compare");
 
-    private ProgramTaskTemplates() {}
+    private ProgramTaskTemplates() {
+    }
 
     private static Identifier requiredVariant(Identifier id) {
         return Objects.requireNonNull(ProgramFactorCatalog.variant(id), id::toString);
@@ -376,17 +377,19 @@ public final class ProgramTaskTemplates {
             var entry = definition.editorCatalog().entry(type);
             return entry != null && entry.visible()
                     && (entry.presentationStatus() == ProgramCatalogs.PresentationStatus.AVAILABLE
-                        || !authoring && entry.presentationStatus() == ProgramCatalogs.PresentationStatus.RETIRED)
+                    || !authoring && entry.presentationStatus() == ProgramCatalogs.PresentationStatus.RETIRED)
                     && entry.type().scope().allowsCategory(definition.category());
         });
     }
 
     private static List<Identifier> nodeTypes(Kind kind) {
         return switch (kind.shape()) {
-            case STRUCTURE_MOVE -> List.of(kind.action(), LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
-                    CASTER, LOOK_DIRECTION);
-            case STRUCTURE_SPIN -> List.of(kind.action(), LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
-                    CommonProgramNodeIds.VECTOR_CONSTRUCT);
+            case STRUCTURE_MOVE ->
+                    List.of(kind.action(), LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
+                            CASTER, LOOK_DIRECTION);
+            case STRUCTURE_SPIN ->
+                    List.of(kind.action(), LOOK_FACTOR, VECTOR_OPERATION, CommonProgramNodeIds.FLOAT_CONSTANT,
+                            CommonProgramNodeIds.VECTOR_CONSTRUCT);
             case MINING -> List.of(kind.action());
             case BLOCK_TARGET, ENTITY_TARGET, ENTITY_SET_TARGET -> List.of(kind.action(), LOOK_FACTOR, SINGLE_FACTOR);
             case LOOK_DIRECTION -> List.of(kind.action(), CASTER, LOOK_DIRECTION);
@@ -409,18 +412,21 @@ public final class ProgramTaskTemplates {
                 }
                 yield List.copyOf(types);
             }
-            case LOW_BATTERY -> List.of(kind.action(), CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.SAMPLE_VALUE,
-                    AcademyCraft.academy("program/electromaster/query/energy_level"), CommonProgramNodeIds.SCALAR_CONSTANT,
-                    CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BOOLEAN_AND,
-                    CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP, SINGLE_FACTOR);
-            case CHECKED_TELEPORT -> List.of(kind.action(), CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION,
-                    CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, CommonProgramNodeIds.SCALAR_CONSTANT,
-                    CommonProgramNodeIds.WORLD_POSITION_OFFSET, CommonProgramNodeIds.SAMPLE_VALUE,
-                    AcademyCraft.academy("program/teleport/logic/space_safety"), CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
-            case LOCKED_MINING -> List.of(kind.action(), CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.BLOCK_TO_CENTER,
-                    CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION, CommonProgramNodeIds.SAMPLE_VALUE,
-                    CommonProgramNodeIds.WORLD_POSITION_DISTANCE, CommonProgramNodeIds.SCALAR_CONSTANT,
-                    CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
+            case LOW_BATTERY ->
+                    List.of(kind.action(), CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.SAMPLE_VALUE,
+                            AcademyCraft.academy("program/electromaster/query/energy_level"), CommonProgramNodeIds.SCALAR_CONSTANT,
+                            CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BOOLEAN_AND,
+                            CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP, SINGLE_FACTOR);
+            case CHECKED_TELEPORT ->
+                    List.of(kind.action(), CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION,
+                            CommonProgramNodeIds.ENTITY_LOOK_DIRECTION, CommonProgramNodeIds.SCALAR_CONSTANT,
+                            CommonProgramNodeIds.WORLD_POSITION_OFFSET, CommonProgramNodeIds.SAMPLE_VALUE,
+                            AcademyCraft.academy("program/teleport/logic/space_safety"), CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
+            case LOCKED_MINING ->
+                    List.of(kind.action(), CommonProgramNodeIds.LOOK_TARGET, CommonProgramNodeIds.BLOCK_TO_CENTER,
+                            CommonProgramNodeIds.CASTER, CommonProgramNodeIds.ENTITY_POSITION, CommonProgramNodeIds.SAMPLE_VALUE,
+                            CommonProgramNodeIds.WORLD_POSITION_DISTANCE, CommonProgramNodeIds.SCALAR_CONSTANT,
+                            CommonProgramNodeIds.NUMERIC_COMPARE, CommonProgramNodeIds.BRANCH, CommonProgramNodeIds.STOP);
             case FILTERED_BLOCK -> List.of(kind.action(), LOOK_FACTOR, SINGLE_FACTOR,
                     requiredVariant(CommonProgramNodeIds.FILTER_BLOCK_EXACT),
                     SAMPLE_FACTOR, EMPTY_COLLECTION, COMPARE_SIZE, CommonProgramNodeIds.BRANCH);
@@ -440,8 +446,8 @@ public final class ProgramTaskTemplates {
     }
 
     private static final class Builder {
-        private ProgramEditorDocument document;
         private final AbilityProgramDefinition definition;
+        private ProgramEditorDocument document;
 
         private Builder(AbilityProgram empty, AbilityProgramDefinition definition, Set<Identifier> capabilities) {
             this.definition = definition;
@@ -449,7 +455,8 @@ public final class ProgramTaskTemplates {
         }
 
         private int add(Identifier type, double x, double y) {
-            return add(type, x, y, _ -> {});
+            return add(type, x, y, _ -> {
+            });
         }
 
         private int add(Identifier type, double x, double y, Consumer<JsonObject> configure) {
@@ -500,7 +507,8 @@ public final class ProgramTaskTemplates {
 
         private int scalar(String type, String value, double x, double y) {
             return add(CommonProgramNodeIds.SCALAR_CONSTANT, x, y, config -> {
-                config.addProperty("type", type); config.addProperty("value", value);
+                config.addProperty("type", type);
+                config.addProperty("value", value);
             });
         }
 
@@ -511,7 +519,8 @@ public final class ProgramTaskTemplates {
 
         private int compare(String type, String operator, double x, double y) {
             return add(CommonProgramNodeIds.NUMERIC_COMPARE, x, y, config -> {
-                config.addProperty("type", type); config.addProperty("operator", operator);
+                config.addProperty("type", type);
+                config.addProperty("operator", operator);
             });
         }
 

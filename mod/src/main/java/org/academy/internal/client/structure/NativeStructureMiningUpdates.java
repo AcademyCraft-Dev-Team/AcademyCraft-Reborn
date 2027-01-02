@@ -14,6 +14,26 @@ final class NativeStructureMiningUpdates {
     private final Map<Integer, Entry> entries = new HashMap<>();
     private final Entry own = new Entry();
 
+    private static void update(Entry entry, NativeStructureMiningProgressPacket packet, long tick, boolean updateVisual) {
+        entry.sequence = packet.updateSequence();
+        if (updateVisual) {
+            entry.visual = active(packet) && packet.stage() >= 0 ? packet : null;
+            entry.updatedTick = tick;
+        }
+    }
+
+    private static void appendActive(List<NativeStructureMiningProgressPacket> result, Entry entry, long tick) {
+        if (tick - entry.updatedTick > VISUAL_TTL) entry.visual = null;
+        if (entry.visual != null) result.add(entry.visual);
+    }
+
+    private static boolean active(NativeStructureMiningProgressPacket packet) {
+        return switch (packet.status()) {
+            case STARTED, PROGRESS, READY -> true;
+            case COMPLETED, ABORTED, REJECTED -> false;
+        };
+    }
+
     boolean accept(NativeStructureMiningProgressPacket packet, long tick) {
         var entry = entries.get(packet.breakerEntityId());
         if (entry != null && packet.updateSequence() <= entry.sequence) return false;
@@ -32,15 +52,9 @@ final class NativeStructureMiningUpdates {
         return true;
     }
 
-    private static void update(Entry entry, NativeStructureMiningProgressPacket packet, long tick, boolean updateVisual) {
-        entry.sequence = packet.updateSequence();
-        if (updateVisual) {
-            entry.visual = active(packet) && packet.stage() >= 0 ? packet : null;
-            entry.updatedTick = tick;
-        }
+    void clearOwnVisual() {
+        own.visual = null;
     }
-
-    void clearOwnVisual() { own.visual = null; }
 
     void clearVisual(int breaker) {
         var entry = entries.get(breaker);
@@ -56,22 +70,10 @@ final class NativeStructureMiningUpdates {
         return result;
     }
 
-    private static void appendActive(List<NativeStructureMiningProgressPacket> result, Entry entry, long tick) {
-        if (tick - entry.updatedTick > VISUAL_TTL) entry.visual = null;
-        if (entry.visual != null) result.add(entry.visual);
-    }
-
     void clear() {
         entries.clear();
         own.sequence = -1;
         own.visual = null;
-    }
-
-    private static boolean active(NativeStructureMiningProgressPacket packet) {
-        return switch (packet.status()) {
-            case STARTED, PROGRESS, READY -> true;
-            case COMPLETED, ABORTED, REJECTED -> false;
-        };
     }
 
     private static final class Entry {

@@ -3,8 +3,8 @@ package org.academy.addon.common.network;
 import io.netty.buffer.Unpooled;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.util.DirectionalArea;
 import org.academy.addon.common.darkmatter.RepairVisualParts;
+import org.academy.api.common.util.DirectionalArea;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

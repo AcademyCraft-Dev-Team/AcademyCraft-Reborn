@@ -15,10 +15,12 @@ public final class SpatialInterference {
     private static final Map<Entity, Expiry> EXPIRATIONS = new WeakHashMap<>();
     private static final StackWalker STACK = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
 
-    private SpatialInterference() {}
+    private SpatialInterference() {
+    }
 
     public static Runnable suppress(Entity target, int ticks) {
-        if (target.level().isClientSide() || ticks <= 0) return () -> {};
+        if (target.level().isClientSide() || ticks <= 0) return () -> {
+        };
         var previous = EXPIRATIONS.get(target);
         var until = target.level().getGameTime() + ticks;
         var applied = new Expiry(previous == null ? until : Math.max(until, previous.tick()));
@@ -47,5 +49,6 @@ public final class SpatialInterference {
         if (blocksTeleport(event.getEntity())) event.setCanceled(true);
     }
 
-    private record Expiry(long tick) {}
+    private record Expiry(long tick) {
+    }
 }

@@ -18,13 +18,15 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(FallingBlockEntity.class)
 abstract class MixinRealShapingFallingBlock {
-    @Unique private static final String academy$originKey = "academy:real_shaping_origin";
+    @Unique
+    private static final String academy$originKey = "academy:real_shaping_origin";
 
     @WrapMethod(method = "fall")
     private static FallingBlockEntity academy$startFall(Level level, BlockPos pos, BlockState state, Operation<FallingBlockEntity> original) {
         var origin = level instanceof ServerLevel ? RealShapingOrigins.get(level, pos) : null;
         var entity = original.call(level, pos, state);
-        if (origin != null) entity.getPersistentData().store(academy$originKey, RealShapingOrigins.Origin.CODEC, origin);
+        if (origin != null)
+            entity.getPersistentData().store(academy$originKey, RealShapingOrigins.Origin.CODEC, origin);
         return entity;
     }
 

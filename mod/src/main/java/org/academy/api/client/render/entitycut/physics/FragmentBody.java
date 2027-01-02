@@ -24,12 +24,12 @@ public final class FragmentBody {
     private final List<Vec3> samples;
     private final Vec3 localMinimum;
     private final Vec3 localMaximum;
+    private final Quaternionf orientation = new Quaternionf();
+    private final Quaternionf previousOrientation = new Quaternionf();
     private Vec3 position;
     private Vec3 previousPosition;
     private Vec3 linearVelocity;
     private Vec3 angularVelocity = Vec3.ZERO;
-    private final Quaternionf orientation = new Quaternionf();
-    private final Quaternionf previousOrientation = new Quaternionf();
     private double quietTime;
     private boolean sleeping;
     private boolean budgetLimited;
@@ -91,179 +91,6 @@ public final class FragmentBody {
         return new FragmentBody(mesh, worldOrigin, initialVelocityBlocksPerSecond);
     }
 
-    public double mass() { return mass; }
-    public Vec3 centerOfMassLocal() { return centerOfMassLocal; }
-    public boolean isSleeping() { return sleeping; }
-    public boolean isBudgetLimited() { return budgetLimited; }
-    public int lastContactCount() { return lastContactCount; }
-
-    public void suspend() {
-        previousPosition = position;
-        previousOrientation.set(orientation);
-        linearVelocity = angularVelocity = Vec3.ZERO;
-        sleeping = budgetLimited = true;
-    }
-
-    public void addImpulse(Vec3 impulse, Vec3 worldPoint) {
-        requireFinite(impulse);
-        requireFinite(worldPoint);
-        linearVelocity = limited(linearVelocity.add(impulse.scale(1 / mass)), 32);
-        angularVelocity = limited(angularVelocity.add(applyInverseInertia(worldPoint.subtract(position).cross(impulse))), 20);
-        sleeping = false;
-        budgetLimited = false;
-        quietTime = 0;
-    }
-
-    public void step(double dt, CollisionWorld world) {
-        Objects.requireNonNull(world, "world");
-        if (!Double.isFinite(dt) || dt <= 0 || dt > .1) throw new IllegalArgumentException("Physics dt must be in (0, .1]");
-        previousPosition = position;
-        previousOrientation.set(orientation);
-        lastContactCount = 0;
-        if (sleeping) return;
-        int count = (int) Math.ceil(dt / SUBSTEP);
-        double step = dt / count;
-        boolean contactThisTick = false;
-        for (int i = 0; i < count; i++) {
-            contactThisTick |= substep(step, world);
-            if (budgetLimited) return;
-        }
-        if (contactThisTick && linearVelocity.lengthSqr() < .08 * .08 && angularVelocity.lengthSqr() < .14 * .14) {
-            quietTime += dt;
-            if (quietTime >= .65) {
-                sleeping = true;
-                linearVelocity = Vec3.ZERO;
-                angularVelocity = Vec3.ZERO;
-            }
-        } else quietTime = 0;
-    }
-
-    public Snapshot snapshot() {
-        return new Snapshot(position, orientation, linearVelocity, angularVelocity, sleeping);
-    }
-
-    public Snapshot interpolated(double partialTick) {
-        if (!Double.isFinite(partialTick)) throw new IllegalArgumentException("Interpolation must be finite");
-        float fraction = (float) Math.clamp(partialTick, 0, 1);
-        return new Snapshot(previousPosition.lerp(position, fraction),
-                new Quaternionf(previousOrientation).slerp(orientation, fraction), linearVelocity, angularVelocity, sleeping);
-    }
-
-    public AABB bounds() {
-        return bounds(position, orientation);
-    }
-
-    public record Snapshot(Vec3 position, Quaternionf orientation, Vec3 linearVelocity, Vec3 angularVelocity, boolean sleeping) {
-        public Snapshot {
-            orientation = new Quaternionf(orientation);
-        }
-
-        @Override public Quaternionf orientation() { return new Quaternionf(orientation); }
-    }
-
-    private boolean substep(double dt, CollisionWorld world) {
-        var oldPosition = position;
-        var oldOrientation = new Quaternionf(orientation);
-        var oldBounds = bounds();
-        linearVelocity = linearVelocity.add(0, -GRAVITY * dt, 0).scale(Math.exp(-.03 * dt));
-        angularVelocity = angularVelocity.scale(Math.exp(-.18 * dt));
-        position = position.add(linearVelocity.scale(dt));
-        double speed = angularVelocity.length();
-        if (speed > 1.0e-8) {
-            double halfAngle = speed * dt * .5;
-            double scale = Math.sin(halfAngle) / speed;
-            orientation.premul(new Quaternionf((float) (angularVelocity.x * scale), (float) (angularVelocity.y * scale),
-                    (float) (angularVelocity.z * scale), (float) Math.cos(halfAngle))).normalize();
-        }
-        var boxes = Objects.requireNonNull(world.collisionBoxes(oldBounds.minmax(bounds()).inflate(SKIN * 2)), "collision boxes");
-        if (boxes.size() > MAX_COLLISION_BOXES) {
-            position = oldPosition;
-            orientation.set(oldOrientation);
-            linearVelocity = angularVelocity = Vec3.ZERO;
-            sleeping = budgetLimited = true;
-            return false;
-        }
-        var contacts = new ArrayList<Contact>();
-        for (var sample : samples) {
-            var offset = sample.subtract(centerOfMassLocal);
-            var before = oldPosition.add(rotate(oldOrientation, offset));
-            var after = position.add(rotate(orientation, offset));
-            Contact closest = null;
-            for (var box : boxes) {
-                var contact = contact(sample, before, after, box.inflate(SKIN));
-                if (contact != null && (closest == null || contact.time < closest.time)) closest = contact;
-            }
-            if (closest != null) contacts.add(closest);
-        }
-        lastContactCount += contacts.size();
-        for (int iteration = 0; iteration < 6; iteration++) {
-            for (var contact : contacts) solveVelocity(contact);
-        }
-        for (int iteration = 0; iteration < 4; iteration++) {
-            Contact deepest = null;
-            double depth = .00005;
-            for (var contact : contacts) {
-                double candidate = -contact.normal.dot(worldPoint(contact.local).subtract(contact.planePoint));
-                if (candidate > depth) { deepest = contact; depth = candidate; }
-            }
-            if (deepest == null) break;
-            position = position.add(deepest.normal.scale(Math.min(depth, .5) * .85));
-        }
-        if (!contacts.isEmpty()) {
-
-            angularVelocity = angularVelocity.scale(Math.exp(-2.8 * dt));
-            linearVelocity = linearVelocity.scale(Math.exp(-.12 * dt));
-        }
-        return !contacts.isEmpty();
-    }
-
-    private void solveVelocity(Contact contact) {
-        var r = rotate(orientation, contact.local.subtract(centerOfMassLocal));
-        var velocity = linearVelocity.add(angularVelocity.cross(r));
-        double closing = velocity.dot(contact.normal);
-        if (closing >= 0) return;
-        double bounce = closing < -1 ? RESTITUTION : 0;
-        double normalImpulse = -(1 + bounce) * closing / denominator(r, contact.normal);
-        impulse(contact.normal.scale(normalImpulse), r);
-        velocity = linearVelocity.add(angularVelocity.cross(r));
-        var tangentVelocity = velocity.subtract(contact.normal.scale(velocity.dot(contact.normal)));
-        double tangentSpeed = tangentVelocity.length();
-        if (tangentSpeed > 1.0e-8) {
-            var tangent = tangentVelocity.scale(1 / tangentSpeed);
-            double frictionImpulse = Math.min(tangentSpeed / denominator(r, tangent), FRICTION * normalImpulse);
-            impulse(tangent.scale(-frictionImpulse), r);
-        }
-    }
-
-    private double denominator(Vec3 offset, Vec3 direction) {
-        return 1 / mass + direction.dot(applyInverseInertia(offset.cross(direction)).cross(offset));
-    }
-
-    private void impulse(Vec3 impulse, Vec3 offset) {
-        linearVelocity = linearVelocity.add(impulse.scale(1 / mass));
-        angularVelocity = angularVelocity.add(applyInverseInertia(offset.cross(impulse)));
-    }
-
-    private Vec3 applyInverseInertia(Vec3 vector) {
-        var local = rotateConjugate(orientation, vector);
-        return rotate(orientation, new Vec3(local.x * inverseInertia.x, local.y * inverseInertia.y, local.z * inverseInertia.z));
-    }
-
-    private Vec3 worldPoint(Vec3 local) {
-        return position.add(rotate(orientation, local.subtract(centerOfMassLocal)));
-    }
-
-    private AABB bounds(Vec3 center, Quaternionf rotation) {
-        var bounds = new Bounds();
-        for (int corner = 0; corner < 8; corner++) {
-            var point = new Vec3((corner & 1) == 0 ? localMinimum.x : localMaximum.x,
-                    (corner & 2) == 0 ? localMinimum.y : localMaximum.y,
-                    (corner & 4) == 0 ? localMinimum.z : localMaximum.z);
-            bounds.include(center.add(rotate(rotation, point.subtract(centerOfMassLocal))));
-        }
-        return new AABB(bounds.minimum(), bounds.maximum());
-    }
-
     private static @Nullable Contact contact(Vec3 local, Vec3 start, Vec3 end, AABB box) {
         if (inside(start, box)) {
             if (!inside(end, box)) return null;
@@ -287,7 +114,10 @@ public final class FragmentBody {
             }
             double first = (minimum - from) / direction, last = (maximum - from) / direction;
             double near = Math.min(first, last), far = Math.max(first, last);
-            if (near > enter) { enter = near; normal = axis(axis, direction > 0 ? -1 : 1); }
+            if (near > enter) {
+                enter = near;
+                normal = axis(axis, direction > 0 ? -1 : 1);
+            }
             exit = Math.min(exit, far);
             if (enter > exit) return null;
         }
@@ -300,8 +130,13 @@ public final class FragmentBody {
                 && point.z > box.minZ && point.z < box.maxZ;
     }
 
-    private static double component(Vec3 value, int axis) { return axis == 0 ? value.x : axis == 1 ? value.y : value.z; }
-    private static Vec3 axis(int axis, int sign) { return new Vec3(axis == 0 ? sign : 0, axis == 1 ? sign : 0, axis == 2 ? sign : 0); }
+    private static double component(Vec3 value, int axis) {
+        return axis == 0 ? value.x : axis == 1 ? value.y : value.z;
+    }
+
+    private static Vec3 axis(int axis, int sign) {
+        return new Vec3(axis == 0 ? sign : 0, axis == 1 ? sign : 0, axis == 2 ? sign : 0);
+    }
 
     private static MassProperties massProperties(List<CutTriangle> triangles) {
         var bounds = new Bounds();
@@ -368,23 +203,236 @@ public final class FragmentBody {
     private static void requireFinite(Vec3 value) {
         Objects.requireNonNull(value, "vector");
         if (!Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)
-                || !Double.isFinite(value.lengthSqr())) throw new IllegalArgumentException("Physics vectors must be finite");
+                || !Double.isFinite(value.lengthSqr()))
+            throw new IllegalArgumentException("Physics vectors must be finite");
     }
 
-    private record Contact(Vec3 local, Vec3 normal, Vec3 planePoint, double time) {}
-    private record MassProperties(double mass, Vec3 center, Vec3 size) {}
+    public double mass() {
+        return mass;
+    }
+
+    public Vec3 centerOfMassLocal() {
+        return centerOfMassLocal;
+    }
+
+    public boolean isSleeping() {
+        return sleeping;
+    }
+
+    public boolean isBudgetLimited() {
+        return budgetLimited;
+    }
+
+    public int lastContactCount() {
+        return lastContactCount;
+    }
+
+    public void suspend() {
+        previousPosition = position;
+        previousOrientation.set(orientation);
+        linearVelocity = angularVelocity = Vec3.ZERO;
+        sleeping = budgetLimited = true;
+    }
+
+    public void addImpulse(Vec3 impulse, Vec3 worldPoint) {
+        requireFinite(impulse);
+        requireFinite(worldPoint);
+        linearVelocity = limited(linearVelocity.add(impulse.scale(1 / mass)), 32);
+        angularVelocity = limited(angularVelocity.add(applyInverseInertia(worldPoint.subtract(position).cross(impulse))), 20);
+        sleeping = false;
+        budgetLimited = false;
+        quietTime = 0;
+    }
+
+    public void step(double dt, CollisionWorld world) {
+        Objects.requireNonNull(world, "world");
+        if (!Double.isFinite(dt) || dt <= 0 || dt > .1)
+            throw new IllegalArgumentException("Physics dt must be in (0, .1]");
+        previousPosition = position;
+        previousOrientation.set(orientation);
+        lastContactCount = 0;
+        if (sleeping) return;
+        int count = (int) Math.ceil(dt / SUBSTEP);
+        double step = dt / count;
+        boolean contactThisTick = false;
+        for (int i = 0; i < count; i++) {
+            contactThisTick |= substep(step, world);
+            if (budgetLimited) return;
+        }
+        if (contactThisTick && linearVelocity.lengthSqr() < .08 * .08 && angularVelocity.lengthSqr() < .14 * .14) {
+            quietTime += dt;
+            if (quietTime >= .65) {
+                sleeping = true;
+                linearVelocity = Vec3.ZERO;
+                angularVelocity = Vec3.ZERO;
+            }
+        } else quietTime = 0;
+    }
+
+    public Snapshot snapshot() {
+        return new Snapshot(position, orientation, linearVelocity, angularVelocity, sleeping);
+    }
+
+    public Snapshot interpolated(double partialTick) {
+        if (!Double.isFinite(partialTick)) throw new IllegalArgumentException("Interpolation must be finite");
+        float fraction = (float) Math.clamp(partialTick, 0, 1);
+        return new Snapshot(previousPosition.lerp(position, fraction),
+                new Quaternionf(previousOrientation).slerp(orientation, fraction), linearVelocity, angularVelocity, sleeping);
+    }
+
+    public AABB bounds() {
+        return bounds(position, orientation);
+    }
+
+    private boolean substep(double dt, CollisionWorld world) {
+        var oldPosition = position;
+        var oldOrientation = new Quaternionf(orientation);
+        var oldBounds = bounds();
+        linearVelocity = linearVelocity.add(0, -GRAVITY * dt, 0).scale(Math.exp(-.03 * dt));
+        angularVelocity = angularVelocity.scale(Math.exp(-.18 * dt));
+        position = position.add(linearVelocity.scale(dt));
+        double speed = angularVelocity.length();
+        if (speed > 1.0e-8) {
+            double halfAngle = speed * dt * .5;
+            double scale = Math.sin(halfAngle) / speed;
+            orientation.premul(new Quaternionf((float) (angularVelocity.x * scale), (float) (angularVelocity.y * scale),
+                    (float) (angularVelocity.z * scale), (float) Math.cos(halfAngle))).normalize();
+        }
+        var boxes = Objects.requireNonNull(world.collisionBoxes(oldBounds.minmax(bounds()).inflate(SKIN * 2)), "collision boxes");
+        if (boxes.size() > MAX_COLLISION_BOXES) {
+            position = oldPosition;
+            orientation.set(oldOrientation);
+            linearVelocity = angularVelocity = Vec3.ZERO;
+            sleeping = budgetLimited = true;
+            return false;
+        }
+        var contacts = new ArrayList<Contact>();
+        for (var sample : samples) {
+            var offset = sample.subtract(centerOfMassLocal);
+            var before = oldPosition.add(rotate(oldOrientation, offset));
+            var after = position.add(rotate(orientation, offset));
+            Contact closest = null;
+            for (var box : boxes) {
+                var contact = contact(sample, before, after, box.inflate(SKIN));
+                if (contact != null && (closest == null || contact.time < closest.time)) closest = contact;
+            }
+            if (closest != null) contacts.add(closest);
+        }
+        lastContactCount += contacts.size();
+        for (int iteration = 0; iteration < 6; iteration++) {
+            for (var contact : contacts) solveVelocity(contact);
+        }
+        for (int iteration = 0; iteration < 4; iteration++) {
+            Contact deepest = null;
+            double depth = .00005;
+            for (var contact : contacts) {
+                double candidate = -contact.normal.dot(worldPoint(contact.local).subtract(contact.planePoint));
+                if (candidate > depth) {
+                    deepest = contact;
+                    depth = candidate;
+                }
+            }
+            if (deepest == null) break;
+            position = position.add(deepest.normal.scale(Math.min(depth, .5) * .85));
+        }
+        if (!contacts.isEmpty()) {
+
+            angularVelocity = angularVelocity.scale(Math.exp(-2.8 * dt));
+            linearVelocity = linearVelocity.scale(Math.exp(-.12 * dt));
+        }
+        return !contacts.isEmpty();
+    }
+
+    private void solveVelocity(Contact contact) {
+        var r = rotate(orientation, contact.local.subtract(centerOfMassLocal));
+        var velocity = linearVelocity.add(angularVelocity.cross(r));
+        double closing = velocity.dot(contact.normal);
+        if (closing >= 0) return;
+        double bounce = closing < -1 ? RESTITUTION : 0;
+        double normalImpulse = -(1 + bounce) * closing / denominator(r, contact.normal);
+        impulse(contact.normal.scale(normalImpulse), r);
+        velocity = linearVelocity.add(angularVelocity.cross(r));
+        var tangentVelocity = velocity.subtract(contact.normal.scale(velocity.dot(contact.normal)));
+        double tangentSpeed = tangentVelocity.length();
+        if (tangentSpeed > 1.0e-8) {
+            var tangent = tangentVelocity.scale(1 / tangentSpeed);
+            double frictionImpulse = Math.min(tangentSpeed / denominator(r, tangent), FRICTION * normalImpulse);
+            impulse(tangent.scale(-frictionImpulse), r);
+        }
+    }
+
+    private double denominator(Vec3 offset, Vec3 direction) {
+        return 1 / mass + direction.dot(applyInverseInertia(offset.cross(direction)).cross(offset));
+    }
+
+    private void impulse(Vec3 impulse, Vec3 offset) {
+        linearVelocity = linearVelocity.add(impulse.scale(1 / mass));
+        angularVelocity = angularVelocity.add(applyInverseInertia(offset.cross(impulse)));
+    }
+
+    private Vec3 applyInverseInertia(Vec3 vector) {
+        var local = rotateConjugate(orientation, vector);
+        return rotate(orientation, new Vec3(local.x * inverseInertia.x, local.y * inverseInertia.y, local.z * inverseInertia.z));
+    }
+
+    private Vec3 worldPoint(Vec3 local) {
+        return position.add(rotate(orientation, local.subtract(centerOfMassLocal)));
+    }
+
+    private AABB bounds(Vec3 center, Quaternionf rotation) {
+        var bounds = new Bounds();
+        for (int corner = 0; corner < 8; corner++) {
+            var point = new Vec3((corner & 1) == 0 ? localMinimum.x : localMaximum.x,
+                    (corner & 2) == 0 ? localMinimum.y : localMaximum.y,
+                    (corner & 4) == 0 ? localMinimum.z : localMaximum.z);
+            bounds.include(center.add(rotate(rotation, point.subtract(centerOfMassLocal))));
+        }
+        return new AABB(bounds.minimum(), bounds.maximum());
+    }
+
+    public record Snapshot(Vec3 position, Quaternionf orientation, Vec3 linearVelocity, Vec3 angularVelocity,
+                           boolean sleeping) {
+        public Snapshot {
+            orientation = new Quaternionf(orientation);
+        }
+
+        @Override
+        public Quaternionf orientation() {
+            return new Quaternionf(orientation);
+        }
+    }
+
+    private record Contact(Vec3 local, Vec3 normal, Vec3 planePoint, double time) {
+    }
+
+    private record MassProperties(double mass, Vec3 center, Vec3 size) {
+    }
+
     private record PointKey(long x, long y, long z) {
-        static PointKey of(Vec3 point) { return new PointKey(Math.round(point.x * 1.0e6), Math.round(point.y * 1.0e6), Math.round(point.z * 1.0e6)); }
+        static PointKey of(Vec3 point) {
+            return new PointKey(Math.round(point.x * 1.0e6), Math.round(point.y * 1.0e6), Math.round(point.z * 1.0e6));
+        }
     }
 
     private static final class Bounds {
         double minX = Double.POSITIVE_INFINITY, minY = Double.POSITIVE_INFINITY, minZ = Double.POSITIVE_INFINITY;
         double maxX = Double.NEGATIVE_INFINITY, maxY = Double.NEGATIVE_INFINITY, maxZ = Double.NEGATIVE_INFINITY;
+
         void include(Vec3 point) {
-            minX = Math.min(minX, point.x); minY = Math.min(minY, point.y); minZ = Math.min(minZ, point.z);
-            maxX = Math.max(maxX, point.x); maxY = Math.max(maxY, point.y); maxZ = Math.max(maxZ, point.z);
+            minX = Math.min(minX, point.x);
+            minY = Math.min(minY, point.y);
+            minZ = Math.min(minZ, point.z);
+            maxX = Math.max(maxX, point.x);
+            maxY = Math.max(maxY, point.y);
+            maxZ = Math.max(maxZ, point.z);
         }
-        Vec3 minimum() { return new Vec3(minX, minY, minZ); }
-        Vec3 maximum() { return new Vec3(maxX, maxY, maxZ); }
+
+        Vec3 minimum() {
+            return new Vec3(minX, minY, minZ);
+        }
+
+        Vec3 maximum() {
+            return new Vec3(maxX, maxY, maxZ);
+        }
     }
 }

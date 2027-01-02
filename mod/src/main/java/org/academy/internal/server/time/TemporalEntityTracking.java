@@ -2,7 +2,6 @@ package org.academy.internal.server.time;
 
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,24 +11,18 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.academy.api.server.time.TemporalChannel;
 import org.academy.api.server.time.TemporalField;
 import org.academy.api.server.time.TemporalScope;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.network.TemporalClockState;
+import org.academy.internal.common.network.TemporalEntityState;
 import org.academy.internal.common.network.TemporalEntityState.Anchor;
 import org.academy.internal.common.network.TemporalEntityState.Sample;
-import org.academy.internal.common.network.TemporalEntityState;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 @EventBusSubscriber
 public final class TemporalEntityTracking {
@@ -46,6 +39,121 @@ public final class TemporalEntityTracking {
 
     TemporalEntityTracking(TemporalRuntime runtime) {
         this.runtime = runtime;
+    }
+
+    private static int visualChannels(TemporalField field) {
+        var channels = field.channels();
+        int mask = channels.contains(TemporalChannel.ENTITY) || channels.contains(TemporalChannel.CLIENT_VISUAL)
+                ? TemporalVisualFields.PARTICLE : 0;
+        if (channels.contains(TemporalChannel.BLOCK_ENTITY)) mask |= TemporalVisualFields.BLOCK_ENTITY;
+        if (channels.contains(TemporalChannel.WEATHER_AND_RAID)) mask |= TemporalVisualFields.WEATHER;
+        return mask;
+    }
+
+    private static TemporalEntityState.Anchor capture(Entity entity) {
+        return new TemporalEntityState.Anchor(entity.position(), entity.getYRot(), entity.getXRot(),
+                entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot(), entity.getYHeadRot());
+    }
+
+    private static void publish(Entity entity, double scale, @Nullable Anchor anchor, @Nullable Sample sample) {
+        var packet = TemporalEntityState.of(entity, scale, anchor, sample);
+        TemporalEntityState.CHANNEL.sendTracking(entity, packet);
+        if (entity instanceof ServerPlayer player && TemporalEntityState.CHANNEL.supportedBy(player)) {
+            TemporalEntityState.CHANNEL.send(player, packet);
+        }
+    }
+
+    private static @Nullable TemporalEntityTracking get(Entity entity) {
+        if (!(entity.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) return null;
+        var context = (MinecraftServerContext) level.getServer();
+        return context.hasAcademyCraftServer()
+                ? ((TemporalRuntime) context.getAcademyCraftServer().getTemporalService()).entityTracking()
+                : null;
+    }
+
+    public static boolean blockMotion(Entity entity) {
+        var tracking = get(entity);
+        return tracking != null && tracking.isFrozen(entity)
+                && tracking.runtime.effectiveScale(entity, TemporalChannel.ENTITY) == 0.0D;
+    }
+
+    public static Vec3 clipMotion(Entity entity, Vec3 delta) {
+        var tracking = get(entity);
+        if (tracking == null || tracking.boundaries.isEmpty()) return delta;
+        var fields = tracking.boundaries.get(entity.level().dimension());
+        if (fields == null) return delta;
+        double first = 1.0D;
+        for (var field : fields) {
+            var sphere = (TemporalScope.Sphere) field.scope();
+            double entry = TemporalBoundaryMath.entry(entity.position(), delta, sphere.center(), sphere.radius());
+            if (entry < first
+                    && !tracking.runtime.isImmune(entity, field.pauseSource())
+                    && !tracking.runtime.isRateImmune(entity, field.pauseSource())) {
+                first = entry;
+            }
+        }
+        return first == 1.0D ? delta : delta.scale(first);
+    }
+
+    public static void afterMove(Entity entity) {
+        var tracking = get(entity);
+        if (tracking == null || entity.isRemoved() || !tracking.boundaries.containsKey(entity.level().dimension()))
+            return;
+        tracking.update(entity, tracking.runtime.effectiveScale(entity, TemporalChannel.ENTITY));
+    }
+
+    public static boolean pausePassenger(Entity entity) {
+        var tracking = get(entity);
+        if (tracking == null) return false;
+        var scale = tracking.runtime.effectiveScale(entity, TemporalChannel.ENTITY);
+        tracking.update(entity, scale);
+        return scale == 0.0D;
+    }
+
+    @SubscribeEvent
+    public static void startTracking(PlayerEvent.StartTracking event) {
+        if (!(event.getEntity() instanceof ServerPlayer viewer)
+                || !TemporalEntityState.CHANNEL.supportedBy(viewer)) return;
+        var entity = event.getTarget();
+        var tracking = get(entity);
+        if (tracking == null) return;
+        double scale = tracking.runtime.effectiveScale(entity, TemporalChannel.ENTITY);
+        tracking.update(entity, scale);
+        if (scale == 1.0D) return;
+        var anchor = tracking.frozen.get(entity);
+        TemporalEntityState.CHANNEL.send(viewer, TemporalEntityState.of(entity, scale, anchor,
+                TemporalEntityState.capture(entity, scale)));
+    }
+
+    @SubscribeEvent
+    public static void login(PlayerEvent.PlayerLoggedInEvent event) {
+        sendVisualFields(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void changeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        sendVisualFields(event.getEntity());
+    }
+
+    private static void sendVisualFields(ServerPlayer player) {
+        var tracking = get(player);
+        if (tracking == null) return;
+        if (TemporalClockState.CHANNEL.supportedBy(player)) {
+            TemporalClockState.CHANNEL.send(player, tracking.clockPacket(player.level()));
+        }
+        if (!tracking.visualFields.isEmpty() && TemporalVisualFields.CHANNEL.supportedBy(player)) {
+            TemporalVisualFields.CHANNEL.send(player, tracking.visualPacket(player.level().dimension()));
+        }
+    }
+
+    @SubscribeEvent
+    public static void leave(EntityLeaveLevelEvent event) {
+        var tracking = get(event.getEntity());
+        if (tracking != null) {
+            tracking.frozen.remove(event.getEntity());
+            tracking.scaled.remove(event.getEntity());
+            tracking.samples.remove(event.getEntity());
+        }
     }
 
     void fieldsChanged(Iterable<TemporalField> fields) {
@@ -79,18 +187,13 @@ public final class TemporalEntityTracking {
         }
     }
 
-    static boolean canSend(ServerPlayer player, CustomPacketPayload.Type<?> type) {
-        var connection = player.connection;
-        return connection != null && connection.isAcceptingMessages() && connection.hasChannel(type);
-    }
-
     void flushClocks(List<ServerPlayer> players, boolean periodic) {
         if (!periodic && !clockFieldsDirty) return;
         clockFieldsDirty = false;
         var packets = new HashMap<ServerLevel, TemporalClockState>();
         for (var player : players) {
-            if (canSend(player, TemporalClockState.TYPE)) {
-                PacketDistributor.sendToPlayer(player, packets.computeIfAbsent(player.level(), this::clockPacket));
+            if (TemporalClockState.CHANNEL.supportedBy(player)) {
+                TemporalClockState.CHANNEL.send(player, packets.computeIfAbsent(player.level(), this::clockPacket));
             }
         }
     }
@@ -108,8 +211,8 @@ public final class TemporalEntityTracking {
         visualFieldsDirty = false;
         var packets = new HashMap<ResourceKey<Level>, TemporalVisualFields>();
         for (var player : players) {
-            if (canSend(player, TemporalVisualFields.TYPE)) {
-                PacketDistributor.sendToPlayer(player, packets.computeIfAbsent(player.level().dimension(), this::visualPacket));
+            if (TemporalVisualFields.CHANNEL.supportedBy(player)) {
+                TemporalVisualFields.CHANNEL.send(player, packets.computeIfAbsent(player.level().dimension(), this::visualPacket));
             }
         }
     }
@@ -119,7 +222,8 @@ public final class TemporalEntityTracking {
         for (var field : visualFields) {
             int channels = visualChannels(field);
             switch (field.scope()) {
-                case TemporalScope.Save ignored -> fields.add(new TemporalVisualFields.Field(channels, field.scale(), 0, 0, 0, 0));
+                case TemporalScope.Save ignored ->
+                        fields.add(new TemporalVisualFields.Field(channels, field.scale(), 0, 0, 0, 0));
                 case TemporalScope.Dimension scoped -> {
                     if (scoped.dimension().equals(dimension)) {
                         fields.add(new TemporalVisualFields.Field(channels, field.scale(), 0, 0, 0, 0));
@@ -129,19 +233,11 @@ public final class TemporalEntityTracking {
                     if (sphere.dimension().equals(dimension)) fields.add(new TemporalVisualFields.Field(
                             channels, field.scale(), sphere.center().x, sphere.center().y, sphere.center().z, sphere.radius()));
                 }
-                case TemporalScope.Entities ignored -> {}
+                case TemporalScope.Entities ignored -> {
+                }
             }
         }
         return new TemporalVisualFields(dimension.identifier(), List.copyOf(fields));
-    }
-
-    private static int visualChannels(TemporalField field) {
-        var channels = field.channels();
-        int mask = channels.contains(TemporalChannel.ENTITY) || channels.contains(TemporalChannel.CLIENT_VISUAL)
-                ? TemporalVisualFields.PARTICLE : 0;
-        if (channels.contains(TemporalChannel.BLOCK_ENTITY)) mask |= TemporalVisualFields.BLOCK_ENTITY;
-        if (channels.contains(TemporalChannel.WEATHER_AND_RAID)) mask |= TemporalVisualFields.WEATHER;
-        return mask;
     }
 
     boolean isFrozen(Entity entity) {
@@ -234,110 +330,5 @@ public final class TemporalEntityTracking {
         scaled.clear();
         samples.clear();
         boundaries = Map.of();
-    }
-
-    private static TemporalEntityState.Anchor capture(Entity entity) {
-        return new TemporalEntityState.Anchor(entity.position(), entity.getYRot(), entity.getXRot(),
-                entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot(), entity.getYHeadRot());
-    }
-
-    private static void publish(Entity entity, double scale, @Nullable Anchor anchor, @Nullable Sample sample) {
-        var packet = TemporalEntityState.of(entity, scale, anchor, sample);
-        PacketDistributor.sendToPlayersTrackingEntity(entity, packet);
-        if (entity instanceof ServerPlayer player && canSend(player, TemporalEntityState.TYPE)) {
-            PacketDistributor.sendToPlayer(player, packet);
-        }
-    }
-
-    private static @Nullable TemporalEntityTracking get(Entity entity) {
-        if (!(entity.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) return null;
-        var context = (MinecraftServerContext) level.getServer();
-        return context.hasAcademyCraftServer()
-                ? ((TemporalRuntime) context.getAcademyCraftServer().getTemporalService()).entityTracking()
-                : null;
-    }
-
-    public static boolean blockMotion(Entity entity) {
-        var tracking = get(entity);
-        return tracking != null && tracking.isFrozen(entity)
-                && tracking.runtime.effectiveScale(entity, TemporalChannel.ENTITY) == 0.0D;
-    }
-
-    public static Vec3 clipMotion(Entity entity, Vec3 delta) {
-        var tracking = get(entity);
-        if (tracking == null || tracking.boundaries.isEmpty()) return delta;
-        var fields = tracking.boundaries.get(entity.level().dimension());
-        if (fields == null) return delta;
-        double first = 1.0D;
-        for (var field : fields) {
-            var sphere = (TemporalScope.Sphere) field.scope();
-            double entry = TemporalBoundaryMath.entry(entity.position(), delta, sphere.center(), sphere.radius());
-            if (entry < first
-                    && !tracking.runtime.isImmune(entity, field.pauseSource())
-                    && !tracking.runtime.isRateImmune(entity, field.pauseSource())) {
-                first = entry;
-            }
-        }
-        return first == 1.0D ? delta : delta.scale(first);
-    }
-
-    public static void afterMove(Entity entity) {
-        var tracking = get(entity);
-        if (tracking == null || entity.isRemoved() || !tracking.boundaries.containsKey(entity.level().dimension())) return;
-        tracking.update(entity, tracking.runtime.effectiveScale(entity, TemporalChannel.ENTITY));
-    }
-
-    public static boolean pausePassenger(Entity entity) {
-        var tracking = get(entity);
-        if (tracking == null) return false;
-        var scale = tracking.runtime.effectiveScale(entity, TemporalChannel.ENTITY);
-        tracking.update(entity, scale);
-        return scale == 0.0D;
-    }
-
-    @SubscribeEvent
-    public static void startTracking(PlayerEvent.StartTracking event) {
-        if (!(event.getEntity() instanceof ServerPlayer viewer)
-                || !canSend(viewer, TemporalEntityState.TYPE)) return;
-        var entity = event.getTarget();
-        var tracking = get(entity);
-        if (tracking == null) return;
-        double scale = tracking.runtime.effectiveScale(entity, TemporalChannel.ENTITY);
-        tracking.update(entity, scale);
-        if (scale == 1.0D) return;
-        var anchor = tracking.frozen.get(entity);
-        PacketDistributor.sendToPlayer(viewer, TemporalEntityState.of(entity, scale, anchor,
-                TemporalEntityState.capture(entity, scale)));
-    }
-
-    @SubscribeEvent
-    public static void login(PlayerEvent.PlayerLoggedInEvent event) {
-        sendVisualFields(event.getEntity());
-    }
-
-    @SubscribeEvent
-    public static void changeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        sendVisualFields(event.getEntity());
-    }
-
-    private static void sendVisualFields(ServerPlayer player) {
-        var tracking = get(player);
-        if (tracking == null) return;
-        if (canSend(player, TemporalClockState.TYPE)) {
-            PacketDistributor.sendToPlayer(player, tracking.clockPacket(player.level()));
-        }
-        if (!tracking.visualFields.isEmpty() && canSend(player, TemporalVisualFields.TYPE)) {
-            PacketDistributor.sendToPlayer(player, tracking.visualPacket(player.level().dimension()));
-        }
-    }
-
-    @SubscribeEvent
-    public static void leave(EntityLeaveLevelEvent event) {
-        var tracking = get(event.getEntity());
-        if (tracking != null) {
-            tracking.frozen.remove(event.getEntity());
-            tracking.scaled.remove(event.getEntity());
-            tracking.samples.remove(event.getEntity());
-        }
     }
 }

@@ -18,10 +18,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.function.ToIntFunction;
 
 final class CommandedSupplies {
-    private CommandedSupplies() {}
+    private CommandedSupplies() {
+    }
 
     static @Nullable Container containerAt(ServerLevel level, BlockPos pos) {
-        return HopperBlockEntity.getContainerAt(level, pos);
+        return HopperBlockEntity.getContainerOrHandlerAt(level, pos, null).container();
     }
 
     static ItemStack take(ServerLevel level, BlockPos pos, WorkBudget budget, ToIntFunction<ItemStack> priority) {

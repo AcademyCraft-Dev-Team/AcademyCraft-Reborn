@@ -23,12 +23,6 @@ final class NativeStructureControlActor {
         throw new UnavailableActor();
     }
 
-    static final class UnavailableActor extends IllegalArgumentException {
-        private UnavailableActor() {
-            super("Physics controller must be the exact live registered entity in this host");
-        }
-    }
-
     boolean is(Entity candidate) {
         return actor == candidate;
     }
@@ -40,5 +34,11 @@ final class NativeStructureControlActor {
         return !(actor instanceof ServerPlayer player)
                 || server.getPlayerList().getPlayer(originalId) == player && player.connection != null
                 && player.connection.isAcceptingMessages() && !player.hasDisconnected();
+    }
+
+    static final class UnavailableActor extends IllegalArgumentException {
+        private UnavailableActor() {
+            super("Physics controller must be the exact live registered entity in this host");
+        }
     }
 }

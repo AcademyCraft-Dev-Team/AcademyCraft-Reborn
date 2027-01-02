@@ -21,9 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.*;
 
-import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertEntry;
-import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertNode;
-import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.assertSchema;
+import static org.academy.internal.common.ability.program.editor.DeclaredProgramCatalogFixture.*;
 import static org.academy.internal.common.ability.program.registry.DeclaredProgramDefinitionFixture.assertCompiled;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -35,6 +33,107 @@ class AeromanipProgramStructureNodesTest {
             0L);
     private static final double MASS = 1.0;
     private static final float POWER = 1.0f;
+
+    private static double expectedSharedGroup() {
+        return JetStructureControl.combinedThrustForce(
+                List.of(new Vec3(0.0, 0.0, 1.0), new Vec3(0.0, 0.0, 1.0)),
+                MASS, POWER, 0).length();
+    }
+
+    private static double expectedLaunchForce() {
+        return JetStructureControl.limitedThrustForce(
+                new Vec3(0.0, 1.0, 0.0), Vec3.ZERO, MASS, 2.0f, 0).length();
+    }
+
+    private static ProgramVmResult executeToCompletion(
+            CompiledProgram program, long start,
+            AeromanipProgramRuntime runtime, ProgramActionTransaction transaction) {
+        var session = new ProgramVm.Session(program);
+        var frame = new ProgramExecutionFrame(transaction, runtime);
+        var definition = DeclaredProgramDefinitionFixture.require(AeromanipProgramNodeCatalog.AEROMANIP);
+        for (long tick = start; tick <= start + 2400; tick++) {
+            var result = session.run(tick, 10000, definition.executors(), frame);
+            if (result.status() != ProgramVmResult.Status.SUSPENDED) return result;
+        }
+        throw new AssertionError("Single-structure graph did not finish its force window");
+    }
+
+    private static JsonObject extractConfiguration(int radius, int budget) {
+        var configuration = new JsonObject();
+        configuration.addProperty("radius", radius);
+        configuration.addProperty("budget", budget);
+        return configuration;
+    }
+
+    private static JsonObject moveConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("duration_seconds", 1.0f);
+        return configuration;
+    }
+
+    private static JsonObject launchConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("power", 2.0f);
+        configuration.addProperty("duration_seconds", 8.0f);
+        configuration.addProperty("restore_when_settled", true);
+        return configuration;
+    }
+
+    private static ProgramGraph graph(
+            List<ProgramGraph.Node> nodes,
+            List<ProgramGraph.Edge> edges
+    ) {
+        return new ProgramGraph(nodes, edges);
+    }
+
+    private static ProgramGraph.Node node(
+            int id,
+            Identifier type,
+            JsonObject configuration
+    ) {
+        var nodeType = DeclaredProgramDefinitionFixture.require(
+                AeromanipProgramNodeCatalog.AEROMANIP).nodeLookup().find(type);
+        assertNotNull(nodeType, type.toString());
+        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
+    }
+
+    private static JsonObject worldPositionConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", 12.5);
+        configuration.addProperty("y", 70.0);
+        configuration.addProperty("z", 10.5);
+        return configuration;
+    }
+
+    private static JsonObject blockPositionConfiguration() {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", 10);
+        configuration.addProperty("y", 64);
+        configuration.addProperty("z", 10);
+        return configuration;
+    }
+
+    private static ProgramGraph.Node directionNode(int id) {
+        var configuration = new JsonObject();
+        configuration.addProperty("x", 0.0);
+        configuration.addProperty("y", 1.0);
+        configuration.addProperty("z", 0.0);
+        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
+    }
+
+    private static ProgramGraph.Edge edge(
+            int fromNode,
+            String fromPort,
+            int toNode,
+            String toPort
+    ) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(fromNode, fromPort),
+                new ProgramGraph.Endpoint(toNode, toPort)
+        );
+    }
 
     @Test
     void catalogExposesTheFullStructureFamilyWithExplicitAvailability() {
@@ -351,11 +450,11 @@ class AeromanipProgramStructureNodesTest {
         assertEquals(ProgramVmResult.Status.COMPLETED, terminated.status(),
                 () -> String.valueOf(terminated.diagnostic()));
         assertEquals(List.of(
-                "extract:BlockPos{x=10, y=64, z=10}:2:0",
-                "control:" + STRUCTURE,
-                "release:" + STRUCTURE + ":released",
-                "release:" + STRUCTURE + ":noop"
-        ), runtime.applied.subList(4, runtime.applied.size()),
+                        "extract:BlockPos{x=10, y=64, z=10}:2:0",
+                        "control:" + STRUCTURE,
+                        "release:" + STRUCTURE + ":released",
+                        "release:" + STRUCTURE + ":noop"
+                ), runtime.applied.subList(4, runtime.applied.size()),
                 "the failed rotate must not break the same session's idempotent terminate");
         assertTrue(runtime.structureRetained, "terminate must retain the structure");
         assertFalse(runtime.controlBroken, "terminate after a failed rotate must not see a stale token");
@@ -493,30 +592,6 @@ class AeromanipProgramStructureNodesTest {
         runtime.extractPending = false;
         assertEquals(ProgramVmResult.Status.COMPLETED, session.run(601L, 1000, executors, frame).status());
         assertTrue(runtime.publishedReference);
-    }
-
-    private static double expectedSharedGroup() {
-        return JetStructureControl.combinedThrustForce(
-                List.of(new Vec3(0.0, 0.0, 1.0), new Vec3(0.0, 0.0, 1.0)),
-                MASS, POWER, 0).length();
-    }
-
-    private static double expectedLaunchForce() {
-        return JetStructureControl.limitedThrustForce(
-                new Vec3(0.0, 1.0, 0.0), Vec3.ZERO, MASS, 2.0f, 0).length();
-    }
-
-    private static ProgramVmResult executeToCompletion(
-            CompiledProgram program, long start,
-            AeromanipProgramRuntime runtime, ProgramActionTransaction transaction) {
-        var session = new ProgramVm.Session(program);
-        var frame = new ProgramExecutionFrame(transaction, runtime);
-        var definition = DeclaredProgramDefinitionFixture.require(AeromanipProgramNodeCatalog.AEROMANIP);
-        for (long tick = start; tick <= start + 2400; tick++) {
-            var result = session.run(tick, 10000, definition.executors(), frame);
-            if (result.status() != ProgramVmResult.Status.SUSPENDED) return result;
-        }
-        throw new AssertionError("Single-structure graph did not finish its force window");
     }
 
     private static final class ScriptedRuntime implements AeromanipProgramRuntime {
@@ -752,82 +827,5 @@ class AeromanipProgramStructureNodesTest {
         ) {
             return Optional.empty();
         }
-    }
-
-    private static JsonObject extractConfiguration(int radius, int budget) {
-        var configuration = new JsonObject();
-        configuration.addProperty("radius", radius);
-        configuration.addProperty("budget", budget);
-        return configuration;
-    }
-
-    private static JsonObject moveConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("duration_seconds", 1.0f);
-        return configuration;
-    }
-
-    private static JsonObject launchConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("power", 2.0f);
-        configuration.addProperty("duration_seconds", 8.0f);
-        configuration.addProperty("restore_when_settled", true);
-        return configuration;
-    }
-
-    private static ProgramGraph graph(
-            List<ProgramGraph.Node> nodes,
-            List<ProgramGraph.Edge> edges
-    ) {
-        return new ProgramGraph(nodes, edges);
-    }
-
-    private static ProgramGraph.Node node(
-            int id,
-            Identifier type,
-            JsonObject configuration
-    ) {
-        var nodeType = DeclaredProgramDefinitionFixture.require(
-                AeromanipProgramNodeCatalog.AEROMANIP).nodeLookup().find(type);
-        assertNotNull(nodeType, type.toString());
-        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
-    }
-
-    private static JsonObject worldPositionConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", 12.5);
-        configuration.addProperty("y", 70.0);
-        configuration.addProperty("z", 10.5);
-        return configuration;
-    }
-
-    private static JsonObject blockPositionConfiguration() {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", 10);
-        configuration.addProperty("y", 64);
-        configuration.addProperty("z", 10);
-        return configuration;
-    }
-
-    private static ProgramGraph.Node directionNode(int id) {
-        var configuration = new JsonObject();
-        configuration.addProperty("x", 0.0);
-        configuration.addProperty("y", 1.0);
-        configuration.addProperty("z", 0.0);
-        return node(id, CommonProgramNodeIds.DIRECTION_CONSTANT, configuration);
-    }
-
-    private static ProgramGraph.Edge edge(
-            int fromNode,
-            String fromPort,
-            int toNode,
-            String toPort
-    ) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(fromNode, fromPort),
-                new ProgramGraph.Endpoint(toNode, toPort)
-        );
     }
 }

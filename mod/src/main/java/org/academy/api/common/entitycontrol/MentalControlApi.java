@@ -13,53 +13,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public final class MentalControlApi {
-    public interface Backend {
-        ControlHandle apply(ControlRequest request);
-
-        void registerAdapter(Identifier id, int priority, MentalControlAdapter adapter);
-
-        Optional<MentalControlAdapter> findAdapter(LivingEntity subject);
-
-        Optional<MentalControlAdapter> findAdapter(LivingEntity subject, ControlCapability capability);
-
-        ControlEvaluation evaluate(LivingEntity subject, ControlCapability capability);
-
-        Optional<ControlInspection> inspect(LivingEntity subject, ControlCapability capability);
-
-        Optional<ControlDirective> effectiveDirective(LivingEntity subject, ControlCapability capability);
-
-        AttackDecision attackDecision(LivingEntity subject, LivingEntity target);
-
-        AttackDecision allianceDecision(LivingEntity subject, LivingEntity target);
-
-        boolean isHostilityAllowed(LivingEntity subject, Entity target);
-
-        void enforceTargetWhitelist(Mob subject);
-
-        boolean isBossCost(LivingEntity subject);
-
-        long resistanceRemainingTicks(LivingEntity subject);
-
-        boolean hasActiveControl(LivingEntity subject);
-
-        ControlSnapshot snapshot(LivingEntity subject);
-
-        boolean hasAiTakeover(LivingEntity subject);
-
-        boolean isProtectedTarget(LivingEntity subject);
-
-        void releaseBySubject(MinecraftServer server, UUID subjectId);
-
-        void clearResistance(LivingEntity subject);
-
-        void releaseByControllerSourceAndSubject(
-                MinecraftServer server,
-                UUID controllerId,
-                Identifier source,
-                UUID subjectId
-        );
-    }
-
     private static volatile @Nullable Backend backend;
 
     private MentalControlApi() {
@@ -222,5 +175,52 @@ public final class MentalControlApi {
         var current = backend;
         if (current == null) throw new IllegalStateException("Mental control backend is not registered");
         return current;
+    }
+
+    public interface Backend {
+        ControlHandle apply(ControlRequest request);
+
+        void registerAdapter(Identifier id, int priority, MentalControlAdapter adapter);
+
+        Optional<MentalControlAdapter> findAdapter(LivingEntity subject);
+
+        Optional<MentalControlAdapter> findAdapter(LivingEntity subject, ControlCapability capability);
+
+        ControlEvaluation evaluate(LivingEntity subject, ControlCapability capability);
+
+        Optional<ControlInspection> inspect(LivingEntity subject, ControlCapability capability);
+
+        Optional<ControlDirective> effectiveDirective(LivingEntity subject, ControlCapability capability);
+
+        AttackDecision attackDecision(LivingEntity subject, LivingEntity target);
+
+        AttackDecision allianceDecision(LivingEntity subject, LivingEntity target);
+
+        boolean isHostilityAllowed(LivingEntity subject, Entity target);
+
+        void enforceTargetWhitelist(Mob subject);
+
+        boolean isBossCost(LivingEntity subject);
+
+        long resistanceRemainingTicks(LivingEntity subject);
+
+        boolean hasActiveControl(LivingEntity subject);
+
+        ControlSnapshot snapshot(LivingEntity subject);
+
+        boolean hasAiTakeover(LivingEntity subject);
+
+        boolean isProtectedTarget(LivingEntity subject);
+
+        void releaseBySubject(MinecraftServer server, UUID subjectId);
+
+        void clearResistance(LivingEntity subject);
+
+        void releaseByControllerSourceAndSubject(
+                MinecraftServer server,
+                UUID controllerId,
+                Identifier source,
+                UUID subjectId
+        );
     }
 }

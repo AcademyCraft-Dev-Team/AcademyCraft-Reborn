@@ -3,6 +3,7 @@ package org.academy.api.common.ability;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
+
 import java.util.List;
 
 public record AbilityActorProfile(Identifier id, Identifier category, int level, double capacity,
@@ -16,6 +17,7 @@ public record AbilityActorProfile(Identifier id, Identifier category, int level,
             Codec.doubleRange(0, 1000).fieldOf("damage").forGetter(AbilityActorProfile::damageMultiplier),
             Identifier.CODEC.listOf().fieldOf("skills").forGetter(AbilityActorProfile::skills)
     ).apply(i, AbilityActorProfile::new));
+
     public AbilityActorProfile {
         skills = List.copyOf(skills);
         if (id == null || category == null || level < 0 || level > 6

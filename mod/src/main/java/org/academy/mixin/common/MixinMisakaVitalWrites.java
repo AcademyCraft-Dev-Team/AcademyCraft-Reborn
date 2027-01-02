@@ -6,36 +6,40 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.storage.ValueInput;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaProtectionRuntime;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinMisakaVitalWrites {
     @Inject(method = "getHealth", at = @At("HEAD"), cancellable = true)
     private void academy$misakaHealth(CallbackInfoReturnable<Float> cir) {
         var subject = LivingEntity.class.cast(this);
-        if (MisakaProtectionRuntime.fallback() && MisakaVitalState.protects(subject)) cir.setReturnValue(MisakaProtectionRuntime.health(subject));
+        if (MisakaProtectionRuntime.fallback() && MisakaVitalState.protects(subject))
+            cir.setReturnValue(MisakaProtectionRuntime.health(subject));
     }
 
     @Inject(method = "getMaxHealth", at = @At("HEAD"), cancellable = true)
     private void academy$misakaMaximum(CallbackInfoReturnable<Float> cir) {
         var subject = LivingEntity.class.cast(this);
-        if (MisakaProtectionRuntime.fallback() && MisakaVitalState.protects(subject)) cir.setReturnValue(MisakaProtectionRuntime.maximum(subject));
+        if (MisakaProtectionRuntime.fallback() && MisakaVitalState.protects(subject))
+            cir.setReturnValue(MisakaProtectionRuntime.maximum(subject));
     }
 
     @Inject(method = "isDeadOrDying", at = @At("HEAD"), cancellable = true)
     private void academy$misakaDying(CallbackInfoReturnable<Boolean> cir) {
-        if (MisakaProtectionRuntime.fallback() && MisakaProtectionRuntime.blocksDeath(LivingEntity.class.cast(this))) cir.setReturnValue(false);
+        if (MisakaProtectionRuntime.fallback() && MisakaProtectionRuntime.blocksDeath(LivingEntity.class.cast(this)))
+            cir.setReturnValue(false);
     }
 
     @Inject(method = "die", at = @At("HEAD"), cancellable = true)
     private void academy$misakaDie(CallbackInfo ci) {
-        if (MisakaProtectionRuntime.fallback() && MisakaProtectionRuntime.blocksDeath(LivingEntity.class.cast(this))) ci.cancel();
+        if (MisakaProtectionRuntime.fallback() && MisakaProtectionRuntime.blocksDeath(LivingEntity.class.cast(this)))
+            ci.cancel();
     }
 
     @WrapOperation(method = "actuallyHurt", at = @At(value = "INVOKE",

@@ -32,7 +32,7 @@ public interface ProgramTargetResolver {
     }
 
     default List<ProgramStructureReference> structuresAround(ProgramWorldPosition center, double radius,
-                                                            Predicate<ProgramStructureReference> accepts) {
+                                                             Predicate<ProgramStructureReference> accepts) {
         return structuresAround(center, radius).stream().filter(accepts).toList();
     }
 
@@ -40,13 +40,17 @@ public interface ProgramTargetResolver {
         return OptionalDouble.empty();
     }
 
-    default boolean isStructureValid(ProgramStructureReference reference) { return false; }
+    default boolean isStructureValid(ProgramStructureReference reference) {
+        return false;
+    }
 
     default Optional<StructureBlockSummary> structureContents(ProgramStructureReference reference) {
         return Optional.empty();
     }
 
-    default Optional<ProgramStructureSource> structureSource(ProgramStructureReference reference) { return Optional.empty(); }
+    default Optional<ProgramStructureSource> structureSource(ProgramStructureReference reference) {
+        return Optional.empty();
+    }
 
     default Optional<StructureDynamics.State> structureMotion(
             ProgramStructureReference reference) {

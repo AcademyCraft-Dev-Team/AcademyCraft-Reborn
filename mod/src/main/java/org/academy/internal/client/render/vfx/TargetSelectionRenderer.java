@@ -9,22 +9,7 @@ import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.jspecify.annotations.Nullable;
 
 public final class TargetSelectionRenderer {
-    private TargetSelectionRenderer() { }
-
-    public enum Palette {
-        BLOODFLOW(0xEF3D4C), TELEPORT(0xA769FF);
-        private final int rgb;
-        Palette(int rgb) { this.rgb = rgb; }
-        public float red() { return ((rgb >> 16) & 255) / 255.0f; }
-        public float green() { return ((rgb >> 8) & 255) / 255.0f; }
-        public float blue() { return (rgb & 255) / 255.0f; }
-    }
-
-    public enum State {
-        PREVIEW(0.45f), LOCKED(0.85f), REGION(0.60f), SECONDARY(0.45f), AREA_SELECTION(0.60f);
-        private final float opacity;
-        State(float opacity) { this.opacity = opacity; }
-        public float opacity() { return opacity; }
+    private TargetSelectionRenderer() {
     }
 
     public static void renderEntity(LevelRenderEvent event, Object selectionKey, @Nullable Entity target,
@@ -51,5 +36,39 @@ public final class TargetSelectionRenderer {
     public static void renderAreaSelection(LevelRenderEvent event, Object selectionKey, AABB bounds) {
         TargetSelectionOverlay.request(event, selectionKey, State.AREA_SELECTION, bounds,
                 Palette.TELEPORT, State.AREA_SELECTION, true);
+    }
+
+    public enum Palette {
+        BLOODFLOW(0xEF3D4C), TELEPORT(0xA769FF);
+        private final int rgb;
+
+        Palette(int rgb) {
+            this.rgb = rgb;
+        }
+
+        public float red() {
+            return ((rgb >> 16) & 255) / 255.0f;
+        }
+
+        public float green() {
+            return ((rgb >> 8) & 255) / 255.0f;
+        }
+
+        public float blue() {
+            return (rgb & 255) / 255.0f;
+        }
+    }
+
+    public enum State {
+        PREVIEW(0.45f), LOCKED(0.85f), REGION(0.60f), SECONDARY(0.45f), AREA_SELECTION(0.60f);
+        private final float opacity;
+
+        State(float opacity) {
+            this.opacity = opacity;
+        }
+
+        public float opacity() {
+            return opacity;
+        }
     }
 }

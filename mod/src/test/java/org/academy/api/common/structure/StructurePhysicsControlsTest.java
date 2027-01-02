@@ -6,6 +6,20 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StructurePhysicsControlsTest {
+    private static StructureMotionState resting(double mass) {
+        return motion(StructurePose.identity(Vec3.ZERO), Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, mass);
+    }
+
+    private static StructureMotionState motion(StructurePose pose, Vec3 linear, Vec3 angular, Vec3 center, double mass) {
+        return new StructureMotionState(pose, linear, angular, center, mass, false, 0, 0);
+    }
+
+    private static void assertVector(Vec3 expected, Vec3 actual, double tolerance) {
+        assertEquals(expected.x, actual.x, tolerance);
+        assertEquals(expected.y, actual.y, tolerance);
+        assertEquals(expected.z, actual.z, tolerance);
+    }
+
     @Test
     void forceIsWorldSpaceAndDoesNotDependOnMassOrOrientation() {
         var requested = new Vec3(2, -3, 4);
@@ -117,19 +131,5 @@ class StructurePhysicsControlsTest {
         assertThrows(NullPointerException.class, () -> StructurePhysicsControls.force(null, resting(1)));
         assertThrows(NullPointerException.class, () -> StructurePhysicsControls.pointVelocity(null, resting(1)));
         assertThrows(NullPointerException.class, () -> StructurePhysicsControls.pointVelocity(Vec3.ZERO, null));
-    }
-
-    private static StructureMotionState resting(double mass) {
-        return motion(StructurePose.identity(Vec3.ZERO), Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, mass);
-    }
-
-    private static StructureMotionState motion(StructurePose pose, Vec3 linear, Vec3 angular, Vec3 center, double mass) {
-        return new StructureMotionState(pose, linear, angular, center, mass, false, 0, 0);
-    }
-
-    private static void assertVector(Vec3 expected, Vec3 actual, double tolerance) {
-        assertEquals(expected.x, actual.x, tolerance);
-        assertEquals(expected.y, actual.y, tolerance);
-        assertEquals(expected.z, actual.z, tolerance);
     }
 }

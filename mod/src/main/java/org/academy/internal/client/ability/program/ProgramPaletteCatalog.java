@@ -1,26 +1,18 @@
 package org.academy.internal.client.ability.program;
 
-import org.academy.api.client.ability.program.ProgramEditors.Layer;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.ProgramNodeExtension;
-import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.ability.program.ProgramFactorCatalog;
-import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Entry;
+import org.academy.api.client.ability.program.ProgramEditors.Layer;
 import org.academy.api.common.ability.program.ProgramCatalogs.Group;
 import org.academy.api.common.ability.program.ProgramCatalogs.PresentationStatus;
+import org.academy.api.common.ability.program.ProgramNodeExtension;
+import org.academy.api.common.ability.program.ProgramNodeRole;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.internal.common.ability.program.ProgramFactorCatalog;
+import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog.Entry;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -45,24 +37,6 @@ public final class ProgramPaletteCatalog {
     private static final Set<Identifier> COMMON_ACTIONS = Set.of(core("action/cast_skill"), core("action/chat_text"));
 
     private ProgramPaletteCatalog() {
-    }
-
-    public record Card(
-            String id,
-            String titleTranslationKey,
-            String descriptionTranslationKey,
-            Group group,
-            List<Entry> members,
-            boolean family
-    ) {
-        public Card {
-            Objects.requireNonNull(id, "id");
-            Objects.requireNonNull(titleTranslationKey, "titleTranslationKey");
-            Objects.requireNonNull(descriptionTranslationKey, "descriptionTranslationKey");
-            Objects.requireNonNull(group, "group");
-            members = List.copyOf(members);
-            if (members.isEmpty()) throw new IllegalArgumentException("Palette card requires a member");
-        }
     }
 
     public static List<Card> cards(
@@ -129,7 +103,7 @@ public final class ProgramPaletteCatalog {
     }
 
     private static List<Card> singletonCards(List<Entry> entries, String query,
-                                              Function<Entry, String> entrySearchText) {
+                                             Function<Entry, String> entrySearchText) {
         var result = new ArrayList<Card>();
         for (var index = 0; index < entries.size(); index++) {
             var entry = entries.get(index);
@@ -162,14 +136,14 @@ public final class ProgramPaletteCatalog {
         addFamily(result, entries, "triggers", Group.FLOW,
                 entry -> builtIn(entry) && (entry.id().getPath().endsWith("/entry/on_cast")
                         || List.of(CommonProgramNodeIds.TRIGGER_LOOP, CommonProgramNodeIds.TRIGGER_HURT,
-                        CommonProgramNodeIds.TRIGGER_CHAT, CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE)
+                                CommonProgramNodeIds.TRIGGER_CHAT, CommonProgramNodeIds.TRIGGER_OWNED_PROJECTILE)
                         .contains(entry.id())));
         addFamily(result, entries, "flow", Group.FLOW, entry -> FLOW.contains(entry.id()));
         addFamily(result, entries, "actions", Group.ACTION,
                 entry -> builtIn(entry) && entry.group() == Group.ACTION
                         && entry.type().role() == ProgramNodeRole.ACTION
                         && (COMMON_ACTIONS.contains(entry.id()) || entry.categoryRestricted()
-                            || !entry.id().getPath().startsWith("program/core/"))
+                        || !entry.id().getPath().startsWith("program/core/"))
                         && !isStructureAction(entry));
         addFamily(result, entries, "structure_extract", Group.ACTION, ProgramPaletteCatalog::isStructureExtraction);
         addFamily(result, entries, "structure_move", Group.ACTION, ProgramPaletteCatalog::isCenterMotion);
@@ -179,7 +153,8 @@ public final class ProgramPaletteCatalog {
     }
 
     private static void addExtensionFamilies(List<Card> result, List<Entry> entries) {
-        record Family(String namespace, Group group, String key) {}
+        record Family(String namespace, Group group, String key) {
+        }
         var families = new LinkedHashMap<Family, List<Entry>>();
         for (var entry : entries) {
             if (!(entry.type() instanceof ProgramNodeExtension<?> extension)) continue;
@@ -225,5 +200,23 @@ public final class ProgramPaletteCatalog {
 
     private static Identifier core(String path) {
         return AcademyCraft.academy("program/core/" + path);
+    }
+
+    public record Card(
+            String id,
+            String titleTranslationKey,
+            String descriptionTranslationKey,
+            Group group,
+            List<Entry> members,
+            boolean family
+    ) {
+        public Card {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(titleTranslationKey, "titleTranslationKey");
+            Objects.requireNonNull(descriptionTranslationKey, "descriptionTranslationKey");
+            Objects.requireNonNull(group, "group");
+            members = List.copyOf(members);
+            if (members.isEmpty()) throw new IllegalArgumentException("Palette card requires a member");
+        }
     }
 }

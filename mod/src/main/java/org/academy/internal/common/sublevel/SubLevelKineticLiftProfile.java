@@ -10,6 +10,10 @@ public final class SubLevelKineticLiftProfile implements KineticLiftProfile {
     public static final double ACCEPTANCE_TOLERANCE = 0.1;
     public static final int HOVER_TICKS = 200;
 
+    private static boolean isInvalidVector(@Nullable Vec3 value) {
+        return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
+    }
+
     @Override
     public LiftTarget planTarget(int selectionTier, SourceBaseline source) {
         if (selectionTier < 0 || selectionTier > 2) {
@@ -50,9 +54,5 @@ public final class SubLevelKineticLiftProfile implements KineticLiftProfile {
     public long hoverDeadline(long firstReachedServerTick) {
         if (firstReachedServerTick < 0) throw new IllegalArgumentException("Completion tick cannot be negative");
         return Math.addExact(firstReachedServerTick, HOVER_TICKS);
-    }
-
-    private static boolean isInvalidVector(@Nullable Vec3 value) {
-        return value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

@@ -39,7 +39,6 @@ public final class AcademyTeamData extends SavedData {
             AcademyTeamData::new,
             CODEC
     );
-
     private final Map<String, Team> teams;
 
     public AcademyTeamData() {
@@ -52,6 +51,14 @@ public final class AcademyTeamData extends SavedData {
 
     public static AcademyTeamData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+    }
+
+    private static boolean isValidName(@Nullable String name) {
+        return name != null && VALID_NAME.matcher(name).matches();
+    }
+
+    private static String normalize(@Nullable String name) {
+        return name == null ? "" : name.toLowerCase(Locale.ROOT);
     }
 
     public Optional<String> teamFor(UUID playerId) {
@@ -161,14 +168,6 @@ public final class AcademyTeamData extends SavedData {
         teams.remove(name);
         setDirty();
         return MutationResult.SUCCESS;
-    }
-
-    private static boolean isValidName(@Nullable String name) {
-        return name != null && VALID_NAME.matcher(name).matches();
-    }
-
-    private static String normalize(@Nullable String name) {
-        return name == null ? "" : name.toLowerCase(Locale.ROOT);
     }
 
     public enum MutationResult {

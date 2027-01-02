@@ -6,11 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.structure.upgrade.StructureDamage;
-import org.academy.api.common.structure.upgrade.StructureDamages;
-import org.academy.api.common.structure.upgrade.StructureDropHandler;
-import org.academy.api.common.structure.upgrade.StructureOperation;
-import org.academy.api.common.structure.upgrade.StructurePathDamage;
+import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.network.BeamMeltPacket;
@@ -22,7 +18,8 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 
 public final class AcademyBeamEffects {
-    private AcademyBeamEffects() {}
+    private AcademyBeamEffects() {
+    }
 
     public static double perforate(ServerLevel level, ServerPlayer actor, Vec3 start, Vec3 end, float radius, int tier) {
         return breakPath(level, actor, start, end, radius, tier, false, true, true, false, null);
@@ -65,8 +62,8 @@ public final class AcademyBeamEffects {
                 var batch = opened.subList(from, Math.min(opened.size(), from + BeamMeltPacket.MAX_CELLS));
                 var packet = new BeamMeltPacket(dimension, BeamMeltPacket.OPENED_CELLS, start, direction, batch);
                 for (var observer : level.players()) {
-            if (!ServerPlayerUtil.isOnline(observer)) continue;
-                if (!ServerPlayerUtil.isOnline(observer)) continue;
+                    if (!ServerPlayerUtil.isOnline(observer)) continue;
+                    if (!ServerPlayerUtil.isOnline(observer)) continue;
                     if (!ServerPlayerUtil.isOnline(observer)) continue;
                     if (batch.stream().anyMatch(cell -> observer.distanceToSqr(Vec3.atCenterOf(cell)) < 64 * 64)) {
                         MisakaNetworkServer.send(observer, packet);
@@ -84,7 +81,7 @@ public final class AcademyBeamEffects {
             var packet = new BeamMeltPacket(level.dimension().identifier(), BeamMeltPacket.SURFACE_CONTACT, point,
                     new Vec3(face.getStepX(), face.getStepY(), face.getStepZ()), List.of(obstruction));
             for (var observer : level.players()) {
-            if (!ServerPlayerUtil.isOnline(observer)) continue;
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
                 if (!ServerPlayerUtil.isOnline(observer)) continue;
                 if (observer.distanceToSqr(point) < 64 * 64) MisakaNetworkServer.send(observer, packet);
             }

@@ -18,13 +18,13 @@ public final class MisakaLoadedSisterIndex {
     private static final Map<Integer, MisakaSisterEntity> BY_SERIAL = MisakaGuardedCollections.map(
             SERIAL_ENTRIES, MisakaLifecycleGuard::canWriteRosterIndex);
 
+    private MisakaLoadedSisterIndex() {
+    }
+
     public static void clearRuntime() {
         if (!MisakaLifecycleGuard.canClearRosterIndex()) return;
         BY_MISAKA_UUID.clear();
         BY_SERIAL.clear();
-    }
-
-    private MisakaLoadedSisterIndex() {
     }
 
     public static void put(@Nullable MisakaSisterEntity sister) {
@@ -142,6 +142,10 @@ public final class MisakaLoadedSisterIndex {
         for (var serial : serials) SERIAL_ENTRIES.remove(serial, sister);
     }
 
+    private static boolean isUnavailable(@Nullable MisakaSisterEntity sister) {
+        return sister == null || sister.isRemoved() || sister.level().isClientSide();
+    }
+
     private static final class IndexedMap<K> extends ConcurrentHashMap<K, MisakaSisterEntity> {
         private final WeakIdentityMap<MisakaSisterEntity, Set<K>> reverse = new WeakIdentityMap<>();
 
@@ -150,7 +154,8 @@ public final class MisakaLoadedSisterIndex {
             return keys == null ? List.of() : List.copyOf(keys);
         }
 
-        @Override public synchronized @Nullable MisakaSisterEntity put(K key, MisakaSisterEntity sister) {
+        @Override
+        public synchronized @Nullable MisakaSisterEntity put(K key, MisakaSisterEntity sister) {
             var previous = super.put(key, sister);
             if (previous != sister) {
                 forget(key, previous);
@@ -159,13 +164,15 @@ public final class MisakaLoadedSisterIndex {
             return previous;
         }
 
-        @Override public synchronized MisakaSisterEntity remove(Object key) {
+        @Override
+        public synchronized MisakaSisterEntity remove(Object key) {
             var previous = super.remove(key);
             forget(key, previous);
             return previous;
         }
 
-        @Override public synchronized boolean remove(Object key, @Nullable Object expected) {
+        @Override
+        public synchronized boolean remove(Object key, @Nullable Object expected) {
             if (expected == null || get(key) != expected) return false;
             remove(key);
             return true;
@@ -176,9 +183,5 @@ public final class MisakaLoadedSisterIndex {
             var keys = reverse.get(sister);
             if (keys != null && keys.remove(key) && keys.isEmpty()) reverse.remove(sister);
         }
-    }
-
-    private static boolean isUnavailable(@Nullable MisakaSisterEntity sister) {
-        return sister == null || sister.isRemoved() || sister.level().isClientSide();
     }
 }

@@ -5,7 +5,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 final class RestorationRollback {
-    private RestorationRollback() {}
+    private RestorationRollback() {
+    }
 
     static <T> boolean clear(List<T> cells, Predicate<T> exactImage, Predicate<T> clearCell,
                              BooleanSupplier save) {

@@ -1,8 +1,8 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramStructureOperationResult;
+import org.academy.api.common.ability.program.ProgramVmDiagnostic;
 import org.academy.api.common.structure.StructureCaptureResult;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
@@ -13,6 +13,11 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramStructureCaptureMonitorTest {
+    private static StructureRef reference() {
+        return new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
+                Identifier.parse("foreign:structure"), 1);
+    }
+
     @Test
     void preparationWithoutAReferenceRetainsItsOperationUntilTheRealCaptureCompletes() {
         var operation = UUID.randomUUID();
@@ -87,10 +92,5 @@ class ProgramStructureCaptureMonitorTest {
         monitor.track(Optional.of(UUID.randomUUID()));
         monitor.track(Optional.empty());
         assertTrue(monitor.pollFailure(_ -> fail("synchronous extraction has no pending transaction")).isEmpty());
-    }
-
-    private static StructureRef reference() {
-        return new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("foreign:structure"), 1);
     }
 }

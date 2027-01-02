@@ -12,10 +12,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -28,6 +28,7 @@ import org.academy.internal.common.network.TemporalReplayState;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.jspecify.annotations.Nullable;
+import org.misaka.MisakaNetworkClient;
 
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -41,22 +42,18 @@ public final class TemporalEntityPresentation {
     private static final int DEATH_TICKS = 20;
     private static final int MAX_DEATH_TAIL_CLIENT_TICKS = 2_000;
 
-    private TemporalEntityPresentation() {}
+    private TemporalEntityPresentation() {
+    }
 
-    @SubscribeEvent
-    public static void register(RegisterClientPayloadHandlersEvent event) {
-        event.register(TemporalReplayState.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) TemporalReplayClient.receive(level, packet);
-        });
-        event.register(TemporalEntityState.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) receive(level, packet);
-        });
-        event.register(TemporalVisualFields.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) TemporalSpatialPresentation.receive(level, packet);
-        });
-        event.register(TemporalClockState.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) TemporalClientClocks.receive(level, packet);
-        });
+    public static void register(IEventBus bus) {
+        MisakaNetworkClient.receive(bus, TemporalReplayState.CHANNEL,
+                (packet, listener) -> TemporalReplayClient.receive(listener.getLevel(), packet));
+        MisakaNetworkClient.receive(bus, TemporalEntityState.CHANNEL,
+                (packet, listener) -> receive(listener.getLevel(), packet));
+        MisakaNetworkClient.receive(bus, TemporalVisualFields.CHANNEL,
+                (packet, listener) -> TemporalSpatialPresentation.receive(listener.getLevel(), packet));
+        MisakaNetworkClient.receive(bus, TemporalClockState.CHANNEL,
+                (packet, listener) -> TemporalClientClocks.receive(listener.getLevel(), packet));
     }
 
     static void receive(ClientLevel level, TemporalEntityState packet) {
@@ -356,8 +353,8 @@ public final class TemporalEntityPresentation {
                 || entity.zOld != anchor.position().z || entity.getYRot() != anchor.yaw()
                 || entity.getXRot() != anchor.pitch()
                 || entity instanceof LivingEntity living
-                    && (living.yBodyRot != anchor.bodyYaw() || living.yBodyRotO != anchor.bodyYaw()
-                        || living.yHeadRot != anchor.headYaw() || living.yHeadRotO != anchor.headYaw())
+                && (living.yBodyRot != anchor.bodyYaw() || living.yBodyRotO != anchor.bodyYaw()
+                || living.yHeadRot != anchor.headYaw() || living.yHeadRotO != anchor.headYaw())
                 || interpolation != null && interpolation.hasActiveInterpolation()) {
             align(entity, anchor);
         }
@@ -502,6 +499,12 @@ public final class TemporalEntityPresentation {
             return current;
         }
 
+        private static Look blend(Look from, Look to, float phase) {
+            return new Look(Mth.rotLerp(phase, from.bodyYaw(), to.bodyYaw()),
+                    Mth.rotLerp(phase, from.headYaw(), to.headYaw()),
+                    Mth.lerp(phase, from.pitch(), to.pitch()));
+        }
+
         void apply(LivingEntityRenderState state, float frame) {
             float sign = state.isUpsideDown ? -1.0F : 1.0F;
             var to = target;
@@ -512,12 +515,6 @@ public final class TemporalEntityPresentation {
             state.bodyRot = Mth.rotLerp(phase, from.bodyYaw(), body);
             state.yRot = sign * Mth.wrapDegrees(Mth.rotLerp(phase, from.headYaw(), head) - state.bodyRot);
             state.xRot = sign * Mth.lerp(phase, from.pitch(), pitch);
-        }
-
-        private static Look blend(Look from, Look to, float phase) {
-            return new Look(Mth.rotLerp(phase, from.bodyYaw(), to.bodyYaw()),
-                    Mth.rotLerp(phase, from.headYaw(), to.headYaw()),
-                    Mth.lerp(phase, from.pitch(), to.pitch()));
         }
     }
 

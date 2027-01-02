@@ -28,128 +28,7 @@ import java.util.function.Predicate;
 
 public final class VectorWingActionsBinding implements Provider {
 
-    public VectorWingActionsBinding() {}
-
-    @Override
-    public AbilityExecutionHandle slash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
-                                                Consumer<BladeSegment> segments) {
-        return slash(actor, permitted, segments, 1.0f);
-    }
-
-    @Override
-    public AbilityExecutionHandle slash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
-                                                Consumer<BladeSegment> segments, float damageScale) {
-        requireThread(actor);
-        Objects.requireNonNull(permitted);
-        Objects.requireNonNull(segments);
-        var origin = actor.subject().getEyePosition();
-        var level = actor.level();
-        var direction = actor.subject().getLookAngle();
-        var attackAttribute = actor.subject().getAttribute(Attributes.ATTACK_DAMAGE);
-        var attack = attackAttribute == null ? 0 : attackAttribute.getValue();
-        return new AbilityExecutionHandle() {
-            private final Set<UUID> hit = new HashSet<>();
-            private int age;
-            private long lastTick = Long.MIN_VALUE;
-            private boolean stopped;
-
-            @Override public boolean tick() {
-                if (stopped || invalid(actor, level) || age >= WingBladeGeometry.SLASH_TICKS) return false;
-                var now = actor.level().getGameTime();
-                if (lastTick == now) return true;
-                lastTick = now;
-                int bladeTicks = WingBladeGeometry.SLASH_TICKS / WingBladeGeometry.BLADE_COUNT;
-                int blade = age / bladeTicks;
-                int step = age % bladeTicks;
-                if (step == 0) hit.clear();
-                var tips = new ArrayList<Vec3>();
-                var bounds = new AABB(origin, origin);
-                WorldBlockTargets.Target lastClip = null;
-                for (int sample = 0; sample <= WingBladeGeometry.SWEEP_SAMPLES_PER_TICK; sample++) {
-                    double progress = (step + (double) sample / WingBladeGeometry.SWEEP_SAMPLES_PER_TICK) / bladeTicks;
-                    var tip = WingBladeGeometry.slashPoint(origin, direction, blade, progress, WingBladeGeometry.SLASH_RANGE);
-                    lastClip = WorldBlockTargets.clip(actor.subject(), origin, tip, ClipContext.Block.COLLIDER);
-                    tips.add(lastClip.position());
-                    bounds = bounds.minmax(new AABB(lastClip.position(), lastClip.position()));
-                }
-                for (var target : level.getEntitiesOfClass(LivingEntity.class, bounds.inflate(WingBladeGeometry.BLADE_RADIUS),
-                        candidate -> eligible(actor, candidate, hit, permitted))) {
-                    boolean intersects = tips.stream().anyMatch(tip -> WingBladeGeometry.intersectsBlade(
-                            target.getBoundingBox(), origin, tip, WingBladeGeometry.BLADE_RADIUS));
-                    if (intersects && StructureQueries.clearSightline(level, origin, target.getBoundingBox().getCenter())) {
-                        damage(actor, target, hit, (float) ((attack + 40) * actor.damageMultiplier() * damageScale / 4),
-                                0.0125f * damageScale, null);
-                    }
-                }
-                segments.accept(new BladeSegment(blade, origin, lastClip.position(), lastClip.hit()));
-                age++;
-                return age < WingBladeGeometry.SLASH_TICKS;
-            }
-            @Override public void stop() { stopped = true; hit.clear(); }
-        };
-    }
-
-    @Override
-    public AbilityExecutionHandle dash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
-                                               Consumer<BladeSegment> segments) {
-        return dash(actor, permitted, segments, 1.0f);
-    }
-
-    @Override
-    public AbilityExecutionHandle dash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
-                                               Consumer<BladeSegment> segments, float damageScale) {
-        requireThread(actor);
-        Objects.requireNonNull(permitted);
-        Objects.requireNonNull(segments);
-        var subject = actor.subject();
-        var level = actor.level();
-        var origin = subject.position();
-        var direction = subject.getLookAngle();
-        var source = Identifier.fromNamespaceAndPath("academy", "wing_dash/" + UUID.randomUUID());
-        GravityControl.set(subject, source, true);
-        return new AbilityExecutionHandle() {
-            private final Set<UUID> hit = new HashSet<>();
-            private int age;
-            private long lastTick = Long.MIN_VALUE;
-            private boolean stopped;
-
-            @Override public boolean tick() {
-                if (stopped || invalid(actor, level) || subject.isPassenger() || age >= WingBladeGeometry.DASH_TICKS) {
-                    stop();
-                    return false;
-                }
-                var now = actor.level().getGameTime();
-                if (lastTick == now) return true;
-                lastTick = now;
-                var start = subject.position();
-                var desired = WingBladeGeometry.dashPoint(origin, direction,
-                        (double) (age + 1) / WingBladeGeometry.DASH_TICKS, WingBladeGeometry.DASH_DISTANCE);
-                EntityMotionGuard.runWithMotionSource(subject, () -> {
-                    subject.move(MoverType.SELF, desired.subtract(start));
-                    subject.setDeltaMovement(Vec3.ZERO);
-                });
-                subject.resetFallDistance();
-                var end = subject.position();
-                if (subject instanceof ServerPlayer player && player.connection != null) {
-                    EntityMotionGuard.runWithMotionSource(player, () -> player.connection.teleport(
-                            end.x, end.y, end.z, player.getYRot(), player.getXRot()));
-                }
-                boolean blocked = end.distanceToSqr(desired) > 1.0E-4;
-                strike(actor, start.add(0, subject.getBbHeight() * 0.5, 0),
-                        end.add(0, subject.getBbHeight() * 0.5, 0), hit, permitted,
-                        (float) (24 * actor.damageMultiplier() * damageScale), 0.02f * damageScale, direction);
-                segments.accept(new BladeSegment(0, start, end, blocked));
-                age++;
-                if (blocked || age >= WingBladeGeometry.DASH_TICKS) { stop(); return false; }
-                return true;
-            }
-            @Override public void stop() {
-                if (stopped) return;
-                stopped = true;
-                GravityControl.set(subject, source, false);
-                hit.clear();
-            }
-        };
+    public VectorWingActionsBinding() {
     }
 
     private static void strike(AbilityActorContext actor, Vec3 start, Vec3 end, Set<UUID> hit,
@@ -204,6 +83,141 @@ public final class VectorWingActionsBinding implements Provider {
     }
 
     private static void requireThread(AbilityActorContext actor) {
-        if (!actor.level().getServer().isSameThread()) throw new IllegalStateException("Wing actions require the server thread");
+        if (!actor.level().getServer().isSameThread())
+            throw new IllegalStateException("Wing actions require the server thread");
+    }
+
+    @Override
+    public AbilityExecutionHandle slash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
+                                        Consumer<BladeSegment> segments) {
+        return slash(actor, permitted, segments, 1.0f);
+    }
+
+    @Override
+    public AbilityExecutionHandle slash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
+                                        Consumer<BladeSegment> segments, float damageScale) {
+        requireThread(actor);
+        Objects.requireNonNull(permitted);
+        Objects.requireNonNull(segments);
+        var origin = actor.subject().getEyePosition();
+        var level = actor.level();
+        var direction = actor.subject().getLookAngle();
+        var attackAttribute = actor.subject().getAttribute(Attributes.ATTACK_DAMAGE);
+        var attack = attackAttribute == null ? 0 : attackAttribute.getValue();
+        return new AbilityExecutionHandle() {
+            private final Set<UUID> hit = new HashSet<>();
+            private int age;
+            private long lastTick = Long.MIN_VALUE;
+            private boolean stopped;
+
+            @Override
+            public boolean tick() {
+                if (stopped || invalid(actor, level) || age >= WingBladeGeometry.SLASH_TICKS) return false;
+                var now = actor.level().getGameTime();
+                if (lastTick == now) return true;
+                lastTick = now;
+                int bladeTicks = WingBladeGeometry.SLASH_TICKS / WingBladeGeometry.BLADE_COUNT;
+                int blade = age / bladeTicks;
+                int step = age % bladeTicks;
+                if (step == 0) hit.clear();
+                var tips = new ArrayList<Vec3>();
+                var bounds = new AABB(origin, origin);
+                WorldBlockTargets.Target lastClip = null;
+                for (int sample = 0; sample <= WingBladeGeometry.SWEEP_SAMPLES_PER_TICK; sample++) {
+                    double progress = (step + (double) sample / WingBladeGeometry.SWEEP_SAMPLES_PER_TICK) / bladeTicks;
+                    var tip = WingBladeGeometry.slashPoint(origin, direction, blade, progress, WingBladeGeometry.SLASH_RANGE);
+                    lastClip = WorldBlockTargets.clip(actor.subject(), origin, tip, ClipContext.Block.COLLIDER);
+                    tips.add(lastClip.position());
+                    bounds = bounds.minmax(new AABB(lastClip.position(), lastClip.position()));
+                }
+                for (var target : level.getEntitiesOfClass(LivingEntity.class, bounds.inflate(WingBladeGeometry.BLADE_RADIUS),
+                        candidate -> eligible(actor, candidate, hit, permitted))) {
+                    boolean intersects = tips.stream().anyMatch(tip -> WingBladeGeometry.intersectsBlade(
+                            target.getBoundingBox(), origin, tip, WingBladeGeometry.BLADE_RADIUS));
+                    if (intersects && StructureQueries.clearSightline(level, origin, target.getBoundingBox().getCenter())) {
+                        damage(actor, target, hit, (float) ((attack + 40) * actor.damageMultiplier() * damageScale / 4),
+                                0.0125f * damageScale, null);
+                    }
+                }
+                segments.accept(new BladeSegment(blade, origin, lastClip.position(), lastClip.hit()));
+                age++;
+                return age < WingBladeGeometry.SLASH_TICKS;
+            }
+
+            @Override
+            public void stop() {
+                stopped = true;
+                hit.clear();
+            }
+        };
+    }
+
+    @Override
+    public AbilityExecutionHandle dash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
+                                       Consumer<BladeSegment> segments) {
+        return dash(actor, permitted, segments, 1.0f);
+    }
+
+    @Override
+    public AbilityExecutionHandle dash(AbilityActorContext actor, Predicate<LivingEntity> permitted,
+                                       Consumer<BladeSegment> segments, float damageScale) {
+        requireThread(actor);
+        Objects.requireNonNull(permitted);
+        Objects.requireNonNull(segments);
+        var subject = actor.subject();
+        var level = actor.level();
+        var origin = subject.position();
+        var direction = subject.getLookAngle();
+        var source = Identifier.fromNamespaceAndPath("academy", "wing_dash/" + UUID.randomUUID());
+        GravityControl.set(subject, source, true);
+        return new AbilityExecutionHandle() {
+            private final Set<UUID> hit = new HashSet<>();
+            private int age;
+            private long lastTick = Long.MIN_VALUE;
+            private boolean stopped;
+
+            @Override
+            public boolean tick() {
+                if (stopped || invalid(actor, level) || subject.isPassenger() || age >= WingBladeGeometry.DASH_TICKS) {
+                    stop();
+                    return false;
+                }
+                var now = actor.level().getGameTime();
+                if (lastTick == now) return true;
+                lastTick = now;
+                var start = subject.position();
+                var desired = WingBladeGeometry.dashPoint(origin, direction,
+                        (double) (age + 1) / WingBladeGeometry.DASH_TICKS, WingBladeGeometry.DASH_DISTANCE);
+                EntityMotionGuard.runWithMotionSource(subject, () -> {
+                    subject.move(MoverType.SELF, desired.subtract(start));
+                    subject.setDeltaMovement(Vec3.ZERO);
+                });
+                subject.resetFallDistance();
+                var end = subject.position();
+                if (subject instanceof ServerPlayer player && player.connection != null) {
+                    EntityMotionGuard.runWithMotionSource(player, () -> player.connection.teleport(
+                            end.x, end.y, end.z, player.getYRot(), player.getXRot()));
+                }
+                boolean blocked = end.distanceToSqr(desired) > 1.0E-4;
+                strike(actor, start.add(0, subject.getBbHeight() * 0.5, 0),
+                        end.add(0, subject.getBbHeight() * 0.5, 0), hit, permitted,
+                        (float) (24 * actor.damageMultiplier() * damageScale), 0.02f * damageScale, direction);
+                segments.accept(new BladeSegment(0, start, end, blocked));
+                age++;
+                if (blocked || age >= WingBladeGeometry.DASH_TICKS) {
+                    stop();
+                    return false;
+                }
+                return true;
+            }
+
+            @Override
+            public void stop() {
+                if (stopped) return;
+                stopped = true;
+                GravityControl.set(subject, source, false);
+                hit.clear();
+            }
+        };
     }
 }

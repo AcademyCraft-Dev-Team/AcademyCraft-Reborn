@@ -8,12 +8,12 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.ProgramCatalogs.Group;
 import org.academy.api.common.ability.program.ProgramCatalogs.PresentationStatus;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.electromaster.program.ElectromasterProgramNodeIds;
 import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -27,100 +27,10 @@ public final class ProgramEditorNodeCatalog implements ProgramCatalogs.Catalog {
     private final Map<Identifier, Entry> entries;
     private volatile CatalogView view;
 
-    private record CatalogView(Map<Identifier, Entry> foreign, List<Entry> ordered) {
-    }
-
     public ProgramEditorNodeCatalog(Identifier category, Map<Identifier, Entry> entries) {
         this.category = category;
         this.entries = Map.copyOf(entries);
         view = catalogView(Map.of());
-    }
-
-    private CatalogView catalogView(Map<Identifier, Entry> foreign) {
-        var ordered = new ArrayList<>(entries.values());
-        ordered.addAll(foreign.values());
-        ordered.sort(PRESENTATION_ORDER);
-        return new CatalogView(Map.copyOf(foreign), List.copyOf(ordered));
-    }
-
-    public Identifier category() {
-        return category;
-    }
-
-    public void includeForeignFactors(Collection<AbilityProgramDefinition> definitions) {
-        var hidden = builder(category);
-        for (var definition : definitions) {
-            definition.categoryNodeTypes().forEach((id, type) -> {
-                if (!(type instanceof ProgramRuntime.FactorNode<?>) || type.scope().allowsCategory(category)
-                        || entries.containsKey(id)) return;
-                var source = Objects.requireNonNull(definition.editorCatalog().entry(id));
-                var defaults = source.defaultConfiguration();
-                if (defaults.isJsonObject()) defaults.getAsJsonObject().remove(ProgramGroupAction.MODE);
-                hidden.addCoreNode(id, type, defaults);
-            });
-        }
-        view = catalogView(hidden.entries);
-    }
-
-    public @Nullable ProgramNodeType<?> foreignFactor(Identifier id) {
-        var entry = view.foreign().get(id);
-        return entry == null ? null : entry.type();
-    }
-
-    public List<Entry> entries() {
-        if (ProgramNodeExtensionIndex.snapshot(category).registrations().isEmpty()) return view.ordered();
-        return resolvedEntries().values().stream()
-                .sorted(PRESENTATION_ORDER)
-                .toList();
-    }
-
-    public @Nullable Entry entry(Identifier id) {
-        var entry = entries.get(id);
-        if (entry != null) return entry;
-        entry = view.foreign().get(id);
-        if (entry != null) return entry;
-        return ProgramNodeExtensionIndex.snapshot(category).find(id) == null ? null : resolvedEntries().get(id);
-    }
-
-    @Override
-    public @Nullable ProgramNodeType<?> find(Identifier id) {
-        var entry = entry(id);
-        return entry == null ? null : entry.type();
-    }
-
-    public @Nullable ProgramNodeSchema schema(Identifier id, JsonElement configuration) {
-        var entry = entry(id);
-        return entry == null ? null : decodeSchema(entry.type(), configuration);
-    }
-
-    public @Nullable JsonElement normalizeConfiguration(
-            Identifier id,
-            JsonElement configuration
-    ) {
-        var entry = entry(id);
-        return entry == null ? null : normalize(entry.type(), configuration);
-    }
-
-    private Map<Identifier, Entry> resolvedEntries() {
-        var extensions = ProgramNodeExtensionIndex.snapshot(category).registrations();
-        var resolved = new HashMap<>(entries);
-        resolved.putAll(view.foreign());
-        for (var registration : extensions) {
-            if (resolved.containsKey(registration.id())) continue;
-            var metadata = registration.editorMetadata();
-            put(
-                    resolved,
-                    registration.id(),
-                    registration.extension(),
-                    metadata.defaultConfiguration(),
-                    Group.valueOf(metadata.group().name()),
-                    metadata.translationKey(),
-                    metadata.portTranslationPrefix(),
-                    metadata.visible(),
-                    metadata
-            );
-        }
-        return Map.copyOf(resolved);
     }
 
     public static Builder builder(Identifier category) {
@@ -436,6 +346,96 @@ public final class ProgramEditorNodeCatalog implements ProgramCatalogs.Catalog {
         }
     }
 
+    private CatalogView catalogView(Map<Identifier, Entry> foreign) {
+        var ordered = new ArrayList<>(entries.values());
+        ordered.addAll(foreign.values());
+        ordered.sort(PRESENTATION_ORDER);
+        return new CatalogView(Map.copyOf(foreign), List.copyOf(ordered));
+    }
+
+    public Identifier category() {
+        return category;
+    }
+
+    public void includeForeignFactors(Collection<AbilityProgramDefinition> definitions) {
+        var hidden = builder(category);
+        for (var definition : definitions) {
+            definition.categoryNodeTypes().forEach((id, type) -> {
+                if (!(type instanceof ProgramRuntime.FactorNode<?>) || type.scope().allowsCategory(category)
+                        || entries.containsKey(id)) return;
+                var source = Objects.requireNonNull(definition.editorCatalog().entry(id));
+                var defaults = source.defaultConfiguration();
+                if (defaults.isJsonObject()) defaults.getAsJsonObject().remove(ProgramGroupAction.MODE);
+                hidden.addCoreNode(id, type, defaults);
+            });
+        }
+        view = catalogView(hidden.entries);
+    }
+
+    public @Nullable ProgramNodeType<?> foreignFactor(Identifier id) {
+        var entry = view.foreign().get(id);
+        return entry == null ? null : entry.type();
+    }
+
+    public List<Entry> entries() {
+        if (ProgramNodeExtensionIndex.snapshot(category).registrations().isEmpty()) return view.ordered();
+        return resolvedEntries().values().stream()
+                .sorted(PRESENTATION_ORDER)
+                .toList();
+    }
+
+    public @Nullable Entry entry(Identifier id) {
+        var entry = entries.get(id);
+        if (entry != null) return entry;
+        entry = view.foreign().get(id);
+        if (entry != null) return entry;
+        return ProgramNodeExtensionIndex.snapshot(category).find(id) == null ? null : resolvedEntries().get(id);
+    }
+
+    @Override
+    public @Nullable ProgramNodeType<?> find(Identifier id) {
+        var entry = entry(id);
+        return entry == null ? null : entry.type();
+    }
+
+    public @Nullable ProgramNodeSchema schema(Identifier id, JsonElement configuration) {
+        var entry = entry(id);
+        return entry == null ? null : decodeSchema(entry.type(), configuration);
+    }
+
+    public @Nullable JsonElement normalizeConfiguration(
+            Identifier id,
+            JsonElement configuration
+    ) {
+        var entry = entry(id);
+        return entry == null ? null : normalize(entry.type(), configuration);
+    }
+
+    private Map<Identifier, Entry> resolvedEntries() {
+        var extensions = ProgramNodeExtensionIndex.snapshot(category).registrations();
+        var resolved = new HashMap<>(entries);
+        resolved.putAll(view.foreign());
+        for (var registration : extensions) {
+            if (resolved.containsKey(registration.id())) continue;
+            var metadata = registration.editorMetadata();
+            put(
+                    resolved,
+                    registration.id(),
+                    registration.extension(),
+                    metadata.defaultConfiguration(),
+                    Group.valueOf(metadata.group().name()),
+                    metadata.translationKey(),
+                    metadata.portTranslationPrefix(),
+                    metadata.visible(),
+                    metadata
+            );
+        }
+        return Map.copyOf(resolved);
+    }
+
+    private record CatalogView(Map<Identifier, Entry> foreign, List<Entry> ordered) {
+    }
+
     private record CastSelection(Identifier category) {
     }
 
@@ -542,17 +542,16 @@ public final class ProgramEditorNodeCatalog implements ProgramCatalogs.Catalog {
     }
 
     public static final class Builder implements ProgramCatalogs.Builder {
+        private final Identifier category;
+        private final Map<Identifier, Entry> entries = new HashMap<>();
+        private Builder(Identifier category) {
+            this.category = Objects.requireNonNull(category, "category");
+        }
+
         public Builder addCoreNode(Identifier id, ProgramNodeType<?> type, JsonElement config) {
             return add(id, type, config, commonGroup(id, type.role()),
                     "screen.academy.program.node." + id.getPath().replaceFirst("^program/core/", "").replace('/', '.'),
                     "screen.academy.program.port.", commonVisible(id) && type.scope().allowsCategory(category), null);
-        }
-
-        private final Identifier category;
-        private final Map<Identifier, Entry> entries = new HashMap<>();
-
-        private Builder(Identifier category) {
-            this.category = Objects.requireNonNull(category, "category");
         }
 
         public Builder includeCommonNodes() {
@@ -644,7 +643,8 @@ public final class ProgramEditorNodeCatalog implements ProgramCatalogs.Catalog {
                 }
             }
             for (var entry : List.copyOf(entries.values())) {
-                if ((!entry.visible() && !retiredAction(entry.id())) || !entry.type().scope().allowsCategory(category)) continue;
+                if ((!entry.visible() && !retiredAction(entry.id())) || !entry.type().scope().allowsCategory(category))
+                    continue;
                 var type = ProgramGroupAction.forNode(entry.id(), entry.type());
                 if (type == entry.type()) continue;
                 var defaults = entry.defaultConfiguration();

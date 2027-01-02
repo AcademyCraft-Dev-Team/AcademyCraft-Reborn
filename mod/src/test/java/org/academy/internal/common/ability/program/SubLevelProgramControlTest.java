@@ -3,21 +3,21 @@ package org.academy.internal.common.ability.program;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramStructureAnchor;
-import org.academy.api.common.ability.program.ProgramStructureControl;
-import org.academy.api.common.ability.program.ProgramStructurePose;
-import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class SubLevelProgramControlTest {
+    private static void assertVector(Vec3 expected, Vec3 actual) {
+        assertEquals(expected.x, actual.x, 1.0e-10);
+        assertEquals(expected.y, actual.y, 1.0e-10);
+        assertEquals(expected.z, actual.z, 1.0e-10);
+    }
+
     @Test
     void rotationUsesTheSignedAxisAndRadiansRatherThanLegacyYawDegrees() {
         var positive = SubLevelProgramControl.requestedRotation(
@@ -63,11 +63,5 @@ class SubLevelProgramControlTest {
         var nextGeneration = new StructureRef(reference.id(), reference.dimension(), reference.backend(), 2);
         assertFalse(SubLevelProgramControl.matchesAnchor(control, new ProgramStructureAnchor(
                 new ProgramStructureReference(nextGeneration, runtime), BlockPos.ZERO)));
-    }
-
-    private static void assertVector(Vec3 expected, Vec3 actual) {
-        assertEquals(expected.x, actual.x, 1.0e-10);
-        assertEquals(expected.y, actual.y, 1.0e-10);
-        assertEquals(expected.z, actual.z, 1.0e-10);
     }
 }

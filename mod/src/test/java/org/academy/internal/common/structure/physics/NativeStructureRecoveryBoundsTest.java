@@ -28,6 +28,11 @@ class NativeStructureRecoveryBoundsTest {
             new AABB(-204.00000007326508, 62.99999937372878, 130.99999996555331,
                     -196.99999927912094, 67.00000087333247, 138.0000000973291));
 
+    private static void assertContains(AABB outer, AABB inner) {
+        assertTrue(outer.minX <= inner.minX && outer.minY <= inner.minY && outer.minZ <= inner.minZ
+                && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ);
+    }
+
     @Test
     void suspendedTestCohortGetsRoomToFallWithACompactHorizontalReservation() {
         var old = new AABB(-222, 56.25, 145, -201, 75.25, 168);
@@ -147,10 +152,5 @@ class NativeStructureRecoveryBoundsTest {
             assertThrows(IllegalArgumentException.class, () ->
                     NativeStructureRecoveryBounds.plan(ID, HOST, old, List.of(box), List.of(), LIMITS));
         }
-    }
-
-    private static void assertContains(AABB outer, AABB inner) {
-        assertTrue(outer.minX <= inner.minX && outer.minY <= inner.minY && outer.minZ <= inner.minZ
-                && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ);
     }
 }

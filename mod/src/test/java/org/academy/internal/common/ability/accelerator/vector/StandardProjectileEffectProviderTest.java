@@ -13,7 +13,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StandardProjectileEffectProviderTest {
     @Test
@@ -39,22 +40,52 @@ class StandardProjectileEffectProviderTest {
     }
 
     private static class InheritedArrow extends Arrow {
-        InheritedArrow(Level level) { super(EntityTypes.ARROW, level); }
+        InheritedArrow(Level level) {
+            super(EntityTypes.ARROW, level);
+        }
     }
+
     private static final class GuidedArrow extends InheritedArrow {
-        GuidedArrow(Level level) { super(level); }
-        @Override public void tick() { super.tick(); }
+        GuidedArrow(Level level) {
+            super(level);
+        }
+
+        @Override
+        public void tick() {
+            super.tick();
+        }
     }
+
     private static final class ComputedMotionArrow extends InheritedArrow {
-        ComputedMotionArrow(Level level) { super(level); }
-        @Override public Vec3 getDeltaMovement() { return Vec3.ZERO; }
+        ComputedMotionArrow(Level level) {
+            super(level);
+        }
+
+        @Override
+        public Vec3 getDeltaMovement() {
+            return Vec3.ZERO;
+        }
     }
+
     private static final class CustomOwnerArrow extends InheritedArrow {
-        CustomOwnerArrow(Level level) { super(level); }
-        @Override public void setOwner(@Nullable Entity owner) { super.setOwner(owner); }
+        CustomOwnerArrow(Level level) {
+            super(level);
+        }
+
+        @Override
+        public void setOwner(@Nullable Entity owner) {
+            super.setOwner(owner);
+        }
     }
+
     private static final class CustomOwnerStorageArrow extends InheritedArrow {
-        CustomOwnerStorageArrow(Level level) { super(level); }
-        @Override protected void setOwner(@Nullable EntityReference<Entity> owner) { super.setOwner(owner); }
+        CustomOwnerStorageArrow(Level level) {
+            super(level);
+        }
+
+        @Override
+        protected void setOwner(@Nullable EntityReference<Entity> owner) {
+            super.setOwner(owner);
+        }
     }
 }

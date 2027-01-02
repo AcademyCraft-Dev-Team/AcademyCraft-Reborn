@@ -9,6 +9,8 @@ import java.util.UUID;
 
 public interface MisakaPersistentEntityManagerAccess {
     Set<UUID> academy$getKnownUuids();
+
     Long2ObjectMap<Visibility> academy$getChunkVisibility();
+
     void academy$repairMisaka(MisakaSisterEntity sister);
 }

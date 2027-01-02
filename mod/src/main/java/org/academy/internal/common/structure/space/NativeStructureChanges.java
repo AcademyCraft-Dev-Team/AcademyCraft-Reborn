@@ -3,21 +3,11 @@ package org.academy.internal.common.structure.space;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
-import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 public final class NativeStructureChanges {
     private static final int MAX_DIRTY_POSITIONS = 8192;
     private static final Map<ServerLevel, Changes> LEVELS = new IdentityHashMap<>();
-
-    public record ChangeBatch(boolean fullRescan, Set<BlockPos> positions) {
-        public ChangeBatch {
-            positions = Set.copyOf(positions);
-        }
-    }
 
     private NativeStructureChanges() {
     }
@@ -79,6 +69,12 @@ public final class NativeStructureChanges {
         Objects.requireNonNull(level, "level");
         if (!level.getServer().isSameThread()) {
             throw new IllegalStateException("Native structure change tracking requires the server thread");
+        }
+    }
+
+    public record ChangeBatch(boolean fullRescan, Set<BlockPos> positions) {
+        public ChangeBatch {
+            positions = Set.copyOf(positions);
         }
     }
 

@@ -21,16 +21,19 @@ public final class AeromanipProgramGraphMigrations {
     public static ProgramGraphMigrator create() {
         return ProgramGraphMigrator.builder()
                 .rewrite(new ProgramGraphMigrator.NodeRewrite() {
-                    @Override public Identifier legacyId() {
+                    @Override
+                    public Identifier legacyId() {
                         return AeromanipProgramNodeIds.LAUNCH_BLOCK_STRUCTURE;
                     }
 
-                    @Override public ProgramGraphMigrator.@Nullable Rewrite rewrite(
+                    @Override
+                    public ProgramGraphMigrator.@Nullable Rewrite rewrite(
                             ProgramGraph.Node node, ProgramNodeLookup lookup) {
                         return rewriteLegacyLaunch(node, lookup, new ProgramGraph(List.of(node), List.of()));
                     }
 
-                    @Override public ProgramGraphMigrator.@Nullable Rewrite rewrite(
+                    @Override
+                    public ProgramGraphMigrator.@Nullable Rewrite rewrite(
                             ProgramGraph.Node node, ProgramNodeLookup lookup, ProgramGraph graph) {
                         return rewriteLegacyLaunch(node, lookup, graph);
                     }
@@ -140,7 +143,8 @@ public final class AeromanipProgramGraphMigrations {
                     || !control.type().equals(AeromanipProgramNodeIds.STRUCTURE_CONTROL)
                     || !launch.type().equals(AeromanipProgramNodeIds.STRUCTURE_LAUNCH)
                     || !repairedControls.contains(control.id())
-                    || ProgramValueTypes.DIRECTION.equals(sourceType(graph, lookup, launch.id(), "direction"))) continue;
+                    || ProgramValueTypes.DIRECTION.equals(sourceType(graph, lookup, launch.id(), "direction")))
+                continue;
             var factorLaunch = ProgramFactorCatalog.variant(launch.type());
             if (factorLaunch != null) replacements.put(launch.id(), factorLaunch);
         }

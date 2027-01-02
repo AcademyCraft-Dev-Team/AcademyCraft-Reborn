@@ -7,38 +7,14 @@ import org.academy.api.common.structure.upgrade.StructureOrientation;
 import java.util.Objects;
 
 public final class OrientationController {
-    private static final double POSITION_GAIN = 6.0;
     public static final double MAX_SUBSTEP_SECONDS = 0.05;
+    private static final double POSITION_GAIN = 6.0;
 
-    private OrientationController() {}
-
-    public record State(StructurePose pose, Vec3 localCenterOfMass, Vec3 angularVelocity, double maximumInertia) {
-        public State {
-            Objects.requireNonNull(pose, "pose");
-            OrientationTargets.requireFinite(localCenterOfMass, "localCenterOfMass");
-            OrientationTargets.requireFinite(angularVelocity, "angularVelocity");
-            OrientationTargets.magnitude(angularVelocity);
-            if (!Double.isFinite(maximumInertia) || maximumInertia <= 0.0) {
-                throw new IllegalArgumentException("maximumInertia must be finite and positive");
-            }
-        }
-    }
-
-    public record Step(Vec3 nextAngularVelocity, Vec3 deltaAngularVelocity, StructurePose predictedPose,
-                       double angleError, boolean converged, double maximumAppliedTorque) {
-        public Step {
-            OrientationTargets.requireFinite(nextAngularVelocity, "nextAngularVelocity");
-            OrientationTargets.requireFinite(deltaAngularVelocity, "deltaAngularVelocity");
-            Objects.requireNonNull(predictedPose, "predictedPose");
-            if (!Double.isFinite(angleError) || angleError < 0 || angleError > Math.PI
-                    || !Double.isFinite(maximumAppliedTorque) || maximumAppliedTorque < 0) {
-                throw new IllegalArgumentException("invalid angular step observation");
-            }
-        }
+    private OrientationController() {
     }
 
     public static Step rotate(State state, StructurePose targetRotation,
-                               StructureOrientation.Limits limits, double seconds) {
+                              StructureOrientation.Limits limits, double seconds) {
         validate(state, limits, seconds);
         OrientationTargets.requireRotation(targetRotation);
         var error = OrientationTargets.rotationError(state.pose(), targetRotation);
@@ -54,7 +30,7 @@ public final class OrientationController {
     }
 
     public static Step spin(State state, Vec3 axis, StructureOrientation.AxisFrame frame,
-                             double angularSpeed, StructureOrientation.Limits limits, double seconds) {
+                            double angularSpeed, StructureOrientation.Limits limits, double seconds) {
         validate(state, limits, seconds);
         if (!Double.isFinite(angularSpeed) || Math.abs(angularSpeed) > limits.maxAngularSpeed()) {
             throw new IllegalArgumentException("spin speed exceeds its bounded command");
@@ -66,7 +42,7 @@ public final class OrientationController {
     }
 
     public static Step stop(State state, StructureOrientation.StopMode mode,
-                             StructureOrientation.Limits limits, double seconds) {
+                            StructureOrientation.Limits limits, double seconds) {
         validate(state, limits, seconds);
         Objects.requireNonNull(mode, "mode");
         if (mode == StructureOrientation.StopMode.RELEASE_INERTIA) {
@@ -79,7 +55,7 @@ public final class OrientationController {
     }
 
     private static Step approach(State state, Vec3 desired, StructureOrientation.Limits limits,
-                                   double seconds, double angleError, boolean converged) {
+                                 double seconds, double angleError, boolean converged) {
         var delta = desired.subtract(state.angularVelocity());
         double deltaLength = OrientationTargets.magnitude(delta);
         double maximumChange = maximumAcceleration(state, limits) * seconds;
@@ -107,6 +83,31 @@ public final class OrientationController {
         Objects.requireNonNull(limits, "limits");
         if (!Double.isFinite(seconds) || seconds <= 0.0 || seconds > MAX_SUBSTEP_SECONDS) {
             throw new IllegalArgumentException("angular control substep must be in (0, 0.05] seconds");
+        }
+    }
+
+    public record State(StructurePose pose, Vec3 localCenterOfMass, Vec3 angularVelocity, double maximumInertia) {
+        public State {
+            Objects.requireNonNull(pose, "pose");
+            OrientationTargets.requireFinite(localCenterOfMass, "localCenterOfMass");
+            OrientationTargets.requireFinite(angularVelocity, "angularVelocity");
+            OrientationTargets.magnitude(angularVelocity);
+            if (!Double.isFinite(maximumInertia) || maximumInertia <= 0.0) {
+                throw new IllegalArgumentException("maximumInertia must be finite and positive");
+            }
+        }
+    }
+
+    public record Step(Vec3 nextAngularVelocity, Vec3 deltaAngularVelocity, StructurePose predictedPose,
+                       double angleError, boolean converged, double maximumAppliedTorque) {
+        public Step {
+            OrientationTargets.requireFinite(nextAngularVelocity, "nextAngularVelocity");
+            OrientationTargets.requireFinite(deltaAngularVelocity, "deltaAngularVelocity");
+            Objects.requireNonNull(predictedPose, "predictedPose");
+            if (!Double.isFinite(angleError) || angleError < 0 || angleError > Math.PI
+                    || !Double.isFinite(maximumAppliedTorque) || maximumAppliedTorque < 0) {
+                throw new IllegalArgumentException("invalid angular step observation");
+            }
         }
     }
 }

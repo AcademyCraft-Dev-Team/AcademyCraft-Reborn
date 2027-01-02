@@ -1,11 +1,11 @@
 package org.academy.internal.common.structure.space;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.common.structure.NativeStructureRuntime;
-import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -16,9 +16,11 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructurePreflightTest {
-    @TempDir Path directory;
+    @TempDir
+    Path directory;
 
-    @Test void absentOrEmptyIndexDoesNotCreateAFalseMigrationOrWriteAnyFiles() throws Exception {
+    @Test
+    void absentOrEmptyIndexDoesNotCreateAFalseMigrationOrWriteAnyFiles() throws Exception {
         var missing = directory.resolve("not-created");
         assertFalse(NativeStructureManifest.inspect(missing).requiresMigration());
         assertFalse(Files.exists(missing));
@@ -29,7 +31,8 @@ class NativeStructurePreflightTest {
         assertArrayEquals(before, Files.readAllBytes(directory.resolve("metadata.dat")));
     }
 
-    @Test void activeAndUnloadedSavedContentAreBothRetainedByteForByte() throws Exception {
+    @Test
+    void activeAndUnloadedSavedContentAreBothRetainedByteForByte() throws Exception {
         var manifest = new NativeStructureManifest(directory);
         for (int slot = 0; slot < 2; slot++) {
             var ref = new StructureRef(UUID.randomUUID(), Identifier.withDefaultNamespace("overworld"),
@@ -46,7 +49,8 @@ class NativeStructurePreflightTest {
         assertArrayEquals(before, Files.readAllBytes(directory.resolve("metadata.dat")));
     }
 
-    @Test void interruptedAllocationAndRecoveryWithoutIndexCannotLookEmpty() throws Exception {
+    @Test
+    void interruptedAllocationAndRecoveryWithoutIndexCannotLookEmpty() throws Exception {
         var claims = directory.resolve("claims");
         new NativeStructureManifest(claims).claimSlot(1, UUID.randomUUID());
         assertTrue(NativeStructureManifest.inspect(claims).requiresMigration());
@@ -55,7 +59,8 @@ class NativeStructurePreflightTest {
         assertTrue(NativeStructureManifest.inspect(recovery).requiresMigration());
     }
 
-    @Test void malformedIndexAndNonDirectoryAreNeverOverwrittenOrTreatedAsEmpty() throws Exception {
+    @Test
+    void malformedIndexAndNonDirectoryAreNeverOverwrittenOrTreatedAsEmpty() throws Exception {
         var metadata = directory.resolve("metadata.dat");
         byte[] bad = {1, 2, 3};
         Files.write(metadata, bad);

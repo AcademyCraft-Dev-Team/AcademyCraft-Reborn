@@ -2,7 +2,6 @@ package org.academy.internal.client.render.vfxgraph.arc;
 
 import org.academy.api.client.render.vfxgraph.curve.SurfaceDistributor;
 
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;

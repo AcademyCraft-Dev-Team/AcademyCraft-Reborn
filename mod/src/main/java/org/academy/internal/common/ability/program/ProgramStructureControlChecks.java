@@ -1,11 +1,17 @@
 package org.academy.internal.common.ability.program;
 
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.api.common.ability.program.*;
-import org.academy.api.common.structure.*;
+import org.academy.api.common.ability.program.ProgramStructureControl;
+import org.academy.api.common.ability.program.ProgramStructureOperationResult;
+import org.academy.api.common.structure.StructureDirectControl;
+import org.academy.api.common.structure.StructureDynamics;
+import org.academy.api.common.structure.StructureLifecycle;
+import org.academy.api.common.structure.StructureSpaces;
 
 public final class ProgramStructureControlChecks {
-    private ProgramStructureControlChecks() {}
+    private ProgramStructureControlChecks() {
+    }
+
     public static ProgramStructureOperationResult inspect(ServerPlayer player, ProgramStructureControl control, ProgramReach reach) {
         var handle = StructureSpaces.resolve(player.level().getServer(), control.reference()).orElse(null);
         if (handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE

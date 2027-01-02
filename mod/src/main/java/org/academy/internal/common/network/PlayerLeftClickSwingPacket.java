@@ -1,24 +1,19 @@
 package org.academy.internal.common.network;
 
-import org.academy.api.server.ability.ServerAddonHooks;
-import org.academy.internal.common.ability.AbilityCategories;
-
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import org.academy.api.server.ability.ServerAddonHooks;
+import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.BlackWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
-@PacketTarget(ThreadType.SERVER)
 public final class PlayerLeftClickSwingPacket
-        extends Packet<ServerGamePacketListenerImpl, PlayerLeftClickSwingPacket> {
+        implements Serverbound {
     public static final PlayerLeftClickSwingPacket INSTANCE = new PlayerLeftClickSwingPacket();
     public static final StreamCodec<ByteBuf, PlayerLeftClickSwingPacket> CODEC =
             StreamCodec.unit(INSTANCE);
@@ -33,22 +28,17 @@ public final class PlayerLeftClickSwingPacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, PlayerLeftClickSwingPacket> getPacketType() {
-        return PacketTypes.PLAYER_LEFT_CLICK_SWING.get();
-    }
-
     public static final class Server {
         private Server() {
         }
 
         @SubscribePacket
-        public static void handle(PlayerLeftClickSwingPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(PlayerLeftClickSwingPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!player.isAlive()
                     || player.isSpectator()
                     || ServerAddonHooks.blocksPlayerWorldAction(player)
-                || AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(player) > 0) {
+                    || AbilityCategories.ELECTROMASTER.get().electricalInterruptionTicks(player) > 0) {
                 return;
             }
             BlackWing.Server.onLeftClickSwing(player);

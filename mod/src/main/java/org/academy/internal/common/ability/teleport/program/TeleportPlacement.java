@@ -47,25 +47,30 @@ public final class TeleportPlacement extends BlockPlaceContext {
         return new BlockHitResult(point, face, target, false);
     }
 
-    @Override public float getRotation() {
+    @Override
+    public float getRotation() {
         return direction == null || direction.x() == 0 && direction.z() == 0
                 ? super.getRotation() : ServerTeleportProgramRuntime.rotationYaw(direction);
     }
 
-    @Override public Direction getHorizontalDirection() {
+    @Override
+    public Direction getHorizontalDirection() {
         return Direction.fromYRot(getRotation());
     }
 
-    @Override public Direction getNearestLookingVerticalDirection() {
+    @Override
+    public Direction getNearestLookingVerticalDirection() {
         if (direction == null) return super.getNearestLookingVerticalDirection();
         return direction.y() > 0 ? Direction.UP : Direction.DOWN;
     }
 
-    @Override public Direction getNearestLookingDirection() {
+    @Override
+    public Direction getNearestLookingDirection() {
         return getClickedFace().getOpposite();
     }
 
-    @Override public Direction[] getNearestLookingDirections() {
+    @Override
+    public Direction[] getNearestLookingDirections() {
         if (direction == null) return super.getNearestLookingDirections();
         var look = new Vec3(direction.x(), direction.y(), direction.z());
         var order = Direction.values();
@@ -73,7 +78,8 @@ public final class TeleportPlacement extends BlockPlaceContext {
         return order;
     }
 
-    @Override public boolean replacingClickedOnBlock() {
+    @Override
+    public boolean replacingClickedOnBlock() {
 
         return getClickedFace().getAxis().isVertical();
     }

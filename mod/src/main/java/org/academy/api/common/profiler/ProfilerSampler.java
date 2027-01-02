@@ -16,15 +16,13 @@ public final class ProfilerSampler {
     private static final ConcurrentHashMap<Long, ThreadRef> threads = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Long, SampledCallTree> trees = new ConcurrentHashMap<>();
     private static final int MAX_DEPTH = 128;
-
+    private static final Object lock = new Object();
     private static volatile long intervalMicros = 1000L;
     private static volatile boolean running = false;
     private static volatile boolean paused = false;
     private static volatile long captureStartNanos = System.nanoTime();
     private static volatile boolean everStarted = false;
-
     private static volatile @Nullable Thread worker = null;
-    private static final Object lock = new Object();
 
     private ProfilerSampler() {
     }

@@ -7,12 +7,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.WeakHashMap;
+import java.util.*;
 
 public final class SubLevelCollisionRuntime {
     private static final Map<Level, SubLevelCollisionIndex> INDEXES = new WeakHashMap<>();

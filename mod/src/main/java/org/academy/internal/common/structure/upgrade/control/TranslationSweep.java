@@ -15,86 +15,6 @@ public final class TranslationSweep {
     private TranslationSweep() {
     }
 
-    public static final class Box {
-        private final Vec3 center;
-        private final Vec3 half;
-        private final Vec3[] axes;
-        private final AABB bounds;
-
-        private Box(Vec3 center, Vec3 half, Vec3[] axes) {
-            this.center = vector(center);
-            this.half = half;
-            this.axes = axes;
-            double x = radius(new Vec3(1, 0, 0));
-            double y = radius(new Vec3(0, 1, 0));
-            double z = radius(new Vec3(0, 0, 1));
-            bounds = new AABB(center.x - x, center.y - y, center.z - z,
-                    center.x + x, center.y + y, center.z + z);
-            requireBox(bounds);
-        }
-
-        public static Box of(AABB localBox, StructurePose pose) {
-            requireBox(localBox);
-            Objects.requireNonNull(pose, "pose");
-            return new Box(pose.localToWorldPoint(localBox.getCenter()),
-                    new Vec3(localBox.getXsize() * 0.5, localBox.getYsize() * 0.5,
-                            localBox.getZsize() * 0.5),
-                    new Vec3[]{pose.localToWorldDirection(new Vec3(1, 0, 0)),
-                            pose.localToWorldDirection(new Vec3(0, 1, 0)),
-                            pose.localToWorldDirection(new Vec3(0, 0, 1))});
-        }
-
-        public static Box axisAligned(AABB worldBox) {
-            return of(worldBox, StructurePose.identity(Vec3.ZERO));
-        }
-
-        public Box translated(Vec3 displacement) {
-            return new Box(center.add(vector(displacement)), half, axes);
-        }
-
-        public AABB bounds() {
-            return bounds;
-        }
-
-        public AABB sweptBounds(Vec3 displacement) {
-            vector(displacement);
-            return bounds.minmax(bounds.move(displacement));
-        }
-
-        double minimumProjection(Vec3 axis) { return center.dot(axis) - radius(axis); }
-        double maximumProjection(Vec3 axis) { return center.dot(axis) + radius(axis); }
-
-        List<Vec3> separatingAxes(Box other) {
-            var result = new ArrayList<Vec3>(15);
-            result.addAll(List.of(axes));
-            result.addAll(List.of(other.axes));
-            for (var first : axes) for (var second : other.axes) {
-                var cross = first.cross(second);
-                double length = cross.length();
-                if (length > 0) result.add(cross.scale(1 / length));
-            }
-            return result;
-        }
-
-        private double radius(Vec3 axis) {
-            return Math.abs(axis.dot(axes[0])) * half.x
-                    + Math.abs(axis.dot(axes[1])) * half.y
-                    + Math.abs(axis.dot(axes[2])) * half.z;
-        }
-    }
-
-    public record Hit(double timeOfImpact, Vec3 normal, boolean initialOverlap) {
-        public Hit {
-            if (!Double.isFinite(timeOfImpact) || timeOfImpact < 0.0 || timeOfImpact > 1.0) {
-                throw new IllegalArgumentException("Invalid time of impact");
-            }
-            vector(normal);
-
-            normal = new Vec3(normal.x == 0.0 ? 0.0 : normal.x,
-                    normal.y == 0.0 ? 0.0 : normal.y, normal.z == 0.0 ? 0.0 : normal.z);
-        }
-    }
-
     public static Optional<Hit> firstHit(Box moving, Vec3 displacement, Box stationary) {
         Objects.requireNonNull(moving, "moving");
         Objects.requireNonNull(stationary, "stationary");
@@ -168,6 +88,92 @@ public final class TranslationSweep {
 
     private static boolean invalidCoordinate(double value) {
         return !Double.isFinite(value) || Math.abs(value) > MAX_COORDINATE;
+    }
+
+    public static final class Box {
+        private final Vec3 center;
+        private final Vec3 half;
+        private final Vec3[] axes;
+        private final AABB bounds;
+
+        private Box(Vec3 center, Vec3 half, Vec3[] axes) {
+            this.center = vector(center);
+            this.half = half;
+            this.axes = axes;
+            double x = radius(new Vec3(1, 0, 0));
+            double y = radius(new Vec3(0, 1, 0));
+            double z = radius(new Vec3(0, 0, 1));
+            bounds = new AABB(center.x - x, center.y - y, center.z - z,
+                    center.x + x, center.y + y, center.z + z);
+            requireBox(bounds);
+        }
+
+        public static Box of(AABB localBox, StructurePose pose) {
+            requireBox(localBox);
+            Objects.requireNonNull(pose, "pose");
+            return new Box(pose.localToWorldPoint(localBox.getCenter()),
+                    new Vec3(localBox.getXsize() * 0.5, localBox.getYsize() * 0.5,
+                            localBox.getZsize() * 0.5),
+                    new Vec3[]{pose.localToWorldDirection(new Vec3(1, 0, 0)),
+                            pose.localToWorldDirection(new Vec3(0, 1, 0)),
+                            pose.localToWorldDirection(new Vec3(0, 0, 1))});
+        }
+
+        public static Box axisAligned(AABB worldBox) {
+            return of(worldBox, StructurePose.identity(Vec3.ZERO));
+        }
+
+        public Box translated(Vec3 displacement) {
+            return new Box(center.add(vector(displacement)), half, axes);
+        }
+
+        public AABB bounds() {
+            return bounds;
+        }
+
+        public AABB sweptBounds(Vec3 displacement) {
+            vector(displacement);
+            return bounds.minmax(bounds.move(displacement));
+        }
+
+        double minimumProjection(Vec3 axis) {
+            return center.dot(axis) - radius(axis);
+        }
+
+        double maximumProjection(Vec3 axis) {
+            return center.dot(axis) + radius(axis);
+        }
+
+        List<Vec3> separatingAxes(Box other) {
+            var result = new ArrayList<Vec3>(15);
+            result.addAll(List.of(axes));
+            result.addAll(List.of(other.axes));
+            for (var first : axes)
+                for (var second : other.axes) {
+                    var cross = first.cross(second);
+                    double length = cross.length();
+                    if (length > 0) result.add(cross.scale(1 / length));
+                }
+            return result;
+        }
+
+        private double radius(Vec3 axis) {
+            return Math.abs(axis.dot(axes[0])) * half.x
+                    + Math.abs(axis.dot(axes[1])) * half.y
+                    + Math.abs(axis.dot(axes[2])) * half.z;
+        }
+    }
+
+    public record Hit(double timeOfImpact, Vec3 normal, boolean initialOverlap) {
+        public Hit {
+            if (!Double.isFinite(timeOfImpact) || timeOfImpact < 0.0 || timeOfImpact > 1.0) {
+                throw new IllegalArgumentException("Invalid time of impact");
+            }
+            vector(normal);
+
+            normal = new Vec3(normal.x == 0.0 ? 0.0 : normal.x,
+                    normal.y == 0.0 ? 0.0 : normal.y, normal.z == 0.0 ? 0.0 : normal.z);
+        }
     }
 
     private static final class Range {

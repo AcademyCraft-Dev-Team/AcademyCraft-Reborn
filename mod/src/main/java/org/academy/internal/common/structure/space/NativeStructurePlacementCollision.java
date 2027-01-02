@@ -1,7 +1,5 @@
 package org.academy.internal.common.structure.space;
 
-import org.academy.api.common.structure.BlockStructureOrientedBox;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -15,24 +13,12 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.academy.api.common.structure.BlockStructureCollision;
-import org.academy.api.common.structure.StructureContexts;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructureLifecycle;
-import org.academy.api.common.structure.StructurePose;
+import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.BlockStructureCollisionRuntime;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
@@ -44,7 +30,8 @@ public final class NativeStructurePlacementCollision {
     private static final int MAX_ENTITIES = 256;
     private static final double WORLD_LIMIT = 30_000_000;
 
-    private NativeStructurePlacementCollision() {}
+    private NativeStructurePlacementCollision() {
+    }
 
     public static boolean canPlace(ServerLevel host, StructureHandle handle, ServerLevel storage,
                                    BlockPos localPos, BlockState proposedState) {
@@ -52,13 +39,14 @@ public final class NativeStructurePlacementCollision {
     }
 
     public static @Nullable Guard preflight(ServerLevel host, StructureHandle handle, ServerLevel storage,
-                                             BlockPos localPos, BlockState proposedState) {
+                                            BlockPos localPos, BlockState proposedState) {
         Objects.requireNonNull(host);
         Objects.requireNonNull(handle);
         Objects.requireNonNull(storage);
         Objects.requireNonNull(localPos);
         Objects.requireNonNull(proposedState);
-        if (!host.getServer().isSameThread()) throw new IllegalStateException("Placement collisions require the server thread");
+        if (!host.getServer().isSameThread())
+            throw new IllegalStateException("Placement collisions require the server thread");
         try {
             if (host.getServer().getLevel(host.dimension()) != host || storage.getServer() != host.getServer()
                     || NativeStructureDimensions.isStorageLevel(host.dimension())
@@ -68,7 +56,7 @@ public final class NativeStructurePlacementCollision {
             var runtime = NativeStructureRuntime.backend(host.getServer());
             if (runtime.resolve(handle.reference()).orElse(null) != handle
                     || runtime.storageLevel(handle.reference())
-                            .filter(current -> current == storage).isEmpty()) return null;
+                    .filter(current -> current == storage).isEmpty()) return null;
             var snapshots = new ArrayList<Snapshot>();
             for (var active : runtime.activeStructures(host)) {
                 snapshots.add(new Snapshot(active, active.runtimeId(), active.geometryRevision(), active.pose(),
@@ -111,38 +99,6 @@ public final class NativeStructurePlacementCollision {
             return guard.stillValid() ? guard : null;
         } catch (Denied | IllegalStateException | IllegalArgumentException unavailable) {
             return null;
-        }
-    }
-
-    public static final class Guard {
-        private final ServerLevel host;
-        private final AABB bounds;
-        private final NativeStructureRuntime runtime;
-        private final List<Snapshot> snapshots;
-        private final Budget observations;
-
-        private Guard(ServerLevel host, AABB bounds, NativeStructureRuntime runtime,
-                      List<Snapshot> snapshots, Budget observations) {
-            this.host = host;
-            this.bounds = bounds;
-            this.runtime = runtime;
-            this.snapshots = List.copyOf(snapshots);
-            this.observations = observations;
-        }
-
-        public boolean stillValid() {
-            if (!host.getServer().isSameThread()) throw new IllegalStateException("Placement collision receipts require the server thread");
-            try {
-                if (host.getServer().getLevel(host.dimension()) != host) return false;
-                var current = runtime.activeStructures(host);
-                if (current.size() != snapshots.size()) return false;
-                for (var snapshot : snapshots) if (!snapshot.current() || !current.contains(snapshot.handle)) return false;
-                requireWorldBounds(host, bounds);
-                requireLoadedChunks(host, bounds);
-                return observations.current();
-            } catch (Denied | IllegalStateException | IllegalArgumentException unavailable) {
-                return false;
-            }
         }
     }
 
@@ -234,12 +190,14 @@ public final class NativeStructurePlacementCollision {
 
     private static AABB inverseBounds(AABB world, StructurePose pose) {
         AABB result = null;
-        for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 2; z++) {
-            var point = pose.worldToLocalPoint(new Vec3(x == 0 ? world.minX : world.maxX,
-                    y == 0 ? world.minY : world.maxY, z == 0 ? world.minZ : world.maxZ));
-            var corner = new AABB(point, point);
-            result = result == null ? corner : result.minmax(corner);
-        }
+        for (int x = 0; x < 2; x++)
+            for (int y = 0; y < 2; y++)
+                for (int z = 0; z < 2; z++) {
+                    var point = pose.worldToLocalPoint(new Vec3(x == 0 ? world.minX : world.maxX,
+                            y == 0 ? world.minY : world.maxY, z == 0 ? world.minZ : world.maxZ));
+                    var corner = new AABB(point, point);
+                    result = result == null ? corner : result.minmax(corner);
+                }
         return Objects.requireNonNull(result);
     }
 
@@ -259,11 +217,47 @@ public final class NativeStructurePlacementCollision {
     }
 
     private static int floor(double value) {
-        if (!Double.isFinite(value) || value < Integer.MIN_VALUE + 2.0 || value > Integer.MAX_VALUE - 2.0) throw new Denied();
+        if (!Double.isFinite(value) || value < Integer.MIN_VALUE + 2.0 || value > Integer.MAX_VALUE - 2.0)
+            throw new Denied();
         return (int) Math.floor(value);
     }
 
-    private record Snapshot(StructureHandle handle, UUID runtimeId, long revision, StructurePose pose, ServerLevel storage) {
+    public static final class Guard {
+        private final ServerLevel host;
+        private final AABB bounds;
+        private final NativeStructureRuntime runtime;
+        private final List<Snapshot> snapshots;
+        private final Budget observations;
+
+        private Guard(ServerLevel host, AABB bounds, NativeStructureRuntime runtime,
+                      List<Snapshot> snapshots, Budget observations) {
+            this.host = host;
+            this.bounds = bounds;
+            this.runtime = runtime;
+            this.snapshots = List.copyOf(snapshots);
+            this.observations = observations;
+        }
+
+        public boolean stillValid() {
+            if (!host.getServer().isSameThread())
+                throw new IllegalStateException("Placement collision receipts require the server thread");
+            try {
+                if (host.getServer().getLevel(host.dimension()) != host) return false;
+                var current = runtime.activeStructures(host);
+                if (current.size() != snapshots.size()) return false;
+                for (var snapshot : snapshots)
+                    if (!snapshot.current() || !current.contains(snapshot.handle)) return false;
+                requireWorldBounds(host, bounds);
+                requireLoadedChunks(host, bounds);
+                return observations.current();
+            } catch (Denied | IllegalStateException | IllegalArgumentException unavailable) {
+                return false;
+            }
+        }
+    }
+
+    private record Snapshot(StructureHandle handle, UUID runtimeId, long revision, StructurePose pose,
+                            ServerLevel storage) {
         private boolean current() {
             return handle.lifecycle() == StructureLifecycle.ACTIVE && handle.runtimeId().equals(runtimeId)
                     && handle.geometryRevision() == revision && handle.pose().equals(pose);
@@ -281,17 +275,34 @@ public final class NativeStructurePlacementCollision {
         private int reads;
         private int shapes;
         private int pairs;
-        private void visitBlocks(long count) { if (count < 0 || (blockVisits += count) > MAX_BLOCK_VISITS) throw new Denied(); }
-        private void read() { if (++reads > MAX_STATE_READS) throw new Denied(); }
-        private void readShape() { if (++shapes > MAX_BLOCK_VISITS) throw new Denied(); }
-        private void testPair() { if (++pairs > MAX_PAIR_TESTS) throw new Denied(); }
+
+        private void visitBlocks(long count) {
+            if (count < 0 || (blockVisits += count) > MAX_BLOCK_VISITS) throw new Denied();
+        }
+
+        private void read() {
+            if (++reads > MAX_STATE_READS) throw new Denied();
+        }
+
+        private void readShape() {
+            if (++shapes > MAX_BLOCK_VISITS) throw new Denied();
+        }
+
+        private void testPair() {
+            if (++pairs > MAX_PAIR_TESTS) throw new Denied();
+        }
+
         private BlockState observeState(ServerLevel level, BlockPos position) {
             var state = level.getBlockState(position);
             var previous = observations.computeIfAbsent(level, ignored -> new HashMap<>()).putIfAbsent(position.immutable(), state);
             if (previous != null && previous != state) throw new Denied();
             return state;
         }
-        private void observeEntity(Entity entity) { entityBounds.put(entity, entity.getBoundingBox()); }
+
+        private void observeEntity(Entity entity) {
+            entityBounds.put(entity, entity.getBoundingBox());
+        }
+
         private @Nullable BlockEntity observeBlockEntity(ServerLevel level, BlockPos position) {
             var entity = level.getBlockEntity(position);
             var known = blockEntities.computeIfAbsent(level, ignored -> new HashMap<>());
@@ -299,27 +310,35 @@ public final class NativeStructurePlacementCollision {
             known.put(position.immutable(), entity);
             return entity;
         }
+
         private void observeEntityQuery(ServerLevel host, AABB bounds, Set<Entity> entities) {
             entityHost = host;
             entityQueryBounds = bounds;
             queriedEntities = Set.copyOf(entities);
         }
+
         private boolean current() {
-            for (var level : observations.entrySet()) for (var cell : level.getValue().entrySet()) {
-                if (!level.getKey().hasChunkAt(cell.getKey()) || level.getKey().getBlockState(cell.getKey()) != cell.getValue()) return false;
-            }
+            for (var level : observations.entrySet())
+                for (var cell : level.getValue().entrySet()) {
+                    if (!level.getKey().hasChunkAt(cell.getKey()) || level.getKey().getBlockState(cell.getKey()) != cell.getValue())
+                        return false;
+                }
             for (var entity : entityBounds.entrySet()) {
-                if (entity.getKey().isRemoved() || !entity.getKey().getBoundingBox().equals(entity.getValue())) return false;
+                if (entity.getKey().isRemoved() || !entity.getKey().getBoundingBox().equals(entity.getValue()))
+                    return false;
             }
-            for (var level : blockEntities.entrySet()) for (var cell : level.getValue().entrySet()) {
-                if (!level.getKey().hasChunkAt(cell.getKey()) || level.getKey().getBlockEntity(cell.getKey()) != cell.getValue()) return false;
-            }
+            for (var level : blockEntities.entrySet())
+                for (var cell : level.getValue().entrySet()) {
+                    if (!level.getKey().hasChunkAt(cell.getKey()) || level.getKey().getBlockEntity(cell.getKey()) != cell.getValue())
+                        return false;
+                }
             return entityHost == null || entityCandidates(entityHost, Objects.requireNonNull(entityQueryBounds)).equals(queriedEntities);
         }
     }
 
     private record LoadedGetter(ServerLevel level, boolean structure, Budget budget,
-                                @Nullable BlockPos proposedPosition, @Nullable BlockState proposedState) implements BlockGetter {
+                                @Nullable BlockPos proposedPosition,
+                                @Nullable BlockState proposedState) implements BlockGetter {
         private boolean outside(BlockPos pos) {
             return level.isOutsideBuildHeight(pos) || structure && !NativeStructureDimensions.contains(pos);
         }
@@ -329,28 +348,40 @@ public final class NativeStructurePlacementCollision {
             if (!hasChunkAt(level, pos)) throw new Denied();
         }
 
-        @Override public BlockState getBlockState(BlockPos pos) {
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
             if (outside(pos)) return Blocks.AIR.defaultBlockState();
             check(pos);
             return pos.equals(proposedPosition) ? Objects.requireNonNull(proposedState) : budget.observeState(level, pos);
         }
 
-        @Override public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
             if (outside(pos)) return null;
             check(pos);
             return pos.equals(proposedPosition) ? null : budget.observeBlockEntity(level, pos);
         }
 
-        @Override public FluidState getFluidState(BlockPos pos) {
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
             if (outside(pos)) return Fluids.EMPTY.defaultFluidState();
             return getBlockState(pos).getFluidState();
         }
 
-        @Override public int getHeight() { return level.getHeight(); }
-        @Override public int getMinY() { return level.getMinY(); }
+        @Override
+        public int getHeight() {
+            return level.getHeight();
+        }
+
+        @Override
+        public int getMinY() {
+            return level.getMinY();
+        }
     }
 
     private static final class Denied extends RuntimeException {
-        private Denied() { super(null, null, false, false); }
+        private Denied() {
+            super(null, null, false, false);
+        }
     }
 }

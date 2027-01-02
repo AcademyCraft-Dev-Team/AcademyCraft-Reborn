@@ -17,12 +17,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.structure.SavedBlockState;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.academy.api.common.structure.SavedBlockState;
 
 /**
  * Temporary, overlapping water suppression leases for skills and non-player callers.
@@ -44,10 +44,6 @@ public final class WaterSuppression extends SavedData {
 
     private WaterSuppression(List<Entry> entries) {
         for (var entry : entries) journal.put(entry.pos(), entry);
-    }
-
-    private List<Entry> entries() {
-        return List.copyOf(journal.values());
     }
 
     private static WaterSuppression get(ServerLevel level) {
@@ -105,6 +101,19 @@ public final class WaterSuppression extends SavedData {
         return current;
     }
 
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        for (var level : event.getServer().getAllLevels()) {
+            var data = get(level);
+            data.zones.values().removeIf(zone -> zone.expiresAt() < level.getGameTime());
+            data.restoreUncovered(level);
+        }
+    }
+
+    private List<Entry> entries() {
+        return List.copyOf(journal.values());
+    }
+
     private boolean covered(BlockPos pos, long now) {
         return zones.values().stream().anyMatch(zone -> zone.expiresAt() >= now && inside(zone.center(), zone.radius(), pos));
     }
@@ -139,15 +148,6 @@ public final class WaterSuppression extends SavedData {
             }
             iterator.remove();
             setDirty();
-        }
-    }
-
-    @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Post event) {
-        for (var level : event.getServer().getAllLevels()) {
-            var data = get(level);
-            data.zones.values().removeIf(zone -> zone.expiresAt() < level.getGameTime());
-            data.restoreUncovered(level);
         }
     }
 

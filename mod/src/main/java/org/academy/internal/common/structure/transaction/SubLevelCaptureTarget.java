@@ -26,15 +26,29 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         this.server = Objects.requireNonNull(server, "server");
     }
 
+    private static boolean fullHostSave(SubLevelRuntime runtime) {
+        var host = runtime.host();
+        host.save(null, true, false);
+        return !NativeStructureStorageErrors.failed(host);
+    }
+
+    private static StructureHandle handle(SubLevelRuntime runtime, SubLevel value) {
+        return new SubLevelStructureHandle(value, runtime.storage(), runtime.host().dimension().identifier());
+    }
+
+    private static boolean outside(SubLevel value, BlockPos local) {
+        return !value.localBounds().contains(local.getX() + 0.5, local.getY() + 0.5, local.getZ() + 0.5);
+    }
+
     @Override
     public Optional<StructureRef> allocate(ServerLevel host, BlockPos origin, BlockPos seedOffset,
-                                            BlockState seedState) {
+                                           BlockState seedState) {
         return allocate(host, origin, seedOffset, seedState, List.of(origin.offset(seedOffset)), UUID.randomUUID());
     }
 
     @Override
     public Optional<StructureRef> allocate(ServerLevel host, BlockPos origin, BlockPos seedOffset,
-                                            BlockState seedState, List<BlockPos> positions, UUID transactionId) {
+                                           BlockState seedState, List<BlockPos> positions, UUID transactionId) {
         var runtime = SubLevelServer.runtime(host).orElse(null);
         if (runtime == null || host.getServer() != server) return Optional.empty();
         int maxX = 0, maxY = 0, maxZ = 0;
@@ -54,13 +68,17 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         return staged.map(value -> handle(runtime, value).reference());
     }
 
-    @Override public String allocationFailureDetail() { return "sublevel_plot_capacity_unavailable"; }
+    @Override
+    public String allocationFailureDetail() {
+        return "sublevel_plot_capacity_unavailable";
+    }
 
     @Override
     public Optional<List<RestorationCell>> restorationCells(StructureRef target) {
         var runtime = runtime(target);
         var body = runtime == null ? null : runtime.get(new SubLevelId(target.id())).orElse(null);
-        if (body == null || !runtime.storage().loadedEntities(body.plot()).map(List::isEmpty).orElse(false)) return Optional.empty();
+        if (body == null || !runtime.storage().loadedEntities(body.plot()).map(List::isEmpty).orElse(false))
+            return Optional.empty();
         var bounds = body.localBounds();
         var storageLevel = runtime.storage().level();
         if (!SubLevelGrowth.valid(bounds,
@@ -89,7 +107,9 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         var images = new ListTag();
         for (var cell : cells) {
             var image = StructureCellPayload.encode(runtime.host(), cell.data());
-            image.putInt("x", cell.localPosition().getX()); image.putInt("y", cell.localPosition().getY()); image.putInt("z", cell.localPosition().getZ());
+            image.putInt("x", cell.localPosition().getX());
+            image.putInt("y", cell.localPosition().getY());
+            image.putInt("z", cell.localPosition().getZ());
             images.add(image);
         }
         tag.put("cells", images);
@@ -149,11 +169,15 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         }
         return false;
     }
-    @Override public int cellBudget() { return 256; }
+
+    @Override
+    public int cellBudget() {
+        return 256;
+    }
 
     @Override
     public @Nullable String rejectionDetail(ServerLevel host, BlockPos position, BlockState state,
-                                             @Nullable BlockEntity blockEntity) {
+                                            @Nullable BlockEntity blockEntity) {
         return StructureCellPayload.rejection(host, position, state, blockEntity);
     }
 
@@ -181,7 +205,7 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
     }
 
     private StructureWriteResult replace(StructureRef target, BlockPos local, BlockState expected,
-                                           BlockState replacement) {
+                                         BlockState replacement) {
         var runtime = runtime(target);
         var subLevel = runtime == null ? null : runtime.get(new SubLevelId(target.id())).orElse(null);
         if (subLevel == null || !ready(target)) return StructureWriteResult.NOT_READY;
@@ -232,7 +256,8 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         var pos = storage.worldPosition(plot, local);
         var current = StructureCellPayload.read(storage.level(), pos);
         if (!current.equals(StructureCellPayload.normalize(expected)) || runtime(target) != runtime
-                || runtime.get(body.id()).orElse(null) != body || !body.plot().equals(plot)) return StructureWriteResult.CONFLICT;
+                || runtime.get(body.id()).orElse(null) != body || !body.plot().equals(plot))
+            return StructureWriteResult.CONFLICT;
         StructureCellPayload.write(storage.level(), pos,
                 new StructureBlockData(Blocks.AIR.defaultBlockState()), SubLevelCaptureService.TRANSACTION_FLAGS);
         return StructureWriteResult.APPLIED;
@@ -275,12 +300,6 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
                 : TargetedChunkDurability.saveAround(runtime.host(), sourcePositions);
         CaptureTimings.record(owner, "save_host", hostStarted);
         return hostSaved;
-    }
-
-    private static boolean fullHostSave(SubLevelRuntime runtime) {
-        var host = runtime.host();
-        host.save(null, true, false);
-        return !NativeStructureStorageErrors.failed(host);
     }
 
     @Override
@@ -330,20 +349,15 @@ public final class SubLevelCaptureTarget implements CaptureTarget {
         }
     }
 
-    @Override public Identifier backendId() { return SubLevelStructureRefs.BACKEND; }
+    @Override
+    public Identifier backendId() {
+        return SubLevelStructureRefs.BACKEND;
+    }
 
     private @Nullable SubLevelRuntime runtime(StructureRef target) {
         if (!server.isSameThread()) throw new IllegalStateException("SubLevel capture requires the server thread");
         if (!SubLevelStructureRefs.isSubLevel(target)) return null;
         return SubLevelServer.runtime(server, new SubLevelId(target.id()))
                 .filter(value -> value.host().dimension().identifier().equals(target.dimension())).orElse(null);
-    }
-
-    private static StructureHandle handle(SubLevelRuntime runtime, SubLevel value) {
-        return new SubLevelStructureHandle(value, runtime.storage(), runtime.host().dimension().identifier());
-    }
-
-    private static boolean outside(SubLevel value, BlockPos local) {
-        return !value.localBounds().contains(local.getX() + 0.5, local.getY() + 0.5, local.getZ() + 0.5);
     }
 }

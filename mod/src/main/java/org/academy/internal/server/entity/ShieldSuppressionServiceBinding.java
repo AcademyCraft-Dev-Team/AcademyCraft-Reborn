@@ -22,13 +22,13 @@ public final class ShieldSuppressionServiceBinding implements ShieldSuppressionS
 
     @Override
     public ShieldSuppressionLease acquireCommitted(Entity subject, Identifier source,
-                                                           int durationTicks, Identifier pool, float remaining) {
+                                                   int durationTicks, Identifier pool, float remaining) {
         return ShieldSuppressionRuntime.acquireCommitted(subject, source, durationTicks, pool, remaining);
     }
 
     @Override
     public ShieldSuppressionLease acquireExpected(Entity subject, Identifier source,
-                                                          int durationTicks, Identifier pool, float remaining) {
+                                                  int durationTicks, Identifier pool, float remaining) {
         return ShieldSuppressionRuntime.acquireExpected(subject, source, durationTicks, pool, remaining);
     }
 

@@ -11,8 +11,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.level.entity.EntityInLevelCallback;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.scores.ScoreAccess;
@@ -21,7 +23,9 @@ import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.damage.HealthDamageObservations;
+import org.academy.api.server.entity.EntityExecutionService;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthSnapshot;
+import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WingSurvivalRuntime;
 import org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon.MagneticWeaponAttackContext;
 import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
@@ -32,6 +36,8 @@ import org.academy.internal.server.damage.HealthLossGuards;
 import org.academy.internal.server.effect.EntityCutEffectRuntime;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Optional;
 
 public final class EntityDeathRuntime {
@@ -39,7 +45,8 @@ public final class EntityDeathRuntime {
     private static final WeakIdentitySet<LivingEntity> COMPLETED = new WeakIdentitySet<>();
     private static final WeakIdentitySet<LivingEntity> VANILLA_DEATH_OBSERVED = new WeakIdentitySet<>();
 
-    private EntityDeathRuntime() {}
+    private EntityDeathRuntime() {
+    }
 
     public static boolean isLethal(LivingEntity target) {
         return attempt(target) != null || COMPLETED.contains(target);
@@ -55,6 +62,11 @@ public final class EntityDeathRuntime {
             throw new IllegalStateException("Lethal death settlement requires the owning server thread");
         }
         if (attempt(target) != null) return false;
+        if (target instanceof ServerPlayer player
+                && !EntityExecutionService.isTerminal(player)
+                && WingSurvivalRuntime.tryInterceptLethal(player)) {
+            return false;
+        }
         if (COMPLETED.contains(target)) {
             enforceDepletedHealth(target);
             return true;
@@ -66,6 +78,20 @@ public final class EntityDeathRuntime {
         ACTIVE.set(attempt);
         try {
             enforceDepletedHealth(target);
+            boolean terminal = EntityExecutionService.isTerminal(target);
+            if (!(target instanceof ServerPlayer) && !target.isRemoved()
+                    && (terminal || !target.isDeadOrDying() || target.isAlive())) {
+                triggerZeroHealthHurt(target, source);
+                if (!terminal && !target.isRemoved()) {
+                    float recovered = EntityControlApi.getAuthoritativeHealth(target);
+                    if (Float.isFinite(recovered) && recovered > 0.05f) {
+                        notifySkillKill(target, source);
+                        HealthDamageObservations.recordDeathDeclaration(target, source);
+                        CommittedDeathNotifications.post(target, source);
+                        return true;
+                    }
+                }
+            }
             try {
                 target.die(source);
             } catch (RuntimeException error) {
@@ -95,6 +121,10 @@ public final class EntityDeathRuntime {
             HealthDamageObservations.recordDeathDeclaration(target, source);
             CommittedDeathNotifications.post(target, source);
             enforceDepletedHealth(target);
+            if (!(target instanceof ServerPlayer) && !target.isRemoved()
+                    && (terminal || !target.isDeadOrDying() || target.isAlive())) {
+                forceRemoveBypassingGuards(target);
+            }
             return COMPLETED.contains(target);
         } finally {
             if (previous == null) ACTIVE.remove();
@@ -251,6 +281,20 @@ public final class EntityDeathRuntime {
         }
     }
 
+    private static void triggerZeroHealthHurt(LivingEntity target, DamageSource source) {
+        try {
+            target.hurt(source, 0.01f);
+        } catch (RuntimeException error) {
+            AcademyCraft.LOGGER.warn("Zero-health hurt probe failed for {}", target.getUUID(), error);
+        }
+    }
+
+    private static void forceRemoveBypassingGuards(LivingEntity target) {
+        target.setRemoved(Entity.RemovalReason.KILLED);
+        if (target.isRemoved()) return;
+        EntityRemovalBridge.forceRemove(target, Entity.RemovalReason.KILLED);
+    }
+
     private static void enforceDepletedHealth(LivingEntity target) {
         TrueHealthOffsetRuntime.commitDeath(target);
         HealthLossGuards.maintenance(target, () -> EntityControlApi.forceSetTrueHealth(target, 0));
@@ -281,6 +325,38 @@ public final class EntityDeathRuntime {
             this.credit = target.getKillCredit();
             this.message = target.getCombatTracker().getDeathMessage();
             this.previous = previous;
+        }
+    }
+
+    private static final class EntityRemovalBridge {
+        private static final @Nullable Field REMOVAL_REASON_FIELD = resolveField(Entity.RemovalReason.class);
+        private static final @Nullable Field LEVEL_CALLBACK_FIELD = resolveField(EntityInLevelCallback.class);
+
+        private static @Nullable Field resolveField(Class<?> fieldType) {
+            for (Field field : Entity.class.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers()) && field.getType() == fieldType) {
+                    if (field.trySetAccessible()) return field;
+                }
+            }
+            return null;
+        }
+
+        static void forceRemove(Entity entity, Entity.RemovalReason reason) {
+            if (REMOVAL_REASON_FIELD == null) return;
+            try {
+                if (REMOVAL_REASON_FIELD.get(entity) == null) {
+                    REMOVAL_REASON_FIELD.set(entity, reason);
+                }
+                if (reason.shouldDestroy()) {
+                    entity.stopRiding();
+                }
+                entity.getPassengers().forEach(Entity::stopRiding);
+                if (LEVEL_CALLBACK_FIELD != null
+                        && LEVEL_CALLBACK_FIELD.get(entity) instanceof EntityInLevelCallback callback) {
+                    callback.onRemove(reason);
+                }
+            } catch (Throwable ignored) {
+            }
         }
     }
 }

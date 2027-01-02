@@ -29,9 +29,12 @@ public final class WingFlightMotion {
             var push = look.add(0, 0.35, 0).scale(0.2 * movementScale);
             velocity = velocity.add(push.x, push.y * 1.5, push.z);
         }
-        if (input.has(WingControlIntent.BACK)) velocity = velocity.add(look.add(0, -0.35, 0).scale(-0.2 * movementScale));
-        if (input.has(WingControlIntent.LEFT)) velocity = velocity.add(new Vec3(look.z, -look.y + 0.15, -look.x).scale(0.2 * movementScale));
-        if (input.has(WingControlIntent.RIGHT)) velocity = velocity.add(new Vec3(-look.z, -look.y + 0.15, look.x).scale(0.2 * movementScale));
+        if (input.has(WingControlIntent.BACK))
+            velocity = velocity.add(look.add(0, -0.35, 0).scale(-0.2 * movementScale));
+        if (input.has(WingControlIntent.LEFT))
+            velocity = velocity.add(new Vec3(look.z, -look.y + 0.15, -look.x).scale(0.2 * movementScale));
+        if (input.has(WingControlIntent.RIGHT))
+            velocity = velocity.add(new Vec3(-look.z, -look.y + 0.15, look.x).scale(0.2 * movementScale));
         return velocity;
     }
 }

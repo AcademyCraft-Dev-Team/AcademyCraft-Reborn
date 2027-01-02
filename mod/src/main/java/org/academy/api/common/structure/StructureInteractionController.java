@@ -25,28 +25,33 @@ public interface StructureInteractionController {
 
     void close(MinecraftServer server, Feedback feedback);
 
-    enum MiningAction { START, CONTINUE, ABORT }
+    enum MiningAction {START, CONTINUE, ABORT}
 
-    enum MiningStatus { STARTED, PROGRESS, COMPLETED, ABORTED, REJECTED }
+    enum MiningStatus {STARTED, PROGRESS, COMPLETED, ABORTED, REJECTED}
 
-    enum ActionStatus { APPLIED, PASS, REJECTED }
+    enum ActionStatus {APPLIED, PASS, REJECTED}
 
-    enum CancelReason { CLIENT_ABORT, TARGET_CHANGED, ACTOR_UNAVAILABLE, STRUCTURE_UNAVAILABLE, SERVER_STOPPED }
-
-    record MiningRequest(long requestId, MiningAction action, @Nullable StructureHit observation) {}
-
-    record ActionRequest(long requestId, StructureHit observation, InteractionHand hand) {}
-
-    record Target(SpaceBlockRef block, UUID runtimeId, long geometryRevision) {}
-
-    record MiningReceipt(long requestId, long updateSequence, @Nullable Target target,
-                         MiningStatus status, float progress, int crackStage, String detail) {}
-
-    record ActionReceipt(long requestId, @Nullable Target target, ActionStatus status,
-                         List<SpaceBlockRef> changedBlocks, boolean swingHand,
-                         boolean resyncInventory, String detail) {}
+    enum CancelReason {CLIENT_ABORT, TARGET_CHANGED, ACTOR_UNAVAILABLE, STRUCTURE_UNAVAILABLE, SERVER_STOPPED}
 
     interface Feedback {
         void mining(ServerPlayer recipient, UUID actorId, MiningReceipt receipt);
+    }
+
+    record MiningRequest(long requestId, MiningAction action, @Nullable StructureHit observation) {
+    }
+
+    record ActionRequest(long requestId, StructureHit observation, InteractionHand hand) {
+    }
+
+    record Target(SpaceBlockRef block, UUID runtimeId, long geometryRevision) {
+    }
+
+    record MiningReceipt(long requestId, long updateSequence, @Nullable Target target,
+                         MiningStatus status, float progress, int crackStage, String detail) {
+    }
+
+    record ActionReceipt(long requestId, @Nullable Target target, ActionStatus status,
+                         List<SpaceBlockRef> changedBlocks, boolean swingHand,
+                         boolean resyncInventory, String detail) {
     }
 }

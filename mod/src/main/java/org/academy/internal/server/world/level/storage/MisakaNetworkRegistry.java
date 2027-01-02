@@ -10,36 +10,13 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import org.academy.AcademyCraft;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayDeque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class MisakaNetworkRegistry extends SavedData {
     public static final int CURRENT_DATA_VERSION = 1;
 
     public static final AtomicReference<@Nullable MisakaNetworkRegistry> TESTING_OVERRIDE = new AtomicReference<>();
-
-    public record NetworkMeta(UUID networkId, String name) {
-        public NetworkMeta(@Nullable UUID networkId) {
-            this(networkId, "");
-        }
-
-        public NetworkMeta(@Nullable UUID networkId, String name) {
-            this.networkId = networkId == null ? new UUID(0L, 0L) : networkId;
-            this.name = name;
-        }
-
-        public static final Codec<NetworkMeta> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                MisakaSavedDataCodecs.UUID_STRING_CODEC.fieldOf("network_id").forGetter(NetworkMeta::networkId),
-                Codec.STRING.optionalFieldOf("name", "").forGetter(NetworkMeta::name)
-        ).apply(instance, NetworkMeta::new));
-    }
-
     public static final Codec<MisakaNetworkRegistry> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.INT.optionalFieldOf("data_version", 0).forGetter(r -> r.dataVersion),
             Codec.unboundedMap(MisakaSavedDataCodecs.UUID_STRING_CODEC, NetworkMeta.CODEC)
@@ -49,17 +26,14 @@ public final class MisakaNetworkRegistry extends SavedData {
                     .fieldOf("node_binding")
                     .forGetter(r -> Map.copyOf(r.nodeBinding))
     ).apply(instance, MisakaNetworkRegistry::fromCodec));
-
     public static final SavedDataType<MisakaNetworkRegistry> SAVED_DATA_TYPE = new SavedDataType<>(
             AcademyCraft.academy("misaka_network_registry"),
             MisakaNetworkRegistry::new,
             CODEC
     );
-
-    private int dataVersion = CURRENT_DATA_VERSION;
     private final Map<UUID, NetworkMeta> networks = new HashMap<>();
     private final Map<BlockPos, UUID> nodeBinding = new HashMap<>();
-
+    private int dataVersion = CURRENT_DATA_VERSION;
     public MisakaNetworkRegistry() {
     }
 
@@ -88,6 +62,48 @@ public final class MisakaNetworkRegistry extends SavedData {
             return override;
         }
         return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
+    }
+
+    private static int compareBlockPos(BlockPos a, BlockPos b) {
+        int c = Integer.compare(a.getX(), b.getX());
+        if (c != 0) {
+            return c;
+        }
+        c = Integer.compare(a.getY(), b.getY());
+        if (c != 0) {
+            return c;
+        }
+        return Integer.compare(a.getZ(), b.getZ());
+    }
+
+    public static Set<BlockPos> collectComponent(@Nullable ServerLevel level, @Nullable BlockPos nodePos) {
+        if (level == null || nodePos == null) {
+            return new HashSet<>();
+        }
+        return collectNodeComponent(WirelessNetworkData.get(level), nodePos);
+    }
+
+    static Set<BlockPos> collectNodeComponent(WirelessNetworkData data, BlockPos nodePos) {
+        var result = new HashSet<BlockPos>();
+        var queue = new ArrayDeque<BlockPos>();
+        queue.add(nodePos.immutable());
+        while (!queue.isEmpty()) {
+            var current = queue.poll();
+            if (!result.add(current)) {
+                continue;
+            }
+            var config = data.getNodeConfig(current);
+            if (config == null) {
+                continue;
+            }
+            queue.addAll(data.upstreamNodes(current));
+            for (var userPos : config.connectedUsers.keySet()) {
+                if (data.getNodeConfig(userPos) != null) {
+                    queue.add(userPos.immutable());
+                }
+            }
+        }
+        return result;
     }
 
     public Optional<UUID> get(@Nullable BlockPos node) {
@@ -243,48 +259,6 @@ public final class MisakaNetworkRegistry extends SavedData {
         return globalMin != null && component.contains(globalMin);
     }
 
-    private static int compareBlockPos(BlockPos a, BlockPos b) {
-        int c = Integer.compare(a.getX(), b.getX());
-        if (c != 0) {
-            return c;
-        }
-        c = Integer.compare(a.getY(), b.getY());
-        if (c != 0) {
-            return c;
-        }
-        return Integer.compare(a.getZ(), b.getZ());
-    }
-
-    public static Set<BlockPos> collectComponent(@Nullable ServerLevel level, @Nullable BlockPos nodePos) {
-        if (level == null || nodePos == null) {
-            return new HashSet<>();
-        }
-        return collectNodeComponent(WirelessNetworkData.get(level), nodePos);
-    }
-
-    static Set<BlockPos> collectNodeComponent(WirelessNetworkData data, BlockPos nodePos) {
-        var result = new HashSet<BlockPos>();
-        var queue = new ArrayDeque<BlockPos>();
-        queue.add(nodePos.immutable());
-        while (!queue.isEmpty()) {
-            var current = queue.poll();
-            if (!result.add(current)) {
-                continue;
-            }
-            var config = data.getNodeConfig(current);
-            if (config == null) {
-                continue;
-            }
-            queue.addAll(data.upstreamNodes(current));
-            for (var userPos : config.connectedUsers.keySet()) {
-                if (data.getNodeConfig(userPos) != null) {
-                    queue.add(userPos.immutable());
-                }
-            }
-        }
-        return result;
-    }
-
     public void testingBind(BlockPos node, UUID networkId) {
         if (node == null || networkId == null) {
             return;
@@ -297,5 +271,21 @@ public final class MisakaNetworkRegistry extends SavedData {
         networks.clear();
         nodeBinding.clear();
         dataVersion = CURRENT_DATA_VERSION;
+    }
+
+    public record NetworkMeta(UUID networkId, String name) {
+        public static final Codec<NetworkMeta> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                MisakaSavedDataCodecs.UUID_STRING_CODEC.fieldOf("network_id").forGetter(NetworkMeta::networkId),
+                Codec.STRING.optionalFieldOf("name", "").forGetter(NetworkMeta::name)
+        ).apply(instance, NetworkMeta::new));
+
+        public NetworkMeta(@Nullable UUID networkId) {
+            this(networkId, "");
+        }
+
+        public NetworkMeta(@Nullable UUID networkId, String name) {
+            this.networkId = networkId == null ? new UUID(0L, 0L) : networkId;
+            this.name = name;
+        }
     }
 }

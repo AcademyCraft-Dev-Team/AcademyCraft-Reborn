@@ -17,16 +17,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = ServerGamePacketListenerImpl.class, priority = 1900)
 public abstract class MixinServerGamePacketListenerTemporal {
+    private static final String ENSURE_MAIN_THREAD =
+            "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
+    @Unique
+    private static TemporalRuntime.@Nullable PlayerSimulationHook academy$playerSimulationHook;
     @Shadow
     private int tickCount;
     @Unique
     private int academy$lastTemporalCorrection = -20;
 
-    @Unique
-    private static TemporalRuntime.@Nullable PlayerSimulationHook academy$playerSimulationHook;
-
-    private static final String ENSURE_MAIN_THREAD =
-            "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/server/level/ServerLevel;)V";
+    private static @Nullable TemporalRuntime academy$runtime(ServerPlayer player) {
+        var context = (MinecraftServerContext) player.level().getServer();
+        if (!context.hasAcademyCraftServer()) return null;
+        return (TemporalRuntime) context.getAcademyCraftServer()
+                .getTemporalService();
+    }
 
     @Redirect(
             method = "tickPlayer",
@@ -114,12 +119,5 @@ public abstract class MixinServerGamePacketListenerTemporal {
         if (runtime != null && runtime.isPlayerSimulationPaused(player)) {
             ci.cancel();
         }
-    }
-
-    private static @Nullable TemporalRuntime academy$runtime(ServerPlayer player) {
-        var context = (MinecraftServerContext) player.level().getServer();
-        if (!context.hasAcademyCraftServer()) return null;
-        return (TemporalRuntime) context.getAcademyCraftServer()
-                .getTemporalService();
     }
 }

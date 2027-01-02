@@ -12,7 +12,8 @@ import java.util.List;
 import java.util.ListIterator;
 
 public final class TicketListRecovery {
-    private TicketListRecovery() {}
+    private TicketListRecovery() {
+    }
 
     public static List<Ticket> beforeIteration(Long2ObjectMap.Entry<List<Ticket>> entry, ObjectArrayList<?> list) {
         var recovered = readTickets(list);
@@ -24,8 +25,8 @@ public final class TicketListRecovery {
     }
 
     public static Iterator<Ticket> afterFailedRemoval(Long2ObjectMap.Entry<List<Ticket>> entry,
-                                                       Iterator<Ticket> iterator, Ticket current,
-                                                       ArrayIndexOutOfBoundsException failure) {
+                                                      Iterator<Ticket> iterator, Ticket current,
+                                                      ArrayIndexOutOfBoundsException failure) {
         if (!(entry.getValue() instanceof ObjectArrayList<?> list) || !(iterator instanceof ListIterator<?> cursor)) {
             throw failure;
         }

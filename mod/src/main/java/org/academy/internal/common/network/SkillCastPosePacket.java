@@ -1,27 +1,20 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.SkillCastPoseId;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.Objects;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class SkillCastPosePacket extends Packet<ClientPacketListener, SkillCastPosePacket> {
+public final class SkillCastPosePacket implements Clientbound {
     public static final byte FLAG_ACTIVE = 1;
     public static final byte FLAG_LOOPING = 1 << 1;
     public static final byte FLAG_MIRROR_HAND = 1 << 2;
     public static final byte FLAG_CHARGING = 1 << 3;
-    private static final int ALL_FLAGS = FLAG_ACTIVE | FLAG_LOOPING | FLAG_MIRROR_HAND | FLAG_CHARGING;
     public static final int MAX_DURATION_TICKS = 200;
-
     public static final StreamCodec<ByteBuf, SkillCastPosePacket> CODEC = StreamCodec.of((buf, packet) -> {
         Identifier.STREAM_CODEC.encode(buf, packet.dimension);
         ByteBufCodecs.VAR_INT.encode(buf, packet.actorEntityId);
@@ -39,7 +32,7 @@ public final class SkillCastPosePacket extends Packet<ClientPacketListener, Skil
         return new SkillCastPosePacket(dimension, actorEntityId, pose, buf.readByte(),
                 ByteBufCodecs.VAR_INT.decode(buf), buf.readFloat(), decodeChargeByte(buf.readUnsignedByte()));
     });
-
+    private static final int ALL_FLAGS = FLAG_ACTIVE | FLAG_LOOPING | FLAG_MIRROR_HAND | FLAG_CHARGING;
     public final Identifier dimension;
     public final int actorEntityId;
     public final SkillCastPoseId pose;
@@ -90,10 +83,5 @@ public final class SkillCastPosePacket extends Packet<ClientPacketListener, Skil
 
     static float decodeChargeByte(int unsignedByte) {
         return unsignedByte / 255.0f;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, SkillCastPosePacket> getPacketType() {
-        return PacketTypes.SKILL_CAST_POSE.get();
     }
 }

@@ -60,6 +60,26 @@ public record StructurePose(
                 rotation.rotationZ, rotation.rotationW);
     }
 
+    private static Vec3 rotate(Vec3 value, double x, double y, double z, double w) {
+        requireFinite(value, "vector");
+        var twiceCrossX = 2.0 * (y * value.z - z * value.y);
+        var twiceCrossY = 2.0 * (z * value.x - x * value.z);
+        var twiceCrossZ = 2.0 * (x * value.y - y * value.x);
+        return requireFinite(new Vec3(
+                value.x + w * twiceCrossX + y * twiceCrossZ - z * twiceCrossY,
+                value.y + w * twiceCrossY + z * twiceCrossX - x * twiceCrossZ,
+                value.z + w * twiceCrossZ + x * twiceCrossY - y * twiceCrossX
+        ), "rotated vector");
+    }
+
+    static Vec3 requireFinite(Vec3 value, String name) {
+        Objects.requireNonNull(value, name);
+        if (!Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)) {
+            throw new IllegalArgumentException(name + " must be finite");
+        }
+        return value;
+    }
+
     public StructurePose lerp(StructurePose other, double delta) {
         Objects.requireNonNull(other, "other");
         double t = Math.clamp(delta, 0.0, 1.0);
@@ -101,25 +121,5 @@ public record StructurePose(
         var worldOffset = localToWorldDirection(localPoint.subtract(localCenterOfMass));
         return requireFinite(linearVelocityPerSecond.add(
                 angularVelocityPerSecond.cross(worldOffset)), "surfaceVelocity");
-    }
-
-    private static Vec3 rotate(Vec3 value, double x, double y, double z, double w) {
-        requireFinite(value, "vector");
-        var twiceCrossX = 2.0 * (y * value.z - z * value.y);
-        var twiceCrossY = 2.0 * (z * value.x - x * value.z);
-        var twiceCrossZ = 2.0 * (x * value.y - y * value.x);
-        return requireFinite(new Vec3(
-                value.x + w * twiceCrossX + y * twiceCrossZ - z * twiceCrossY,
-                value.y + w * twiceCrossY + z * twiceCrossX - x * twiceCrossZ,
-                value.z + w * twiceCrossZ + x * twiceCrossY - y * twiceCrossX
-        ), "rotated vector");
-    }
-
-    static Vec3 requireFinite(Vec3 value, String name) {
-        Objects.requireNonNull(value, name);
-        if (!Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)) {
-            throw new IllegalArgumentException(name + " must be finite");
-        }
-        return value;
     }
 }

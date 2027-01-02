@@ -13,6 +13,14 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PerceptionServiceTest {
+    private static MisakaSisterRecord awakenedRecord(int perception) {
+        var record = new MisakaSisterRecord(UUID.randomUUID(), 100_001, MisakaPersonality.TIMID, 0);
+        record.awakened = true;
+        record.perception = perception;
+        record.favorByPlayerName.put("feeder", 1);
+        return record;
+    }
+
     @Test
     void dailyDecayUsesFormula() {
         var record = awakenedRecord(40);
@@ -146,13 +154,5 @@ class PerceptionServiceTest {
         var updated = roster.get(id).orElseThrow();
         assertEquals(8, updated.favorByPlayerName.get("offline"));
         assertEquals(MobRelation.BENEVOLENT, FavorService.relation(updated, "offline"));
-    }
-
-    private static MisakaSisterRecord awakenedRecord(int perception) {
-        var record = new MisakaSisterRecord(UUID.randomUUID(), 100_001, MisakaPersonality.TIMID, 0);
-        record.awakened = true;
-        record.perception = perception;
-        record.favorByPlayerName.put("feeder", 1);
-        return record;
     }
 }

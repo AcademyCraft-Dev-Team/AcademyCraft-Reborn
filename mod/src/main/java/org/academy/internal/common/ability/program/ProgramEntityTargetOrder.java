@@ -6,7 +6,8 @@ import java.util.UUID;
 import java.util.function.Function;
 
 final class ProgramEntityTargetOrder {
-    private ProgramEntityTargetOrder() {}
+    private ProgramEntityTargetOrder() {
+    }
 
     static <T> List<T> sortedLimit(List<T> candidates, int maximumResults, Function<T, UUID> uuid) {
         if (maximumResults < 0) throw new IllegalArgumentException("Result limit cannot be negative");
@@ -20,5 +21,6 @@ final class ProgramEntityTargetOrder {
                 .toList();
     }
 
-    private record Keyed<T>(T value, String key) {}
+    private record Keyed<T>(T value, String key) {
+    }
 }

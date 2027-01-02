@@ -22,6 +22,68 @@ class ProgramPackageVmTest {
     private static final Identifier CATEGORY = Identifier.parse("academy:accelerator");
     private static final Identifier WRITE = Identifier.parse("academy:program/core/action/factor_variable_set");
 
+    private static ProgramPackageSelection.Result pack(AbilityProgram program, Set<Integer> selected, String name) {
+        return ProgramPackageSelection.pack(new ProgramEditorDocument(program,
+                AbilityProgramDefinitions.require(CATEGORY), Set.of()), selected, name);
+    }
+
+    private static AbilityProgram traversal(List<ProgramGraph.Node> body, List<ProgramGraph.Edge> bodyEdges) {
+        var nodes = new ArrayList<>(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))),
+                node(2, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 1),
+                node(3, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2),
+                node(4, core("collection/factor_single")), node(5, core("collection/factor_add")),
+                node(6, core("collection/factor_foreach"), "kind", "any"), node(10, WRITE, "name", "done")));
+        nodes.addAll(body);
+        var edges = new ArrayList<>(List.of(edge(1, "flow", 6, "flow"), edge(2, "value", 4, "value"),
+                edge(4, "result", 5, "collection"), edge(3, "value", 5, "value"), edge(5, "result", 6, "collection"),
+                edge(6, "done", 10, "flow"), edge(3, "value", 10, "value")));
+        edges.addAll(bodyEdges);
+        return program(nodes, edges);
+    }
+
+    private static ProgramValue<?> factor(double value) {
+        return new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Numeric(value));
+    }
+
+    private static List<String> flowNames(List<ProgramPackage.Port> ports) {
+        return ports.stream().filter(port -> port.type().equals(ProgramValueTypes.FLOW)).map(ProgramPackage.Port::name).toList();
+    }
+
+    private static ProgramVm.Session session(AbilityProgram program) {
+        var compiled = assertCompiled(AbilityProgramDefinitions.require(CATEGORY).compile(program, Set.of()));
+        return new ProgramVm.Session(compiled);
+    }
+
+    private static ProgramExecutionFrame frame(AbilityProgram program, Map<String, ProgramPackage> packages) {
+        var invocation = new ProgramInvocationContext(program.id(), 0, null, null, 0, null, null, null);
+        invocation.bindPackages(CATEGORY, packages, Set.of());
+        return new ProgramExecutionFrame(ProgramActionTransaction.sequential(), null, invocation, null);
+    }
+
+    private static AbilityProgram program(List<ProgramGraph.Node> nodes, List<ProgramGraph.Edge> edges) {
+        return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "test", CATEGORY,
+                new ProgramGraph(nodes, edges), ProgramEditorLayout.EMPTY);
+    }
+
+    private static ProgramGraph.Node node(int id, Identifier type) {
+        return new ProgramGraph.Node(id, type, 1, new JsonObject());
+    }
+
+    private static ProgramGraph.Node node(int id, Identifier type, String key, Object value) {
+        var json = new JsonObject();
+        if (value instanceof Number number) json.addProperty(key, number);
+        else json.addProperty(key, value.toString());
+        return new ProgramGraph.Node(id, type, 1, json);
+    }
+
+    private static ProgramGraph.Edge edge(int from, String out, int to, String in) {
+        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, out), new ProgramGraph.Endpoint(to, in));
+    }
+
+    private static Identifier core(String path) {
+        return Identifier.parse("academy:program/core/" + path);
+    }
+
     @Test
     void unifiedCollectionAcceptsNumbersTextAndVectorsInInsertionOrder() {
         var single = core("collection/factor_single");
@@ -295,33 +357,6 @@ class ProgramPackageVmTest {
                 vm.variables());
     }
 
-    private static ProgramPackageSelection.Result pack(AbilityProgram program, Set<Integer> selected, String name) {
-        return ProgramPackageSelection.pack(new ProgramEditorDocument(program,
-                AbilityProgramDefinitions.require(CATEGORY), Set.of()), selected, name);
-    }
-
-    private static AbilityProgram traversal(List<ProgramGraph.Node> body, List<ProgramGraph.Edge> bodyEdges) {
-        var nodes = new ArrayList<>(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))),
-                node(2, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 1),
-                node(3, CommonProgramNodeIds.FLOAT_CONSTANT, "value", 2),
-                node(4, core("collection/factor_single")), node(5, core("collection/factor_add")),
-                node(6, core("collection/factor_foreach"), "kind", "any"), node(10, WRITE, "name", "done")));
-        nodes.addAll(body);
-        var edges = new ArrayList<>(List.of(edge(1, "flow", 6, "flow"), edge(2, "value", 4, "value"),
-                edge(4, "result", 5, "collection"), edge(3, "value", 5, "value"), edge(5, "result", 6, "collection"),
-                edge(6, "done", 10, "flow"), edge(3, "value", 10, "value")));
-        edges.addAll(bodyEdges);
-        return program(nodes, edges);
-    }
-
-    private static ProgramValue<?> factor(double value) {
-        return new ProgramValue<>(ProgramValueTypes.FACTOR, new ProgramFactor.Numeric(value));
-    }
-
-    private static List<String> flowNames(List<ProgramPackage.Port> ports) {
-        return ports.stream().filter(port -> port.type().equals(ProgramValueTypes.FLOW)).map(ProgramPackage.Port::name).toList();
-    }
-
     @Test
     void replacingPackageBodyKeepsItsSignatureAndRejectsSelfCalls() {
         var initial = program(List.of(node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"))), node(2, CommonProgramNodeIds.WAIT),
@@ -346,40 +381,5 @@ class ProgramPackageVmTest {
         var recursive = new ProgramPackage(original.name(), program(replacedNodes, replacedEdges), original.inputs(), original.outputs());
         assertTrue(definition.compile(recursive.program(), Set.of()).valid());
         assertFalse(ProgramPackageValidation.validReplacement(recursive, library, definition, Set.of()));
-    }
-
-    private static ProgramVm.Session session(AbilityProgram program) {
-        var compiled = assertCompiled(AbilityProgramDefinitions.require(CATEGORY).compile(program, Set.of()));
-        return new ProgramVm.Session(compiled);
-    }
-
-    private static ProgramExecutionFrame frame(AbilityProgram program, Map<String, ProgramPackage> packages) {
-        var invocation = new ProgramInvocationContext(program.id(), 0, null, null, 0, null, null, null);
-        invocation.bindPackages(CATEGORY, packages, Set.of());
-        return new ProgramExecutionFrame(ProgramActionTransaction.sequential(), null, invocation, null);
-    }
-
-    private static AbilityProgram program(List<ProgramGraph.Node> nodes, List<ProgramGraph.Edge> edges) {
-        return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, UUID.randomUUID(), "test", CATEGORY,
-                new ProgramGraph(nodes, edges), ProgramEditorLayout.EMPTY);
-    }
-
-    private static ProgramGraph.Node node(int id, Identifier type) {
-        return new ProgramGraph.Node(id, type, 1, new JsonObject());
-    }
-
-    private static ProgramGraph.Node node(int id, Identifier type, String key, Object value) {
-        var json = new JsonObject();
-        if (value instanceof Number number) json.addProperty(key, number);
-        else json.addProperty(key, value.toString());
-        return new ProgramGraph.Node(id, type, 1, json);
-    }
-
-    private static ProgramGraph.Edge edge(int from, String out, int to, String in) {
-        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, out), new ProgramGraph.Endpoint(to, in));
-    }
-
-    private static Identifier core(String path) {
-        return Identifier.parse("academy:program/core/" + path);
     }
 }

@@ -25,13 +25,10 @@ import java.util.UUID;
 
 public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
         implements WirelessUser, GeoBlockEntity, OwnedDevice {
-    private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private static final int MAX_ENERGY = 500_000;
-
     private static final int ENERGY_SYNC_INTERVAL = 20;
-
     private static final float STRIKE_AIM_SYNC_EPS = 0.35f;
-
+    private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private @Nullable BlockPos connectedNodePos;
     private int energyStored;
     private int lastSatelliteFeedTick = Integer.MIN_VALUE;
@@ -339,11 +336,6 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
         return main == null ? 0 : main.energyStored;
     }
 
-    @Override
-    public int getMaxEnergyStorage() {
-        return MAX_ENERGY;
-    }
-
     public void setEnergyStored(int energy) {
         var main = mainEntity();
         if (main == null) {
@@ -362,6 +354,11 @@ public final class EnergyLaserTowerBlockEntity extends MultiBlockEntity
                 level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
             }
         }
+    }
+
+    @Override
+    public int getMaxEnergyStorage() {
+        return MAX_ENERGY;
     }
 
     @Override

@@ -59,10 +59,10 @@ public final class MentalDefenseGameTests {
 
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
-        var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
-        event.registerTest(AcademyCraft.academy("mental_defense"), new Instance(GameTestData.of(
-                environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
-                Rotation.NONE, false, 1, 1, false, 16)));
+        var environment = event.registerEnvironment(TYPE);
+        var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
+                Rotation.NONE, false, 1, 1, false, 16);
+        event.registerTest(AcademyCraft.academy("mental_defense"), new Instance(data));
     }
 
     private static ServerPlayer player(GameTestHelper helper, List<Component> feedback) {
@@ -85,24 +85,30 @@ public final class MentalDefenseGameTests {
                 controller, subject, SOURCE, 100, new ControlDirective.FreezeAi()));
     }
 
+    private static List<Holder<EntityType<?>>> holders(EntityType<?>... types) {
+        var holders = new ArrayList<Holder<EntityType<?>>>(types.length);
+        for (var type : types) holders.add(BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(type));
+        return List.copyOf(holders);
+    }
+
     private static void verify(GameTestHelper helper) {
         var level = helper.getLevel();
         var server = level.getServer();
         var originalTime = level.getGameTime();
         var registry = BuiltInRegistries.ENTITY_TYPE;
         var originalTags = new HashMap<TagKey<EntityType<?>>, List<Holder<EntityType<?>>>>();
-        registry.listTags().forEach(tag -> originalTags.put(tag.key(), tag.stream().toList()));
+        for (var tag : registry.listTags().toList()) {
+            originalTags.put(tag.key(), tag.stream().toList());
+        }
         var testTags = new HashMap<>(originalTags);
-        testTags.put(MentalControlTags.IMMUNE, List.of(
-                BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.COW), BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.PIG),
-                BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.CHICKEN)));
-        testTags.put(MentalControlTags.RESISTANCE, List.of(
-                BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.SHEEP), BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(EntityTypes.PLAYER)));
+        testTags.put(MentalControlTags.IMMUNE, holders(EntityTypes.COW, EntityTypes.PIG, EntityTypes.CHICKEN));
+        testTags.put(MentalControlTags.RESISTANCE, holders(EntityTypes.SHEEP, EntityTypes.PLAYER));
         var feedback = new ArrayList<Component>();
         var players = new ArrayList<ServerPlayer>();
         var entities = new ArrayList<LivingEntity>();
         try {
-            registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), testTags)).apply();
+            var replacement = new TagLoader.LoadResult<>(registry.key(), testTags);
+            registry.prepareTagReload(replacement).apply();
             var controller = player(helper, feedback);
             players.add(controller);
             var playerSubject = player(helper, new ArrayList<>());
@@ -145,6 +151,7 @@ public final class MentalDefenseGameTests {
                 MentalControlFeedbackApi.registerImmuneFeedback(Identifier.withDefaultNamespace("cow"), (_, _) -> fallback);
                 throw new AssertionError("Duplicate registration must fail");
             } catch (IllegalArgumentException expected) {
+                helper.assertTrue(expected.getMessage() != null, "Duplicate registration must explain the rejection");
             }
 
             for (var subject : List.of(sheep, rosterOnly)) {
@@ -152,9 +159,13 @@ public final class MentalDefenseGameTests {
                         == MentaloutControlContext.ToggleResult.ADDED, "Tagged target must allow intervention");
             }
             var mobHandle = freeze(controller, sheep);
+            MentaloutGameTests.closeOnFinish(helper, mobHandle);
             var playerHandle = freeze(controller, playerSubject);
+            MentaloutGameTests.closeOnFinish(helper, playerHandle);
             var plainHandle = freeze(controller, plain);
+            MentaloutGameTests.closeOnFinish(helper, plainHandle);
             var perception = MentalPerceptionRuntime.apply(controller, sheep, plain, SOURCE, 100, Long.MAX_VALUE);
+            MentaloutGameTests.closeOnFinish(helper, perception);
             var start = level.getGameTime();
 
             for (var elapsed = 0; elapsed <= 501; elapsed++) {
@@ -165,6 +176,7 @@ public final class MentalDefenseGameTests {
                 if (elapsed == 200) {
                     mobHandle.close();
                     mobHandle = freeze(controller, sheep);
+                    MentaloutGameTests.closeOnFinish(helper, mobHandle);
                 }
                 if (elapsed == 400) {
                     helper.assertTrue(!mobHandle.isClosed() && !playerHandle.isClosed(), "Exactly 20 seconds must not break");
@@ -177,10 +189,11 @@ public final class MentalDefenseGameTests {
                     helper.assertTrue(MentaloutControlContext.subjects(controller).contains(sheep), "Roster must remain");
                     helper.assertTrue(MentalControlRuntime.evaluateIntervention(sheep, ControlCapability.FREEZE_AI).supported(),
                             "Intervention must be exempt from automatic block");
-                    try {
-                        freeze(controller, sheep);
-                        throw new AssertionError("Active resistance must reject a new lease");
+                    try (var unexpected = freeze(controller, sheep)) {
+                        throw new AssertionError("Active resistance accepted lease " + unexpected.id());
                     } catch (ControlApplyException expected) {
+                        helper.assertTrue(expected.reason() == ControlRejectionReason.PROTECTED_PLAYER,
+                                "Resistance must reject the lease as protected");
                     }
                 }
                 if (elapsed == 500) {
@@ -204,7 +217,8 @@ public final class MentalDefenseGameTests {
             }
             for (var player : players) server.getPlayerList().remove(player);
             ((ServerLevelData) level.getLevelData()).setGameTime(originalTime);
-            registry.prepareTagReload(new TagLoader.LoadResult<>(registry.key(), originalTags)).apply();
+            var restored = new TagLoader.LoadResult<>(registry.key(), originalTags);
+            registry.prepareTagReload(restored).apply();
         }
     }
 

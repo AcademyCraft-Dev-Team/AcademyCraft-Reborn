@@ -1,10 +1,6 @@
 package org.academy.internal.common.structure.space;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -22,22 +18,9 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.zip.GZIPOutputStream;
 
 public final class NativeStructureManifest {
@@ -45,43 +28,10 @@ public final class NativeStructureManifest {
     public static final int MAX_PAYLOAD_BYTES = 1024 * 1024;
     private static final int VERSION = 3;
     private static final Identifier BACKEND = Identifier.fromNamespaceAndPath("academy", "native_level");
-
-    public record Entry(StructureRef reference, int slot, StructurePose pose,
-                        boolean active, boolean quarantined, @Nullable NativeStructurePhysicsAttachment physicsAttachment) {
-        public Entry(StructureRef reference, int slot, StructurePose pose, boolean active, boolean quarantined) {
-            this(reference, slot, pose, active, quarantined, null);
-        }
-
-        public Entry {
-            Objects.requireNonNull(reference, "reference");
-            Objects.requireNonNull(pose, "pose");
-            validateSlot(slot);
-            if (!BACKEND.equals(reference.backend())) {
-                throw new IllegalArgumentException("Unexpected native structure backend");
-            }
-            if (isStorageDimension(reference.dimension())) {
-                throw new IllegalArgumentException("A storage dimension cannot be the visible host");
-            }
-        }
-
-        public Entry withPose(StructurePose replacement) {
-            return new Entry(reference, slot, replacement, active, quarantined, physicsAttachment);
-        }
-
-        public Entry withAvailability(boolean active, boolean quarantined) {
-            return new Entry(reference, slot, pose, active, quarantined, physicsAttachment);
-        }
-
-        public Entry withPhysicsAttachment(@Nullable NativeStructurePhysicsAttachment replacement) {
-            return new Entry(reference, slot, pose, active, quarantined, replacement);
-        }
-    }
-
     private final Path directory;
     private final Path metadata;
     private final Map<UUID, Entry> entries = new LinkedHashMap<>();
     private boolean healthy = true;
-
     public NativeStructureManifest(Path directory) throws IOException {
         this.directory = Objects.requireNonNull(directory, "directory").toAbsolutePath().normalize();
         Files.createDirectories(this.directory);
@@ -136,100 +86,12 @@ public final class NativeStructureManifest {
     }
 
     private static boolean present(Path path) throws IOException {
-        try { Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS); return true; }
-        catch (NoSuchFileException absent) { return false; }
-    }
-
-    public record Preflight(int structures, boolean claimsOrRecovery, boolean healthy) {
-        public boolean requiresMigration() { return structures != 0 || claimsOrRecovery || !healthy; }
-    }
-
-    public List<Entry> entries() {
-        return List.copyOf(entries.values());
-    }
-
-    public Optional<Entry> get(UUID id) {
-        return Optional.ofNullable(entries.get(Objects.requireNonNull(id, "id")));
-    }
-
-    public void put(Entry entry) {
-        putAll(List.of(Objects.requireNonNull(entry, "entry")));
-    }
-
-    public void putAll(List<Entry> replacements) {
-        if (!healthy) throw new IllegalStateException("Native structure metadata requires recovery");
-        Objects.requireNonNull(replacements, "replacements");
-        var candidate = new LinkedHashMap<>(entries);
-        var replacedIds = new HashSet<UUID>();
-        for (var entry : replacements) {
-            Objects.requireNonNull(entry, "entry");
-            if (!replacedIds.add(entry.reference().id())) throw new IllegalArgumentException("Duplicate checkpoint replacement");
-            var prior = entries.get(entry.reference().id());
-            if (prior != null && (!prior.reference().equals(entry.reference()) || prior.slot() != entry.slot())) {
-                throw new IllegalArgumentException("An existing structure cannot change its identity or slot");
-            }
-            candidate.put(entry.reference().id(), entry);
+        try {
+            Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            return true;
+        } catch (NoSuchFileException absent) {
+            return false;
         }
-        validateEntries(candidate.values());
-        entries.clear();
-        entries.putAll(candidate);
-    }
-
-    public boolean healthy() {
-        return healthy;
-    }
-
-    public void persist() throws IOException {
-        requireHealthy();
-        validateEntries(entries.values());
-        writeAtomically(metadata, encodeIndex(entries.values()));
-    }
-
-    public void replaceAllAtomically(List<Entry> expected, List<Entry> replacements) throws IOException {
-        replaceAllAtomically(expected, replacements, DurableFile.FileOperations.DEFAULT);
-    }
-
-    void replaceAllAtomically(List<Entry> expected, List<Entry> replacements,
-                              DurableFile.FileOperations operations) throws IOException {
-        requireHealthy();
-        Objects.requireNonNull(expected);
-        Objects.requireNonNull(replacements);
-        Objects.requireNonNull(operations);
-        var prior = new LinkedHashMap<UUID, Entry>();
-        for (var entry : expected) {
-            if (prior.putIfAbsent(entry.reference().id(), entry) != null
-                    || !entry.equals(entries.get(entry.reference().id()))) {
-                throw new IllegalStateException("Recovery checkpoint changed before commit");
-            }
-        }
-        var candidate = new LinkedHashMap<>(entries);
-        var replaced = new HashSet<UUID>();
-        for (var entry : replacements) {
-            var before = prior.get(entry.reference().id());
-            if (before == null || !replaced.add(entry.reference().id())
-                    || !before.reference().equals(entry.reference()) || before.slot() != entry.slot()) {
-                throw new IllegalArgumentException("Recovery must replace each expected identity and slot exactly once");
-            }
-            candidate.put(entry.reference().id(), entry);
-        }
-        if (!replaced.equals(prior.keySet()) || replaced.isEmpty()) {
-            throw new IllegalArgumentException("Recovery must commit its complete nonempty cohort");
-        }
-        validateEntries(candidate.values());
-        writeAtomically(metadata, encodeIndex(candidate.values()), (source, target, atomic) -> {
-            if (!atomic) throw new IOException("Recovery requires an atomic metadata replacement");
-            operations.move(source, target, true);
-        });
-        entries.clear();
-        entries.putAll(candidate);
-    }
-
-    private void persist(Map<UUID, Entry> candidate) throws IOException {
-        requireHealthy();
-        validateEntries(candidate.values());
-        writeAtomically(metadata, encodeIndex(candidate.values()));
-        entries.clear();
-        entries.putAll(candidate);
     }
 
     private static CompoundTag encodeIndex(Collection<Entry> values) {
@@ -239,102 +101,6 @@ public final class NativeStructureManifest {
         for (var entry : values) list.add(encode(entry));
         root.put("entries", list);
         return root;
-    }
-
-    public void removeEntry(UUID id) throws IOException {
-        requireHealthy();
-        Objects.requireNonNull(id, "id");
-        var entry = entries.get(id);
-        if (entry == null) return;
-        if (hasRecovery(entry.slot())) {
-            throw new IOException("Recovery evidence blocks removing this structure identity");
-        }
-        var candidate = new LinkedHashMap<>(entries);
-        candidate.remove(id);
-        persist(candidate);
-    }
-
-    public void releaseSlot(int slot, UUID owner) throws IOException {
-        requireHealthy();
-        validateSlot(slot);
-        Objects.requireNonNull(owner, "owner");
-        if (entries.values().stream().anyMatch(entry -> entry.slot() == slot)) {
-            throw new IOException("An indexed structure still references this slot");
-        }
-        if (hasRecovery(slot)) throw new IOException("Recovery evidence blocks slot release");
-        if (!ownsSlot(slot, owner)) throw new IOException("Slot ownership mismatch");
-        Files.deleteIfExists(marker(slot));
-    }
-
-    public void claimSlot(int slot, UUID owner) throws IOException {
-        requireHealthy();
-        validateSlot(slot);
-        Objects.requireNonNull(owner, "owner");
-        var marker = marker(slot);
-        try (var channel = FileChannel.open(marker, StandardOpenOption.CREATE_NEW,
-                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
-            var bytes = ByteBuffer.wrap(owner.toString().getBytes(StandardCharsets.US_ASCII));
-            while (bytes.hasRemaining()) channel.write(bytes);
-            channel.force(true);
-        } catch (FileAlreadyExistsException occupied) {
-            if (!ownsSlot(slot, owner)) throw new IOException("Native structure slot is already claimed", occupied);
-        }
-    }
-
-    public boolean ownsSlot(int slot, UUID owner) {
-        validateSlot(slot);
-        Objects.requireNonNull(owner, "owner");
-        if (!healthy) return false;
-        try {
-            var path = marker(slot);
-            var attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            if (!attributes.isRegularFile() || attributes.size() != 36) return false;
-            return owner.toString().equals(Files.readString(path, StandardCharsets.US_ASCII));
-        } catch (IOException | RuntimeException unavailable) {
-            return false;
-        }
-    }
-
-    public boolean slotClaimed(int slot) {
-        validateSlot(slot);
-        if (!healthy) return true;
-        try {
-            Files.readAttributes(marker(slot), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            return true;
-        } catch (NoSuchFileException absent) {
-            return false;
-        } catch (IOException | RuntimeException unavailable) {
-            return true;
-        }
-    }
-
-    public boolean hasRecovery(int slot) {
-        validateSlot(slot);
-        if (!healthy) return true;
-        try {
-            Files.readAttributes(directory.resolve("recovery_" + slot + ".dat"),
-                    BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-            return true;
-        } catch (NoSuchFileException absent) {
-            return false;
-        } catch (IOException | RuntimeException unavailable) {
-            return true;
-        }
-    }
-
-    public void persistRecovery(int slot, CompoundTag recovery) throws IOException {
-        requireHealthy();
-        validateSlot(slot);
-        writeAtomically(directory.resolve("recovery_" + slot + ".dat"),
-                Objects.requireNonNull(recovery, "recovery"));
-    }
-
-    private Path marker(int slot) {
-        return directory.resolve("owner_" + slot + ".txt");
-    }
-
-    private void requireHealthy() throws IOException {
-        if (!healthy) throw new IOException("Native structure metadata requires recovery");
     }
 
     private static void validateSlot(int slot) {
@@ -458,7 +224,7 @@ public final class NativeStructureManifest {
     }
 
     private static void writeAtomically(Path target, CompoundTag payload,
-                                       DurableFile.FileOperations operations) throws IOException {
+                                        DurableFile.FileOperations operations) throws IOException {
         var size = payload.sizeInBytes();
         if (size < 0 || size > MAX_PAYLOAD_BYTES) throw new IOException("Native structure payload is too large");
         var encoded = new ByteArrayOutputStream();
@@ -478,5 +244,228 @@ public final class NativeStructureManifest {
             throw new IOException("Native structure payload exceeds decoding limits", invalid);
         }
         DurableFile.writeAtomically(target, data, operations);
+    }
+
+    public List<Entry> entries() {
+        return List.copyOf(entries.values());
+    }
+
+    public Optional<Entry> get(UUID id) {
+        return Optional.ofNullable(entries.get(Objects.requireNonNull(id, "id")));
+    }
+
+    public void put(Entry entry) {
+        putAll(List.of(Objects.requireNonNull(entry, "entry")));
+    }
+
+    public void putAll(List<Entry> replacements) {
+        if (!healthy) throw new IllegalStateException("Native structure metadata requires recovery");
+        Objects.requireNonNull(replacements, "replacements");
+        var candidate = new LinkedHashMap<>(entries);
+        var replacedIds = new HashSet<UUID>();
+        for (var entry : replacements) {
+            Objects.requireNonNull(entry, "entry");
+            if (!replacedIds.add(entry.reference().id()))
+                throw new IllegalArgumentException("Duplicate checkpoint replacement");
+            var prior = entries.get(entry.reference().id());
+            if (prior != null && (!prior.reference().equals(entry.reference()) || prior.slot() != entry.slot())) {
+                throw new IllegalArgumentException("An existing structure cannot change its identity or slot");
+            }
+            candidate.put(entry.reference().id(), entry);
+        }
+        validateEntries(candidate.values());
+        entries.clear();
+        entries.putAll(candidate);
+    }
+
+    public boolean healthy() {
+        return healthy;
+    }
+
+    public void persist() throws IOException {
+        requireHealthy();
+        validateEntries(entries.values());
+        writeAtomically(metadata, encodeIndex(entries.values()));
+    }
+
+    public void replaceAllAtomically(List<Entry> expected, List<Entry> replacements) throws IOException {
+        replaceAllAtomically(expected, replacements, DurableFile.FileOperations.DEFAULT);
+    }
+
+    void replaceAllAtomically(List<Entry> expected, List<Entry> replacements,
+                              DurableFile.FileOperations operations) throws IOException {
+        requireHealthy();
+        Objects.requireNonNull(expected);
+        Objects.requireNonNull(replacements);
+        Objects.requireNonNull(operations);
+        var prior = new LinkedHashMap<UUID, Entry>();
+        for (var entry : expected) {
+            if (prior.putIfAbsent(entry.reference().id(), entry) != null
+                    || !entry.equals(entries.get(entry.reference().id()))) {
+                throw new IllegalStateException("Recovery checkpoint changed before commit");
+            }
+        }
+        var candidate = new LinkedHashMap<>(entries);
+        var replaced = new HashSet<UUID>();
+        for (var entry : replacements) {
+            var before = prior.get(entry.reference().id());
+            if (before == null || !replaced.add(entry.reference().id())
+                    || !before.reference().equals(entry.reference()) || before.slot() != entry.slot()) {
+                throw new IllegalArgumentException("Recovery must replace each expected identity and slot exactly once");
+            }
+            candidate.put(entry.reference().id(), entry);
+        }
+        if (!replaced.equals(prior.keySet()) || replaced.isEmpty()) {
+            throw new IllegalArgumentException("Recovery must commit its complete nonempty cohort");
+        }
+        validateEntries(candidate.values());
+        writeAtomically(metadata, encodeIndex(candidate.values()), (source, target, atomic) -> {
+            if (!atomic) throw new IOException("Recovery requires an atomic metadata replacement");
+            operations.move(source, target, true);
+        });
+        entries.clear();
+        entries.putAll(candidate);
+    }
+
+    private void persist(Map<UUID, Entry> candidate) throws IOException {
+        requireHealthy();
+        validateEntries(candidate.values());
+        writeAtomically(metadata, encodeIndex(candidate.values()));
+        entries.clear();
+        entries.putAll(candidate);
+    }
+
+    public void removeEntry(UUID id) throws IOException {
+        requireHealthy();
+        Objects.requireNonNull(id, "id");
+        var entry = entries.get(id);
+        if (entry == null) return;
+        if (hasRecovery(entry.slot())) {
+            throw new IOException("Recovery evidence blocks removing this structure identity");
+        }
+        var candidate = new LinkedHashMap<>(entries);
+        candidate.remove(id);
+        persist(candidate);
+    }
+
+    public void releaseSlot(int slot, UUID owner) throws IOException {
+        requireHealthy();
+        validateSlot(slot);
+        Objects.requireNonNull(owner, "owner");
+        if (entries.values().stream().anyMatch(entry -> entry.slot() == slot)) {
+            throw new IOException("An indexed structure still references this slot");
+        }
+        if (hasRecovery(slot)) throw new IOException("Recovery evidence blocks slot release");
+        if (!ownsSlot(slot, owner)) throw new IOException("Slot ownership mismatch");
+        Files.deleteIfExists(marker(slot));
+    }
+
+    public void claimSlot(int slot, UUID owner) throws IOException {
+        requireHealthy();
+        validateSlot(slot);
+        Objects.requireNonNull(owner, "owner");
+        var marker = marker(slot);
+        try (var channel = FileChannel.open(marker, StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
+            var bytes = ByteBuffer.wrap(owner.toString().getBytes(StandardCharsets.US_ASCII));
+            while (bytes.hasRemaining()) channel.write(bytes);
+            channel.force(true);
+        } catch (FileAlreadyExistsException occupied) {
+            if (!ownsSlot(slot, owner)) throw new IOException("Native structure slot is already claimed", occupied);
+        }
+    }
+
+    public boolean ownsSlot(int slot, UUID owner) {
+        validateSlot(slot);
+        Objects.requireNonNull(owner, "owner");
+        if (!healthy) return false;
+        try {
+            var path = marker(slot);
+            var attributes = Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!attributes.isRegularFile() || attributes.size() != 36) return false;
+            return owner.toString().equals(Files.readString(path, StandardCharsets.US_ASCII));
+        } catch (IOException | RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    public boolean slotClaimed(int slot) {
+        validateSlot(slot);
+        if (!healthy) return true;
+        try {
+            Files.readAttributes(marker(slot), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            return true;
+        } catch (NoSuchFileException absent) {
+            return false;
+        } catch (IOException | RuntimeException unavailable) {
+            return true;
+        }
+    }
+
+    public boolean hasRecovery(int slot) {
+        validateSlot(slot);
+        if (!healthy) return true;
+        try {
+            Files.readAttributes(directory.resolve("recovery_" + slot + ".dat"),
+                    BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            return true;
+        } catch (NoSuchFileException absent) {
+            return false;
+        } catch (IOException | RuntimeException unavailable) {
+            return true;
+        }
+    }
+
+    public void persistRecovery(int slot, CompoundTag recovery) throws IOException {
+        requireHealthy();
+        validateSlot(slot);
+        writeAtomically(directory.resolve("recovery_" + slot + ".dat"),
+                Objects.requireNonNull(recovery, "recovery"));
+    }
+
+    private Path marker(int slot) {
+        return directory.resolve("owner_" + slot + ".txt");
+    }
+
+    private void requireHealthy() throws IOException {
+        if (!healthy) throw new IOException("Native structure metadata requires recovery");
+    }
+
+    public record Entry(StructureRef reference, int slot, StructurePose pose,
+                        boolean active, boolean quarantined,
+                        @Nullable NativeStructurePhysicsAttachment physicsAttachment) {
+        public Entry(StructureRef reference, int slot, StructurePose pose, boolean active, boolean quarantined) {
+            this(reference, slot, pose, active, quarantined, null);
+        }
+
+        public Entry {
+            Objects.requireNonNull(reference, "reference");
+            Objects.requireNonNull(pose, "pose");
+            validateSlot(slot);
+            if (!BACKEND.equals(reference.backend())) {
+                throw new IllegalArgumentException("Unexpected native structure backend");
+            }
+            if (isStorageDimension(reference.dimension())) {
+                throw new IllegalArgumentException("A storage dimension cannot be the visible host");
+            }
+        }
+
+        public Entry withPose(StructurePose replacement) {
+            return new Entry(reference, slot, replacement, active, quarantined, physicsAttachment);
+        }
+
+        public Entry withAvailability(boolean active, boolean quarantined) {
+            return new Entry(reference, slot, pose, active, quarantined, physicsAttachment);
+        }
+
+        public Entry withPhysicsAttachment(@Nullable NativeStructurePhysicsAttachment replacement) {
+            return new Entry(reference, slot, pose, active, quarantined, replacement);
+        }
+    }
+
+    public record Preflight(int structures, boolean claimsOrRecovery, boolean healthy) {
+        public boolean requiresMigration() {
+            return structures != 0 || claimsOrRecovery || !healthy;
+        }
     }
 }

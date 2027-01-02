@@ -16,8 +16,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.BedBlock;
+import net.neoforged.neoforge.common.Tags;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.inventory.OmniCraftingMenu;
 import org.academy.internal.common.world.item.Items;
@@ -34,7 +36,11 @@ public final class OmniCraftingRecipeCategory
     public static final DisplayRecipe ABILITY_DEVELOPER = new DisplayRecipe(
             AcademyCraft.academy("omni_crafting/ability_developer")
     );
-
+    private static final List<ItemStack> BEDS = BuiltInRegistries.ITEM.stream()
+            .filter(item -> item instanceof BlockItem blockItem
+                    && blockItem.getBlock() instanceof BedBlock)
+            .map(ItemStack::new)
+            .toList();
     private final IDrawable arrow;
 
     public OmniCraftingRecipeCategory(IGuiHelper guiHelper) {
@@ -48,10 +54,25 @@ public final class OmniCraftingRecipeCategory
         arrow = guiHelper.getRecipeArrow();
     }
 
+    private static void addItem(
+            IRecipeLayoutBuilder builder,
+            int column,
+            int row,
+            ItemLike item
+    ) {
+        builder.addInputSlot(3 + column * 18, 3 + row * 18)
+                .setStandardSlotBackground()
+                .add(item);
+    }
+
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, DisplayRecipe recipe, IFocusGroup focuses) {
-        addItem(builder, 0, 0, net.minecraft.world.item.Items.STAINED_GLASS_PANE.blue());
-        addItem(builder, 1, 0, net.minecraft.world.item.Items.STAINED_GLASS_PANE.blue());
+        var panes = Ingredient.of(BuiltInRegistries.ITEM.getOrThrow(Tags.BlockItems.GLASS_PANES.item()));
+        for (int column = 0; column < 2; column++) {
+            builder.addInputSlot(3 + column * 18, 3)
+                    .setStandardSlotBackground()
+                    .add(panes);
+        }
         addItem(builder, 2, 0, Items.ABILITY_CONTROL_TABLET.get());
         addItem(builder, 0, 1, Items.WIND_GEN_BASE_SCREEN.get());
         builder.addInputSlot(3 + 18, 3 + 18)
@@ -96,23 +117,6 @@ public final class OmniCraftingRecipeCategory
     public Identifier getIdentifier(DisplayRecipe recipe) {
         return recipe.id();
     }
-
-    private static void addItem(
-            IRecipeLayoutBuilder builder,
-            int column,
-            int row,
-            ItemLike item
-    ) {
-        builder.addInputSlot(3 + column * 18, 3 + row * 18)
-                .setStandardSlotBackground()
-                .add(item);
-    }
-
-    private static final List<ItemStack> BEDS = BuiltInRegistries.ITEM.stream()
-            .filter(item -> item instanceof BlockItem blockItem
-                    && blockItem.getBlock() instanceof BedBlock)
-            .map(ItemStack::new)
-            .toList();
 
     public record DisplayRecipe(Identifier id) {
     }

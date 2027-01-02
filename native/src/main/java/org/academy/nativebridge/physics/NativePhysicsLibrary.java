@@ -30,7 +30,8 @@ public final class NativePhysicsLibrary implements AutoCloseable {
     }
 
     public static NativePhysicsLibrary open(NativePhysicsArtifact artifact) throws IOException {
-        return new NativePhysicsLibrary(JniPhysicsAccess.open(artifact), () -> {});
+        return new NativePhysicsLibrary(JniPhysicsAccess.open(artifact), () -> {
+        });
     }
 
     public String bindingModuleName() {
@@ -74,7 +75,8 @@ public final class NativePhysicsLibrary implements AutoCloseable {
     }
 
     void requireThread() {
-        if (Thread.currentThread() != owner) throw new IllegalStateException("Native physics is confined to its creating thread");
+        if (Thread.currentThread() != owner)
+            throw new IllegalStateException("Native physics is confined to its creating thread");
     }
 
     void removed(NativePhysicsWorld world) {

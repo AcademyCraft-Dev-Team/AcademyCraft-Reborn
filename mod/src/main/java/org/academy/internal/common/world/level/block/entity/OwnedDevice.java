@@ -13,6 +13,12 @@ import java.util.UUID;
 public interface OwnedDevice {
     String OWNER_NBT_KEY = "academy_owner_uuid";
 
+    static void assignPlacer(@Nullable Object blockEntity, @Nullable Player placer) {
+        if (blockEntity instanceof OwnedDevice owned && placer != null) {
+            owned.setOwnerUuid(placer.getUUID());
+        }
+    }
+
     @Nullable
     UUID getOwnerUuid();
 
@@ -49,11 +55,5 @@ public interface OwnedDevice {
                     }
                 })
                 .orElse(null));
-    }
-
-    static void assignPlacer(@Nullable Object blockEntity, @Nullable Player placer) {
-        if (blockEntity instanceof OwnedDevice owned && placer != null) {
-            owned.setOwnerUuid(placer.getUUID());
-        }
     }
 }

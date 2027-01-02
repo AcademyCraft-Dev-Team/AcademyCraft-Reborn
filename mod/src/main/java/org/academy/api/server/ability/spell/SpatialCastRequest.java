@@ -12,9 +12,13 @@ public record SpatialCastRequest(@Nullable Vec3 origin, @Nullable Vec3 endpoint,
     public static final int TARGET = 8;
     public static final int ALL = ORIGIN | ENDPOINT | DIRECTION | TARGET;
 
-    public static SpatialCastRequest nativeCast() { return new SpatialCastRequest(null, null, null, null); }
+    public static SpatialCastRequest nativeCast() {
+        return new SpatialCastRequest(null, null, null, null);
+    }
 
-    public boolean isNative() { return inputMask() == 0; }
+    public boolean isNative() {
+        return inputMask() == 0;
+    }
 
     public int inputMask() {
         return (origin == null ? 0 : ORIGIN) | (endpoint == null ? 0 : ENDPOINT)

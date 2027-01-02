@@ -2,6 +2,7 @@ package org.academy.internal.client.gui.screen
 
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
+import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
@@ -24,12 +25,15 @@ internal class AerospaceCabinOpsUi(
         fun createLocalActionButton(labelKey: String, onClick: () -> Unit): ButtonWidget
     }
 
-    private var opsCountSetter: (String) -> Unit = {}
-    private var detailTitleSetter: (String) -> Unit = {}
-    private var detailBodySetter: (String) -> Unit = {}
-    private var detailFeedbackSetter: (String) -> Unit = {}
-    private var detailNetworkSetter: (String) -> Unit = {}
-    private var detailLaserSetter: (String) -> Unit = {}
+    private lateinit var labelCount: TextWidget
+    private lateinit var labelTitle: TextWidget
+    private lateinit var labelBody: TextWidget
+    private lateinit var labelFeedback: TextWidget
+    private lateinit var labelNetwork: TextWidget
+    private lateinit var labelLaser: TextWidget
+    private lateinit var labelNetworkPick: TextWidget
+    private lateinit var labelLaserPick: TextWidget
+    private lateinit var labelStrike: TextWidget
     private var satListColumn: LinearLayoutWidget? = null
     private var satListHeader: LinearLayoutWidget? = null
     private var networkListColumn: LinearLayoutWidget? = null
@@ -47,7 +51,6 @@ internal class AerospaceCabinOpsUi(
     private var laserPickPane: FrameLayoutWidget? = null
     private var networkPickPane: FrameLayoutWidget? = null
     private var forceConfirmOverlay: FrameLayoutWidget? = null
-    private var forceCountdownSetter: (String) -> Unit = {}
     private var forceCountdownLabel: TextWidget? = null
     private var lastManageOps: Boolean? = null
     private var forceArmButton: ButtonWidget? = null
@@ -56,7 +59,6 @@ internal class AerospaceCabinOpsUi(
     private var unbindDesignatorButton: ButtonWidget? = null
     private var permMatrixHost: LinearLayoutWidget? = null
     private var lastPermTier: Int? = null
-    private var strikeStatusSetter: (String) -> Unit = {}
     private var viewingDetail: Boolean = false
     private var viewingLaserPick: Boolean = false
     private var viewingNetworkPick: Boolean = false
@@ -65,604 +67,454 @@ internal class AerospaceCabinOpsUi(
     private var cachedSatColWidths: SatColWidths? = null
 
     fun onContainerTick() {
-        opsCountSetter(opsCountText())
+        labelCount.text = opsCountText()
         refreshSatelliteListUi()
         refreshPermTierUi()
 
         refreshManageOpsUi()
         if (viewingDetail && !viewingLaserPick && !viewingNetworkPick) {
-            detailTitleSetter(detailTitleText())
-            detailBodySetter(detailBodyText())
-            detailLaserSetter(detailLaserText())
-            detailNetworkSetter(detailNetworkText())
-            detailFeedbackSetter(opsFeedbackText())
+            labelTitle.text = detailTitleText()
+            labelBody.text = detailBodyText()
+            refreshLaserStatus()
+            refreshNetworkStatus()
+            labelFeedback.text = opsFeedbackText()
             refreshForceCrashUi()
             refreshStrikeStatusUi()
         }
         if (viewingLaserPick) {
-            detailLaserSetter(detailLaserText())
+            refreshLaserStatus()
             refreshLaserListUi()
         }
         if (viewingNetworkPick) {
-            detailNetworkSetter(detailNetworkText())
+            refreshNetworkStatus()
             refreshNetworkListUi()
         }
     }
 
-    fun createOpsPage(): FrameLayoutWidget {
-        val page = FrameLayoutWidget()
-        page.layoutParams = FrameLayoutWidget.LayoutParams()
-            .sizeMode(SizeMode.MATCH_PARENT)
+    fun createOpsPage(): FrameLayoutWidget = standaloneFrame {
+        lp {
+            matchParent()
+        }
 
-        val listPane = createOpsListPane()
-        val detailPane = createOpsDetailPane()
-        val laserPane = createLaserPickPane()
-        val networkPane = createNetworkPickPane()
-        val confirmOverlay = createForceCrashConfirmOverlay()
         val asset = DeviceAssetUi(
             devicePos = host.blockEntity.blockPos,
             isOwner = { viewerIsOwner() },
             onClose = { closeAssetPane() }
         )
-        val assetPaneWidget = asset.build()
 
-        page.addChild("list", listPane)
-        page.addChild("detail", detailPane)
-        page.addChild("laser_pick", laserPane)
-        page.addChild("network_pick", networkPane)
-        page.addChild("asset", assetPaneWidget)
-        page.addChild("force_confirm", confirmOverlay)
-        opsListPane = listPane
-        opsDetailPane = detailPane
-        laserPickPane = laserPane
-        networkPickPane = networkPane
+        opsListPane = add("list", createOpsListPane())
+
+        opsDetailPane = add("detail", createOpsDetailPane())
+
+        laserPickPane = add("pick_laser", createLaserPickPane())
+
+        networkPickPane = add("pick_network", createNetworkPickPane())
+
         assetUi = asset
-        assetPane = assetPaneWidget
-        forceConfirmOverlay = confirmOverlay
+        assetPane = add("asset", asset.build())
 
-        showOpsLayer(listPane)
+        forceConfirmOverlay = add("force_confirm", createForceCrashConfirmOverlay())
+
+        showOpsLayer(opsListPane)
         refreshSatelliteListUi(force = true)
         refreshManageOpsUi()
-        return page
     }
 
-    fun createForceCrashConfirmOverlay(): FrameLayoutWidget {
-        val overlay = FrameLayoutWidget()
-        overlay.layoutParams = FrameLayoutWidget.LayoutParams()
-            .sizeMode(SizeMode.MATCH_PARENT)
-
-        overlay.addChild("dim", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            alpha = 0.72f
-        })
-
-        val panel = FrameLayoutWidget()
-        panel.layoutParams = FrameLayoutWidget.LayoutParams()
-            .width(160f)
-            .height(96f)
-            .gravity(Gravity.CENTER)
-
-        panel.addChild("back", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            alpha = 0.55f
-        })
-
-        val column = LinearLayoutWidget()
-        column.orientation = Orientation.VERTICAL
-        column.spacing = 4f
-        column.layoutParams = FrameLayoutWidget.LayoutParams()
-            .sizeMode(SizeMode.MATCH_PARENT)
-            .margin(10f, 10f, 10f, 10f)
-
-        column.addChild("title", TextWidget(Component.translatable("gui.academy.aerospace_signal_cabin.ops_force_crash_confirm_title").string).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(14f)
-            textSize = 8f * (0.85f)
-        })
-
-        column.addChild("body", TextWidget(Component.translatable("gui.academy.aerospace_signal_cabin.ops_force_crash_confirm_body").string).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(36f)
-            textSize = 8f * (0.7f)
-            alpha = 0.92f
-        })
-
-        val actions = LinearLayoutWidget()
-        actions.orientation = Orientation.HORIZONTAL
-        actions.spacing = 8f
-        actions.layoutParams = LinearLayoutWidget.LayoutParams()
-            .widthMode(SizeMode.MATCH_PARENT)
-            .height(18f)
-            .margin(0f, 4f, 0f, 0f)
-
-        actions.addChild("dismiss", host.createLocalActionButton("gui.academy.aerospace_signal_cabin.ops_force_crash_confirm_no") {
-            closeForceCrashConfirm()
-        }.apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(18f)
-        })
-
-        actions.addChild("confirm", host.createLocalActionButton("gui.academy.aerospace_signal_cabin.ops_force_crash_confirm_yes") {
-            closeForceCrashConfirm()
-            host.client.gameMode?.handleInventoryButtonClick(
-                host.cabinMenu.containerId,
-                AerospaceSignalCabinMenu.BUTTON_FORCE_CRASH
-            )
-        }.apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(18f)
-        })
-
-        column.addChild("actions", actions)
-        panel.addChild("column", column)
-        overlay.addChild("panel", panel)
-        return overlay
+    fun createForceCrashConfirmOverlay(): FrameLayoutWidget = MisakaMachineUi.confirmationOverlay(
+        key = "gui.academy.aerospace_signal_cabin.ops_force_crash_confirm",
+        panelWidth = 160f,
+        panelHeight = 96f,
+        dismiss = { closeForceCrashConfirm() }
+    ) {
+        closeForceCrashConfirm()
+        host.client.gameMode?.handleInventoryButtonClick(
+            host.cabinMenu.containerId,
+            AerospaceSignalCabinMenu.BUTTON_FORCE_CRASH
+        )
     }
 
-    fun createOpsListPane(): FrameLayoutWidget {
-        val pane = FrameLayoutWidget()
-        pane.layoutParams = FrameLayoutWidget.LayoutParams()
-            .sizeMode(SizeMode.MATCH_PARENT)
+    private fun createOpsListPane(): FrameLayoutWidget = standaloneFrame {
+        lp {
+            matchParent()
+        }
 
-        pane.addChild("back", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+        blendQuad("back") {
+            lp {
+                matchParent()
+            }
+
             alpha = 0.5f
-        })
-
-        val column = LinearLayoutWidget()
-        column.orientation = Orientation.VERTICAL
-        column.spacing = 2f
-        column.layoutParams = FrameLayoutWidget.LayoutParams()
-            .widthMode(SizeMode.MATCH_PARENT)
-            .heightMode(SizeMode.MATCH_PARENT)
-            .gravity(Gravity.TOP)
-            .margin(6f, 6f, 6f, 6f)
-
-        val titleRow = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = 4f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(12f)
         }
-        titleRow.addChild("title", TextWidget(Component.translatable("gui.academy.aerospace_signal_cabin.ops_list_title").string).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(12f)
-                .gravity(Gravity.CENTER_VERTICAL)
-            textSize = 8f * (SCALE_TITLE)
-        })
-        val assetEntry = host.createLocalActionButton("gui.academy.device_asset.entry") {
-            openAssetPane()
-        }.apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(44f)
-                .height(12f)
-            val owner = viewerIsOwner()
-            visibility = if (owner) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
-            isEnabled = owner
-        }
-        assetEntryButton = assetEntry
-        titleRow.addChild("asset_entry", assetEntry)
-        column.addChild("title", titleRow)
 
-        val permMatrix = LinearLayoutWidget().apply {
-            orientation = Orientation.VERTICAL
-            spacing = 1f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(54f)
+        column(spacing = 2f) {
+            lp {
+                matchParent()
+                gravity(Gravity.TOP)
+                margin(6f)
+            }
+
+            row("title", spacing = 4f) {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(12f)
+                }
+
+                text(Component.translatable("gui.academy.aerospace_signal_cabin.ops_list_title").string, "title") {
+                    lp {
+                        weight(1f)
+                        height(12f)
+                        gravity(Gravity.CENTER_VERTICAL)
+                    }
+
+                    gravity = Gravity.CENTER_VERTICAL
+                    textSize = 8f * SCALE_TITLE
+                }
+
+                assetEntryButton = add("asset_entry", host.createLocalActionButton("gui.academy.device_asset.entry") {
+                    openAssetPane()
+                }) {
+                    lp {
+                        size(44f, 12f)
+                    }
+
+                    val owner = viewerIsOwner()
+                    visibility = if (owner) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+                    isEnabled = owner
+                }
+            }
+
+            permMatrixHost = column("perm_tiers", spacing = 1f) {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(54f)
+                }
+            }
+
+            text(Component.translatable("gui.academy.aerospace_signal_cabin.ops_list_hint").string, "list_hint") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(12f)
+                }
+
+                textSize = 8f * SCALE_SECTION
+                alpha = 0.72f
+            }
+
+            labelCount = text(opsCountText(), "count") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(10f)
+                }
+
+                textSize = 8f * SCALE_BODY
+            }
+
+            satListHeader = add(
+                "header", satelliteColumnsRow(
+                    Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_index").string,
+                    Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_dim").string,
+                    Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_phase").string,
+                    Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_power").string,
+                    Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_kind").string,
+                    Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_id").string,
+                    header = true
+                )
+            ) {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(11f)
+                    marginTop(2f)
+                }
+            }
+
+            scrollPanel(name = "sat_list") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(SAT_LIST_VIEWPORT_HEIGHT)
+                    marginTop(2f)
+                }
+
+                satListColumn = column("content", spacing = 2f) {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        heightMode(SizeMode.WRAP_CONTENT)
+                    }
+                }
+            }
         }
-        permMatrixHost = permMatrix
+
         lastPermTier = null
         refreshPermTierUi()
-        column.addChild("perm_tiers", permMatrix)
-
-        column.addChild("list_hint", TextWidget(Component.translatable("gui.academy.aerospace_signal_cabin.ops_list_hint").string).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(12f)
-            textSize = 8f * (SCALE_SECTION)
-            alpha = 0.72f
-        })
-
-        val countLabel = TextWidget(opsCountText()).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
-            textSize = 8f * (SCALE_BODY)
-        }
-        opsCountSetter = { countLabel.text = it }
-        column.addChild("count", countLabel)
-
-        val header = satelliteColumnsRow(
-            Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_index").string,
-            Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_dim").string,
-            Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_phase").string,
-            Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_power").string,
-            Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_kind").string,
-            Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_col_id").string,
-            header = true
-        ).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(11f)
-                .margin(0f, 2f, 0f, 0f)
-        }
-        satListHeader = header
-        column.addChild("header", header)
-
-        val listHost = FrameLayoutWidget().apply {
-
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(SAT_LIST_VIEWPORT_HEIGHT)
-                .margin(0f, 2f, 0f, 0f)
-        }
-        val listScroll = ScrollPanelWidget(Orientation.VERTICAL).apply {
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-        }
-        val listColumn = LinearLayoutWidget().apply {
-            orientation = Orientation.VERTICAL
-            spacing = 2f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .heightMode(SizeMode.WRAP_CONTENT)
-        }
-        satListColumn = listColumn
-        listScroll.setContent(listColumn)
-        listHost.addChild("scroll", listScroll)
-        column.addChild("sat_list", listHost)
-
-        pane.addChild("column", column)
-        return pane
     }
 
-    fun createOpsDetailPane(): FrameLayoutWidget {
-        val pane = FrameLayoutWidget()
-        pane.layoutParams = FrameLayoutWidget.LayoutParams()
-            .sizeMode(SizeMode.MATCH_PARENT)
+    private fun LinearLayoutWidget.topBar(titleText: String, onBack: () -> Unit): TextWidget {
+        lateinit var label: TextWidget
 
-        pane.addChild("back", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+        row("bar_top", spacing = 4f) {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(14f)
+            }
+
+            add("button_back", host.createLocalActionButton("gui.academy.aerospace_signal_cabin.ops_back", onBack)) {
+                lp {
+                    size(44f, 14f)
+                }
+            }
+
+            label = text(titleText, "title") {
+                lp {
+                    weight(1f)
+                    height(12f)
+                    gravity(Gravity.CENTER_VERTICAL)
+                }
+
+                gravity = Gravity.CENTER_VERTICAL
+                textSize = 8f * SCALE_TITLE
+                alpha = 0.95f
+            }
+        }
+
+        return label
+    }
+
+    private fun LinearLayoutWidget.status(name: String, value: String, opacity: Float) = text(value, name) {
+        lp {
+            widthMode(SizeMode.MATCH_PARENT)
+            height(10f)
+        }
+
+        textSize = 8f * SCALE_BODY
+        alpha = opacity
+    }
+
+    private fun createOpsDetailPane(): FrameLayoutWidget = standaloneFrame {
+        lp {
+            matchParent()
+        }
+
+        blendQuad("back") {
+            lp {
+                matchParent()
+            }
+
             alpha = 0.5f
-        })
+        }
 
-        val bodyScroll = ScrollPanelWidget(Orientation.VERTICAL).apply {
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .margin(6f, 6f, 6f, 6f)
-        }
-        val column = LinearLayoutWidget()
-        column.orientation = Orientation.VERTICAL
-        column.spacing = DETAIL_SPACING
-        column.layoutParams = FrameLayoutWidget.LayoutParams()
-            .widthMode(SizeMode.MATCH_PARENT)
-            .heightMode(SizeMode.WRAP_CONTENT)
-
-        val topBar = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = 4f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(14f)
-        }
-        topBar.addChild("back_btn", host.createLocalActionButton("gui.academy.aerospace_signal_cabin.ops_back") {
-            closeOpsDetail()
-        }.apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(44f)
-                .height(14f)
-        })
-        val title = TextWidget(detailTitleText()).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            textSize = 8f * (SCALE_TITLE)
-            alpha = 0.95f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(12f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        }
-        detailTitleSetter = { title.text = it }
-        topBar.addChild("title", title)
-        column.addChild("top_bar", topBar)
-
-        val status = TextWidget(detailBodyText()).apply {
-            textSize = 8f * (SCALE_BODY)
-            alpha = 0.88f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
-        }
-        detailBodySetter = { status.text = it }
-        column.addChild("status", status)
-
-        val laserStatus = TextWidget(detailLaserText()).apply {
-            textSize = 8f * (SCALE_BODY)
-            alpha = 0.82f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
-        }
-        detailLaserSetter = { laserStatus.text = it }
-        column.addChild("laser_status", laserStatus)
-
-        val networkStatus = TextWidget(detailNetworkText()).apply {
-            textSize = 8f * (SCALE_BODY)
-            alpha = 0.82f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
-        }
-        detailNetworkSetter = { networkStatus.text = it }
-        column.addChild("network_status", networkStatus)
-
-        val forceCountdown = TextWidget("").apply {
-            textSize = 8f * (SCALE_BODY)
-            alpha = 0.9f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
-            visibility = Widget.Visibility.GONE
-        }
-        forceCountdownSetter = { forceCountdown.text = it }
-        forceCountdownLabel = forceCountdown
-        column.addChild("force_countdown", forceCountdown)
-
-        val forceActions = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = 4f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(14f)
-        }
-        val forceArm = host.createLocalActionButton("gui.academy.aerospace_signal_cabin.ops_force_crash") {
-            openForceCrashConfirm()
-        }.apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(72f)
-                .height(14f)
-        }
-        forceArmButton = forceArm
-        forceActions.addChild("force_crash", forceArm)
-
-        val forceCancel = host.createActionButton(
-            "gui.academy.aerospace_signal_cabin.ops_force_crash_cancel",
-            AerospaceSignalCabinMenu.BUTTON_CANCEL_FORCE_CRASH
-        ).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(72f)
-                .height(14f)
-            visibility = Widget.Visibility.GONE
-            isEnabled = false
-        }
-        forceCancelButton = forceCancel
-        forceActions.addChild("force_crash_cancel", forceCancel)
-        column.addChild("force_actions", forceActions)
-
-        val strikeStatus = TextWidget("").apply {
-            textSize = 8f * (SCALE_BODY)
-            alpha = 0.88f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
-        }
-        strikeStatusSetter = { strikeStatus.text = it }
-        column.addChild("strike_status", strikeStatus)
-
-        val designatorActions = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = 4f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(14f)
-        }
-        designatorActions.addChild(
-            "bind_designator",
-            host.createActionButton(
-                "gui.academy.aerospace_signal_cabin.ops_bind_designator",
-                AerospaceSignalCabinMenu.BUTTON_BIND_DESIGNATOR
-            ).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .width(72f)
-                    .height(14f)
-                bindDesignatorButton = this
+        scrollPanel(name = "scroll_body") {
+            lp {
+                matchParent()
+                margin(6f)
             }
-        )
-        designatorActions.addChild(
-            "unbind_designator",
-            host.createActionButton(
-                "gui.academy.aerospace_signal_cabin.ops_unbind_designator",
-                AerospaceSignalCabinMenu.BUTTON_UNBIND_DESIGNATOR
-            ).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .width(72f)
-                    .height(14f)
-                unbindDesignatorButton = this
-            }
-        )
-        column.addChild("designator_actions", designatorActions)
 
-        val feedback = TextWidget(opsFeedbackText()).apply {
-            textSize = 8f * (SCALE_BODY)
-            alpha = 0.78f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
+            column("content", spacing = DETAIL_SPACING) {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    heightMode(SizeMode.WRAP_CONTENT)
+                }
+
+                labelTitle = topBar(detailTitleText()) { closeOpsDetail() }
+
+                labelBody = status("status", detailBodyText(), 0.88f)
+
+                labelLaser = status("status_laser", detailLaserText(), 0.82f)
+
+                labelNetwork = status("status_network", detailNetworkText(), 0.82f)
+
+                forceCountdownLabel = status("countdown_force", "", 0.9f).apply {
+                    visibility = Widget.Visibility.GONE
+                }
+
+                row("actions_force", spacing = 4f) {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(14f)
+                    }
+
+                    forceArmButton = add(
+                        "force_crash", host.createLocalActionButton(
+                            "gui.academy.aerospace_signal_cabin.ops_force_crash"
+                        ) { openForceCrashConfirm() }) {
+                        lp {
+                            size(72f, 14f)
+                        }
+                    }
+
+                    forceCancelButton = add(
+                        "force_crash_cancel", host.createActionButton(
+                            "gui.academy.aerospace_signal_cabin.ops_force_crash_cancel",
+                            AerospaceSignalCabinMenu.BUTTON_CANCEL_FORCE_CRASH
+                        )
+                    ) {
+                        lp {
+                            size(72f, 14f)
+                        }
+
+                        visibility = Widget.Visibility.GONE
+                        isEnabled = false
+                    }
+                }
+
+                labelStrike = status("status_strike", "", 0.88f)
+
+                row("actions_designator", spacing = 4f) {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(14f)
+                    }
+
+                    bindDesignatorButton = add(
+                        "bind_designator", host.createActionButton(
+                            "gui.academy.aerospace_signal_cabin.ops_bind_designator",
+                            AerospaceSignalCabinMenu.BUTTON_BIND_DESIGNATOR
+                        )
+                    ) {
+                        lp {
+                            size(72f, 14f)
+                        }
+                    }
+
+                    unbindDesignatorButton = add(
+                        "unbind_designator", host.createActionButton(
+                            "gui.academy.aerospace_signal_cabin.ops_unbind_designator",
+                            AerospaceSignalCabinMenu.BUTTON_UNBIND_DESIGNATOR
+                        )
+                    ) {
+                        lp {
+                            size(72f, 14f)
+                        }
+                    }
+                }
+
+                labelFeedback = status("feedback", opsFeedbackText(), 0.78f)
+
+                row("menus_pick", spacing = 4f) {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(14f)
+                        marginTop(2f)
+                    }
+
+                    add(
+                        "open_laser", host.createLocalActionButton(
+                            "gui.academy.aerospace_signal_cabin.ops_menu_rebind_laser", ::openLaserPick
+                        )
+                    ) {
+                        lp {
+                            weight(1f)
+                            size(0f, 14f)
+                        }
+                    }
+
+                    add(
+                        "open_network", host.createLocalActionButton(
+                            "gui.academy.aerospace_signal_cabin.ops_menu_retarget_net", ::openNetworkPick
+                        )
+                    ) {
+                        lp {
+                            weight(1f)
+                            size(0f, 14f)
+                        }
+                    }
+                }
+            }
         }
-        detailFeedbackSetter = { feedback.text = it }
-        column.addChild("feedback", feedback)
-
-        val pickMenus = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = 4f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(14f)
-                .margin(0f, 2f, 0f, 0f)
-        }
-        pickMenus.addChild(
-            "open_laser",
-            host.createLocalActionButton("gui.academy.aerospace_signal_cabin.ops_menu_rebind_laser") {
-                openLaserPick()
-            }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(14f)
-            }
-        )
-        pickMenus.addChild(
-            "open_network",
-            host.createLocalActionButton("gui.academy.aerospace_signal_cabin.ops_menu_retarget_net") {
-                openNetworkPick()
-            }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(14f)
-            }
-        )
-        column.addChild("pick_menus", pickMenus)
-
-        bodyScroll.setContent(column)
-        pane.addChild("body_scroll", bodyScroll)
-        return pane
     }
 
-    fun createLaserPickPane(): FrameLayoutWidget {
-        return createOpsPickPane(
-            titleKey = "gui.academy.aerospace_signal_cabin.ops_laser_pick",
-            statusText = { detailLaserText() },
-            bindStatus = { setter ->
-                val prev = detailLaserSetter
-                detailLaserSetter = { text ->
-                    prev(text)
-                    setter(text)
-                }
-            },
-            bindColumn = { laserListColumn = it },
-            onBack = { closeLaserPick() }
-        )
+    private fun createLaserPickPane() = createOpsPickPane(
+        titleKey = "gui.academy.aerospace_signal_cabin.ops_laser_pick",
+        statusText = detailLaserText(),
+        onBack = ::closeLaserPick
+    ) { status, rows ->
+        labelLaserPick = status
+        laserListColumn = rows
     }
 
-    fun createNetworkPickPane(): FrameLayoutWidget {
-        return createOpsPickPane(
-            titleKey = "gui.academy.aerospace_signal_cabin.ops_network_pick",
-            statusText = { detailNetworkText() },
-            bindStatus = { setter ->
-                val prev = detailNetworkSetter
-                detailNetworkSetter = { text ->
-                    prev(text)
-                    setter(text)
-                }
-            },
-            bindColumn = { networkListColumn = it },
-            onBack = { closeNetworkPick() }
-        )
+    private fun createNetworkPickPane() = createOpsPickPane(
+        titleKey = "gui.academy.aerospace_signal_cabin.ops_network_pick",
+        statusText = detailNetworkText(),
+        onBack = ::closeNetworkPick
+    ) { status, rows ->
+        labelNetworkPick = status
+        networkListColumn = rows
     }
 
     private fun createOpsPickPane(
         titleKey: String,
-        statusText: () -> String,
-        bindStatus: ((String) -> Unit) -> Unit,
-        bindColumn: (LinearLayoutWidget) -> Unit,
-        onBack: () -> Unit
-    ): FrameLayoutWidget {
-        val pane = FrameLayoutWidget()
-        pane.layoutParams = FrameLayoutWidget.LayoutParams()
-            .sizeMode(SizeMode.MATCH_PARENT)
+        statusText: String,
+        onBack: () -> Unit,
+        bind: (TextWidget, LinearLayoutWidget) -> Unit
+    ): FrameLayoutWidget = standaloneFrame {
+        lp {
+            matchParent()
+        }
 
-        pane.addChild("back", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+        lateinit var labelStatus: TextWidget
+        lateinit var rows: LinearLayoutWidget
+
+        blendQuad("back") {
+            lp {
+                matchParent()
+            }
+
             alpha = 0.5f
-        })
-
-        val column = LinearLayoutWidget().apply {
-            orientation = Orientation.VERTICAL
-            spacing = DETAIL_SPACING
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .margin(6f, 6f, 6f, 6f)
         }
 
-        val topBar = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = 4f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(14f)
-        }
-        topBar.addChild(
-            "back_btn",
-            host.createLocalActionButton("gui.academy.aerospace_signal_cabin.ops_back", onBack).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .width(44f)
-                    .height(14f)
+        column(spacing = DETAIL_SPACING) {
+            lp {
+                matchParent()
+                margin(6f)
             }
-        )
-        topBar.addChild(
-            "title",
-            TextWidget(Component.translatable(titleKey).string).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                textSize = 8f * (SCALE_TITLE)
-                alpha = 0.95f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .height(12f)
-                    .gravity(Gravity.CENTER_VERTICAL)
+
+            topBar(Component.translatable(titleKey).string, onBack)
+
+            labelStatus = status("status", statusText, 0.82f)
+
+            frame("list") {
+                lp {
+                    weight(1f)
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(0f)
+                    marginTop(2f)
+                }
+
+                blendQuad("frame") {
+                    lp {
+                        matchParent()
+                    }
+
+                    alpha = 0.22f
+                }
+
+                scrollPanel {
+                    lp {
+                        matchParent()
+                        margin(2f)
+                    }
+
+                    rows = column("content", spacing = 1f) {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            heightMode(SizeMode.WRAP_CONTENT)
+                        }
+                    }
+                }
             }
-        )
-        column.addChild("top_bar", topBar)
+        }
 
-        val status = TextWidget(statusText()).apply {
-            textSize = 8f * (SCALE_BODY)
-            alpha = 0.82f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
-        }
-        bindStatus { status.text = it }
-        column.addChild("status", status)
+        bind(labelStatus, rows)
+    }
 
-        val listHost = FrameLayoutWidget().apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(0f)
-                .margin(0f, 2f, 0f, 0f)
-        }
-        listHost.addChild("frame", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            alpha = 0.22f
-        })
-        val scroll = ScrollPanelWidget(Orientation.VERTICAL).apply {
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .margin(2f, 2f, 2f, 2f)
-        }
-        val listColumn = LinearLayoutWidget().apply {
-            orientation = Orientation.VERTICAL
-            spacing = 1f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .heightMode(SizeMode.WRAP_CONTENT)
-        }
-        bindColumn(listColumn)
-        scroll.setContent(listColumn)
-        listHost.addChild("scroll", scroll)
-        column.addChild("list", listHost)
+    private fun refreshLaserStatus() {
+        val value = detailLaserText()
+        labelLaser.text = value
+        labelLaserPick.text = value
+    }
 
-        pane.addChild("column", column)
-        return pane
+    private fun refreshNetworkStatus() {
+        val value = detailNetworkText()
+        labelNetwork.text = value
+        labelNetworkPick.text = value
     }
 
     fun openOpsDetail(row: ManagedSatRow) {
@@ -680,11 +532,11 @@ internal class AerospaceCabinOpsUi(
         viewingAsset = false
         forceConfirmOpen = false
         showOpsLayer(opsDetailPane)
-        detailTitleSetter(detailTitleText())
-        detailBodySetter(detailBodyText())
-        detailLaserSetter(detailLaserText())
-        detailNetworkSetter(detailNetworkText())
-        detailFeedbackSetter(opsFeedbackText())
+        labelTitle.text = detailTitleText()
+        labelBody.text = detailBodyText()
+        refreshLaserStatus()
+        refreshNetworkStatus()
+        labelFeedback.text = opsFeedbackText()
         refreshForceCrashUi()
         refreshStrikeStatusUi()
     }
@@ -710,7 +562,7 @@ internal class AerospaceCabinOpsUi(
         viewingNetworkPick = false
         forceConfirmOpen = false
         showOpsLayer(laserPickPane)
-        detailLaserSetter(detailLaserText())
+        refreshLaserStatus()
         refreshLaserListUi(force = true)
     }
 
@@ -727,7 +579,7 @@ internal class AerospaceCabinOpsUi(
         viewingLaserPick = false
         forceConfirmOpen = false
         showOpsLayer(networkPickPane)
-        detailNetworkSetter(detailNetworkText())
+        refreshNetworkStatus()
         refreshNetworkListUi(force = true)
     }
 
@@ -890,7 +742,7 @@ internal class AerospaceCabinOpsUi(
     fun fillPermMatrix(column: LinearLayoutWidget, currentTier: Int) {
         fun t(key: String): String = Component.translatable(key).string
         val tierW = permTierColWidth()
-        column.addChild(
+        column.add(
             "hdr",
             permMatrixColumnsRow(
                 action = t("gui.academy.aerospace_signal_cabin.ops_perm_matrix_op"),
@@ -912,7 +764,7 @@ internal class AerospaceCabinOpsUi(
             "owner" to booleanArrayOf(false, false, false, true)
         )
         for ((name, allowed) in rows) {
-            column.addChild(
+            column.add(
                 name,
                 permMatrixColumnsRow(
                     action = t("gui.academy.aerospace_signal_cabin.ops_perm_matrix_$name"),
@@ -933,25 +785,36 @@ internal class AerospaceCabinOpsUi(
         tierWidth: Float
     ): LinearLayoutWidget {
         val row = LinearLayoutWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(10f)
+            }
+
             orientation = Orientation.HORIZONTAL
             spacing = COL_SPACING
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
         }
-        row.addChild("action", TextWidget(action).apply {
+
+        row.text(action, "action") {
+            lp {
+                weight(1f)
+                height(10f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             gravity = Gravity.CENTER_VERTICAL
 
             textSize = LIST_FONT_SIZE
             alpha = if (header) 0.62f else 0.88f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
+        }
         for (i in 0 until 4) {
             val active = i == currentTier
-            row.addChild("t$i", TextWidget(cells[i]).apply {
+            row.text(cells[i], "t$i") {
+                lp {
+                    width(tierWidth)
+                    height(10f)
+                    gravity(Gravity.CENTER_VERTICAL)
+                }
+
                 gravity = Gravity.CENTER_VERTICAL
 
                 textSize = LIST_FONT_SIZE
@@ -961,11 +824,7 @@ internal class AerospaceCabinOpsUi(
                     active -> 1f
                     else -> 0.78f
                 }
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .width(tierWidth)
-                    .height(10f)
-                    .gravity(Gravity.CENTER_VERTICAL)
-            })
+            }
         }
         return row
     }
@@ -975,6 +834,7 @@ internal class AerospaceCabinOpsUi(
             kotlin.math.ceil(
                 TextWidget.getTextWidth(sample, LIST_FONT_SIZE).toDouble()
             ).toFloat() + COL_PAD
+
         var max = need("Y")
         max = maxOf(max, need("N"))
         for (key in arrayOf(
@@ -998,8 +858,8 @@ internal class AerospaceCabinOpsUi(
         } else {
             0
         }
-        forceCountdownSetter(
-            if (armed) {
+        forceCountdownLabel?.apply {
+            text = if (armed) {
                 Component.translatable(
                     "gui.academy.aerospace_signal_cabin.ops_force_crash_countdown",
                     remainingSec
@@ -1007,9 +867,7 @@ internal class AerospaceCabinOpsUi(
             } else {
                 ""
             }
-        )
-        forceCountdownLabel?.let {
-            it.visibility = if (armed) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
+            visibility = if (armed) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
         }
         forceArmButton?.let {
             it.visibility = if (canArm) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
@@ -1027,16 +885,15 @@ internal class AerospaceCabinOpsUi(
         if (!manage) {
             val key = host.blockEntity.opsFeedbackKey
             if (key.isEmpty() && host.cabinMenu.viewerPermissionTier() < 2) {
-                detailFeedbackSetter(
+                labelFeedback.text =
                     Component.translatable("gui.academy.aerospace_signal_cabin.ops_no_permission").string
-                )
             }
         }
     }
 
     fun refreshStrikeStatusUi() {
         val row = selectedSatRow()
-        strikeStatusSetter(strikeStatusText(row))
+        labelStrike.text = strikeStatusText(row)
     }
 
     fun strikeStatusText(row: ManagedSatRow?): String {
@@ -1077,13 +934,15 @@ internal class AerospaceCabinOpsUi(
         val hasRows = rows.isNotEmpty()
         satListHeader?.visibility = if (hasRows) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
         if (!hasRows) {
-            column.addChild("empty", TextWidget(Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_none").string).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(16f)
+            column.text(Component.translatable("gui.academy.aerospace_signal_cabin.ops_sat_none").string, "empty") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(16f)
+                }
+
                 textSize = 8f * (0.75f)
                 alpha = 0.85f
-            })
+            }
             return
         }
         rows.forEachIndexed { rowIndex, parsed ->
@@ -1118,16 +977,20 @@ internal class AerospaceCabinOpsUi(
             button.onClickListener = OnClickListener {
                 openOpsDetail(parsed)
             }
-            button.addChild("cols", columns.apply {
-                layoutParams = FrameLayoutWidget.LayoutParams()
-                    .sizeMode(SizeMode.MATCH_PARENT)
-                    .gravity(Gravity.CENTER_VERTICAL)
-                    .margin(2f, 0f, 2f, 0f)
+
+            button.add("cols", columns.apply {
+                lp {
+                    matchParent()
+                    gravity(Gravity.CENTER_VERTICAL)
+                    margin(2f, 0f, 2f, 0f)
+                }
             })
-            button.layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(16f)
-            column.addChild("sat_${parsed.index}", button)
+            button.lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(16f)
+            }
+
+            column.add("sat_${parsed.index}", button)
         }
     }
 
@@ -1142,28 +1005,33 @@ internal class AerospaceCabinOpsUi(
     ): LinearLayoutWidget {
         val cols = satListColWidths()
         val row = LinearLayoutWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(if (header) 11f else 12f)
+            }
+
             orientation = Orientation.HORIZONTAL
             spacing = COL_SPACING
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(if (header) 11f else 12f)
         }
-        fun cell(text: String, width: Float): TextWidget = TextWidget(text).apply {
+
+        fun cell(text: String, cellWidth: Float): TextWidget = TextWidget(text).apply {
+            lp {
+                width(cellWidth)
+                height(10f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             gravity = Gravity.CENTER_VERTICAL
 
             textSize = LIST_FONT_SIZE
             alpha = if (header) 0.62f else 0.92f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(width)
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
         }
-        row.addChild("index", cell(index, cols.index))
-        row.addChild("dim", cell(dim, cols.dim))
-        row.addChild("phase", cell(phase, cols.phase))
-        row.addChild("power", cell(power, cols.power))
-        row.addChild("kind", cell(kind, cols.kind))
-        row.addChild("id", cell(id, cols.id))
+        row.add("index", cell(index, cols.index))
+        row.add("dim", cell(dim, cols.dim))
+        row.add("phase", cell(phase, cols.phase))
+        row.add("power", cell(power, cols.power))
+        row.add("kind", cell(kind, cols.kind))
+        row.add("id", cell(id, cols.id))
         return row
     }
 
@@ -1176,6 +1044,7 @@ internal class AerospaceCabinOpsUi(
             }
             return kotlin.math.ceil(max.toDouble()).toFloat() + COL_PAD
         }
+
         fun t(key: String): String = Component.translatable(key).string
         val needs = floatArrayOf(
             need(
@@ -1233,13 +1102,15 @@ internal class AerospaceCabinOpsUi(
         lastNetworkList = rows
         column.clearChildren()
         if (rows.isEmpty()) {
-            column.addChild("empty", TextWidget(Component.translatable("gui.academy.aerospace_signal_cabin.ops_no_networks").string).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(16f)
+            column.text(Component.translatable("gui.academy.aerospace_signal_cabin.ops_no_networks").string, "empty") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(16f)
+                }
+
                 textSize = 8f * (0.75f)
                 alpha = 0.85f
-            })
+            }
             return
         }
         rows.forEachIndexed { row, entry ->
@@ -1253,7 +1124,7 @@ internal class AerospaceCabinOpsUi(
             } else {
                 Component.translatable("gui.academy.aerospace_signal_cabin.ops_network_row", name).string
             }
-            column.addChild(
+            column.add(
                 "net_$row",
                 createOpsListSelectButton(
                     label = label,
@@ -1274,13 +1145,15 @@ internal class AerospaceCabinOpsUi(
         lastLaserList = rows
         column.clearChildren()
         if (rows.isEmpty()) {
-            column.addChild("empty", TextWidget(Component.translatable("gui.academy.aerospace_signal_cabin.ops_no_lasers").string).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(16f)
+            column.text(Component.translatable("gui.academy.aerospace_signal_cabin.ops_no_lasers").string, "empty") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(16f)
+                }
+
                 textSize = 8f * (0.75f)
                 alpha = 0.85f
-            })
+            }
             return
         }
         rows.forEachIndexed { row, entry ->
@@ -1295,7 +1168,7 @@ internal class AerospaceCabinOpsUi(
             } else {
                 Component.translatable("gui.academy.aerospace_signal_cabin.ops_laser_row_unready", coords).string
             }
-            column.addChild(
+            column.add(
                 "laser_$row",
                 createOpsListSelectButton(
                     label = label,
@@ -1419,7 +1292,8 @@ internal class AerospaceCabinOpsUi(
     }
 
     fun detailBodyText(): String {
-        val row = selectedSatRow() ?: return Component.translatable("gui.academy.aerospace_signal_cabin.ops_detail_missing").string
+        val row = selectedSatRow()
+            ?: return Component.translatable("gui.academy.aerospace_signal_cabin.ops_detail_missing").string
         val power = if (row.powered) {
             Component.translatable("gui.academy.aerospace_signal_cabin.ops_power_on").string
         } else {

@@ -11,10 +11,8 @@ public record MaterialHeat(List<Patch> patches) {
     public static final int HOLD = 5 * 20;
     public static final int LIFETIME = 2 * 60 * 20;
     public static final int INTERVAL = 8;
-    private static final int MAX_PATCHES = 32;
     public static final MaterialHeat COLD = new MaterialHeat(List.of());
-
-    public record Patch(long tick, MaterialGrid cells) {}
+    private static final int MAX_PATCHES = 32;
 
     public MaterialHeat {
         patches = List.copyOf(patches);
@@ -25,6 +23,15 @@ public record MaterialHeat(List<Patch> patches) {
                 Codec.LONG.fieldOf("tick").forGetter(Patch::tick),
                 occupancy.fieldOf("cells").forGetter(Patch::cells)).apply(i, Patch::new));
         return patch.listOf(0, MAX_PATCHES).xmap(MaterialHeat::new, MaterialHeat::patches);
+    }
+
+    public static float intensity(double age) {
+        double t = Math.clamp((age - HOLD) / (LIFETIME - HOLD), 0, 1);
+        return (float) (1 - t * t * (3 - 2 * t));
+    }
+
+    private static int voxel(double value) {
+        return Math.clamp((int) Math.floor(value * MaterialGrid.SIZE), 0, 15);
     }
 
     public MaterialHeat touch(MaterialGrid cells, long tick) {
@@ -54,7 +61,9 @@ public record MaterialHeat(List<Patch> patches) {
         return new MaterialHeat(kept);
     }
 
-    public long lastTick() { return patches.isEmpty() ? -1 : patches.getFirst().tick; }
+    public long lastTick() {
+        return patches.isEmpty() ? -1 : patches.getFirst().tick;
+    }
 
     public boolean onlyRetimed(MaterialHeat next) {
         if (patches.isEmpty() || patches.size() != next.patches.size()
@@ -71,7 +80,10 @@ public record MaterialHeat(List<Patch> patches) {
     }
 
     public float at(Vec3 point, double now) {
-        int x = voxel(point.x), y = voxel(point.y), z = voxel(point.z);
+        return at(voxel(point.x), voxel(point.y), voxel(point.z), now);
+    }
+
+    public float at(int x, int y, int z, double now) {
         for (var patch : patches) {
             if (now - patch.tick >= LIFETIME) break;
             if (patch.cells.solid(x, y, z)) return intensity(now - patch.tick);
@@ -79,10 +91,6 @@ public record MaterialHeat(List<Patch> patches) {
         return 0;
     }
 
-    public static float intensity(double age) {
-        double t = Math.clamp((age - HOLD) / (LIFETIME - HOLD), 0, 1);
-        return (float)(1 - t * t * (3 - 2 * t));
+    public record Patch(long tick, MaterialGrid cells) {
     }
-
-    private static int voxel(double value) { return Math.clamp((int)Math.floor(value * MaterialGrid.SIZE), 0, 15); }
 }

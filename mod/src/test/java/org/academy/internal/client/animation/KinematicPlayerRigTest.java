@@ -1,7 +1,7 @@
 package org.academy.internal.client.animation;
 
-import org.academy.api.client.animation.MotionCurves;
 import net.minecraft.util.Mth;
+import org.academy.api.client.animation.MotionCurves;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -79,12 +79,12 @@ class KinematicPlayerRigTest {
         assertEquals(0.0f, expectedNeck.distance(solved.head().x(), solved.head().y(), solved.head().z()), 1.0e-3f);
 
         var expectedRSh = qBaseBody.transform(
-                solved.bodyBend().deformPoint(-5.0f, 2.0f, 0.0f, 0.0f, 0.0f, new Vector3f()))
+                        solved.bodyBend().deformPoint(-5.0f, 2.0f, 0.0f, 0.0f, 0.0f, new Vector3f()))
                 .add(solved.body().x(), solved.body().y(), solved.body().z());
         assertTrue(expectedRSh.distance(solved.rightArm().x(), solved.rightArm().y(), solved.rightArm().z()) <= 0.40f);
 
         var expectedLSh = qBaseBody.transform(
-                solved.bodyBend().deformPoint(5.0f, 2.0f, 0.0f, 0.0f, 0.0f, new Vector3f()))
+                        solved.bodyBend().deformPoint(5.0f, 2.0f, 0.0f, 0.0f, 0.0f, new Vector3f()))
                 .add(solved.body().x(), solved.body().y(), solved.body().z());
         assertTrue(expectedLSh.distance(solved.leftArm().x(), solved.leftArm().y(), solved.leftArm().z()) <= 0.40f);
     }
@@ -116,7 +116,7 @@ class KinematicPlayerRigTest {
 
         var qBaseBody = new Quaternionf().rotationZYX(solved.body().zRot(), solved.body().yRot(), solved.body().xRot());
         var expectedSlimRight = qBaseBody.transform(
-                solved.bodyBend().deformPoint(-5.0f, 2.5f, 0.0f, 0.0f, 0.0f, new Vector3f()))
+                        solved.bodyBend().deformPoint(-5.0f, 2.5f, 0.0f, 0.0f, 0.0f, new Vector3f()))
                 .add(solved.body().x(), solved.body().y(), solved.body().z());
         assertEquals(expectedSlimRight.y, solved.rightArm().y(), 1.0e-3f);
     }
@@ -164,7 +164,7 @@ class KinematicPlayerRigTest {
         var qFinalCrouch = new Quaternionf().rotationZYX(
                 solvedCrouch.body().zRot(), solvedCrouch.body().yRot(), solvedCrouch.body().xRot());
         var newWaist = qFinalCrouch.transform(
-                solvedCrouch.bodyBend().deformPoint(0.0f, KinematicPlayerRig.WAIST_Y, 0.0f, 0.0f, 0.0f, new Vector3f()))
+                        solvedCrouch.bodyBend().deformPoint(0.0f, KinematicPlayerRig.WAIST_Y, 0.0f, 0.0f, 0.0f, new Vector3f()))
                 .add(solvedCrouch.body().x(), solvedCrouch.body().y(), solvedCrouch.body().z());
         assertEquals(0.0f, newWaist.distance(crouchWaist), 1.0e-3f);
 

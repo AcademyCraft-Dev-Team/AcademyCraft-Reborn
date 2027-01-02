@@ -124,8 +124,8 @@ public final class ImaginaryDistrictVisibility {
     }
 
     private static final class SectionMask {
+        private final ShortOpenHashSet hidden = new ShortOpenHashSet();
         private @Nullable SectionPos section;
         private @Nullable LevelChunk chunk;
-        private final ShortOpenHashSet hidden = new ShortOpenHashSet();
     }
 }

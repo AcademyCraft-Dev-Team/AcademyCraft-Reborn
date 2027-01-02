@@ -114,8 +114,10 @@ internal fun buildLocationTeleportLayout(
     val secondary = LocationTeleportRect(title.x, primary.y, 96, primary.height)
     val body = LocationTeleportRect(panel.x, headerRule.bottom, panel.width, footerRule.y - headerRule.bottom)
     if (adding) {
-        return LocationTeleportLayout(panel, headerTitle, headerRule, footerRule, primary, secondary, close = close,
-            form = LocationTeleportFormLayout(body.inset(6, 2)))
+        return LocationTeleportLayout(
+            panel, headerTitle, headerRule, footerRule, primary, secondary, close = close,
+            form = LocationTeleportFormLayout(body.inset(6, 2))
+        )
     }
 
     val tabs = if (compact) LocationTeleportRect(title.x, body.y + 3, title.width, 16).columns(2) else emptyList()
@@ -128,6 +130,8 @@ internal fun buildLocationTeleportLayout(
     val detail = if (!compact || page == LocationTeleportPage.DETAIL) {
         LocationTeleportDetailLayout(if (split == null) content else content.copy(x = split.right, width = railWidth))
     } else null
-    return LocationTeleportLayout(panel, headerTitle, headerRule, footerRule, primary, secondary, refresh, close,
-        tabs, split, marks, detail)
+    return LocationTeleportLayout(
+        panel, headerTitle, headerRule, footerRule, primary, secondary, refresh, close,
+        tabs, split, marks, detail
+    )
 }

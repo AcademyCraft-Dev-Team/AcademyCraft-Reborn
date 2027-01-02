@@ -26,90 +26,36 @@ public record RenderSpec(
         Color color,
         CurveStripRender curveStrip
 ) {
-    public record CurveStripRender(float widthScale, float alphaScale, float red, float green, float blue, float alpha,
-                                   int crossSections) {
-        public static final CurveStripRender DEFAULT = new CurveStripRender(1, 1, 1, 1, 1, 1);
-
-        public CurveStripRender {
-            crossSections = Math.clamp(crossSections, 1, 2);
-        }
-
-        public CurveStripRender(float widthScale, float alphaScale, float red, float green, float blue, float alpha) {
-            this(widthScale, alphaScale, red, green, blue, alpha, 1);
-        }
-    }
-
-    public record Scale(float x, float y, float z) {
-    }
-
-    public record Color(float r, float g, float b, float a) {
-    }
-
     public static final Scale UNIT_SCALE = new Scale(1f, 1f, 1f);
     public static final Color WHITE = new Color(1f, 1f, 1f, 1f);
+    public static final RenderSpec DEFAULT = new RenderSpec(
+            Geometry.QUAD, Blend.TRANSLUCENT,
+            R.shaders.core.vfxgraph_particle, R.shaders.core.vfxgraph_particle, null, null, "",
+            ArcRender.DEFAULT, 0f, null, 1f, PrimitiveTopology.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
+
+    public RenderSpec {
+        topology = switch (geometry) {
+            case LINE -> PrimitiveTopology.DEBUG_LINES;
+            case ARC, CURVE_STRIP -> PrimitiveTopology.TRIANGLES;
+            case INSTANCED_TEX -> topology;
+            default -> PrimitiveTopology.QUADS;
+        };
+    }
 
     public RenderSpec(Geometry geometry, Blend blend, Identifier vertexShader, Identifier fragmentShader,
                       @Nullable Identifier texture, String layer, ArcRender arc) {
         this(geometry, blend, vertexShader, fragmentShader, texture, null, layer, arc, 0f, null, 1f,
                 PrimitiveTopology.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
     }
-
     public RenderSpec(Geometry geometry, Blend blend, Identifier vertexShader, Identifier fragmentShader,
                       @Nullable Identifier texture, String layer, ArcRender arc, float particleBoundsScale) {
         this(geometry, blend, vertexShader, fragmentShader, texture, null, layer, arc, particleBoundsScale, null, 1f,
                 PrimitiveTopology.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
     }
 
-    public static final RenderSpec DEFAULT = new RenderSpec(
-            Geometry.QUAD, Blend.TRANSLUCENT,
-            R.shaders.core.vfxgraph_particle, R.shaders.core.vfxgraph_particle, null, null, "",
-            ArcRender.DEFAULT, 0f, null, 1f, PrimitiveTopology.QUADS, UNIT_SCALE, WHITE, CurveStripRender.DEFAULT);
-
-    public enum Geometry {
-        QUAD, MESH, LINE, RIBBON, ARC, DISTORTION_RING, SCREEN_FLASH, INSTANCED_TEX, BLOCK_QUADS, MATERIAL_SURFACE, CURVE_STRIP
-    }
-
-    public record DistortionRing(float strength, float width, float edgeBlur) {
-        public static final DistortionRing DEFAULT = new DistortionRing(0.025f, 0.5f, 0.05f);
-    }
-
-    public enum Blend {
-        TRANSLUCENT, ADDITIVE, GLOW, BLOOM
-    }
-
-    public record ArcRender(
-            int sparks,
-            float sparkSpeed,
-            float sparkSize,
-            float sparkPeriod,
-            float sparkTravel,
-            float sparkLength,
-            float sparkRadius,
-            float sparkCurve,
-            float sparkWobble,
-            float thickness,
-            float emission,
-            float driftSpeed,
-            float noiseStrength,
-            float lifetime,
-            int segments,
-            float overallScale,
-            int branchDepth,
-            int branchCount,
-            float branchAngle,
-            float branchLengthScale,
-            float branchWidthScale,
-            float branchBrightnessScale
-    ) {
-        public static final ArcRender DEFAULT = new ArcRender(
-                8, 2.2f, 0.02f, 0.6f, 0.5f, 10f, 0.2f, 0.35f, 0.12f, 0.25f, 0.3f,
-                0.5f, 0.27f, 1.0f, 12, 1.0f,
-                1, 2, 1.57f, 0.3f, 0.35f, 0.6f);
-    }
-
     public static RenderSpec fromOutputNode(GraphNode node) {
         var geometry = switch (node.type()) {
-            case "vfx.output_mesh" -> Geometry.MESH;
+            case "vfx.output_mesh", "vfx.block.output_mesh" -> Geometry.MESH;
             case "vfx.output_line", "vfx.block.output_line" -> Geometry.LINE;
             case "vfx.output_ribbon", "vfx.block.output_ribbon" -> Geometry.RIBBON;
             case "vfx.output_arc", "vfx.block.output_arc" -> Geometry.ARC;
@@ -129,6 +75,8 @@ public record RenderSpec(
         };
         var distortion = geometry == Geometry.DISTORTION_RING;
         var defaultShader = distortion ? R.shaders.core.vfxgraph_distortion_ring
+                : geometry == Geometry.LINE || geometry == Geometry.RIBBON ? R.shaders.core.vfxgraph_simple
+                : geometry == Geometry.MESH ? R.shaders.core.vfxgraph_mesh
                 : geometry == Geometry.ARC ? R.shaders.core.vfxgraph_arc
                 : geometry == Geometry.SCREEN_FLASH ? R.shaders.core.vfx_screen_flash
                 : geometry == Geometry.INSTANCED_TEX ? R.shaders.core.vfxgraph_instanced_tex
@@ -148,7 +96,7 @@ public record RenderSpec(
                 Math.max(0f, floatProp(node.properties(), "cap", 1f)),
                 geometry == Geometry.INSTANCED_TEX ? topology : PrimitiveTopology.QUADS,
                 scaleProp(node), colorProp(node), geometry == Geometry.CURVE_STRIP
-                        ? curveStripRender(node.properties()) : CurveStripRender.DEFAULT);
+                ? curveStripRender(node.properties()) : CurveStripRender.DEFAULT);
     }
 
     private static CurveStripRender curveStripRender(Map<String, String> properties) {
@@ -158,7 +106,8 @@ public record RenderSpec(
             try {
                 float value = Float.parseFloat(parts[i].trim());
                 if (Float.isFinite(value)) color[i] = Math.clamp(value, 0, 16);
-            } catch (NumberFormatException ignored) { }
+            } catch (NumberFormatException ignored) {
+            }
         }
         float width = floatProp(properties, "width_scale", 1);
         float alpha = floatProp(properties, "alpha_scale", 1);
@@ -265,7 +214,11 @@ public record RenderSpec(
     }
 
     public boolean matchesLayer(byte particleLayer) {
-        return layer.isEmpty() || ParticleBuffer.layerByte(layer) == particleLayer;
+        return particleLayers().matches(particleLayer);
+    }
+
+    ParticleLayers particleLayers() {
+        return new ParticleLayers(layer.isEmpty(), ParticleBuffer.layerByte(layer));
     }
 
     public boolean matchesArcLayer(String arcLayer) {
@@ -278,5 +231,72 @@ public record RenderSpec(
 
     public boolean bloomOnly() {
         return blend == Blend.BLOOM;
+    }
+
+    public enum Geometry {
+        QUAD, MESH, LINE, RIBBON, ARC, DISTORTION_RING, SCREEN_FLASH, INSTANCED_TEX, BLOCK_QUADS, MATERIAL_SURFACE, CURVE_STRIP
+    }
+
+    public enum Blend {
+        TRANSLUCENT, ADDITIVE, GLOW, BLOOM
+    }
+
+    public record CurveStripRender(float widthScale, float alphaScale, float red, float green, float blue, float alpha,
+                                   int crossSections) {
+        public static final CurveStripRender DEFAULT = new CurveStripRender(1, 1, 1, 1, 1, 1);
+
+        public CurveStripRender {
+            crossSections = Math.clamp(crossSections, 1, 2);
+        }
+
+        public CurveStripRender(float widthScale, float alphaScale, float red, float green, float blue, float alpha) {
+            this(widthScale, alphaScale, red, green, blue, alpha, 1);
+        }
+    }
+
+    public record Scale(float x, float y, float z) {
+    }
+
+    public record Color(float r, float g, float b, float a) {
+    }
+
+    public record DistortionRing(float strength, float width, float edgeBlur) {
+        public static final DistortionRing DEFAULT = new DistortionRing(0.025f, 0.5f, 0.05f);
+    }
+
+    public record ArcRender(
+            int sparks,
+            float sparkSpeed,
+            float sparkSize,
+            float sparkPeriod,
+            float sparkTravel,
+            float sparkLength,
+            float sparkRadius,
+            float sparkCurve,
+            float sparkWobble,
+            float thickness,
+            float emission,
+            float driftSpeed,
+            float noiseStrength,
+            float lifetime,
+            int segments,
+            float overallScale,
+            int branchDepth,
+            int branchCount,
+            float branchAngle,
+            float branchLengthScale,
+            float branchWidthScale,
+            float branchBrightnessScale
+    ) {
+        public static final ArcRender DEFAULT = new ArcRender(
+                8, 2.2f, 0.02f, 0.6f, 0.5f, 10f, 0.2f, 0.35f, 0.12f, 0.25f, 0.3f,
+                0.5f, 0.27f, 1.0f, 12, 1.0f,
+                1, 2, 1.57f, 0.3f, 0.35f, 0.6f);
+    }
+
+    record ParticleLayers(boolean all, byte id) {
+        boolean matches(byte layer) {
+            return all || layer == id;
+        }
     }
 }

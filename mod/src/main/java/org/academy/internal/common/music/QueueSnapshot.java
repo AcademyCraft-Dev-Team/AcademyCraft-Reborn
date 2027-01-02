@@ -14,42 +14,6 @@ import java.util.Objects;
  */
 public record QueueSnapshot(List<QueueEntry> entries, int revision) {
     private static final int MAX_ENTRIES = 256;
-
-    public QueueSnapshot {
-        entries = List.copyOf(entries);
-        if (entries.size() > MAX_ENTRIES) {
-            entries = entries.subList(0, MAX_ENTRIES);
-        }
-    }
-
-    public record QueueEntry(SharedTrackEntry entry, String requesterName) {
-        public QueueEntry(SharedTrackEntry entry, @Nullable String requesterName) {
-            Objects.requireNonNull(entry, "entry");
-            requesterName = requesterName == null ? "" : requesterName;
-            this.entry = entry;
-            this.requesterName = requesterName;
-        }
-
-        public static final StreamCodec<ByteBuf, QueueEntry> CODEC = StreamCodec.of(
-                (buf, queueEntry) -> {
-                    SharedTrackEntry.CODEC.encode(buf, queueEntry.entry);
-                    ByteBufCodecs.STRING_UTF8.encode(buf, queueEntry.requesterName);
-                },
-                buf -> new QueueEntry(
-                        SharedTrackEntry.CODEC.decode(buf),
-                        ByteBufCodecs.STRING_UTF8.decode(buf)
-                )
-        );
-    }
-
-    public boolean isEmpty() {
-        return entries.isEmpty();
-    }
-
-    public QueueEntry first() {
-        return entries.get(0);
-    }
-
     public static final StreamCodec<ByteBuf, QueueSnapshot> CODEC = StreamCodec.of(
             (buf, snapshot) -> {
                 ByteBufCodecs.VAR_INT.encode(buf, snapshot.revision);
@@ -68,4 +32,39 @@ public record QueueSnapshot(List<QueueEntry> entries, int revision) {
                 return new QueueSnapshot(entries, revision);
             }
     );
+
+    public QueueSnapshot {
+        entries = List.copyOf(entries);
+        if (entries.size() > MAX_ENTRIES) {
+            entries = entries.subList(0, MAX_ENTRIES);
+        }
+    }
+
+    public boolean isEmpty() {
+        return entries.isEmpty();
+    }
+
+    public QueueEntry first() {
+        return entries.get(0);
+    }
+
+    public record QueueEntry(SharedTrackEntry entry, String requesterName) {
+        public static final StreamCodec<ByteBuf, QueueEntry> CODEC = StreamCodec.of(
+                (buf, queueEntry) -> {
+                    SharedTrackEntry.CODEC.encode(buf, queueEntry.entry);
+                    ByteBufCodecs.STRING_UTF8.encode(buf, queueEntry.requesterName);
+                },
+                buf -> new QueueEntry(
+                        SharedTrackEntry.CODEC.decode(buf),
+                        ByteBufCodecs.STRING_UTF8.decode(buf)
+                )
+        );
+
+        public QueueEntry(SharedTrackEntry entry, @Nullable String requesterName) {
+            Objects.requireNonNull(entry, "entry");
+            requesterName = requesterName == null ? "" : requesterName;
+            this.entry = entry;
+            this.requesterName = requesterName;
+        }
+    }
 }

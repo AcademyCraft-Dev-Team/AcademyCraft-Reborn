@@ -3,7 +3,8 @@ package org.academy.internal.client.render.vfx;
 import net.minecraft.world.phys.Vec3;
 
 final class WingSlashVisualGeometry {
-    private WingSlashVisualGeometry() {}
+    private WingSlashVisualGeometry() {
+    }
 
     static Vec3 root(Vec3 eye, Vec3 tip, int blade) {
         var delta = tip.subtract(eye);

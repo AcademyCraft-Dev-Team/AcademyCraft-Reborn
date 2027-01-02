@@ -33,10 +33,6 @@ public final class SatelliteLaunchPadMenu extends AbstractContainerMenu {
     private final @Nullable SatelliteLaunchPadBlockEntity blockEntity;
     private final ContainerData viewerData = OwnedDeviceViewerData.create();
 
-    public @Nullable SatelliteLaunchPadBlockEntity getBlockEntity() {
-        return blockEntity;
-    }
-
     public SatelliteLaunchPadMenu(
             int containerId,
             Inventory playerInventory,
@@ -89,6 +85,10 @@ public final class SatelliteLaunchPadMenu extends AbstractContainerMenu {
 
     public SatelliteLaunchPadMenu(int id, Inventory playerInventory) {
         this(id, playerInventory, ContainerLevelAccess.NULL, new SimpleContainer(PAD_SLOT_COUNT));
+    }
+
+    public @Nullable SatelliteLaunchPadBlockEntity getBlockEntity() {
+        return blockEntity;
     }
 
     public boolean viewerIsOwner() {

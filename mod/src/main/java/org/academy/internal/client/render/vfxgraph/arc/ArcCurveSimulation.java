@@ -1,9 +1,6 @@
 package org.academy.internal.client.render.vfxgraph.arc;
 
 import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
-import org.academy.internal.client.render.vfxgraph.arc.CurveGenerator;
-import org.academy.internal.client.render.vfxgraph.arc.NoiseAnimator;
-import org.academy.internal.client.render.vfxgraph.arc.SurfaceConstraint;
 import org.academy.api.client.render.vfxgraph.sim.CurveSimulation;
 import org.academy.api.client.render.vfxgraph.sim.SimContext;
 import org.joml.Vector3f;
@@ -17,6 +14,13 @@ public final class ArcCurveSimulation implements CurveSimulation {
     private final SurfaceConstraint surfaceConstraint = new SurfaceConstraint();
     private final Vector3f anchorPoint = new Vector3f();
     private final Vector3f anchorNormal = new Vector3f();
+
+    private static float dist(ArcCurve arc) {
+        var dx = arc.x(1) - arc.x(0);
+        var dy = arc.y(1) - arc.y(0);
+        var dz = arc.z(1) - arc.z(0);
+        return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
 
     @Override
     public void simulate(SimContext context, CurveBuffer buffer, Config config) {
@@ -67,13 +71,6 @@ public final class ArcCurveSimulation implements CurveSimulation {
                 surfaceConstraint.constrain(arc);
             }
         }
-    }
-
-    private static float dist(ArcCurve arc) {
-        var dx = arc.x(1) - arc.x(0);
-        var dy = arc.y(1) - arc.y(0);
-        var dz = arc.z(1) - arc.z(0);
-        return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     private void reanchorSurfaceArc(ArcCurve arc, float dt, Random random, float driftSpeed) {

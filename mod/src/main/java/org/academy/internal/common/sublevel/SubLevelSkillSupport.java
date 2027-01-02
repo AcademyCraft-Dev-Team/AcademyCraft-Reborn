@@ -44,14 +44,14 @@ public final class SubLevelSkillSupport {
     }
 
     public static SubLevelRestoreService.Result staticize(MinecraftServer server, SubLevelId id,
-                                                           @Nullable BlockPos target) {
+                                                          @Nullable BlockPos target) {
         return staticize(server, id, target, null, 0.0);
     }
 
     public static SubLevelRestoreService.Result staticize(MinecraftServer server, SubLevelId id,
-                                                           @Nullable BlockPos target,
-                                                           @Nullable ServerPlayer actor,
-                                                           double maximumDistance) {
+                                                          @Nullable BlockPos target,
+                                                          @Nullable ServerPlayer actor,
+                                                          double maximumDistance) {
         var runtime = SubLevelServer.runtime(server, id).orElse(null);
         if (runtime == null) return new SubLevelRestoreService.Result(0, "unavailable");
         return SubLevelRestoreService.staticize(runtime.host(), runtime, id, target, actor, maximumDistance);

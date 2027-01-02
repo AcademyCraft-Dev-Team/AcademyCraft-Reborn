@@ -2,17 +2,45 @@ package org.academy.api.common.ability.program;
 
 import com.google.gson.JsonElement;
 import net.minecraft.resources.Identifier;
-import org.academy.api.common.ability.program.compile.*;
+import org.academy.api.common.ability.program.compile.ProgramCompileResult;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 public interface ProgramCatalogs {
+    Catalog catalog(Identifier category, Map<Identifier, Entry> entries);
+
+    Builder builder(Identifier category);
+
+    Entry entry(Identifier id, ProgramNodeType<?> type, JsonElement defaultConfiguration, ProgramNodeSchema defaultSchema, Group group, String displayName, String translationKey, String portTranslationPrefix, boolean visible, @Nullable Object metadata);
+
+    Document document(AbilityProgram program, Catalog catalog, Set<Identifier> capabilities);
+
+    Document document(AbilityProgram program, Definition definition, Set<Identifier> capabilities);
+
+    Definition define(Identifier category, Map<Identifier, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits);
+
+    Definition define(Identifier category, Map<Identifier, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits, ProgramSpatialLimits spatialLimits);
+
+    void registerDefinition(Definition definition);
+
+    Definition require(Identifier category);
+
+    Definition precision();
+
+    Collection<Definition> all();
+
+    @Nullable Identifier variant(Identifier id);
+
+    @Nullable ProgramNodeType<?> commonNode(Identifier id);
+
+    Map<Identifier, ProgramNodeType<?>> commonTypes();
+
+    String groupMode();
+
+    ProgramNodeType<?> originalType(Entry entry);
+
     enum Group {
         TARGET,
         COLLECTION,
@@ -41,8 +69,13 @@ public interface ProgramCatalogs {
             this.descriptionTranslationKey = descriptionTranslationKey;
         }
 
-        public @Nullable String titleTranslationKey() { return titleTranslationKey; }
-        public @Nullable String descriptionTranslationKey() { return descriptionTranslationKey; }
+        public @Nullable String titleTranslationKey() {
+            return titleTranslationKey;
+        }
+
+        public @Nullable String descriptionTranslationKey() {
+            return descriptionTranslationKey;
+        }
     }
 
     interface Catalog extends ProgramNodeLookup {
@@ -150,36 +183,4 @@ public interface ProgramCatalogs {
 
         ProgramCompileResult compile(ProgramGraph graph, Set<Identifier> capabilities);
     }
-
-    Catalog catalog(Identifier category, Map<Identifier, Entry> entries);
-
-    Builder builder(Identifier category);
-
-    Entry entry(Identifier id, ProgramNodeType<?> type, JsonElement defaultConfiguration, ProgramNodeSchema defaultSchema, Group group, String displayName, String translationKey, String portTranslationPrefix, boolean visible, @Nullable Object metadata);
-
-    Document document(AbilityProgram program, Catalog catalog, Set<Identifier> capabilities);
-
-    Document document(AbilityProgram program, Definition definition, Set<Identifier> capabilities);
-
-    Definition define(Identifier category, Map<Identifier, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits);
-
-    Definition define(Identifier category, Map<Identifier, ProgramNodeType<?>> categoryNodeTypes, ProgramRuntime.Handlers categoryExecutors, Catalog editorCatalog, ProgramLimits limits, ProgramSpatialLimits spatialLimits);
-
-    void registerDefinition(Definition definition);
-
-    Definition require(Identifier category);
-
-    Definition precision();
-
-    Collection<Definition> all();
-
-    @Nullable Identifier variant(Identifier id);
-
-    @Nullable ProgramNodeType<?> commonNode(Identifier id);
-
-    Map<Identifier, ProgramNodeType<?>> commonTypes();
-
-    String groupMode();
-
-    ProgramNodeType<?> originalType(Entry entry);
 }

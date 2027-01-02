@@ -24,6 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgramConfigurationOptionsTest {
+    private static List<String> values(List<ProgramConfigurationOptions.Option> options) {
+        return options.stream().map(option -> option.value().getAsString()).toList();
+    }
+
     @Test
     void savedCastKeepsItsIdUntilThePlayerChoosesAnAvailableSkill() {
         var saved = new JsonPrimitive("academy:vortex_pull");
@@ -238,9 +242,5 @@ class ProgramConfigurationOptionsTest {
                 options, new JsonPrimitive("not_in_catalog"), 1).value().getAsString());
         assertEquals("greater_equal", ProgramConfigurationOptions.step(
                 options, new JsonPrimitive("not_in_catalog"), -1).value().getAsString());
-    }
-
-    private static List<String> values(List<ProgramConfigurationOptions.Option> options) {
-        return options.stream().map(option -> option.value().getAsString()).toList();
     }
 }

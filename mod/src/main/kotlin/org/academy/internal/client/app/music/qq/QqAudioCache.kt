@@ -2,8 +2,8 @@ package org.academy.internal.client.app.music.qq
 
 import net.neoforged.fml.loading.FMLPaths
 import org.academy.AcademyCraft
-import org.academy.internal.common.music.provider.MusicIoExecutor
 import org.academy.internal.client.app.music.decoder.AudioFormatDetector
+import org.academy.internal.common.music.provider.MusicIoExecutor
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.file.Files

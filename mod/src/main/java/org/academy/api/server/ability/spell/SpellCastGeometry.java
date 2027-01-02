@@ -30,10 +30,12 @@ public final class SpellCastGeometry {
         Objects.requireNonNull(caster, "caster");
         if (!(caster.level() instanceof ServerLevel level) || !level.getServer().isSameThread())
             throw new IllegalStateException("Spell geometry requires the server thread");
-        if (!caster.isAlive() || caster.isRemoved()) throw new SpellGeometryException(UNAVAILABLE, "Caster unavailable");
+        if (!caster.isAlive() || caster.isRemoved())
+            throw new SpellGeometryException(UNAVAILABLE, "Caster unavailable");
         var target = request.target();
         if (target != null && (target.level() != level || !target.isAlive() || target.isRemoved()
-                || level.getEntity(target.getUUID()) != target)) throw new SpellGeometryException(TARGET_UNREACHABLE, "Target unavailable");
+                || level.getEntity(target.getUUID()) != target))
+            throw new SpellGeometryException(TARGET_UNREACHABLE, "Target unavailable");
         var unbounded = caster instanceof ServerPlayer player
                 && ProgramSpacePolicy.canProject(player);
         var resolved = resolve(request, caster.getEyePosition(), caster.getLookAngle(), unbounded);
@@ -98,8 +100,8 @@ public final class SpellCastGeometry {
             double distance = request.endpoint() != null
                     ? request.endpoint().distanceTo(origin)
                     : unboundedDistance
-                            ? Math.max(MAX_AIM_DISTANCE, request.target().getBoundingBox().getCenter().distanceTo(origin) + 1.0)
-                            : MAX_AIM_DISTANCE;
+                    ? Math.max(MAX_AIM_DISTANCE, request.target().getBoundingBox().getCenter().distanceTo(origin) + 1.0)
+                    : MAX_AIM_DISTANCE;
             var box = request.target().getBoundingBox().inflate(.1);
             if (!box.contains(origin) && box.clip(origin, origin.add(direction.scale(distance))).isEmpty())
                 throw new SpellGeometryException(CONFLICTING_INPUTS, "Direction or endpoint does not aim at the requested target");
@@ -107,18 +109,62 @@ public final class SpellCastGeometry {
         return new SpellCastGeometry(request, origin, direction);
     }
 
-    public SpatialCastRequest request() { return request; }
-    public Vec3 origin() { return origin; }
-    public Vec3 direction() { return direction; }
-    public @Nullable Vec3 endpoint() { return request.endpoint(); }
-    public @Nullable LivingEntity target() { return request.target(); }
-    public boolean isNative() { return request.isNative(); }
-    public boolean hasOrigin() { return request.origin() != null; }
-    public boolean hasEndpoint() { return request.endpoint() != null; }
-    public boolean hasDirection() { return request.direction() != null; }
-    public boolean hasTarget() { return request.target() != null; }
+    private static Vec3 finite(Vec3 value, String label) {
+        if (value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)
+                || !Double.isFinite(value.lengthSqr()))
+            throw new SpellGeometryException(INVALID_INPUT, "Non-finite " + label);
+        return value;
+    }
 
-    public Vec3 originFor(LivingEntity caster) { return hasOrigin() ? origin : caster.getEyePosition(); }
+    private static Vec3 unit(Vec3 value, String label) {
+        finite(value, label);
+        if (value.lengthSqr() < 1.0e-12) throw new SpellGeometryException(INVALID_INPUT, "Zero " + label);
+        return value.scale(1.0 / Math.sqrt(value.lengthSqr()));
+    }
+
+    public SpatialCastRequest request() {
+        return request;
+    }
+
+    public Vec3 origin() {
+        return origin;
+    }
+
+    public Vec3 direction() {
+        return direction;
+    }
+
+    public @Nullable Vec3 endpoint() {
+        return request.endpoint();
+    }
+
+    public @Nullable LivingEntity target() {
+        return request.target();
+    }
+
+    public boolean isNative() {
+        return request.isNative();
+    }
+
+    public boolean hasOrigin() {
+        return request.origin() != null;
+    }
+
+    public boolean hasEndpoint() {
+        return request.endpoint() != null;
+    }
+
+    public boolean hasDirection() {
+        return request.direction() != null;
+    }
+
+    public boolean hasTarget() {
+        return request.target() != null;
+    }
+
+    public Vec3 originFor(LivingEntity caster) {
+        return hasOrigin() ? origin : caster.getEyePosition();
+    }
 
     public Vec3 directionFor(LivingEntity caster) {
         if (hasDirection()) return direction;
@@ -130,19 +176,9 @@ public final class SpellCastGeometry {
     }
 
     public double rayLength(LivingEntity caster, double nativeMaximum) {
-        if (!Double.isFinite(nativeMaximum) || nativeMaximum < 0) throw new IllegalArgumentException("Invalid native range");
+        if (!Double.isFinite(nativeMaximum) || nativeMaximum < 0)
+            throw new IllegalArgumentException("Invalid native range");
         var endpoint = request.endpoint();
         return endpoint == null ? nativeMaximum : Math.min(nativeMaximum, endpoint.distanceTo(originFor(caster)));
-    }
-
-    private static Vec3 finite(Vec3 value, String label) {
-        if (value == null || !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)
-                || !Double.isFinite(value.lengthSqr())) throw new SpellGeometryException(INVALID_INPUT, "Non-finite " + label);
-        return value;
-    }
-    private static Vec3 unit(Vec3 value, String label) {
-        finite(value, label);
-        if (value.lengthSqr() < 1.0e-12) throw new SpellGeometryException(INVALID_INPUT, "Zero " + label);
-        return value.scale(1.0 / Math.sqrt(value.lengthSqr()));
     }
 }

@@ -1,17 +1,12 @@
 package org.academy.internal.common.sublevel;
 
-import org.academy.nativebridge.physics.BodyType;
-import org.academy.nativebridge.physics.NativePhysicsLibrary;
-import org.academy.nativebridge.physics.PhysicsBox;
-import org.academy.nativebridge.physics.PhysicsPose;
-import org.academy.nativebridge.physics.PhysicsQuaternion;
-import org.academy.nativebridge.physics.PhysicsVector;
+import org.academy.nativebridge.physics.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -121,7 +116,7 @@ class SubLevelTerrainCoveragePhysicsTest {
             var boxes = new ArrayList<PhysicsBox>();
             for (int index = 0; index < 257; index++) {
                 boxes.add(new PhysicsBox(new PhysicsVector(index % 8 + 0.5, Math.floorDiv(index, 64) + 0.5,
-                                Math.floorDiv(index, 8) % 8 + 0.5), PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
+                        Math.floorDiv(index, 8) % 8 + 0.5), PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, 0.5, 0.5)));
             }
             var assembly = SubLevelId.random();
             var independent = SubLevelId.random();

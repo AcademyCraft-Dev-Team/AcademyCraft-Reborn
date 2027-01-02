@@ -23,8 +23,7 @@ import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.util.LightCoordsUtil;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.client.ability.ClientAddonHooks;
-import org.academy.api.client.gui.animation.AnimationManager;
-import org.academy.api.client.gui.frame.UiFrame;
+import org.academy.api.client.gui.screen.ScreenDispatcher;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.post.DirectionalFieldRenderer;
 import org.academy.api.client.render.post.GlowEffect;
@@ -36,14 +35,14 @@ import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.api.client.render.vfxgraph.shape.ThirdPersonItemSurface;
 import org.academy.api.client.vanilla.RenderLoopEvent;
 import org.academy.api.client.vanilla.WorldCompositeEvent;
-import org.academy.internal.client.hud.HudManager;
-import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
 import org.academy.internal.client.ability.electromaster.mine.MineDetectClient;
+import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
+import org.academy.internal.client.hud.HudManager;
+import org.academy.internal.client.render.effect.FrameProjectionContext;
+import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import org.academy.internal.client.render.vfx.ElectromasterWeaponFirstPersonBridge;
 import org.academy.internal.client.render.vfx.WingFirstPersonBridge;
 import org.academy.internal.client.renderer.effect.LightShieldEffectRenderer;
-import org.academy.internal.client.render.effect.FrameProjectionContext;
-import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.common.ability.electromaster.skills.lv4.BioelectricOperation;
 import org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision;
@@ -60,18 +59,18 @@ import java.util.OptionalDouble;
 
 @Mixin(GameRenderer.class)
 public abstract class MixinGameRenderer {
-    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;tick()V"))
-    private void academy$tickCamera(Camera camera, Operation<Void> original) {
-        var player = minecraft.player;
-        if (camera.entity() != player || !TemporalClientRuntime.usesLocalPlayerClock(player)) original.call(camera);
-    }
-
     @Shadow
     @Final
     private Minecraft minecraft;
     @Shadow
     @Final
     private FeatureRenderDispatcher featureRenderDispatcher;
+
+    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;tick()V"))
+    private void academy$tickCamera(Camera camera, Operation<Void> original) {
+        var player = minecraft.player;
+        if (camera.entity() != player || !TemporalClientRuntime.usesLocalPlayerClock(player)) original.call(camera);
+    }
 
     @WrapOperation(
             method = "renderLevel",
@@ -113,8 +112,6 @@ public abstract class MixinGameRenderer {
 
     @Inject(method = "render", at = @At("HEAD"))
     private void render(CallbackInfo ignoredCi) {
-        AnimationManager.INSTANCE.onFrameUpdate();
-        UiFrame.INSTANCE.onFrame();
         NeoForge.EVENT_BUS.post(new RenderLoopEvent());
     }
 
@@ -124,12 +121,12 @@ public abstract class MixinGameRenderer {
         WorldLineOverlayPass.beginFrame(minecraft.level);
         HumanoidSurfacePose.beginFrame();
         ThirdPersonItemSurface.beginFrame();
+        FirstPersonHandSurface.beginFrame();
     }
 
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
     private void academy$beginFirstPersonHands(CameraRenderState cameraState, PlayerRenderState playerState,
                                                GpuTextureView depthTextureView, CallbackInfo ci) {
-        FirstPersonHandSurface.beginFrame();
         if (playerState.getRenderDataOrDefault(ClientAddonHooks.HIDE_FIRST_PERSON_HANDS, false)) ci.cancel();
     }
 
@@ -151,7 +148,8 @@ public abstract class MixinGameRenderer {
                 var hidden = minecraft.gameRenderer.gameRenderState().guiRenderState.isHudHidden;
                 WingFirstPersonBridge.renderFirstPerson(poses, output, player, LightCoordsUtil.FULL_BRIGHT, partial, hidden);
                 ElectromasterWeaponFirstPersonBridge.renderFirstPerson(poses, output, player, LightCoordsUtil.FULL_BRIGHT, partial);
-                if (!hidden) LightShieldEffectRenderer.renderFirstPerson(poses, output, player, LightCoordsUtil.FULL_BRIGHT, partial);
+                if (!hidden)
+                    LightShieldEffectRenderer.renderFirstPerson(poses, output, player, LightCoordsUtil.FULL_BRIGHT, partial);
                 try (var frame = featureRenderDispatcher.prepareFrame(output);
                      var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                              () -> "Academy first person", Render.passLayout(depthTextureView), target, Optional.empty(), depthTextureView, OptionalDouble.empty())) {
@@ -225,6 +223,14 @@ public abstract class MixinGameRenderer {
         ChunkLeapTransition.render();
         if (minecraft.gameRenderer.gameRenderState().shouldRenderLevel) HudManager.INSTANCE.render();
         NeoForge.EVENT_BUS.post(new WorldCompositeEvent());
+        HudManager.INSTANCE.submitAfterHotbar();
+        ScreenDispatcher.beforeGuiRender();
+    }
+
+    @Inject(method = "render", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+            target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
+    private void academy$renderTerminal(CallbackInfo ignoredCi) {
+        if (minecraft.gameRenderer.gameRenderState().shouldRenderLevel) HudManager.INSTANCE.renderTerminal();
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/resource/CrossFrameResourcePool;endFrame()V"))

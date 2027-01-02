@@ -4,36 +4,59 @@ import org.lwjgl.openal.AL11
 import java.nio.ByteBuffer
 import java.util.*
 
-class AlSourceManager {
+internal interface PlaybackSource {
+    val bufferIds: IntArray
+    val processedBufferCount: Int
+    val queuedBufferCount: Int
+    val currentTimeOffset: Float
+    val isPlaying: Boolean
+    fun initialize()
+    fun destroy()
+    fun play()
+    fun pause()
+    fun stop()
+    fun queueBuffer(bufferId: Int, format: Int, data: ByteBuffer, sampleRate: Int)
+    fun unqueueSingleProcessedBuffer(): Int
+    fun getBufferSize(bufferId: Int): Int
+    fun setVolume(value: Float)
+}
+
+class AlSourceManager : PlaybackSource {
     private var alSource = -1
-    val bufferIds: IntArray = IntArray(BUFFER_COUNT)
+    override val bufferIds: IntArray = IntArray(BUFFER_COUNT)
     private var volume = 1.0f
 
-    fun initialize() {
+    override fun initialize() {
         if (isValid) return
         alSource = AL11.alGenSources()
+        check(alSource > 0) { "Cannot allocate OpenAL source" }
         AL11.alGenBuffers(bufferIds)
+        check(bufferIds.all { it > 0 }) { "Cannot allocate OpenAL buffers" }
         AL11.alSourcef(alSource, AL11.AL_GAIN, volume)
     }
 
-    fun destroy() {
-        if (!isValid) return
-        stop()
-        AL11.alDeleteBuffers(bufferIds)
-        AL11.alDeleteSources(alSource)
+    override fun destroy() {
+        val source = alSource
+        if (source <= 0) return
         alSource = -1
-        Arrays.fill(bufferIds, 0)
+        try {
+            AL11.alDeleteSources(source)
+        } finally {
+            val allocated = bufferIds.filter { it > 0 }.toIntArray()
+            Arrays.fill(bufferIds, 0)
+            if (allocated.isNotEmpty()) AL11.alDeleteBuffers(allocated)
+        }
     }
 
-    fun play() {
+    override fun play() {
         if (isValid) AL11.alSourcePlay(alSource)
     }
 
-    fun pause() {
+    override fun pause() {
         if (isValid) AL11.alSourcePause(alSource)
     }
 
-    fun stop() {
+    override fun stop() {
         if (isValid) {
             AL11.alSourceStop(alSource)
             resetBufferQueue()
@@ -44,32 +67,32 @@ class AlSourceManager {
         if (isValid) AL11.alSourcei(alSource, AL11.AL_BUFFER, 0)
     }
 
-    fun queueBuffer(bufferId: Int, format: Int, data: ByteBuffer, sampleRate: Int) {
+    override fun queueBuffer(bufferId: Int, format: Int, data: ByteBuffer, sampleRate: Int) {
         if (isValid) {
             AL11.alBufferData(bufferId, format, data, sampleRate)
             AL11.alSourceQueueBuffers(alSource, bufferId)
         }
     }
 
-    fun unqueueSingleProcessedBuffer(): Int {
+    override fun unqueueSingleProcessedBuffer(): Int {
         if (!isValid || processedBufferCount == 0) return 0
         return AL11.alSourceUnqueueBuffers(alSource)
     }
 
-    val processedBufferCount: Int
+    override val processedBufferCount: Int
         get() = if (isValid) AL11.alGetSourcei(alSource, AL11.AL_BUFFERS_PROCESSED) else 0
 
-    val queuedBufferCount: Int
+    override val queuedBufferCount: Int
         get() = if (isValid) AL11.alGetSourcei(alSource, AL11.AL_BUFFERS_QUEUED) else 0
 
-    fun getBufferSize(bufferId: Int): Int {
+    override fun getBufferSize(bufferId: Int): Int {
         return if (isValid) AL11.alGetBufferi(bufferId, AL11.AL_SIZE) else 0
     }
 
-    val currentTimeOffset: Float
+    override val currentTimeOffset: Float
         get() = if (isValid) AL11.alGetSourcef(alSource, AL11.AL_SEC_OFFSET) else 0f
 
-    fun setVolume(value: Float) {
+    override fun setVolume(value: Float) {
         volume = value
         if (isValid) AL11.alSourcef(alSource, AL11.AL_GAIN, volume)
     }
@@ -77,7 +100,7 @@ class AlSourceManager {
     val isValid: Boolean
         get() = alSource != -1 && AL11.alIsSource(alSource)
 
-    val isPlaying: Boolean
+    override val isPlaying: Boolean
         get() = isValid && AL11.alGetSourcei(alSource, AL11.AL_SOURCE_STATE) == AL11.AL_PLAYING
 
     companion object {

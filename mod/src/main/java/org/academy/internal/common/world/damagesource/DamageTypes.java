@@ -55,6 +55,7 @@ public final class DamageTypes {
 
     public static boolean usesResistanceBackdoor(@Nullable DamageSource source) {
         return TrueHealthDamageSource.matches(source)
+                || source instanceof ReflectedSkillDamageSource reflected && reflected.verifiedElectro()
                 || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
                 || source != null && (source.is(VEC) || source.is(CTA) || source.is(ZERO_DIMENSION_POINT))
@@ -71,20 +72,9 @@ public final class DamageTypes {
                 || AbilityDamageProfiles.uses(type, DamageSettlement.TRUE_HEALTH);
     }
 
-    public static final class FullLaminarCut extends SkillDamageSource {
-        public FullLaminarCut(ServerPlayer player, Skill skill) {
-            super(player.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LAMINAR_CUT),
-                    player, player, skill);
-        }
-
-        @Override
-        public boolean is(TagKey<DamageType> tag) {
-            return tag == DamageTypeTags.BYPASSES_ARMOR || super.is(tag);
-        }
-    }
-
     public static boolean usesDirectActuallyHurt(@Nullable DamageSource source) {
         return TrueHealthDamageSource.matches(source)
+                || source instanceof ReflectedSkillDamageSource reflected && reflected.verifiedElectro()
                 || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
                 || source instanceof FullLaminarCut
@@ -99,6 +89,7 @@ public final class DamageTypes {
 
     public static boolean usesVerifiedTrueHealth(@Nullable DamageSource source) {
         return TrueHealthDamageSource.matches(source)
+                || source instanceof ReflectedSkillDamageSource reflected && reflected.verifiedElectro()
                 || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
                 || source != null && VERIFIED_TRUE_HEALTH_TYPES.stream().anyMatch(source::is)
@@ -115,5 +106,17 @@ public final class DamageTypes {
 
     private static ResourceKey<DamageType> create(String name) {
         return ResourceKey.create(Registries.DAMAGE_TYPE, AcademyCraft.academy(name));
+    }
+
+    public static final class FullLaminarCut extends SkillDamageSource {
+        public FullLaminarCut(ServerPlayer player, Skill skill) {
+            super(player.level().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LAMINAR_CUT),
+                    player, player, skill);
+        }
+
+        @Override
+        public boolean is(TagKey<DamageType> tag) {
+            return tag == DamageTypeTags.BYPASSES_ARMOR || super.is(tag);
+        }
     }
 }

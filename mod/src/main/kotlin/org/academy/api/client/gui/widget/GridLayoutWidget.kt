@@ -5,6 +5,9 @@ import kotlin.math.ceil
 import kotlin.math.max
 
 open class GridLayoutWidget : AbstractWidgetContainer() {
+    internal override val supportsChildLayout get() = true
+    private var measuredCount = 0
+
     var columns: Int = 0
         set(value) {
             if (field != value) {
@@ -62,26 +65,34 @@ open class GridLayoutWidget : AbstractWidgetContainer() {
     }
 
     override fun onMeasure(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
-        val count = visibleCount()
-        if (count == 0) {
+        val exact =
+            widthMeasureSpec.mode == MeasureSpec.Mode.EXACTLY && heightMeasureSpec.mode == MeasureSpec.Mode.EXACTLY
+        if (!exact) requireFullLayout()
+        if (partialLayout == null) measuredCount = visibleCount()
+        if (measuredCount == 0) {
             setMeasuredDimension(0f, 0f)
             return
         }
         val containerLp = layoutParams
-        val (cols, rowCount) = gridDimensions(count)
+        val (cols, rowCount) = gridDimensions(measuredCount)
 
         val window = measureWindow(widthMeasureSpec, heightMeasureSpec)
         val hasWidth = window.hasWidth
         val hasHeight = window.hasHeight
         val availW = window.availableWidth
         val availH = window.availableHeight
+        if (fill && exact) {
+            setMeasuredDimension(widthMeasureSpec.size, heightMeasureSpec.size)
+            measureFilledCells(availW, availH, cols, rowCount)
+            return
+        }
 
         val cellW = if (hasWidth) availW / cols else -1f
         val cellH = if (hasHeight) availH / rowCount else -1f
 
         var maxCellW = 0f
         var maxCellH = 0f
-        for (child in children.values) {
+        for (child in partialLayout ?: children.values) {
             if (!child.isVisible()) continue
             val lp = child.layoutParams
             val cellWidthSpec = if (cellW >= 0f)
@@ -116,21 +127,21 @@ open class GridLayoutWidget : AbstractWidgetContainer() {
         )
 
         if (fill && hasWidth && hasHeight) {
-            reMeasureChildren(availW, availH, cols, rowCount)
+            measureFilledCells(availW, availH, cols, rowCount)
         }
     }
 
-    private fun reMeasureChildren(availW: Float, availH: Float, cols: Int, rowCount: Int) {
-        val cellW = availW / cols
-        val cellH = availH / rowCount
-        for (child in children.values) {
+    private fun measureFilledCells(availW: Float, availH: Float, cols: Int, rowCount: Int) {
+        val cellW = MeasureSpec(MeasureSpec.Mode.EXACTLY, availW / cols)
+        val cellH = MeasureSpec(MeasureSpec.Mode.EXACTLY, availH / rowCount)
+        for (child in partialLayout ?: children.values) {
             if (!child.isVisible()) continue
-            child.measure(MeasureSpec(MeasureSpec.Mode.EXACTLY, cellW), MeasureSpec(MeasureSpec.Mode.EXACTLY, cellH))
+            child.measure(cellW, cellH)
         }
     }
 
     override fun onLayout() {
-        val count = visibleCount()
+        val count = if (partialLayout == null) visibleCount() else measuredCount
         if (count == 0) return
         val containerLp = layoutParams
         val (cols, rowCount) = gridDimensions(count)
@@ -143,9 +154,7 @@ open class GridLayoutWidget : AbstractWidgetContainer() {
         val cellW = if (fill && totalW > spacingX) (totalW - spacingX) / cols else totalW / cols
         val cellH = if (fill && totalH > spacingY) (totalH - spacingY) / rowCount else totalH / rowCount
 
-        var index = 0
-        for (child in children.values) {
-            if (!child.isVisible()) continue
+        forEachVisibleLayoutChild { child, index ->
             val row = index / cols
             val col = index % cols
             val left = containerLp.paddingLeft + col * (cellW + horizontalSpacing)
@@ -156,7 +165,6 @@ open class GridLayoutWidget : AbstractWidgetContainer() {
             val childRight = left + cellW - lp.marginRight
             val childBottom = top + cellH - lp.marginBottom
             child.layout(childLeft, childTop, max(childLeft, childRight), max(childTop, childBottom))
-            index++
         }
     }
 

@@ -9,15 +9,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalPauseSource;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public final class TemporalSavedData extends SavedData {
     private static final Codec<UUID> UUID_CODEC = Codec.STRING.comapFlatMap(
@@ -60,7 +52,6 @@ public final class TemporalSavedData extends SavedData {
             TemporalSavedData::new,
             CODEC
     );
-
     private final Map<UUID, EnumSet<TemporalPauseSource>> persistentImmunities;
 
     public TemporalSavedData() {

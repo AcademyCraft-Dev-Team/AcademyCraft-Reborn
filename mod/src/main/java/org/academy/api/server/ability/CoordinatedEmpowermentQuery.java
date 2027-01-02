@@ -8,22 +8,6 @@ import java.util.List;
 import java.util.Objects;
 
 public final class CoordinatedEmpowermentQuery {
-    public interface Provider {
-        @Nullable ServerPlayer coordinatorOf(LivingEntity target);
-
-        @Nullable LivingEntity coordinatedTargetOf(ServerPlayer coordinator);
-
-        boolean isCoordinatedAlly(ServerPlayer player, LivingEntity candidate);
-
-        boolean isHostileToCoordinatedPair(ServerPlayer empoweredPlayer, LivingEntity candidate);
-
-        List<LivingEntity> hostileTargetsForCoordinatedPair(ServerPlayer empoweredPlayer, double range, int limit);
-
-        boolean hasCoordinatorPainSuppression(LivingEntity target);
-
-        boolean tryTriggerSharedFlashing(ServerPlayer coordinator, LivingEntity attacker);
-    }
-
     private static volatile @Nullable Provider provider;
 
     private CoordinatedEmpowermentQuery() {
@@ -67,5 +51,21 @@ public final class CoordinatedEmpowermentQuery {
     public static boolean hasCoordinatorPainSuppression(@Nullable LivingEntity target) {
         var current = provider;
         return current != null && target != null && current.hasCoordinatorPainSuppression(target);
+    }
+
+    public interface Provider {
+        @Nullable ServerPlayer coordinatorOf(LivingEntity target);
+
+        @Nullable LivingEntity coordinatedTargetOf(ServerPlayer coordinator);
+
+        boolean isCoordinatedAlly(ServerPlayer player, LivingEntity candidate);
+
+        boolean isHostileToCoordinatedPair(ServerPlayer empoweredPlayer, LivingEntity candidate);
+
+        List<LivingEntity> hostileTargetsForCoordinatedPair(ServerPlayer empoweredPlayer, double range, int limit);
+
+        boolean hasCoordinatorPainSuppression(LivingEntity target);
+
+        boolean tryTriggerSharedFlashing(ServerPlayer coordinator, LivingEntity attacker);
     }
 }

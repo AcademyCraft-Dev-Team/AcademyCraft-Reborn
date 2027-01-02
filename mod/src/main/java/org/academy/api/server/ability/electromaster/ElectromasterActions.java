@@ -13,16 +13,12 @@ import java.util.List;
 import java.util.function.Predicate;
 
 public final class ElectromasterActions {
-    private ElectromasterActions() {}
-
-    public enum BoltStyle { ARC, LANCE, CHAIN }
-
-    public record StrikeResult(List<Entity> outboundHits,
-                               List<Entity> returnHits) {}
+    private ElectromasterActions() {
+    }
 
     public static StrikeResult linearStrike(LivingEntity caster, Skill skill,
-            SkillDamageSource source, Vec3 start, Vec3 end, float radius, float damage,
-            Predicate<LivingEntity> allowed, BoltStyle style) {
+                                            SkillDamageSource source, Vec3 start, Vec3 end, float radius, float damage,
+                                            Predicate<LivingEntity> allowed, BoltStyle style) {
         return AcademyElectricalActions.linearStrike(caster, skill, source, start, end, radius, damage, allowed, style);
     }
 
@@ -49,5 +45,11 @@ public final class ElectromasterActions {
 
     public static AbilityExecutionHandle lightningNova(AbilityActorContext actor, Predicate<LivingEntity> allowed) {
         return AcademyElectricalActions.lightningNova(actor, allowed);
+    }
+
+    public enum BoltStyle {ARC, LANCE, CHAIN}
+
+    public record StrikeResult(List<Entity> outboundHits,
+                               List<Entity> returnHits) {
     }
 }

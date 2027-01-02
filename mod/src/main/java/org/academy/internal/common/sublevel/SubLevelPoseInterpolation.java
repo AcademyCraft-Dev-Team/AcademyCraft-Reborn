@@ -10,6 +10,11 @@ public final class SubLevelPoseInterpolation {
     private @Nullable StructurePose current;
     private @Nullable StructurePose target;
 
+    private static StructurePose requirePose(@Nullable StructurePose pose) {
+        if (pose == null) throw new IllegalStateException("No SubLevel pose has been received");
+        return pose;
+    }
+
     public void accept(StructurePose pose) {
         Objects.requireNonNull(pose, "pose");
         if (target == null) {
@@ -42,10 +47,5 @@ public final class SubLevelPoseInterpolation {
         if (fraction == 0.0) return from;
         if (fraction == 1.0 || from.equals(to)) return to;
         return from.lerp(to, fraction);
-    }
-
-    private static StructurePose requirePose(@Nullable StructurePose pose) {
-        if (pose == null) throw new IllegalStateException("No SubLevel pose has been received");
-        return pose;
     }
 }

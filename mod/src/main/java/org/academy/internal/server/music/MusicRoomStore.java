@@ -24,25 +24,6 @@ public final class MusicRoomStore {
     private MusicRoomStore() {
     }
 
-    public record Member(String id, @Nullable String name) {
-    }
-
-    public record QueueEntry(SharedTrackEntry entry, String requesterName) {
-    }
-
-    public record Snapshot(
-            @Nullable String code,
-            String name,
-            String hostId,
-            String hostName,
-            @Nullable List<Member> members,
-            @Nullable List<QueueEntry> queue,
-            @Nullable SharedTrackEntry currentEntry,
-            String currentRequester,
-            float currentPositionSeconds
-    ) {
-    }
-
     public static List<Snapshot> load() {
         if (!Files.exists(FILE)) return List.of();
         try (Reader reader = Files.newBufferedReader(FILE, StandardCharsets.UTF_8)) {
@@ -77,5 +58,24 @@ public final class MusicRoomStore {
         } catch (Exception exception) {
             AcademyCraft.LOGGER.warn("Failed to save music rooms to {}", FILE, exception);
         }
+    }
+
+    public record Member(String id, @Nullable String name) {
+    }
+
+    public record QueueEntry(SharedTrackEntry entry, String requesterName) {
+    }
+
+    public record Snapshot(
+            @Nullable String code,
+            String name,
+            String hostId,
+            String hostName,
+            @Nullable List<Member> members,
+            @Nullable List<QueueEntry> queue,
+            @Nullable SharedTrackEntry currentEntry,
+            String currentRequester,
+            float currentPositionSeconds
+    ) {
     }
 }

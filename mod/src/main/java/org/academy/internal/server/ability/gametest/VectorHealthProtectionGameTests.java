@@ -149,15 +149,17 @@ public final class VectorHealthProtectionGameTests {
                             && !VectorAttackScope.blockExternalIncrease(attacker, 0, 1, 1),
                     "external restriction did not distinguish new limits, capped pulses, repayment or other players");
             check(helper, VectorAttackScope.query(victim, source, () ->
-                    VectorAttackScope.blockRejectedHit(victim, attacker, source)
-                            && !VectorAttackScope.blockRejectedHit(attacker, victim, source)
-                            && !VectorAttackScope.blockRejectedHit(victim, attacker, victim.damageSources().generic())
-                            && !VectorReflection.Server.hurtServer(victim, victim.level(), source, 20).getLeft()),
+                            VectorAttackScope.blockRejectedHit(victim, attacker, source)
+                                    && !VectorAttackScope.blockRejectedHit(attacker, victim, source)
+                                    && !VectorAttackScope.blockRejectedHit(victim, attacker, victim.damageSources().generic())
+                                    && !VectorReflection.Server.hurtServer(victim, victim.level(), source, 20).getLeft()),
                     "query did not isolate the rejected hit");
             check(helper, !VectorAttackScope.blockRejectedHit(victim, attacker, source), "query scope leaked");
             var failure = new IllegalStateException("interrupted query");
             try {
-                VectorAttackScope.query(victim, source, () -> { throw failure; });
+                VectorAttackScope.query(victim, source, () -> {
+                    throw failure;
+                });
             } catch (IllegalStateException expected) {
                 check(helper, expected == failure && !VectorAttackScope.readOnly(victim, source), "failed query leaked");
             }

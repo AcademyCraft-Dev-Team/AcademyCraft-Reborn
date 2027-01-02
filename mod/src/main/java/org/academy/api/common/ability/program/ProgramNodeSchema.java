@@ -17,14 +17,6 @@ public record ProgramNodeSchema(
         requireUniqueNames(outputs, "output");
     }
 
-    public Optional<ProgramPortDefinition> input(String name) {
-        return inputs.stream().filter(port -> port.name().equals(name)).findFirst();
-    }
-
-    public Optional<ProgramPortDefinition> output(String name) {
-        return outputs.stream().filter(port -> port.name().equals(name)).findFirst();
-    }
-
     private static void requireUniqueNames(List<ProgramPortDefinition> ports, String direction) {
         var names = new HashSet<String>();
         for (var port : ports) {
@@ -32,5 +24,13 @@ public record ProgramNodeSchema(
                 throw new IllegalArgumentException("Duplicate program " + direction + " port " + port.name());
             }
         }
+    }
+
+    public Optional<ProgramPortDefinition> input(String name) {
+        return inputs.stream().filter(port -> port.name().equals(name)).findFirst();
+    }
+
+    public Optional<ProgramPortDefinition> output(String name) {
+        return outputs.stream().filter(port -> port.name().equals(name)).findFirst();
     }
 }

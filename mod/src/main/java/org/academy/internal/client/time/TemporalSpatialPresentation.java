@@ -13,7 +13,8 @@ public final class TemporalSpatialPresentation {
     private static @Nullable ClientLevel level;
     private static TemporalVisualFields.Field[] fields = {};
 
-    private TemporalSpatialPresentation() {}
+    private TemporalSpatialPresentation() {
+    }
 
     static void receive(ClientLevel current, TemporalVisualFields packet) {
         if (!current.dimension().identifier().equals(packet.dimension())) return;
@@ -82,6 +83,7 @@ public final class TemporalSpatialPresentation {
 
     public interface ParticleClock {
         int academy$particleTicks();
+
         float academy$particlePhase(float partialTick);
     }
 }

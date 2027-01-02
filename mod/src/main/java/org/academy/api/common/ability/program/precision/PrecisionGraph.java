@@ -1,8 +1,8 @@
 package org.academy.api.common.ability.program.precision;
 
-import org.academy.api.common.entitycontrol.ControlCapability;
 import org.academy.api.common.ability.program.registry.AbilityProgramSpatialRanges;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
+import org.academy.api.common.entitycontrol.ControlCapability;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -20,10 +20,6 @@ public record PrecisionGraph(List<Node> nodes, List<Edge> edges) {
     public PrecisionGraph {
         nodes = nodes == null ? List.of() : List.copyOf(nodes);
         edges = edges == null ? List.of() : List.copyOf(edges);
-    }
-
-    public Validation validate() {
-        return validate(true);
     }
 
     public static Migration migrateLegacy(PrecisionGraph graph) {
@@ -52,6 +48,42 @@ public record PrecisionGraph(List<Node> nodes, List<Edge> edges) {
         return validation.valid
                 ? new Migration(validation.normalized, Diagnostic.OK)
                 : new Migration(EMPTY, validation.diagnostic);
+    }
+
+    private static int findFlowCycleNode(Set<Integer> actionIds, Map<Integer, List<Integer>> flowTargets) {
+        var complete = new HashSet<Integer>();
+        var visiting = new HashSet<Integer>();
+        for (var start : actionIds) {
+            var cycle = findFlowCycleNode(start, actionIds, flowTargets, visiting, complete);
+            if (cycle >= 0) return cycle;
+        }
+        return -1;
+    }
+
+    private static int findFlowCycleNode(
+            int current,
+            Set<Integer> actionIds,
+            Map<Integer, List<Integer>> flowTargets,
+            Set<Integer> visiting,
+            Set<Integer> complete
+    ) {
+        if (complete.contains(current) || !actionIds.contains(current)) return -1;
+        if (!visiting.add(current)) return current;
+        for (var next : flowTargets.getOrDefault(current, List.of())) {
+            var cycle = findFlowCycleNode(next, actionIds, flowTargets, visiting, complete);
+            if (cycle >= 0) return cycle;
+        }
+        visiting.remove(current);
+        complete.add(current);
+        return -1;
+    }
+
+    public static boolean isPortCompatible(PortType output, PortType input) {
+        return output == input || output == PortType.ENTITY && input == PortType.DESTINATION;
+    }
+
+    public Validation validate() {
+        return validate(true);
     }
 
     private Validation validate(boolean requireFlow) {
@@ -243,44 +275,12 @@ public record PrecisionGraph(List<Node> nodes, List<Edge> edges) {
         return new FlowPosition(true, incoming, outgoing);
     }
 
-    private static int findFlowCycleNode(Set<Integer> actionIds, Map<Integer, List<Integer>> flowTargets) {
-        var complete = new HashSet<Integer>();
-        var visiting = new HashSet<Integer>();
-        for (var start : actionIds) {
-            var cycle = findFlowCycleNode(start, actionIds, flowTargets, visiting, complete);
-            if (cycle >= 0) return cycle;
-        }
-        return -1;
-    }
-
-    private static int findFlowCycleNode(
-            int current,
-            Set<Integer> actionIds,
-            Map<Integer, List<Integer>> flowTargets,
-            Set<Integer> visiting,
-            Set<Integer> complete
-    ) {
-        if (complete.contains(current) || !actionIds.contains(current)) return -1;
-        if (!visiting.add(current)) return current;
-        for (var next : flowTargets.getOrDefault(current, List.of())) {
-            var cycle = findFlowCycleNode(next, actionIds, flowTargets, visiting, complete);
-            if (cycle >= 0) return cycle;
-        }
-        visiting.remove(current);
-        complete.add(current);
-        return -1;
-    }
-
     public enum PortType {
         ENTITY,
         ENTITY_SET,
         DESTINATION,
         FLOW,
         DIRECTION
-    }
-
-    public static boolean isPortCompatible(PortType output, PortType input) {
-        return output == input || output == PortType.ENTITY && input == PortType.DESTINATION;
     }
 
     public enum PortDirection {
@@ -314,27 +314,6 @@ public record PrecisionGraph(List<Node> nodes, List<Edge> edges) {
         HEALTH_PERCENT,
         DURATION_SECONDS,
         OFFSET_DISTANCE
-    }
-
-    public record PortDefinition(
-            String key,
-            PortType type,
-            PortDirection direction,
-            boolean required,
-            int maxConnections
-    ) {
-    }
-
-    public record FlowPosition(boolean action, boolean hasIncoming, boolean hasOutgoing) {
-        public static final FlowPosition NOT_ACTION = new FlowPosition(false, false, false);
-
-        public boolean isOpenInput() {
-            return action && !hasIncoming;
-        }
-
-        public boolean isOpenOutput() {
-            return action && !hasOutgoing;
-        }
     }
 
     public enum NodeKind {
@@ -511,6 +490,44 @@ public record PrecisionGraph(List<Node> nodes, List<Edge> edges) {
             return BY_WIRE_ID.get(wireId);
         }
 
+        private static List<PortDefinition> definePorts(
+                List<PortDefinition> ports,
+                PortDirection direction,
+                boolean required
+        ) {
+            return ports.stream().map(port -> new PortDefinition(
+                    port.key,
+                    port.type,
+                    direction,
+                    required,
+                    direction == PortDirection.INPUT ? 1 : Integer.MAX_VALUE
+            )).toList();
+        }
+
+        private static List<PortDefinition> in(PortDefinition... ports) {
+            return List.of(ports);
+        }
+
+        private static List<PortDefinition> out(PortDefinition... ports) {
+            return List.of(ports);
+        }
+
+        private static PortDefinition entity(String key) {
+            return new PortDefinition(key, PortType.ENTITY, PortDirection.INPUT, true, 1);
+        }
+
+        private static PortDefinition set(String key) {
+            return new PortDefinition(key, PortType.ENTITY_SET, PortDirection.INPUT, true, 1);
+        }
+
+        private static PortDefinition destination(String key) {
+            return new PortDefinition(key, PortType.DESTINATION, PortDirection.INPUT, true, 1);
+        }
+
+        private static PortDefinition direction(String key) {
+            return new PortDefinition(key, PortType.DIRECTION, PortDirection.INPUT, true, 1);
+        }
+
         public int wireId() {
             return wireId;
         }
@@ -593,59 +610,6 @@ public record PrecisionGraph(List<Node> nodes, List<Edge> edges) {
                 default -> 0.0;
             };
         }
-
-        private static List<PortDefinition> definePorts(
-                List<PortDefinition> ports,
-                PortDirection direction,
-                boolean required
-        ) {
-            return ports.stream().map(port -> new PortDefinition(
-                    port.key,
-                    port.type,
-                    direction,
-                    required,
-                    direction == PortDirection.INPUT ? 1 : Integer.MAX_VALUE
-            )).toList();
-        }
-
-        private static List<PortDefinition> in(PortDefinition... ports) {
-            return List.of(ports);
-        }
-
-        private static List<PortDefinition> out(PortDefinition... ports) {
-            return List.of(ports);
-        }
-
-        private static PortDefinition entity(String key) {
-            return new PortDefinition(key, PortType.ENTITY, PortDirection.INPUT, true, 1);
-        }
-
-        private static PortDefinition set(String key) {
-            return new PortDefinition(key, PortType.ENTITY_SET, PortDirection.INPUT, true, 1);
-        }
-
-        private static PortDefinition destination(String key) {
-            return new PortDefinition(key, PortType.DESTINATION, PortDirection.INPUT, true, 1);
-        }
-
-        private static PortDefinition direction(String key) {
-            return new PortDefinition(key, PortType.DIRECTION, PortDirection.INPUT, true, 1);
-        }
-    }
-
-    public record Node(int id, NodeKind kind, double parameter, double x, double y) {
-        public Node normalized() {
-            return new Node(
-                    id,
-                    kind,
-                    parameter,
-                    Math.clamp(x, -100_000.0, 100_000.0),
-                    Math.clamp(y, -100_000.0, 100_000.0)
-            );
-        }
-    }
-
-    public record Edge(int fromNode, int fromPort, int toNode, int toPort) {
     }
 
     public enum Diagnostic {
@@ -697,6 +661,42 @@ public record PrecisionGraph(List<Node> nodes, List<Edge> edges) {
         public String translationKey() {
             return "message.academy.precision_operation." + name().toLowerCase(Locale.ROOT);
         }
+    }
+
+    public record PortDefinition(
+            String key,
+            PortType type,
+            PortDirection direction,
+            boolean required,
+            int maxConnections
+    ) {
+    }
+
+    public record FlowPosition(boolean action, boolean hasIncoming, boolean hasOutgoing) {
+        public static final FlowPosition NOT_ACTION = new FlowPosition(false, false, false);
+
+        public boolean isOpenInput() {
+            return action && !hasIncoming;
+        }
+
+        public boolean isOpenOutput() {
+            return action && !hasOutgoing;
+        }
+    }
+
+    public record Node(int id, NodeKind kind, double parameter, double x, double y) {
+        public Node normalized() {
+            return new Node(
+                    id,
+                    kind,
+                    parameter,
+                    Math.clamp(x, -100_000.0, 100_000.0),
+                    Math.clamp(y, -100_000.0, 100_000.0)
+            );
+        }
+    }
+
+    public record Edge(int fromNode, int fromPort, int toNode, int toPort) {
     }
 
     public record Validation(

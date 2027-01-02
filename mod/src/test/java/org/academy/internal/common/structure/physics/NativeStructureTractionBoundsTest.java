@@ -1,9 +1,8 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.api.common.structure.BlockStructureOrientedBox;
-
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.structure.BlockStructureOrientedBox;
 import org.academy.api.common.structure.StructurePose;
 import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
@@ -13,6 +12,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class NativeStructureTractionBoundsTest {
     private static final AABB REGION = new AABB(-5, -5, -5, 5, 5, 5);
     private static final AABB BODY = new AABB(-1, -1, -1, 1, 1, 1);
+
+    private static boolean accepts(AABB body, Vec3 point, Vec3 target, Vec3 velocity) {
+        return NativeStructureTractionBounds.accepts(REGION, body, point, target, velocity);
+    }
 
     @Test
     void usesWholeBodyInsteadOfOnlyCheckingTheAnchorTarget() {
@@ -99,9 +102,5 @@ class NativeStructureTractionBoundsTest {
         assertNull(NativeStructureTractionBounds.recentered(REGION, BODY, Vec3.ZERO, new Vec3(9, 0, 0),
                         Vec3.ZERO, limits.minY, limits.maxY, limits),
                 "Travel spanning the whole region cannot fit the safety margin");
-    }
-
-    private static boolean accepts(AABB body, Vec3 point, Vec3 target, Vec3 velocity) {
-        return NativeStructureTractionBounds.accepts(REGION, body, point, target, velocity);
     }
 }

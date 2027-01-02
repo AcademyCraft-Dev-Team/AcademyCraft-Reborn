@@ -5,6 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 public interface CombatHealthAdapter {
     Identifier id();
+
     boolean supports(LivingEntity subject);
 
     float current(LivingEntity subject);

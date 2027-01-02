@@ -34,21 +34,6 @@ public final class ProgramGraphMigrator {
         return new Builder();
     }
 
-    public interface NodeRewrite {
-        Identifier legacyId();
-
-        @Nullable Rewrite rewrite(ProgramGraph.Node node, ProgramNodeLookup lookup);
-
-        default @Nullable Rewrite rewrite(ProgramGraph.Node node, ProgramNodeLookup lookup, ProgramGraph graph) {
-            return rewrite(node, lookup);
-        }
-    }
-
-    @FunctionalInterface
-    public interface RewriteFunction {
-        @Nullable Rewrite rewrite(ProgramGraph.Node node, ProgramNodeLookup lookup);
-    }
-
     public static NodeRewrite rewrite(Identifier legacyId, RewriteFunction function) {
         Objects.requireNonNull(legacyId, "legacyId");
         Objects.requireNonNull(function, "function");
@@ -63,35 +48,6 @@ public final class ProgramGraphMigrator {
                 return function.rewrite(node, lookup);
             }
         };
-    }
-
-    public record Rewrite(
-            List<ProgramGraph.Node> nodes,
-            List<ProgramGraph.Edge> internalEdges,
-            Map<String, ProgramGraph.Endpoint> inputTargets,
-            Map<String, ProgramGraph.Endpoint> outputSources,
-            @Nullable String detail
-    ) {
-        public Rewrite {
-            nodes = List.copyOf(nodes);
-            internalEdges = List.copyOf(internalEdges);
-            inputTargets = Map.copyOf(inputTargets);
-            outputSources = Map.copyOf(outputSources);
-            if (nodes.isEmpty()) {
-                throw new IllegalArgumentException("A node rewrite needs at least one replacement");
-            }
-        }
-    }
-
-    public interface NodeAudit {
-        Identifier legacyId();
-
-        @Nullable String audit(ProgramGraph.Node node);
-    }
-
-    @FunctionalInterface
-    public interface AuditFunction {
-        @Nullable String audit(ProgramGraph.Node node);
     }
 
     public static NodeAudit audit(Identifier legacyId, AuditFunction function) {
@@ -110,35 +66,32 @@ public final class ProgramGraphMigrator {
         };
     }
 
-    public record SchemaUpgrade(int fromVersion, UnaryOperator<JsonObject> configuration) {
-        public SchemaUpgrade {
-            if (fromVersion < 0) throw new IllegalArgumentException("fromVersion cannot be negative");
-            Objects.requireNonNull(configuration, "configuration");
+    private static void report(List<Diagnostic> diagnostics, Diagnostic diagnostic) {
+        for (var existing : diagnostics) {
+            if (existing.code().equals(diagnostic.code())
+                    && existing.nodeId() == diagnostic.nodeId()
+                    && existing.detail().equals(diagnostic.detail())) {
+                return;
+            }
         }
+        diagnostics.add(diagnostic);
     }
 
-    public record Diagnostic(String code, int nodeId, String detail) {
-        public static final String UNSUPPORTED_PROGRAM_SCHEMA = "unsupported_program_schema";
-        public static final String UNSUPPORTED_NODE_SCHEMA = "unsupported_node_schema";
-        public static final String REWRITE_FAILED = "rewrite_failed";
-        public static final String LEGACY_ACTION_NOT_MIGRATED = "legacy_action_not_migrated";
-        public static final String UNMAPPED_REWRITE_PORT = "unmapped_rewrite_port";
-
-        public Diagnostic {
-            Objects.requireNonNull(code, "code");
-            detail = Objects.toString(detail, "");
-        }
+    private static Map<Integer, Integer> allocateIds(List<ProgramGraph.Node> nodes, int count) {
+        var next = 0;
+        for (var node : nodes) next = Math.max(next, node.id() + 1);
+        var map = new LinkedHashMap<Integer, Integer>();
+        for (var slot = 0; slot < count; slot++) map.put(slot, next + slot);
+        return map;
     }
 
-    public record Result(
-            AbilityProgram program,
-            boolean changed,
-            List<Diagnostic> diagnostics
+    private static ProgramGraph.Endpoint remap(
+            ProgramGraph.Endpoint endpoint,
+            Map<Integer, Integer> idMap
     ) {
-        public Result {
-            Objects.requireNonNull(program, "program");
-            diagnostics = List.copyOf(diagnostics);
-        }
+        var remapped = idMap.get(endpoint.nodeId());
+        return remapped == null ? endpoint
+                : new ProgramGraph.Endpoint(remapped, endpoint.port());
     }
 
     public Result migrate(AbilityProgram program, ProgramNodeLookup lookup) {
@@ -179,13 +132,6 @@ public final class ProgramGraphMigrator {
                 graph,
                 new ProgramEditorLayout(layout)
         ), true, diagnostics);
-    }
-
-    private record RewriteOutcome(
-            ProgramGraph graph,
-            Map<Integer, ProgramEditorLayout.NodePosition> layout,
-            boolean applied
-    ) {
     }
 
     private RewriteOutcome applyRewrite(
@@ -282,37 +228,6 @@ public final class ProgramGraphMigrator {
         }
     }
 
-    private static void report(List<Diagnostic> diagnostics, Diagnostic diagnostic) {
-        for (var existing : diagnostics) {
-            if (existing.code().equals(diagnostic.code())
-                    && existing.nodeId() == diagnostic.nodeId()
-                    && existing.detail().equals(diagnostic.detail())) {
-                return;
-            }
-        }
-        diagnostics.add(diagnostic);
-    }
-
-    private static Map<Integer, Integer> allocateIds(List<ProgramGraph.Node> nodes, int count) {
-        var next = 0;
-        for (var node : nodes) next = Math.max(next, node.id() + 1);
-        var map = new LinkedHashMap<Integer, Integer>();
-        for (var slot = 0; slot < count; slot++) map.put(slot, next + slot);
-        return map;
-    }
-
-    private static ProgramGraph.Endpoint remap(
-            ProgramGraph.Endpoint endpoint,
-            Map<Integer, Integer> idMap
-    ) {
-        var remapped = idMap.get(endpoint.nodeId());
-        return remapped == null ? endpoint
-                : new ProgramGraph.Endpoint(remapped, endpoint.port());
-    }
-
-    private record UpgradeOutcome(ProgramGraph graph, boolean changed) {
-    }
-
     private UpgradeOutcome applySchemaUpgrades(
             ProgramGraph graph,
             ProgramNodeLookup lookup,
@@ -374,6 +289,91 @@ public final class ProgramGraphMigrator {
             if (upgrade.fromVersion() == version) return upgrade;
         }
         return null;
+    }
+
+    public interface NodeRewrite {
+        Identifier legacyId();
+
+        @Nullable Rewrite rewrite(ProgramGraph.Node node, ProgramNodeLookup lookup);
+
+        default @Nullable Rewrite rewrite(ProgramGraph.Node node, ProgramNodeLookup lookup, ProgramGraph graph) {
+            return rewrite(node, lookup);
+        }
+    }
+
+    @FunctionalInterface
+    public interface RewriteFunction {
+        @Nullable Rewrite rewrite(ProgramGraph.Node node, ProgramNodeLookup lookup);
+    }
+
+    public interface NodeAudit {
+        Identifier legacyId();
+
+        @Nullable String audit(ProgramGraph.Node node);
+    }
+
+    @FunctionalInterface
+    public interface AuditFunction {
+        @Nullable String audit(ProgramGraph.Node node);
+    }
+
+    public record Rewrite(
+            List<ProgramGraph.Node> nodes,
+            List<ProgramGraph.Edge> internalEdges,
+            Map<String, ProgramGraph.Endpoint> inputTargets,
+            Map<String, ProgramGraph.Endpoint> outputSources,
+            @Nullable String detail
+    ) {
+        public Rewrite {
+            nodes = List.copyOf(nodes);
+            internalEdges = List.copyOf(internalEdges);
+            inputTargets = Map.copyOf(inputTargets);
+            outputSources = Map.copyOf(outputSources);
+            if (nodes.isEmpty()) {
+                throw new IllegalArgumentException("A node rewrite needs at least one replacement");
+            }
+        }
+    }
+
+    public record SchemaUpgrade(int fromVersion, UnaryOperator<JsonObject> configuration) {
+        public SchemaUpgrade {
+            if (fromVersion < 0) throw new IllegalArgumentException("fromVersion cannot be negative");
+            Objects.requireNonNull(configuration, "configuration");
+        }
+    }
+
+    public record Diagnostic(String code, int nodeId, String detail) {
+        public static final String UNSUPPORTED_PROGRAM_SCHEMA = "unsupported_program_schema";
+        public static final String UNSUPPORTED_NODE_SCHEMA = "unsupported_node_schema";
+        public static final String REWRITE_FAILED = "rewrite_failed";
+        public static final String LEGACY_ACTION_NOT_MIGRATED = "legacy_action_not_migrated";
+        public static final String UNMAPPED_REWRITE_PORT = "unmapped_rewrite_port";
+
+        public Diagnostic {
+            Objects.requireNonNull(code, "code");
+            detail = Objects.toString(detail, "");
+        }
+    }
+
+    public record Result(
+            AbilityProgram program,
+            boolean changed,
+            List<Diagnostic> diagnostics
+    ) {
+        public Result {
+            Objects.requireNonNull(program, "program");
+            diagnostics = List.copyOf(diagnostics);
+        }
+    }
+
+    private record RewriteOutcome(
+            ProgramGraph graph,
+            Map<Integer, ProgramEditorLayout.NodePosition> layout,
+            boolean applied
+    ) {
+    }
+
+    private record UpgradeOutcome(ProgramGraph graph, boolean changed) {
     }
 
     public static final class Builder {

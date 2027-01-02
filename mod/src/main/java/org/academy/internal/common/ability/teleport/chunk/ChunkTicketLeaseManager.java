@@ -11,61 +11,22 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 @EventBusSubscriber
 public final class ChunkTicketLeaseManager {
 
-    private static final int VIEW_TICKET_BUDGET = 48;
-
-    private static final int VIEW_REMOVE_BUDGET = 96;
-
     public static final int VIEW_LEASE_CAP = 1600;
-
     public static final int IMMEDIATE_LEASE_CAP = 1024;
-
+    private static final int VIEW_TICKET_BUDGET = 48;
+    private static final int VIEW_REMOVE_BUDGET = 96;
     private static final Map<String, Lease> LEASES = new HashMap<>();
     private static final Map<String, EntityWait> ENTITY_WAITS = new HashMap<>();
     private static final int ENTITY_LOAD_TIMEOUT = 200;
 
     private static final Map<String, ViewLease> VIEW_LEASES = new HashMap<>();
     private static final Map<ChunkKey, Integer> REFS = new HashMap<>();
-
-    public record Lease(ServerLevel level, List<ChunkPos> chunks, int radius, TicketType ticketType) {
-        public Lease(ServerLevel level, List<ChunkPos> chunks, int radius) {
-            this(level, chunks, radius, ChunkLeapTickets.MAP_VIEW.get());
-        }
-    }
-
-    private static final class ViewLease {
-        private final ServerLevel level;
-        private @Nullable ChunkLeapRegion region;
-        private final Set<Long> held = new HashSet<>();
-
-        private ViewLease(ServerLevel level, ChunkLeapRegion region) {
-            this.level = level;
-            this.region = region;
-        }
-    }
-
-    private record ChunkKey(Level level, long chunk, int radius, TicketType ticketType) {
-    }
-
-    private record EntityWait(Lease lease, int startTick, CompletableFuture<Void> ready) {
-        boolean loaded() {
-            for (var chunk : lease.chunks) {
-                if (!lease.level.areEntitiesLoaded(chunk.pack())) return false;
-            }
-            return true;
-        }
-    }
 
     private ChunkTicketLeaseManager() {
     }
@@ -196,7 +157,7 @@ public final class ChunkTicketLeaseManager {
     }
 
     public static synchronized void requestViewLease(@Nullable ServerLevel level, @Nullable String owner,
-            @Nullable ChunkLeapRegion region) {
+                                                     @Nullable ChunkLeapRegion region) {
         if (level == null || owner == null || owner.isBlank() || region == null) return;
         var existing = VIEW_LEASES.get(owner);
         if (existing != null && existing.level == level) {
@@ -340,5 +301,34 @@ public final class ChunkTicketLeaseManager {
 
     public static String preloadOwner(UUID player) {
         return "chunk_leap_preload:" + player;
+    }
+
+    public record Lease(ServerLevel level, List<ChunkPos> chunks, int radius, TicketType ticketType) {
+        public Lease(ServerLevel level, List<ChunkPos> chunks, int radius) {
+            this(level, chunks, radius, ChunkLeapTickets.MAP_VIEW.get());
+        }
+    }
+
+    private static final class ViewLease {
+        private final ServerLevel level;
+        private final Set<Long> held = new HashSet<>();
+        private @Nullable ChunkLeapRegion region;
+
+        private ViewLease(ServerLevel level, ChunkLeapRegion region) {
+            this.level = level;
+            this.region = region;
+        }
+    }
+
+    private record ChunkKey(Level level, long chunk, int radius, TicketType ticketType) {
+    }
+
+    private record EntityWait(Lease lease, int startTick, CompletableFuture<Void> ready) {
+        boolean loaded() {
+            for (var chunk : lease.chunks) {
+                if (!lease.level.areEntitiesLoaded(chunk.pack())) return false;
+            }
+            return true;
+        }
     }
 }

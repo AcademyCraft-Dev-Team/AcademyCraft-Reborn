@@ -14,8 +14,6 @@ public sealed interface Value permits Value.FloatVal, Value.Vec2Val, Value.Vec3V
         Value.ColorVal, Value.BoolVal, Value.IntVal, Value.SamplerVal, Value.TimeVal, Value.CurveVal,
         Value.GradientVal, Value.MeshVal, Value.StringVal {
 
-    ValueType type();
-
     static Value of(float v) {
         return new FloatVal(v);
     }
@@ -67,6 +65,8 @@ public sealed interface Value permits Value.FloatVal, Value.Vec2Val, Value.Vec3V
     static Value string(String value) {
         return new StringVal(value);
     }
+
+    ValueType type();
 
     default float asFloat() {
         throw new ClassCastException("not a float value: " + type());

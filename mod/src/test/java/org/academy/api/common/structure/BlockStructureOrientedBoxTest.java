@@ -2,15 +2,12 @@ package org.academy.api.common.structure;
 
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.structure.StructurePose;
 import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class BlockStructureOrientedBoxTest {
     private static final AABB UNIT = new AABB(0, 0, 0, 1, 1, 1);

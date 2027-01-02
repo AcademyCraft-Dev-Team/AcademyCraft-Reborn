@@ -8,6 +8,7 @@ import org.academy.internal.client.render.vfxgraph.ParticleLayerCatalog;
 import org.academy.internal.client.render.vfxgraph.arc.ArcSeries;
 import org.academy.internal.client.render.vfxgraph.particle.ParticleSeries;
 import org.academy.internal.client.render.vfxgraph.wind.WindSeries;
+import org.academy.internal.common.ability.electromaster.Electromaster;
 
 public final class VfxSeriesTestRegistration {
     private static boolean installed;
@@ -23,6 +24,7 @@ public final class VfxSeriesTestRegistration {
         NeoForge.EVENT_BUS.start();
         NeoForge.EVENT_BUS.register(ParticleLayerCatalog.class);
         NeoForge.EVENT_BUS.register(ArcSeries.class);
+        NeoForge.EVENT_BUS.register(Electromaster.Client.GraphBlocks.class);
         NeoForge.EVENT_BUS.register(WindSeries.class);
         NeoForge.EVENT_BUS.register(ParticleSeries.class);
     }

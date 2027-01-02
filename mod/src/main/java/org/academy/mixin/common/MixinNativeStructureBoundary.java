@@ -8,6 +8,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
+import org.academy.internal.common.sublevel.SubLevelEdit;
+import org.academy.internal.common.sublevel.SubLevelInteractionSpace;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -27,10 +29,13 @@ public abstract class MixinNativeStructureBoundary {
 
     @Inject(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z",
             at = @At("HEAD"), cancellable = true)
-    private void academy$rejectOutsideStructureWrite(BlockPos position, BlockState ignoredState,
-                                                       int ignoredFlags, int ignoredUpdateLimit,
-                                                       CallbackInfoReturnable<Boolean> callback) {
-        if (academy$isOutsideStructureSpace(position)) callback.setReturnValue(false);
+    private void academy$rejectOutsideStructureWrite(BlockPos position, BlockState state,
+                                                     int ignoredFlags, int ignoredUpdateLimit,
+                                                     CallbackInfoReturnable<Boolean> callback) {
+        if (academy$isOutsideStructureSpace(position)
+                || SubLevelInteractionSpace.current() instanceof SubLevelEdit edit
+                && edit.owns(Level.class.cast(this)) && !edit.allowWrite(position, state))
+            callback.setReturnValue(false);
     }
 
     @Inject(method = "getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",

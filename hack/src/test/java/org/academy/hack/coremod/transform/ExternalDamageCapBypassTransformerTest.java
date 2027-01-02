@@ -1,10 +1,16 @@
 package org.academy.hack.coremod.transform;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -58,7 +64,7 @@ class ExternalDamageCapBypassTransformerTest {
         assertTrue(index.damageCapTargets().contains("com/example/SyntheticBoss"));
 
         var node = new ClassNode();
-        new org.objectweb.asm.ClassReader(bossBytes).accept(node, 0);
+        new ClassReader(bossBytes).accept(node, 0);
 
         int readGuarded = VectorHealthReadTransformer.applyOverride(node);
         assertEquals(1, readGuarded);
@@ -68,7 +74,7 @@ class ExternalDamageCapBypassTransformerTest {
 
         boolean hasBypassCall = node.methods.stream()
                 .filter(m -> m.name.equals("addDamage"))
-                .flatMap(m -> java.util.Arrays.stream(m.instructions.toArray()))
+                .flatMap(m -> Arrays.stream(m.instructions.toArray()))
                 .anyMatch(i -> i instanceof MethodInsnNode c
                         && "org/academy/api/server/damage/HealthDamageObservations".equals(c.owner)
                         && "bypassDamageCap".equals(c.name));
@@ -76,15 +82,15 @@ class ExternalDamageCapBypassTransformerTest {
     }
 
     @Test
-    void hackAllDamageVitalSuppressionDefaultsFalseAndReadsServerConfig(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tempDir) throws Exception {
+    void hackAllDamageVitalSuppressionDefaultsFalseAndReadsServerConfig(@TempDir Path tempDir) throws Exception {
         var missing = tempDir.resolve("missing.json");
         assertFalse(CustomHealthEntityIndex.loadHackAllDamageVitalSuppression(missing));
 
         var config = tempDir.resolve("academy-server.json");
-        java.nio.file.Files.writeString(config, "{\"generic\":{\"general\":{\"hackAllDamageVitalSuppression\":true}}}");
+        Files.writeString(config, "{\"generic\":{\"general\":{\"hackAllDamageVitalSuppression\":true}}}");
         assertTrue(CustomHealthEntityIndex.loadHackAllDamageVitalSuppression(config));
 
-        java.nio.file.Files.writeString(config, "{\"generic\":{\"general\":{\"hackAllDamageVitalSuppression\":false}}}");
+        Files.writeString(config, "{\"generic\":{\"general\":{\"hackAllDamageVitalSuppression\":false}}}");
         assertFalse(CustomHealthEntityIndex.loadHackAllDamageVitalSuppression(config));
     }
 }

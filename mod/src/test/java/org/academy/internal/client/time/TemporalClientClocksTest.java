@@ -25,7 +25,7 @@ class TemporalClientClocksTest {
                 return 0.5F;
             }
         };
-        for (double rate : new double[] { 0.0D, 0.25D, 2.0D }) {
+        for (double rate : new double[]{0.0D, 0.25D, 2.0D}) {
             var render = new TemporalClientClocks.FrameClock(simulation, rate, false);
             assertEquals((float) (0.25D * rate), render.getGameTimeDeltaTicks());
             assertEquals(0.625F, render.getGameTimeDeltaPartialTick(true));

@@ -3,7 +3,8 @@ package org.academy.api.client.render.vfxgraph.shape;
 import org.joml.Vector3f;
 
 public final class FeatherArrayGeometry {
-    private FeatherArrayGeometry() { }
+    private FeatherArrayGeometry() {
+    }
 
     public static void sample(int pair, int pairs, int side, int ordinal, int count, boolean covert,
                               float span, float rootHeight, float rootDepth, float spread, float time,
@@ -87,7 +88,9 @@ public final class FeatherArrayGeometry {
         float sy = az * suggestedNormal.x - ax * suggestedNormal.z;
         float sz = ax * suggestedNormal.y - ay * suggestedNormal.x;
         float sideLength = Math.max(0.00001f, (float) Math.sqrt(sx * sx + sy * sy + sz * sz));
-        sx /= sideLength; sy /= sideLength; sz /= sideLength;
+        sx /= sideLength;
+        sy /= sideLength;
+        sz /= sideLength;
         float ny = sz * ax - sx * az;
         float rightY = sy * (float) Math.cos(roll) + ny * (float) Math.sin(roll);
         float crossLinear = rightY * length * widthRatio * 0.5f;
@@ -139,10 +142,14 @@ public final class FeatherArrayGeometry {
 
     private static float segmentDistance(Vector3f start, Vector3f end, float x, float y, float z) {
         float dx = end.x - start.x, dy = end.y - start.y, dz = end.z - start.z;
-        x -= start.x; y -= start.y; z -= start.z;
+        x -= start.x;
+        y -= start.y;
+        z -= start.z;
         float lengthSquared = dx * dx + dy * dy + dz * dz;
         float t = lengthSquared > 0.000001f ? Math.clamp((x * dx + y * dy + z * dz) / lengthSquared, 0, 1) : 0;
-        x -= dx * t; y -= dy * t; z -= dz * t;
+        x -= dx * t;
+        y -= dy * t;
+        z -= dz * t;
         return (float) Math.sqrt(x * x + y * y + z * z);
     }
 

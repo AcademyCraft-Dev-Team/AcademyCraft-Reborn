@@ -5,16 +5,13 @@ import net.minecraft.world.phys.AABB;
 import org.academy.api.common.structure.StructurePhysics;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 final class NativeStructureRecoveryBounds {
     private static final double HORIZONTAL_MARGIN = 3.0;
 
-    private NativeStructureRecoveryBounds() {}
+    private NativeStructureRecoveryBounds() {
+    }
 
     static AABB plan(UUID id, Identifier host, AABB previous, List<AABB> occupied,
                      Collection<NativeStructurePhysicsRegionLayout.Region> reservations, AABB limits) {

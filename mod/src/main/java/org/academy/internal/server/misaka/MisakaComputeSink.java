@@ -18,18 +18,6 @@ public enum MisakaComputeSink {
         this.appliesEffect = appliesEffect;
     }
 
-    public int id() {
-        return ordinal();
-    }
-
-    public String serializedName() {
-        return name().toLowerCase(Locale.ROOT);
-    }
-
-    public boolean appliesEffect() {
-        return appliesEffect;
-    }
-
     public static @Nullable MisakaComputeSink byId(int id) {
         var values = values();
         if (id < 0 || id >= values.length) {
@@ -64,5 +52,17 @@ public enum MisakaComputeSink {
             sum += Math.max(0, percents[i]);
         }
         return sum;
+    }
+
+    public int id() {
+        return ordinal();
+    }
+
+    public String serializedName() {
+        return name().toLowerCase(Locale.ROOT);
+    }
+
+    public boolean appliesEffect() {
+        return appliesEffect;
     }
 }

@@ -1,27 +1,21 @@
 package org.academy.internal.common.network.misaka;
 
-import org.academy.api.common.ability.AbilityActorSnapshot;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import org.academy.api.common.ability.AbilityActorSnapshot;
 import org.academy.internal.client.gui.screen.MisakaNetworkPanelScreen;
-import org.academy.internal.common.network.PacketTypes;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class MisakaPanelDataPacket extends Packet<ClientPacketListener, MisakaPanelDataPacket> {
+public final class MisakaPanelDataPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, MisakaPanelDataPacket> CODEC = StreamCodec.of(
             MisakaPanelDataPacket::encode,
             MisakaPanelDataPacket::decode
@@ -44,12 +38,6 @@ public final class MisakaPanelDataPacket extends Packet<ClientPacketListener, Mi
     private final boolean networkBound;
     private final boolean incapacitated;
     private AbilityActorSnapshot ability = AbilityActorSnapshot.EMPTY;
-
-    public AbilityActorSnapshot ability() { return ability; }
-    public MisakaPanelDataPacket withAbility(AbilityActorSnapshot snapshot) {
-        ability = snapshot;
-        return this;
-    }
 
     public MisakaPanelDataPacket(
             UUID entityUuid,
@@ -132,6 +120,15 @@ public final class MisakaPanelDataPacket extends Packet<ClientPacketListener, Mi
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
+    public AbilityActorSnapshot ability() {
+        return ability;
+    }
+
+    public MisakaPanelDataPacket withAbility(AbilityActorSnapshot snapshot) {
+        ability = snapshot;
+        return this;
+    }
+
     public UUID entityUuid() {
         return entityUuid;
     }
@@ -190,11 +187,6 @@ public final class MisakaPanelDataPacket extends Packet<ClientPacketListener, Mi
 
     public boolean incapacitated() {
         return incapacitated;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, MisakaPanelDataPacket> getPacketType() {
-        return PacketTypes.MISAKA_PANEL_DATA.get();
     }
 
     public static final class Client {

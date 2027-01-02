@@ -10,6 +10,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class SpacialExcisionMathTest {
     private static final double EPSILON = 1.0e-6;
 
+    private static void assertVec(Vec3 expected, Vec3 actual) {
+        assertEquals(expected.x, actual.x, EPSILON);
+        assertEquals(expected.y, actual.y, EPSILON);
+        assertEquals(expected.z, actual.z, EPSILON);
+    }
+
     @Test
     void horizontalTeleportUsesWorldUpForThePlaneBasis() {
         var basis = SpacialExcisionMath.planeBasis(Vec3.ZERO, new Vec3(0.0, 0.0, 10.0), 0.0f)
@@ -61,11 +67,5 @@ class SpacialExcisionMathTest {
                 1.0f, 1.0f, 0.05f)));
         assertTrue(Float.isNaN(SpacialExcisionMath.frontClipInterpolation(
                 Float.NaN, 1.0f, 0.05f)));
-    }
-
-    private static void assertVec(Vec3 expected, Vec3 actual) {
-        assertEquals(expected.x, actual.x, EPSILON);
-        assertEquals(expected.y, actual.y, EPSILON);
-        assertEquals(expected.z, actual.z, EPSILON);
     }
 }

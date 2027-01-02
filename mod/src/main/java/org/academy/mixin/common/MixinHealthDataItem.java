@@ -4,18 +4,18 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.internal.server.damage.HealthLossGuards;
+import org.academy.api.server.entity.AnalyzedShieldPools;
 import org.academy.api.server.entity.EntityExecutionService;
+import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.entitycontrol.HealthDataOwner;
 import org.academy.internal.common.entitycontrol.ShieldDataOwner;
-import org.academy.api.server.entity.AnalyzedShieldPools;
-import org.academy.api.server.entity.ShieldSuppressionService;
-import net.minecraft.world.entity.Entity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalState;
+import org.academy.internal.server.damage.HealthLossGuards;
 import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
@@ -26,11 +26,20 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(SynchedEntityData.DataItem.class)
 public abstract class MixinHealthDataItem implements HealthDataOwner, ShieldDataOwner {
-    @Unique private @Nullable LivingEntity academy$healthOwner;
-    @Unique private @Nullable Entity academy$shieldOwner;
+    @Unique
+    private @Nullable LivingEntity academy$healthOwner;
+    @Unique
+    private @Nullable Entity academy$shieldOwner;
 
-    @Override public void academy$bindHealthOwner(LivingEntity owner) { academy$healthOwner = owner; }
-    @Override public void academy$bindShieldOwner(Entity owner) { academy$shieldOwner = owner; }
+    @Override
+    public void academy$bindHealthOwner(LivingEntity owner) {
+        academy$healthOwner = owner;
+    }
+
+    @Override
+    public void academy$bindShieldOwner(Entity owner) {
+        academy$shieldOwner = owner;
+    }
 
     @ModifyVariable(method = "setValue", at = @At("HEAD"), argsOnly = true)
     private Object academy$boundHealthValue(Object requested) {
@@ -59,10 +68,10 @@ public abstract class MixinHealthDataItem implements HealthDataOwner, ShieldData
         if (academy$healthOwner != null && MisakaVitalState.protects(academy$healthOwner)) {
             MisakaVitalState.writeHealthData(academy$healthOwner, requested, value -> VitalSuppressionService.commitHealthWrite(
                     academy$healthOwner, (float) value, bounded -> {
-                float settled = (float) bounded;
-                original.call(item, settled);
-                return item.getValue() instanceof Float actual && Float.compare(actual, settled) == 0;
-            }));
+                        float settled = (float) bounded;
+                        original.call(item, settled);
+                        return item.getValue() instanceof Float actual && Float.compare(actual, settled) == 0;
+                    }));
             return;
         }
         if (academy$healthOwner == null || !(requested instanceof Float value) || !(item.getValue() instanceof Float current)) {
@@ -85,11 +94,11 @@ public abstract class MixinHealthDataItem implements HealthDataOwner, ShieldData
         var guarded = VectorHealthLedger.guardWrite(academy$healthOwner, value);
         HealthLossGuards.commit(academy$healthOwner, current, guarded, protectedValue -> VitalSuppressionService.commitHealthWrite(
                 academy$healthOwner, (float) protectedValue, bounded -> {
-            var settled = (float) bounded;
-            original.call(item, settled);
-            var accepted = item.getValue() instanceof Float actual && Float.compare(actual, settled) == 0;
-            if (accepted) VectorHealthLedger.recordWrite(academy$healthOwner, settled);
-            return accepted;
-        }));
+                    var settled = (float) bounded;
+                    original.call(item, settled);
+                    var accepted = item.getValue() instanceof Float actual && Float.compare(actual, settled) == 0;
+                    if (accepted) VectorHealthLedger.recordWrite(academy$healthOwner, settled);
+                    return accepted;
+                }));
     }
 }

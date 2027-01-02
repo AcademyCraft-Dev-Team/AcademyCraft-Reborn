@@ -1,16 +1,6 @@
 package org.academy.addon.client.mentalout
 
 import com.mojang.blaze3d.platform.InputConstants
-import java.util.ArrayDeque
-import java.util.Locale
-import java.util.OptionalInt
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.hypot
-import kotlin.math.round
-import kotlin.math.roundToInt
-import kotlin.math.roundToLong
-import kotlin.math.sign
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.input.CharacterEvent
@@ -18,10 +8,11 @@ import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import org.academy.AcademyServices.PROGRAM_CATALOGS
-import org.academy.addon.common.mentalout.precision.PrecisionOperationManager
 import org.academy.api.client.ability.AbilityDescriptionResolver
 import org.academy.api.client.ability.program.PrecisionEditorGeometry
 import org.academy.api.client.gui.chrome.SkillChromeDraw
+import org.academy.api.client.gui.dsl.add
+import org.academy.api.client.gui.dsl.lp
 import org.academy.api.client.gui.layout.ProgramEditorLayout
 import org.academy.api.client.gui.layout.buildProgramEditorLayout
 import org.academy.api.client.gui.screen.UiScreen
@@ -33,6 +24,8 @@ import org.academy.api.common.ability.program.editor.PrecisionProgramExporter
 import org.academy.api.common.ability.program.editor.PrecisionProgramImporter
 import org.academy.api.common.ability.program.precision.PrecisionGraph
 import org.academy.api.common.entitycontrol.ControlCapability
+import java.util.*
+import kotlin.math.*
 
 class PrecisionOperationScreen(
     private var slot: Int,
@@ -110,9 +103,8 @@ class PrecisionOperationScreen(
         compactLeft = geometry.compactLeft()
         compactRight = geometry.compactRight()
 
-        val built = buildProgramEditorLayout(leftW.toFloat(), rightW.toFloat())
-        layout = built
-        root.addChild("precision_operation_layout", built.root)
+        layout = buildProgramEditorLayout(leftW.toFloat(), rightW.toFloat())
+        root.add("precision_operation_layout", layout.root)
 
         search = EditBox(
             font, paletteX() + 4, canvasY + PALETTE_SEARCH_OFFSET_Y,
@@ -179,48 +171,12 @@ class PrecisionOperationScreen(
         canvasW = geometry.canvasW()
         canvasH = geometry.canvasH()
         if (::layout.isInitialized) {
-            layout.palette.layoutParams.width(leftW.toFloat())
-            layout.inspector.layoutParams.width(rightW.toFloat())
-            layout.root.requestLayout()
+            layout.palette.lp { width(leftW.toFloat()) }
+            layout.inspector.lp { width(rightW.toFloat()) }
         }
         panX = canvasW / 2.0 - centerX * zoom
         panY = canvasH / 2.0 - centerY * zoom
         updateSearchBounds()
-    }
-
-    fun applyServerState(selectedSlot: Int, serverProgram: AbilityProgram, serverRevision: Long) {
-        revision = serverRevision
-        if (slot != selectedSlot) return
-        program = serverProgram
-        document = PROGRAM_CATALOGS.document(program, PROGRAM_CATALOGS.precision(), emptySet())
-        val exported = PrecisionProgramExporter.export(program)
-        setGraph(if (exported.valid()) exported.graph() else PrecisionGraph.EMPTY, false)
-    }
-
-    fun applyResult(
-        resultSlot: Int,
-        type: PrecisionOperationManager.FeedbackType,
-        serverRevision: Long,
-        result: PrecisionGraph.Diagnostic,
-        nodeId: Int,
-        port: Int
-    ) {
-        revision = maxOf(revision, serverRevision)
-        if (slot == resultSlot) {
-            if (type == PrecisionOperationManager.FeedbackType.ERROR) {
-                diagnostic = result
-                diagnosticNodeId = nodeId
-                diagnosticPort = port
-                showTransient(result)
-            } else if (type == PrecisionOperationManager.FeedbackType.STARTED
-                || type == PrecisionOperationManager.FeedbackType.COMPLETED
-                && PrecisionOperationClient.diagnostic(slot) == PrecisionGraph.Diagnostic.OK
-            ) {
-                diagnostic = PrecisionGraph.Diagnostic.OK
-                diagnosticNodeId = -1
-                diagnosticPort = -1
-            }
-        }
     }
 
     override fun extractBackground(graphics: GuiGraphicsExtractor) {
@@ -317,7 +273,15 @@ class PrecisionOperationScreen(
                 graphics, leftX + 1, canvasY + 2, 16, 16, Component.literal(glyph),
                 mouseX, mouseY, compactLeft && leftDrawerOpen, false
             )
-            if (inside(mouseX.toDouble(), mouseY.toDouble(), (leftX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
+            if (inside(
+                    mouseX.toDouble(),
+                    mouseY.toDouble(),
+                    (leftX + 1).toDouble(),
+                    (canvasY + 2).toDouble(),
+                    16.0,
+                    16.0
+                )
+            ) {
                 graphics.setTooltipForNextFrame(
                     Component.translatable("screen.academy.precision_operation.nodes"), mouseX, mouseY
                 )
@@ -329,7 +293,15 @@ class PrecisionOperationScreen(
                 graphics, rightX + 1, canvasY + 2, 16, 16, Component.literal(glyph),
                 mouseX, mouseY, compactRight && rightDrawerOpen, false
             )
-            if (inside(mouseX.toDouble(), mouseY.toDouble(), (rightX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
+            if (inside(
+                    mouseX.toDouble(),
+                    mouseY.toDouble(),
+                    (rightX + 1).toDouble(),
+                    (canvasY + 2).toDouble(),
+                    16.0,
+                    16.0
+                )
+            ) {
                 graphics.setTooltipForNextFrame(
                     Component.translatable("screen.academy.precision_operation.inspector"), mouseX, mouseY
                 )
@@ -345,8 +317,10 @@ class PrecisionOperationScreen(
             x + 4, canvasY + 4, DIM, w - 22
         )
         val collapse = paletteCollapseBounds()
-        button(graphics, collapse.x, collapse.y, collapse.width, collapse.height, Component.literal("«"),
-            mouseX, mouseY, selected = false, small = false)
+        button(
+            graphics, collapse.x, collapse.y, collapse.width, collapse.height, Component.literal("«"),
+            mouseX, mouseY, selected = false, small = false
+        )
         val tabY = canvasY + PALETTE_TAB_OFFSET_Y
         val tabW = maxOf(16, (w - 8) / PrecisionGraph.NodeGroup.entries.size)
         for (index in PrecisionGraph.NodeGroup.entries.indices) {
@@ -534,8 +508,10 @@ class PrecisionOperationScreen(
             x + 5, canvasY + 5, DIM, w - 22
         )
         val collapse = inspectorCollapseBounds()
-        button(graphics, collapse.x, collapse.y, collapse.width, collapse.height, Component.literal("»"),
-            mouseX, mouseY, selected = false, small = false)
+        button(
+            graphics, collapse.x, collapse.y, collapse.width, collapse.height, Component.literal("»"),
+            mouseX, mouseY, selected = false, small = false
+        )
         val selected = node(selectedNode)
         if (selected == null) {
             smallText(
@@ -918,14 +894,30 @@ class PrecisionOperationScreen(
     private fun handleRailClick(mouseX: Double, mouseY: Double): Boolean {
         if (paletteVisible()) {
             val collapse = paletteCollapseBounds()
-            if (inside(mouseX, mouseY, collapse.x.toDouble(), collapse.y.toDouble(), collapse.width.toDouble(), collapse.height.toDouble())) {
+            if (inside(
+                    mouseX,
+                    mouseY,
+                    collapse.x.toDouble(),
+                    collapse.y.toDouble(),
+                    collapse.width.toDouble(),
+                    collapse.height.toDouble()
+                )
+            ) {
                 toggleLeftSidebar()
                 return true
             }
         }
         if (inspectorVisible()) {
             val collapse = inspectorCollapseBounds()
-            if (inside(mouseX, mouseY, collapse.x.toDouble(), collapse.y.toDouble(), collapse.width.toDouble(), collapse.height.toDouble())) {
+            if (inside(
+                    mouseX,
+                    mouseY,
+                    collapse.x.toDouble(),
+                    collapse.y.toDouble(),
+                    collapse.width.toDouble(),
+                    collapse.height.toDouble()
+                )
+            ) {
                 toggleRightSidebar()
                 return true
             }
@@ -934,7 +926,15 @@ class PrecisionOperationScreen(
             toggleLeftSidebar()
             return true
         }
-        if (rightRailVisible() && inside(mouseX, mouseY, (rightX + 1).toDouble(), (canvasY + 2).toDouble(), 16.0, 16.0)) {
+        if (rightRailVisible() && inside(
+                mouseX,
+                mouseY,
+                (rightX + 1).toDouble(),
+                (canvasY + 2).toDouble(),
+                16.0,
+                16.0
+            )
+        ) {
             toggleRightSidebar()
             return true
         }
@@ -1437,8 +1437,6 @@ class PrecisionOperationScreen(
         document = PROGRAM_CATALOGS.document(program, PROGRAM_CATALOGS.precision(), emptySet())
         PrecisionOperationClient.updateLocalProgram(slot, program)
     }
-
-    fun document(): ProgramCatalogs.Document = document
 
     private fun visibleKinds(): List<PrecisionGraph.NodeKind> {
         val query = search?.value?.trim()?.lowercase(Locale.ROOT) ?: ""
@@ -2083,7 +2081,13 @@ class PrecisionOperationScreen(
         ) {
             val before = (thickness - 1) / 2
             val after = thickness - before
-            graphics.fill(minOf(x1, x2) - before, minOf(y1, y2) - before, maxOf(x1, x2) + after, maxOf(y1, y2) + after, color)
+            graphics.fill(
+                minOf(x1, x2) - before,
+                minOf(y1, y2) - before,
+                maxOf(x1, x2) + after,
+                maxOf(y1, y2) + after,
+                color
+            )
         }
 
         private fun border(

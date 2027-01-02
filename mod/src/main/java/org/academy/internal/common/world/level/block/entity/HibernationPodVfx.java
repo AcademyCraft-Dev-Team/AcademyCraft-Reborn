@@ -1,6 +1,5 @@
 package org.academy.internal.common.world.level.block.entity;
 
-import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
@@ -9,6 +8,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
+
+import java.util.Map;
 
 public final class HibernationPodVfx {
     private static final Vec3 UP = new Vec3(0, 1, 0);
@@ -90,7 +91,7 @@ public final class HibernationPodVfx {
     }
 
     private static void spawn(ServerLevel level, Identifier graph, Vec3 position,
-            Vec3 direction, float scale, float lifetimeSeconds) {
+                              Vec3 direction, float scale, float lifetimeSeconds) {
         var safe = direction.lengthSqr() > 1.0e-8 ? direction.normalize() : UP;
         SpawnVfxGraphPacket.broadcast(level, graph, position, safe, Vec3.ZERO, -1, scale, lifetimeSeconds, Map.of());
     }

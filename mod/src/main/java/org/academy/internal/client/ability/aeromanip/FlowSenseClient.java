@@ -22,30 +22,67 @@ public final class FlowSenseClient {
     private static final FlowSenseRenderer RENDERER = new FlowSenseRenderer();
     private static @Nullable ClientLevel level;
     private static long ticks;
-    public static void init() { }
-    public static int markerCount() { return CACHE.size(); }
-    public static FlowSenseRenderer renderer() { return RENDERER; }
+
+    public static void init() {
+    }
+
+    public static int markerCount() {
+        return CACHE.size();
+    }
+
+    public static FlowSenseRenderer renderer() {
+        return RENDERER;
+    }
+
     private static void world() {
         var current = Minecraft.getInstance().level;
-        if (level != current) { CACHE.reset(); RENDERER.close(); level = current; }
+        if (level != current) {
+            CACHE.reset();
+            RENDERER.close();
+            level = current;
+        }
     }
+
     public static void receive(FlowSensePacket packet) {
         world();
         if (level != null && level.dimension().identifier().equals(packet.dimension)) CACHE.accept(packet, ticks);
     }
-    @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
-        world(); ticks++;
+
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Post ignored) {
+        world();
+        ticks++;
         if (level == null) return;
 
         if (!AbilitySystemClient.canUseSkillSilently(Skills.FLOW_SENSE.get())) CACHE.clearMarkers();
         CACHE.expire(ticks);
     }
+
     public static void render(Vec3 camera, Matrix4fc view, Matrix4fc projection) {
-        if (level == null || CACHE.size() == 0 || !AbilitySystemClient.canUseSkillSilently(Skills.FLOW_SENSE.get())) return;
+        if (level == null || CACHE.size() == 0 || !AbilitySystemClient.canUseSkillSilently(Skills.FLOW_SENSE.get()))
+            return;
         RENDERER.render(CACHE, ticks, camera, view, projection);
     }
-    private static void reset() { CACHE.reset(); RENDERER.close(); level = null; }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { reset(); }
-    @SubscribeEvent public static void stopped(ClientStoppedEvent ignored) { reset(); }
-    @SubscribeEvent public static void resources(ClientResourceLoadFinishedEvent ignored) { CACHE.clearMarkers(); RENDERER.close(); }
+
+    private static void reset() {
+        CACHE.reset();
+        RENDERER.close();
+        level = null;
+    }
+
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
+        reset();
+    }
+
+    @SubscribeEvent
+    public static void stopped(ClientStoppedEvent ignored) {
+        reset();
+    }
+
+    @SubscribeEvent
+    public static void resources(ClientResourceLoadFinishedEvent ignored) {
+        CACHE.clearMarkers();
+        RENDERER.close();
+    }
 }

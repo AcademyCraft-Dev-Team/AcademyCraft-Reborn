@@ -1,8 +1,8 @@
 package org.academy.internal.client.render.vfxgraph.particle;
-import org.academy.internal.client.render.vfxgraph.arc.ArcSupport;
 
 import org.academy.api.client.render.vfxgraph.model.VfxBlock;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
+import org.academy.internal.client.render.vfxgraph.arc.ArcSupport;
 
 import java.util.concurrent.atomic.AtomicLong;
 

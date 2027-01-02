@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 
@@ -76,6 +76,11 @@ public final class VectorDefenseCpBudget {
         }
     }
 
+    public enum Channel {
+        DAMAGE,
+        PROJECTILE
+    }
+
     static final class Window {
         private final ArrayDeque<Charge> charges = new ArrayDeque<>();
         private long lastGameTime = Long.MIN_VALUE;
@@ -105,10 +110,5 @@ public final class VectorDefenseCpBudget {
     }
 
     private record BudgetKey(UUID playerId, Channel channel) {
-    }
-
-    public enum Channel {
-        DAMAGE,
-        PROJECTILE
     }
 }

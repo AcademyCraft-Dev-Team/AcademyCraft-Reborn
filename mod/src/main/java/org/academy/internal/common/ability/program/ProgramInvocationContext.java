@@ -20,12 +20,11 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
     private final @Nullable Object meleeTarget;
     private final @Nullable String chatMessage;
     private final ProgramRunTrace runTrace = new ProgramRunTrace();
+    @Nullable Identifier observationDimension;
+    @Nullable Identifier observationCategory;
+    long observationBookRevision = -1;
+    ProgramRunObservations.@Nullable Binding observation;
     private ProgramFactorBoxQuery.@Nullable Pages boxPages;
-
-    ProgramFactorBoxQuery.Pages boxPages() {
-        if (boxPages == null) boxPages = new ProgramFactorBoxQuery.Pages();
-        return boxPages;
-    }
     private boolean errorsSilenced;
     private @Nullable PackageLibrary packages;
     private @Nullable ProgramBlockEvent blockEvent;
@@ -36,29 +35,7 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
     private @Nullable UUID attentionTarget;
     private @Nullable CasterSight casterSight;
     private @Nullable Consumer<ProgramVmResult> runCompletionListener;
-    @Nullable Identifier observationDimension;
-    @Nullable Identifier observationCategory;
-    long observationBookRevision = -1;
-    ProgramRunObservations.@Nullable Binding observation;
-
-    record CasterSight(ProgramWorldPosition eye,
-                       ProgramDirection direction) {
-        static CasterSight capture(ServerPlayer player) {
-            var eye = player.getEyePosition();
-            var look = player.getLookAngle();
-            return new CasterSight(new ProgramWorldPosition(
-                    player.level().dimension().identifier(), eye.x, eye.y, eye.z),
-                    new ProgramDirection(look.x, look.y, look.z));
-        }
-    }
-
-    void captureCasterSight(ServerPlayer player) {
-        if (casterSight == null) casterSight = CasterSight.capture(player);
-    }
-
-    Optional<CasterSight> casterSight() {
-        return Optional.ofNullable(casterSight);
-    }
+    private @Nullable Consumer<ProgramVmResult> settlementListener;
 
     public ProgramInvocationContext(
             UUID programId,
@@ -98,6 +75,19 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
         this.damageAmount = damageAmount;
         this.meleeTarget = meleeTarget;
         this.chatMessage = chatMessage;
+    }
+
+    ProgramFactorBoxQuery.Pages boxPages() {
+        if (boxPages == null) boxPages = new ProgramFactorBoxQuery.Pages();
+        return boxPages;
+    }
+
+    void captureCasterSight(ServerPlayer player) {
+        if (casterSight == null) casterSight = CasterSight.capture(player);
+    }
+
+    Optional<CasterSight> casterSight() {
+        return Optional.ofNullable(casterSight);
     }
 
     public UUID programId() {
@@ -166,7 +156,9 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
         if (!library.isEmpty()) packages = new PackageLibrary(category, library, capabilities);
     }
 
-    @Nullable PackageLibrary packages() { return packages; }
+    @Nullable PackageLibrary packages() {
+        return packages;
+    }
 
     void bindBlockEvent(ProgramBlockEvent event,
                         Map<String, ProgramValue<?>> arguments) {
@@ -202,16 +194,6 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
         return loopStopRequested;
     }
 
-    record PackageLibrary(Identifier category, Map<String, ProgramPackage> entries,
-                          Set<Identifier> capabilities) {
-        PackageLibrary {
-            entries = Map.copyOf(entries);
-            capabilities = Set.copyOf(capabilities);
-        }
-    }
-
-    private @Nullable Consumer<ProgramVmResult> settlementListener;
-
     void onSettled(Consumer<ProgramVmResult> listener) {
         settlementListener = Objects.requireNonNull(listener);
     }
@@ -228,7 +210,8 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
                     ProgramVmResult.Status.FAILED, nodeId, diagnostic, port, detail));
             case EXPIRED -> listener.accept(new ProgramVmResult(
                     ProgramVmResult.Status.FAILED, nodeId, ProgramVmDiagnostic.EXECUTION_EXPIRED, port, detail));
-            default -> { }
+            default -> {
+            }
         }
     }
 
@@ -243,5 +226,24 @@ public final class ProgramInvocationContext implements ProgramRuntime.Invocation
         var listener = runCompletionListener;
         runCompletionListener = null;
         listener.accept(result);
+    }
+
+    record CasterSight(ProgramWorldPosition eye,
+                       ProgramDirection direction) {
+        static CasterSight capture(ServerPlayer player) {
+            var eye = ProgramSight.eye(player);
+            var look = ProgramSight.direction(player);
+            return new CasterSight(new ProgramWorldPosition(
+                    player.level().dimension().identifier(), eye.x, eye.y, eye.z),
+                    new ProgramDirection(look.x, look.y, look.z));
+        }
+    }
+
+    record PackageLibrary(Identifier category, Map<String, ProgramPackage> entries,
+                          Set<Identifier> capabilities) {
+        PackageLibrary {
+            entries = Map.copyOf(entries);
+            capabilities = Set.copyOf(capabilities);
+        }
     }
 }

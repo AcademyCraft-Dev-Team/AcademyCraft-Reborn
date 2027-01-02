@@ -30,5 +30,5 @@ public record PhysicsResult<T>(Status status, Optional<T> value, String reason) 
         TERRAIN_PENDING, CONFLICT, FAILED
     }
 
-    public enum Done { INSTANCE }
+    public enum Done {INSTANCE}
 }

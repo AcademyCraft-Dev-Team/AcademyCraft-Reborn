@@ -1,21 +1,22 @@
 package org.academy.api.common.structure;
 
-import static org.academy.AcademyCraft.STRUCTURES;
-
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
-
 import org.jspecify.annotations.Nullable;
+
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.List;
 import java.util.UUID;
+
+import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructurePhysics {
     public static final double MAX_REGION_AXIS = 24.0;
 
-    private StructurePhysics() {}
+    private StructurePhysics() {
+    }
 
     public static Optional<String> physicalBackendProblem(MinecraftServer server) {
         return STRUCTURES.regions().physicalBackendProblem(server);

@@ -7,28 +7,6 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 public final class TemporalInputAccess {
-    public interface Bridge {
-        boolean isLocalExternallyImmune();
-
-        boolean isExternalControl();
-
-        void ownedWrite(String keyName);
-
-        default void ownedWrite(String keyName, boolean enabled) {
-            ownedWrite(keyName);
-        }
-
-        boolean externalWrite(String keyName, boolean enabled, boolean current, boolean immune);
-
-        Map<String, Boolean> effectiveStates(boolean immune);
-
-        default Map<String, Boolean> effectiveStates(boolean immune, Predicate<String> independent) {
-            return effectiveStates(immune);
-        }
-
-        Map<String, Boolean> clear();
-    }
-
     private static volatile @Nullable Bridge bridge;
 
     private TemporalInputAccess() {
@@ -76,5 +54,27 @@ public final class TemporalInputAccess {
     public static Map<String, Boolean> clear() {
         var current = bridge;
         return current == null ? Map.of() : current.clear();
+    }
+
+    public interface Bridge {
+        boolean isLocalExternallyImmune();
+
+        boolean isExternalControl();
+
+        void ownedWrite(String keyName);
+
+        default void ownedWrite(String keyName, boolean enabled) {
+            ownedWrite(keyName);
+        }
+
+        boolean externalWrite(String keyName, boolean enabled, boolean current, boolean immune);
+
+        Map<String, Boolean> effectiveStates(boolean immune);
+
+        default Map<String, Boolean> effectiveStates(boolean immune, Predicate<String> independent) {
+            return effectiveStates(immune);
+        }
+
+        Map<String, Boolean> clear();
     }
 }

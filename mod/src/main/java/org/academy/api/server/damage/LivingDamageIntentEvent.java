@@ -12,8 +12,8 @@ public final class LivingDamageIntentEvent extends LivingEvent {
     private final DamageSource source;
     private final float beforeHealth, beforeAbsorption, damage;
     private final boolean bypassAbsorption;
-    private boolean projectionApplied;
     private final Set<Identifier> projectionSources = new HashSet<>();
+    private boolean projectionApplied;
 
     public LivingDamageIntentEvent(LivingEntity subject, DamageSource source, float beforeHealth,
                                    float beforeAbsorption, float damage, boolean bypassAbsorption) {
@@ -24,17 +24,41 @@ public final class LivingDamageIntentEvent extends LivingEvent {
         this.damage = damage;
         this.bypassAbsorption = bypassAbsorption;
     }
-    public DamageSource source() { return source; }
-    public float beforeHealth() { return beforeHealth; }
-    public float beforeAbsorption() { return beforeAbsorption; }
-    public float damage() { return damage; }
-    public boolean bypassAbsorption() { return bypassAbsorption; }
 
-    public void markProjectionApplied() { projectionApplied = true; }
+    public DamageSource source() {
+        return source;
+    }
+
+    public float beforeHealth() {
+        return beforeHealth;
+    }
+
+    public float beforeAbsorption() {
+        return beforeAbsorption;
+    }
+
+    public float damage() {
+        return damage;
+    }
+
+    public boolean bypassAbsorption() {
+        return bypassAbsorption;
+    }
+
+    public void markProjectionApplied() {
+        projectionApplied = true;
+    }
+
     public void markProjectionApplied(Identifier source) {
         projectionSources.add(source);
         markProjectionApplied();
     }
-    public boolean wasProjectedBy(Identifier source) { return projectionSources.contains(source); }
-    public boolean projectionApplied() { return projectionApplied; }
+
+    public boolean wasProjectedBy(Identifier source) {
+        return projectionSources.contains(source);
+    }
+
+    public boolean projectionApplied() {
+        return projectionApplied;
+    }
 }

@@ -9,6 +9,10 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class QqProviderTest {
+    private static byte[] throwFailure() throws IOException {
+        throw new IOException("unavailable");
+    }
+
     @Test
     void usesAdvertisedSupportedFormatsInQualityOrder() {
         assertEquals(
@@ -139,9 +143,5 @@ class QqProviderTest {
                 "付费歌曲暂时无法播放，请确认账号具备 VIP 权限",
                 QqProvider.diagnoseNoSource(true, valid, 104009)
         );
-    }
-
-    private static byte[] throwFailure() throws IOException {
-        throw new IOException("unavailable");
     }
 }

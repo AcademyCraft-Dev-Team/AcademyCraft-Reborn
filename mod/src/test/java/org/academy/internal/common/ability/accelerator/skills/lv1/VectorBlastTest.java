@@ -3,11 +3,12 @@ package org.academy.internal.common.ability.accelerator.skills.lv1;
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class VectorBlastTest {
+    private static final Vec3 ORIGIN = Vec3.ZERO;
+    private static final Vec3 FORWARD = new Vec3(0.0, 0.0, 1.0);
+
     @Test
     void blastImpulseFollowsTheRayAndDecaysWithoutLosingItsLift() {
         var near = VectorBlast.blastImpulse(FORWARD, 0, 64);
@@ -17,9 +18,6 @@ class VectorBlastTest {
         assertTrue(VectorBlast.blastImpulse(new Vec3(1, 0, 0), 0, 64).x > 3);
         assertEquals(0.0D, VectorBlast.blastImpulse(Vec3.ZERO, 0, 64).lengthSqr(), 0.0D);
     }
-
-    private static final Vec3 ORIGIN = Vec3.ZERO;
-    private static final Vec3 FORWARD = new Vec3(0.0, 0.0, 1.0);
 
     @Test
     void acceptsTargetsInsideTheBoundedBeam() {

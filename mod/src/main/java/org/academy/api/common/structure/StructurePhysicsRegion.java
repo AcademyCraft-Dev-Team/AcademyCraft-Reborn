@@ -8,13 +8,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface StructurePhysicsRegion extends AutoCloseable {
-    enum Status {
-        READY,
-        PAUSED,
-        FAILED,
-        CLOSED
-    }
-
     UUID id();
 
     AABB bounds();
@@ -42,13 +35,20 @@ public interface StructurePhysicsRegion extends AutoCloseable {
     boolean clearControl(StructureRef reference);
 
     Optional<StructurePhysicsLease> acquireControl(StructureRef reference, UUID controllerId,
-                                                  StructurePhysicsControl control, int durationTicks);
+                                                   StructurePhysicsControl control, int durationTicks);
 
     Optional<StructurePhysicsLease> acquireEntityControl(StructureRef reference, Entity actor, UUID controllerId,
-                                                        StructurePhysicsControl control, int durationTicks);
+                                                         StructurePhysicsControl control, int durationTicks);
 
     boolean rebind(AABB bounds);
 
     @Override
     void close();
+
+    enum Status {
+        READY,
+        PAUSED,
+        FAILED,
+        CLOSED
+    }
 }

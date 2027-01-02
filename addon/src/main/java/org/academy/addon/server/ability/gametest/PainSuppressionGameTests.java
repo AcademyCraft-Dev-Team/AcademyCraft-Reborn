@@ -31,10 +31,7 @@ import org.academy.api.common.gametest.GameTestData;
 import java.util.List;
 import java.util.Objects;
 
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.ABILITY_TESTS;
-import static org.academy.AcademyServices.COMBAT;
-import static org.academy.AcademyServices.SKILL_ACTIONS;
+import static org.academy.AcademyServices.*;
 
 @EventBusSubscriber
 public final class PainSuppressionGameTests {
@@ -48,11 +45,10 @@ public final class PainSuppressionGameTests {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : List.of("toggle", "damage", "cooldown", "direct", "insufficient_cp")) {
-            var environment = event.registerEnvironment(AcademyCraft.academy("pain_suppression/" + scenario),
-                    new TestEnvironmentDefinition.AllOf(List.of()));
-            event.registerTest(AcademyCraft.academy("pain_suppression_" + scenario), new Instance(GameTestData.of(
-                    environment, Identifier.withDefaultNamespace("empty"), 80, 0, true,
-                    Rotation.NONE, false, 1, 1, false, 16), scenario));
+            var environment = event.registerEnvironment(AcademyCraft.academy("pain_suppression/" + scenario));
+            var data = GameTestData.of(environment, Identifier.withDefaultNamespace("empty"), 80, 0, true,
+                    Rotation.NONE, false, 1, 1, false, 16);
+            event.registerTest(AcademyCraft.academy("pain_suppression_" + scenario), new Instance(data, scenario));
         }
     }
 
@@ -153,10 +149,11 @@ public final class PainSuppressionGameTests {
     }
 
     private static final class Instance extends GameTestInstance {
-        private static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                TestData.CODEC.forGetter(Instance::info),
-                Codec.STRING.fieldOf("scenario").forGetter(value -> value.scenario)
-        ).apply(instance, Instance::new));
+        private static final MapCodec<Instance> CODEC = RecordCodecBuilder.mapCodec(instance -> {
+            var data = TestData.CODEC.forGetter((Instance test) -> test.info());
+            var scenario = Codec.STRING.fieldOf("scenario").forGetter((Instance test) -> test.scenario);
+            return instance.group(data, scenario).apply(instance, Instance::new);
+        });
         private final String scenario;
 
         private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info, String scenario) {

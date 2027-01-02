@@ -6,14 +6,14 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import org.jspecify.annotations.Nullable;
 import org.academy.api.common.ability.Skill;
-import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
-import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeSync;
-import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeProgress;
-import org.academy.internal.common.ability.aeromanip.skills.lv1.AirflowJet;
 import org.academy.internal.common.ability.aeromanip.AirMobility;
+import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeProgress;
+import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeSync;
+import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
+import org.academy.internal.common.ability.aeromanip.skills.lv1.AirflowJet;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.LaminarCutter;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.List;
@@ -21,10 +21,10 @@ import java.util.Locale;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class AeromanipChargeHud {
+    private static final AeromanipChargeProgress PROGRESS = new AeromanipChargeProgress();
     private static @Nullable Skill activeSkill;
     private static int startTick;
     private static long gesture;
-    private static final AeromanipChargeProgress PROGRESS = new AeromanipChargeProgress();
     private static @Nullable Skill lastSkill;
     private static AeromanipChargeSync.@Nullable Quote quote;
     private static boolean jetPropelling;
@@ -81,7 +81,8 @@ public final class AeromanipChargeHud {
         if (tier == -1) {
             clear();
             var player = Minecraft.getInstance().player;
-            if (player != null) player.sendSystemMessage(Component.translatable("message.academy.aeromanip.charge_cancelled"));
+            if (player != null)
+                player.sendSystemMessage(Component.translatable("message.academy.aeromanip.charge_cancelled"));
             return;
         }
         if (!PROGRESS.accept(serverGesture, tier)) return;

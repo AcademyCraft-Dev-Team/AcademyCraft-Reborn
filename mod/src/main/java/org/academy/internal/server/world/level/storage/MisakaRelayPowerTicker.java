@@ -15,6 +15,14 @@ final class MisakaRelayPowerTicker {
         this.registry = registry;
     }
 
+    private static int crashTimeout(@Nullable MinecraftServer server) {
+        if (server == null) {
+            return 6000;
+        }
+        var academy = server.getAcademyCraftServer();
+        return Math.max(1, academy.getGenericConfig().misakaRelayCrashTicks);
+    }
+
     boolean isReceivingPower(@Nullable UUID satelliteId) {
         if (!acceptsPowerFeed(satelliteId)) {
             return false;
@@ -165,14 +173,6 @@ final class MisakaRelayPowerTicker {
         entry.forceCrashCountdownTicks = 0;
         entry.forceCrashInitiator = null;
         return true;
-    }
-
-    private static int crashTimeout(@Nullable MinecraftServer server) {
-        if (server == null) {
-            return 6000;
-        }
-        var academy = server.getAcademyCraftServer();
-        return Math.max(1, academy.getGenericConfig().misakaRelayCrashTicks);
     }
 
     void bumpPoweredCount(MisakaRelayEntry entry, int delta) {

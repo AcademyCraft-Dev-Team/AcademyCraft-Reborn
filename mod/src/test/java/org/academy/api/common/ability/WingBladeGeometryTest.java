@@ -10,6 +10,24 @@ import static org.junit.jupiter.api.Assertions.*;
 class WingBladeGeometryTest {
     private static final Vec3 FORWARD = new Vec3(0, 0, 1);
 
+    private static AABB targetAt(double yaw, double range) {
+        var center = new Vec3(-Math.sin(Math.toRadians(yaw)) * range, 0, Math.cos(Math.toRadians(yaw)) * range);
+        return new AABB(center, center).inflate(.3);
+    }
+
+    private static boolean hitsFan(AABB target) {
+        for (int blade = 0; blade < WingBladeGeometry.BLADE_COUNT; blade++) if (hitsBlade(target, blade)) return true;
+        return false;
+    }
+
+    private static boolean hitsBlade(AABB target, int blade) {
+        for (int sample = 0; sample <= 64; sample++)
+            if (WingBladeGeometry.intersectsBlade(target, Vec3.ZERO,
+                    WingBladeGeometry.slashPoint(Vec3.ZERO, FORWARD, blade, sample / 64.0, WingBladeGeometry.SLASH_RANGE),
+                    WingBladeGeometry.BLADE_RADIUS)) return true;
+        return false;
+    }
+
     @Test
     void fourAdjacentSectorsCoverTheFull120DegreeFanOnce() {
         for (int blade = 0; blade < WingBladeGeometry.BLADE_COUNT; blade++) {
@@ -35,23 +53,6 @@ class WingBladeGeometryTest {
         int hitSectors = 0;
         for (int blade = 0; blade < WingBladeGeometry.BLADE_COUNT; blade++) if (hitsBlade(target, blade)) hitSectors++;
         assertEquals(1, hitSectors);
-    }
-
-    private static AABB targetAt(double yaw, double range) {
-        var center = new Vec3(-Math.sin(Math.toRadians(yaw)) * range, 0, Math.cos(Math.toRadians(yaw)) * range);
-        return new AABB(center, center).inflate(.3);
-    }
-
-    private static boolean hitsFan(AABB target) {
-        for (int blade = 0; blade < WingBladeGeometry.BLADE_COUNT; blade++) if (hitsBlade(target, blade)) return true;
-        return false;
-    }
-
-    private static boolean hitsBlade(AABB target, int blade) {
-        for (int sample = 0; sample <= 64; sample++) if (WingBladeGeometry.intersectsBlade(target, Vec3.ZERO,
-                WingBladeGeometry.slashPoint(Vec3.ZERO, FORWARD, blade, sample / 64.0, WingBladeGeometry.SLASH_RANGE),
-                WingBladeGeometry.BLADE_RADIUS)) return true;
-        return false;
     }
 
     @Test

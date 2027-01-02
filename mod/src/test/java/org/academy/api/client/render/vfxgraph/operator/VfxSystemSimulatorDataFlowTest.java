@@ -15,23 +15,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class VfxSystemSimulatorDataFlowTest {
     private VfxBlockRegistry blocks;
     private VfxOperatorRegistry ops;
     private SimpleNodeRegistry metadata;
-
-    @BeforeEach
-    void setUp() {
-        blocks = new VfxBlockRegistry();
-        ops = new VfxOperatorRegistry();
-        metadata = new SimpleNodeRegistry();
-        VfxBlocks.registerAll(metadata, blocks);
-        VfxOperators.registerAll(metadata, ops);
-    }
 
     private static VfxBlock block(String id, String type, Map<String, String> props) {
         return new VfxBlock(id, type, props, List.of());
@@ -47,6 +36,15 @@ class VfxSystemSimulatorDataFlowTest {
 
     private static VfxDataEdge edge(String from, String to, String toPort) {
         return new VfxDataEdge(new Edge.PortRef(from, "out"), new Edge.PortRef(to, toPort));
+    }
+
+    @BeforeEach
+    void setUp() {
+        blocks = new VfxBlockRegistry();
+        ops = new VfxOperatorRegistry();
+        metadata = new SimpleNodeRegistry();
+        VfxBlocks.registerAll(metadata, blocks);
+        VfxOperators.registerAll(metadata, ops);
     }
 
     /**

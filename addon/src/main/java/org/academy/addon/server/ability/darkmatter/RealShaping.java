@@ -1,5 +1,6 @@
 package org.academy.addon.server.ability.darkmatter;
 
+import com.google.gson.annotations.SerializedName;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -37,7 +38,9 @@ public final class RealShaping {
             "repeating_command_block", "spawner", "structure_block", "structure_void", "suspicious_gravel",
             "suspicious_sand", "test_block", "test_instance_block", "trial_spawner", "vault");
 
-    private RealShaping() {}
+    @SuppressWarnings("unused")
+    private RealShaping() {
+    }
 
     public static boolean allowed(ServerPlayer player, DarkmatterBlockProfile profile) {
         if (!profile.behavior().realShaping() || !DarkmatterBlocks.validProfile(profile)) return false;
@@ -70,8 +73,9 @@ public final class RealShaping {
 
     private static boolean place(ServerLevel level, ServerPlayer player, InteractionHand hand,
                                  BlockHitResult hit, DarkmatterBlockProfile profile, BooleanSupplier settle) {
-        if (!allowed(player, profile) || !player.mayBuild() || player.isSpectator() || !player.isAlive()
-                || COMBAT.deniesBlockDestruction(level)) return false;
+        boolean canPlace = allowed(player, profile) && player.mayBuild() && !player.isSpectator() && player.isAlive()
+                && !COMBAT.deniesBlockDestruction(level);
+        if (!canPlace) return false;
         var block = BuiltInRegistries.BLOCK.getOptional(profile.behavior().template().orElseThrow()).orElseThrow();
         var prototype = new ItemStack(block);
         var context = new UseOnContext(level, player, hand, prototype, hit);
@@ -82,7 +86,8 @@ public final class RealShaping {
         level.captureBlockSnapshots = true;
         boolean success = false;
         try {
-            if (!prototype.getItem().useOn(context).consumesAction() || level.getBlockState(pos).getBlock().asItem() != block.asItem()) return false;
+            if (!prototype.getItem().useOn(context).consumesAction() || level.getBlockState(pos).getBlock().asItem() != block.asItem())
+                return false;
             var snapshots = List.copyOf(level.capturedBlockSnapshots.subList(first, level.capturedBlockSnapshots.size()));
             var parts = new LinkedHashSet<BlockPos>();
             for (var snapshot : snapshots) {
@@ -118,7 +123,8 @@ public final class RealShaping {
                     level.captureBlockSnapshots = false;
                     level.restoringBlockSnapshots = true;
                     try {
-                        for (BlockSnapshot snapshot : snapshots.reversed()) snapshot.restore(snapshot.getFlags() | Block.UPDATE_CLIENTS);
+                        for (BlockSnapshot snapshot : snapshots.reversed())
+                            snapshot.restore(snapshot.getFlags() | Block.UPDATE_CLIENTS);
                     } finally {
                         level.restoringBlockSnapshots = false;
                         level.captureBlockSnapshots = outer;
@@ -132,12 +138,14 @@ public final class RealShaping {
         return !hasChunkAt(level, pos) || level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos)
                 || !player.mayInteract(level, pos) || !level.mayInteract(player, pos);
     }
+
     public static final class Settings {
         public final RealShapingSettings realShaping = new RealShapingSettings();
     }
 
     public static final class RealShapingSettings {
-        public boolean allowVanillaSurvivalBlocks = true;
         public final Set<String> modBlockAllowlist = new TreeSet<>();
+        @SerializedName("allowVanillaSurvivalBlocks")
+        public boolean allowVanillaSurvivalBlocks = true;
     }
 }

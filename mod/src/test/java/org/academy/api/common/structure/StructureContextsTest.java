@@ -9,12 +9,25 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class StructureContextsTest {
+    private static void enterToLimit(TestHandle handle, int depth) {
+        if (depth == StructureContexts.MAX_DEPTH) {
+            var previous = StructureContexts.current().orElseThrow();
+            assertThrows(IllegalStateException.class,
+                    () -> StructureContexts.run(handle, ignored -> {
+                        throw new AssertionError("entered over limit");
+                    }));
+            assertSame(previous, StructureContexts.current().orElseThrow());
+            return;
+        }
+        StructureContexts.run(handle, context -> {
+            enterToLimit(handle, depth + 1);
+            assertSame(context, StructureContexts.current().orElseThrow());
+        });
+    }
+
     @Test
     void nestingAcrossStructuresRestoresEachCallerAndClearsTheOutermostScope() {
         var first = new TestHandle();
@@ -50,7 +63,9 @@ class StructureContextsTest {
         var propagated = assertThrows(IllegalArgumentException.class, () ->
                 StructureContexts.run(first, outer -> {
                     var nested = assertThrows(IllegalArgumentException.class, () ->
-                            StructureContexts.run(second, ignored -> { throw failure; }));
+                            StructureContexts.run(second, ignored -> {
+                                throw failure;
+                            }));
                     assertSame(failure, nested);
                     assertSame(outer, StructureContexts.current().orElseThrow());
                     throw failure;
@@ -73,20 +88,6 @@ class StructureContextsTest {
         assertTrue(StructureContexts.current().isEmpty());
     }
 
-    private static void enterToLimit(TestHandle handle, int depth) {
-        if (depth == StructureContexts.MAX_DEPTH) {
-            var previous = StructureContexts.current().orElseThrow();
-            assertThrows(IllegalStateException.class,
-                    () -> StructureContexts.run(handle, ignored -> { throw new AssertionError("entered over limit"); }));
-            assertSame(previous, StructureContexts.current().orElseThrow());
-            return;
-        }
-        StructureContexts.run(handle, context -> {
-            enterToLimit(handle, depth + 1);
-            assertSame(context, StructureContexts.current().orElseThrow());
-        });
-    }
-
     @Test
     void workerCannotInheritTheScopeOrEnterWithAnotherThreadsHandle() {
         var handle = new TestHandle();
@@ -95,7 +96,9 @@ class StructureContextsTest {
                 var pending = worker.submit(() -> {
                     assertTrue(StructureContexts.current().isEmpty());
                     assertThrows(IllegalStateException.class,
-                            () -> StructureContexts.run(handle, ignored -> { throw new AssertionError("wrong thread"); }));
+                            () -> StructureContexts.run(handle, ignored -> {
+                                throw new AssertionError("wrong thread");
+                            }));
                     assertTrue(StructureContexts.current().isEmpty());
                     var workerHandle = new TestHandle();
                     StructureContexts.run(workerHandle,
@@ -121,7 +124,9 @@ class StructureContextsTest {
 
         StructureContexts.run(first, outer -> {
             assertThrows(IllegalStateException.class,
-                    () -> StructureContexts.run(inactive, ignored -> { throw new AssertionError("inactive scope"); }));
+                    () -> StructureContexts.run(inactive, ignored -> {
+                        throw new AssertionError("inactive scope");
+                    }));
             assertSame(outer, StructureContexts.current().orElseThrow());
         });
 
@@ -156,10 +161,20 @@ class StructureContextsTest {
                 Identifier.fromNamespaceAndPath("academy", "test"), 0);
         private final UUID runtimeId = UUID.randomUUID();
         private final StructureWorldAccess world = new StructureWorldAccess() {
-            @Override public StructureRef reference() { checkThread(); return reference; }
-            @Override public StructureBlockData read(BlockPos position) { throw new UnsupportedOperationException(); }
-            @Override public StructureWriteResult compareAndSet(BlockPos position,
-                    StructureBlockData expected, StructureBlockData replacement) {
+            @Override
+            public StructureRef reference() {
+                checkThread();
+                return reference;
+            }
+
+            @Override
+            public StructureBlockData read(BlockPos position) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public StructureWriteResult compareAndSet(BlockPos position,
+                                                      StructureBlockData expected, StructureBlockData replacement) {
                 throw new UnsupportedOperationException();
             }
         };
@@ -171,12 +186,47 @@ class StructureContextsTest {
             if (Thread.currentThread() != thread) throw new IllegalStateException("Wrong thread");
         }
 
-        @Override public StructureRef reference() { checkThread(); return reference; }
-        @Override public StructureLifecycle lifecycle() { checkThread(); return lifecycle; }
-        @Override public UUID runtimeId() { checkThread(); return runtimeId; }
-        @Override public long geometryRevision() { checkThread(); return revision; }
-        @Override public StructurePose pose() { checkThread(); return pose; }
-        @Override public void setPose(StructurePose pose) { checkThread(); this.pose = pose; revision++; }
-        @Override public StructureWorldAccess world() { checkThread(); return world; }
+        @Override
+        public StructureRef reference() {
+            checkThread();
+            return reference;
+        }
+
+        @Override
+        public StructureLifecycle lifecycle() {
+            checkThread();
+            return lifecycle;
+        }
+
+        @Override
+        public UUID runtimeId() {
+            checkThread();
+            return runtimeId;
+        }
+
+        @Override
+        public long geometryRevision() {
+            checkThread();
+            return revision;
+        }
+
+        @Override
+        public StructurePose pose() {
+            checkThread();
+            return pose;
+        }
+
+        @Override
+        public void setPose(StructurePose pose) {
+            checkThread();
+            this.pose = pose;
+            revision++;
+        }
+
+        @Override
+        public StructureWorldAccess world() {
+            checkThread();
+            return world;
+        }
     }
 }

@@ -4,7 +4,8 @@ import org.academy.api.common.structure.StructurePhysicsControl;
 import org.academy.api.common.structure.StructureTraction;
 
 public final class PneumaticStructureControl {
-    private PneumaticStructureControl() {}
+    private PneumaticStructureControl() {
+    }
 
     public static StructureTraction.Settings settings(double totalMass, int skillLevel, int milestone, double range) {
         requireMass(totalMass);
@@ -23,6 +24,7 @@ public final class PneumaticStructureControl {
     }
 
     private static void requireMass(double value) {
-        if (!Double.isFinite(value) || value <= 0) throw new IllegalArgumentException("Body mass must be finite and positive");
+        if (!Double.isFinite(value) || value <= 0)
+            throw new IllegalArgumentException("Body mass must be finite and positive");
     }
 }

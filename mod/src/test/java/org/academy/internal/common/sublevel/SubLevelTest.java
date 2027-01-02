@@ -22,7 +22,8 @@ class SubLevelTest {
     void instantTeleportStartsNewCarryHistoryWithoutChangingContentIdentity() {
         var subLevel = new SubLevel(SubLevelId.random(), new PlotPos(2, 3),
                 new AABB(0, 0, 0, 2, 1, 1), StructurePose.identity(Vec3.ZERO));
-        var id = subLevel.id(); var plot = subLevel.plot();
+        var id = subLevel.id();
+        var plot = subLevel.plot();
         subLevel.geometryChanged();
         var destination = new StructurePose(new Vec3(64, 20, -32), new Quaterniond().rotationY(.7));
         subLevel.teleportPose(destination);
@@ -31,7 +32,8 @@ class SubLevelTest {
         assertEquals(destination, subLevel.carryPose());
         assertEquals(1, subLevel.teleportRevision());
         assertEquals(1, subLevel.geometryRevision());
-        assertEquals(id, subLevel.id()); assertEquals(plot, subLevel.plot());
+        assertEquals(id, subLevel.id());
+        assertEquals(plot, subLevel.plot());
         subLevel.setPose(new StructurePose(destination.worldOrigin().add(0, 1, 0), destination.rotation()));
         assertEquals(destination, subLevel.carryPose());
         assertEquals(1, subLevel.teleportRevision(), "ordinary physics steps must not repeatedly snap clients");

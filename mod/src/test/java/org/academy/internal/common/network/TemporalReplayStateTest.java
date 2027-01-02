@@ -15,6 +15,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class TemporalReplayStateTest {
     private static final Identifier DIMENSION = Identifier.withDefaultNamespace("overworld");
 
+    private static void roundTrip(TemporalReplayState packet) {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            TemporalReplayState.CODEC.encode(buffer, packet);
+            assertEquals(packet, TemporalReplayState.CODEC.decode(buffer));
+            assertFalse(buffer.isReadable());
+        } finally {
+            buffer.release();
+        }
+    }
+
     @Test
     void roundTripsAllScopesAndModesWithoutLosingFractionalTime() {
         var id = UUID.randomUUID();
@@ -38,17 +49,6 @@ class TemporalReplayStateTest {
             assertEquals(Profile.MOTION, packet.profile());
             buffer.writeVarInt(Profile.WORLD.ordinal());
             assertEquals(Profile.WORLD, TemporalReplayState.CODEC.decode(buffer).profile());
-            assertFalse(buffer.isReadable());
-        } finally {
-            buffer.release();
-        }
-    }
-
-    private static void roundTrip(TemporalReplayState packet) {
-        var buffer = new FriendlyByteBuf(Unpooled.buffer());
-        try {
-            TemporalReplayState.CODEC.encode(buffer, packet);
-            assertEquals(packet, TemporalReplayState.CODEC.decode(buffer));
             assertFalse(buffer.isReadable());
         } finally {
             buffer.release();

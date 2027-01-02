@@ -18,11 +18,7 @@ import org.jspecify.annotations.Nullable;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
@@ -32,22 +28,38 @@ public final class ExternalAttachmentFields {
     public static final int MAX_FIELD_ID_LENGTH = 256;
     private static final String FIELD_PATH = "attachment/";
     private static final IAttachmentHolder PROBE_HOLDER = new IAttachmentHolder() {
-        @Override public boolean hasAttachments() { return false; }
-        @Override public boolean hasData(AttachmentType<?> type) { return false; }
-        @Override public <T> T getData(AttachmentType<T> type) {
+        @Override
+        public boolean hasAttachments() {
+            return false;
+        }
+
+        @Override
+        public boolean hasData(AttachmentType<?> type) {
+            return false;
+        }
+
+        @Override
+        public <T> T getData(AttachmentType<T> type) {
             throw new UnsupportedOperationException("Probe holder does not store attachments");
         }
-        @Override public <T> @Nullable T getExistingDataOrNull(AttachmentType<T> type) { return null; }
-        @Override public <T> @Nullable T setData(AttachmentType<T> type, T data) {
+
+        @Override
+        public <T> @Nullable T getExistingDataOrNull(AttachmentType<T> type) {
+            return null;
+        }
+
+        @Override
+        public <T> @Nullable T setData(AttachmentType<T> type, T data) {
             throw new UnsupportedOperationException("Probe holder is immutable");
         }
-        @Override public <T> @Nullable T removeData(AttachmentType<T> type) {
+
+        @Override
+        public <T> @Nullable T removeData(AttachmentType<T> type) {
             throw new UnsupportedOperationException("Probe holder is immutable");
         }
     };
     private static final ThreadLocal<@Nullable List<Object>> BYPASS_HOLDERS = new ThreadLocal<>();
     private static final ExternalFieldSnapshots SNAPSHOTS = new ExternalFieldSnapshots();
-    private static volatile boolean bytecodeHookActive;
     private static final Map<DefaultCacheKey, Map<String, Number>> PURE_DEFAULTS = new ConcurrentHashMap<>();
     private static final ClassValue<Map<String, Field>> FIELDS = new ClassValue<>() {
         @Override
@@ -74,6 +86,7 @@ public final class ExternalAttachmentFields {
             return Map.copyOf(fields);
         }
     };
+    private static volatile boolean bytecodeHookActive;
 
     private ExternalAttachmentFields() {
     }
@@ -114,25 +127,6 @@ public final class ExternalAttachmentFields {
         return bytecodeHookActive && value instanceof Storage storage
                 && storage.academy$getExternalBinding() instanceof Binding binding
                 && binding.owner.get() == owner && binding.type == type && binding.keys.containsValue(id);
-    }
-
-    public interface Storage {
-        @Nullable Object academy$getExternalBinding();
-        void academy$setExternalBinding(Object binding);
-    }
-
-    public enum RestoreOutcome {
-        RESTORED,
-        UNCHANGED,
-        UNAVAILABLE
-    }
-
-    private record DefaultCacheKey(AttachmentType<?> type, Class<?> storageClass) {
-    }
-
-    record Binding(WeakReference<IAttachmentHolder> owner, AttachmentType<?> type,
-                   Map<String, String> keys, Map<String, Number> defaults,
-                   BiPredicate<IAttachmentHolder, String> policy) {
     }
 
     public static void enterBypass(@Nullable Object holder) {
@@ -227,9 +221,6 @@ public final class ExternalAttachmentFields {
         } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
             return null;
         }
-    }
-
-    record DefaultSnapshot(Map<String, Number> values, boolean cacheable) {
     }
 
     static DefaultSnapshot computeDefaults(@Nullable IAttachmentHolder owner,
@@ -499,5 +490,28 @@ public final class ExternalAttachmentFields {
     public static double guardRead(Object value, String field, double current) {
         var baseline = blockedBaseline(value, field);
         return baseline != null ? baseline.doubleValue() : current;
+    }
+
+    public enum RestoreOutcome {
+        RESTORED,
+        UNCHANGED,
+        UNAVAILABLE
+    }
+
+    public interface Storage {
+        @Nullable Object academy$getExternalBinding();
+
+        void academy$setExternalBinding(Object binding);
+    }
+
+    private record DefaultCacheKey(AttachmentType<?> type, Class<?> storageClass) {
+    }
+
+    record Binding(WeakReference<IAttachmentHolder> owner, AttachmentType<?> type,
+                   Map<String, String> keys, Map<String, Number> defaults,
+                   BiPredicate<IAttachmentHolder, String> policy) {
+    }
+
+    record DefaultSnapshot(Map<String, Number> values, boolean cacheable) {
     }
 }

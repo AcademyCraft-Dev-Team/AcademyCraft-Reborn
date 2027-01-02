@@ -31,13 +31,16 @@ import java.util.List;
 public final class TemporalReplayCapacityGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("temporal_replay_capacity");
 
-    private TemporalReplayCapacityGameTests() {}
+    private TemporalReplayCapacityGameTests() {
+    }
 
-    @SubscribeEvent public static void registerType(RegisterEvent event) {
+    @SubscribeEvent
+    public static void registerType(RegisterEvent event) {
         event.register(Registries.TEST_INSTANCE_TYPE, TYPE, () -> Instance.CODEC);
     }
 
-    @SubscribeEvent public static void registerTests(RegisterGameTestsEvent event) {
+    @SubscribeEvent
+    public static void registerTests(RegisterGameTestsEvent event) {
         var environment = event.registerEnvironment(TYPE, new TestEnvironmentDefinition.AllOf(List.of()));
         event.registerTest(AcademyCraft.academy("time_replay_capacity"), new Instance(GameTestData.of(
                 environment, Identifier.withDefaultNamespace("empty"), 40, 0, true,
@@ -80,7 +83,7 @@ public final class TemporalReplayCapacityGameTests {
                 .thenExecuteAfter(2, () -> {
                     try {
                         helper.assertTrue(recordings.getLast().mode() == TemporalTimeline.Mode.PAUSED
-                                && markers.stream().allMatch(marker -> marker.position().equals(origin)),
+                                        && markers.stream().allMatch(marker -> marker.position().equals(origin)),
                                 "Dimension did not restore every loaded actor");
                         AcademyCraft.LOGGER.info("TEMPORAL_REPLAY_CAPACITY_GAME_TEST_PASSED actors={}", markers.size());
                     } finally {
@@ -92,9 +95,24 @@ public final class TemporalReplayCapacityGameTests {
 
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
-        @Override public void run(GameTestHelper helper) { verify(helper); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Temporal recording capacity"); }
+
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
+
+        @Override
+        public void run(GameTestHelper helper) {
+            verify(helper);
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Temporal recording capacity");
+        }
     }
 }

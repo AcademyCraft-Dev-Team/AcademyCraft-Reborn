@@ -1,9 +1,5 @@
 package org.academy.internal.client.render.vfx;
 
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.Iterator;
-import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,6 +22,11 @@ import org.academy.internal.common.world.entity.misaka.RelaySatelliteEntity;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.Map;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class RelaySatelliteTrailVfxClient {
@@ -360,7 +361,7 @@ public final class RelaySatelliteTrailVfxClient {
     }
 
     private static void spawnTimed(Identifier asset, Vector3f pos, Quaternionf rotation,
-            float scale, float lifetimeSeconds) {
+                                   float scale, float lifetimeSeconds) {
         var effect = VfxGraphManager.INSTANCE.spawn(asset, pos);
         effect.setScale(scale);
         effect.setAlwaysVisible(true);
@@ -421,7 +422,7 @@ public final class RelaySatelliteTrailVfxClient {
         private int ageTicks;
 
         private TrailBundle(TrailMode mode, ActiveEffect coreFire, ActiveEffect plumeFire,
-                ActiveEffect engineSmoke, @Nullable Vector3f padOrigin) {
+                            ActiveEffect engineSmoke, @Nullable Vector3f padOrigin) {
             this.mode = mode;
             this.coreFire = coreFire;
             this.plumeFire = plumeFire;

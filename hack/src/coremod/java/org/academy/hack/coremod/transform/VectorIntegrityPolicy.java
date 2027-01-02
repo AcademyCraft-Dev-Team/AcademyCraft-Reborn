@@ -18,7 +18,8 @@ final class VectorIntegrityPolicy {
             "org/academy/internal/server/ability/VectorDefenseProtection",
             "org/academy/internal/client/ability/VectorReflectionClientRuntime");
 
-    private VectorIntegrityPolicy() {}
+    private VectorIntegrityPolicy() {
+    }
 
     static boolean protects(String internalName) {
         if (internalName.startsWith("org/academy/internal/common/ability/accelerator/")

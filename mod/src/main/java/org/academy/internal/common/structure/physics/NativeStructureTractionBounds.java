@@ -7,11 +7,13 @@ import org.jspecify.annotations.Nullable;
 final class NativeStructureTractionBounds {
     static final double MARGIN = 0.25;
 
-    private NativeStructureTractionBounds() {}
+    private NativeStructureTractionBounds() {
+    }
 
     static boolean accepts(AABB region, AABB body, Vec3 point, Vec3 target, Vec3 velocity) {
         if (isInvalidVector(point) || isInvalidVector(target) || isInvalidVector(velocity)) return false;
-        if (region.getXsize() <= MARGIN * 2 || region.getYsize() <= MARGIN * 2 || region.getZsize() <= MARGIN * 2) return false;
+        if (region.getXsize() <= MARGIN * 2 || region.getYsize() <= MARGIN * 2 || region.getZsize() <= MARGIN * 2)
+            return false;
         var safe = region.deflate(MARGIN);
         if (safe.getXsize() <= 0 || safe.getYsize() <= 0 || safe.getZsize() <= 0) return false;
         var delta = target.subtract(point);

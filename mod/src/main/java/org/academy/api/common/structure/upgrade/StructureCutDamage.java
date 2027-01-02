@@ -9,7 +9,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class StructureCutDamage {
-    private StructureCutDamage() {}
+    private StructureCutDamage() {
+    }
+
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
+    }
 
     @FunctionalInterface
     public interface MaterialRule {
@@ -49,9 +54,5 @@ public final class StructureCutDamage {
             Objects.requireNonNull(detail, "detail");
             Objects.requireNonNull(receipt, "receipt");
         }
-    }
-
-    private static boolean isNonFinite(Vec3 value) {
-        return !Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z);
     }
 }

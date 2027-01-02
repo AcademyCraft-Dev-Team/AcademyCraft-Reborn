@@ -18,6 +18,7 @@ import org.academy.internal.common.structure.space.NativeStructureMiningPolicy;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
+import org.misaka.api.client.network.ClientReceiveContext;
 
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
@@ -37,17 +38,30 @@ public final class NativeStructureMiningClient {
     private static NativeStructureMiningProgressPacket.@Nullable Status lastStatus;
     private static int lastStage = -1;
 
-    private NativeStructureMiningClient() {}
+    private NativeStructureMiningClient() {
+    }
 
     public static boolean startAttack(Minecraft mc, int missTime) {
         synchronizeLevel(mc);
         var input = StructureInput.capture(mc);
-        if (input == null) { abort(mc); return false; }
+        if (input == null) {
+            abort(mc);
+            return false;
+        }
         var picked = pick(input);
-        if (!input.current()) { abort(mc); return true; }
-        if (picked == null) { abort(mc); return false; }
+        if (!input.current()) {
+            abort(mc);
+            return true;
+        }
+        if (picked == null) {
+            abort(mc);
+            return false;
+        }
         input.gameMode().stopDestroyBlock();
-        if (ineligible(input, missTime, picked)) { abort(mc); return true; }
+        if (ineligible(input, missTime, picked)) {
+            abort(mc);
+            return true;
+        }
         if (ticks < cooldownUntil || lastInputTick == ticks) return true;
         lastInputTick = ticks;
         if (click(mc, picked) && input.current()) {
@@ -64,20 +78,41 @@ public final class NativeStructureMiningClient {
 
     public static boolean continueAttack(Minecraft mc, boolean down, int missTime) {
         synchronizeLevel(mc);
-        if (!down) { abort(mc); return false; }
+        if (!down) {
+            abort(mc);
+            return false;
+        }
         var input = StructureInput.capture(mc);
-        if (input == null) { abort(mc); return false; }
+        if (input == null) {
+            abort(mc);
+            return false;
+        }
         var picked = pick(input);
-        if (!input.current()) { abort(mc); return true; }
-        if (picked == null) { abort(mc); return false; }
+        if (!input.current()) {
+            abort(mc);
+            return true;
+        }
+        if (picked == null) {
+            abort(mc);
+            return false;
+        }
         input.gameMode().stopDestroyBlock();
-        if (ineligible(input, missTime, picked)) { abort(mc); return true; }
+        if (ineligible(input, missTime, picked)) {
+            abort(mc);
+            return true;
+        }
         if (session != null && !matches(input, picked)) abort(mc);
         if (ticks < cooldownUntil || lastInputTick == ticks) return true;
         lastInputTick = ticks;
-        if (!click(mc, picked) || !input.current()) { abort(mc); return true; }
+        if (!click(mc, picked) || !input.current()) {
+            abort(mc);
+            return true;
+        }
         picked = pick(input);
-        if (picked == null || ineligible(input, missTime, picked)) { abort(mc); return true; }
+        if (picked == null || ineligible(input, missTime, picked)) {
+            abort(mc);
+            return true;
+        }
         if (session != null && !matches(input, picked)) abort(mc);
         if (session == null) {
             begin(input, picked);
@@ -133,7 +168,9 @@ public final class NativeStructureMiningClient {
         }
     }
 
-    public static boolean isActive() { return session != null; }
+    public static boolean isActive() {
+        return session != null;
+    }
 
     @SubscribeEvent
     public static void beginTick(ClientTickEvent.Pre ignored) {
@@ -157,10 +194,10 @@ public final class NativeStructureMiningClient {
         if (picked == null || !input.current() || !matches(input, picked)) abort(mc);
     }
 
-    public static void accept(NativeStructureMiningProgressPacket packet) {
+    public static void accept(NativeStructureMiningProgressPacket packet, ClientReceiveContext received) {
         var mc = Minecraft.getInstance();
 
-        if (mc.getConnection() == null || packet.getPacketListener() != mc.getConnection()) return;
+        if (mc.getConnection() == null || received.listener() != mc.getConnection()) return;
         synchronizeLevel(mc);
         if (mc.level == null || mc.player == null
                 || !packet.reference().dimension().equals(mc.level.dimension().identifier())
@@ -187,7 +224,7 @@ public final class NativeStructureMiningClient {
         lastStage = packet.stage();
         if (terminal) {
             session = null;
-            cooldownUntil = ticks + 5;
+            if (packet.status() == NativeStructureMiningProgressPacket.Status.COMPLETED) cooldownUntil = ticks + 5;
         }
     }
 
@@ -196,7 +233,8 @@ public final class NativeStructureMiningClient {
         for (var packet : UPDATES.active(ticks)) {
             if (!packet.reference().equals(projection.viewState().reference())
                     || !packet.runtimeId().equals(projection.viewState().runtimeId())
-                    || Block.getId(projection.view().getBlockState(packet.localPosition())) != packet.stateId()) continue;
+                    || Block.getId(projection.view().getBlockState(packet.localPosition())) != packet.stateId())
+                continue;
             result.merge(packet.localPosition(), packet.stage(), Math::max);
         }
         return result;
@@ -210,7 +248,7 @@ public final class NativeStructureMiningClient {
     private static boolean ineligible(StructureInput input, int missTime, NativeStructureRaycast.Hit picked) {
         return missTime > 0 || !input.canMine()
                 || !NativeStructureMiningPolicy.canMine(input.player().getMainHandItem(),
-                        picked.projection().view().getBlockState(picked.localPosition()));
+                picked.projection().view().getBlockState(picked.localPosition()));
     }
 
     private static boolean matches(StructureInput input, NativeStructureRaycast.Hit picked) {
@@ -238,10 +276,21 @@ public final class NativeStructureMiningClient {
         lastStartedHit = null;
     }
 
-    public static long currentRequestId() { return SMOKE && session != null ? session.requestId : 0; }
-    public static NativeStructureMiningProgressPacket.@Nullable Status currentStatus() { return SMOKE ? lastStatus : null; }
-    public static int currentStage() { return SMOKE ? lastStage : -1; }
-    public static @Nullable BlockPos activeLocalPos() { return SMOKE && session != null ? session.hit.block().localPosition() : null; }
+    public static long currentRequestId() {
+        return SMOKE && session != null ? session.requestId : 0;
+    }
+
+    public static NativeStructureMiningProgressPacket.@Nullable Status currentStatus() {
+        return SMOKE ? lastStatus : null;
+    }
+
+    public static int currentStage() {
+        return SMOKE ? lastStage : -1;
+    }
+
+    public static @Nullable BlockPos activeLocalPos() {
+        return SMOKE && session != null ? session.hit.block().localPosition() : null;
+    }
 
     private static final class Session {
         final long requestId;

@@ -28,10 +28,6 @@ public enum MisakaPersonality {
         return values[ordinal];
     }
 
-    public String getSerializedName() {
-        return name().toLowerCase(Locale.ROOT);
-    }
-
     private static MisakaPersonality byName(String value) {
         for (var personality : values()) {
             if (personality.getSerializedName().equals(value)) {
@@ -39,5 +35,9 @@ public enum MisakaPersonality {
             }
         }
         throw new IllegalArgumentException("Unknown Misaka personality: " + value);
+    }
+
+    public String getSerializedName() {
+        return name().toLowerCase(Locale.ROOT);
     }
 }

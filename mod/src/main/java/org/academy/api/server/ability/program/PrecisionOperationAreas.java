@@ -8,17 +8,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.AcademyServices;
+import org.academy.api.common.attribute.PlayerAttributes;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.function.Consumer;
 
 public final class PrecisionOperationAreas {
@@ -28,16 +23,7 @@ public final class PrecisionOperationAreas {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Map<Identifier, Provider> PROVIDERS = new TreeMap<>();
 
-    public enum Use {
-        QUERY, ACTION
-    }
-
     private PrecisionOperationAreas() {
-    }
-
-    @FunctionalInterface
-    public interface Provider {
-        void collect(ServerPlayer player, Identifier category, Use use, Consumer<Sphere> output);
     }
 
     public static synchronized void register(Identifier id, Provider provider) {
@@ -101,6 +87,15 @@ public final class PrecisionOperationAreas {
             }
         }
         return List.copyOf(result);
+    }
+
+    public enum Use {
+        QUERY, ACTION
+    }
+
+    @FunctionalInterface
+    public interface Provider {
+        void collect(ServerPlayer player, Identifier category, Use use, Consumer<Sphere> output);
     }
 
     public record Sphere(Vec3 center, double radius) {

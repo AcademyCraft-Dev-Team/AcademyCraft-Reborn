@@ -27,11 +27,12 @@ public interface AbilityPresentation {
 
     double sampleEntityTicks(@Nullable Entity entity);
 
-    record Slash(Vec3 position, float xRot, float yRot, float scale, int direction, int lifetimeTicks) {}
-
     void registerSlash(Consumer<Slash> listener);
 
     @Nullable Matrix4f wingTransform(int id);
 
     float[] limbRings();
+
+    record Slash(Vec3 position, float xRot, float yRot, float scale, int direction, int lifetimeTicks) {
+    }
 }

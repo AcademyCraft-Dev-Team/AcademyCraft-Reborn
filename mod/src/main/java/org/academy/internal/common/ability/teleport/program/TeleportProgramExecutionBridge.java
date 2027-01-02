@@ -3,10 +3,10 @@ package org.academy.internal.common.ability.teleport.program;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import org.academy.api.server.ability.spatial.SpatialTransferProtection;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.server.ability.spatial.SpatialTransferProtection;
+import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
@@ -195,7 +195,7 @@ public final class TeleportProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<Identifier, ProgramNodeExecutor<?>> result,
+            Map<Identifier, ? super ProgramNodeExecutor<C>> result,
             Identifier id,
             ProgramNodeExecutor<C> executor
     ) {

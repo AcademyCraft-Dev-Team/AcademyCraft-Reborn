@@ -16,13 +16,14 @@ final class TemporalInputTransformer {
     private static final String CAMERA = "net/minecraft/client/Camera";
     private static final Set<String> INPUT_OWNERS = Set.of(INPUT, "net/minecraft/client/player/KeyboardInput");
 
-    private TemporalInputTransformer() {}
+    private TemporalInputTransformer() {
+    }
 
     static boolean cameraField(String owner, String name) {
         if (!owner.equals(CAMERA)) return false;
         return switch (name) {
             case "position", "entity", "xRot", "yRot", "roll", "rotation", "eyeHeight", "eyeHeightOld",
-                    "blockPosition", "forwards", "up", "left", "cullFrustum" -> true;
+                 "blockPosition", "forwards", "up", "left", "cullFrustum" -> true;
             default -> false;
         };
     }
@@ -141,8 +142,9 @@ final class TemporalInputTransformer {
     }
 
     private static boolean calls(MethodNode method, String name) {
-        for (var instruction : method.instructions) if (instruction instanceof MethodInsnNode call
-                && call.owner.equals(RUNTIME) && call.name.equals(name)) return true;
+        for (var instruction : method.instructions)
+            if (instruction instanceof MethodInsnNode call
+                    && call.owner.equals(RUNTIME) && call.name.equals(name)) return true;
         return false;
     }
 
@@ -164,8 +166,9 @@ final class TemporalInputTransformer {
                 method.desc.substring(0, method.desc.length() - 1) + "L" + SCOPE + ";", false));
         entry.add(new VarInsnNode(Opcodes.ASTORE, scopeLocal));
         entry.add(start);
-        for (var instruction : method.instructions.toArray()) if (instruction.getOpcode() == Opcodes.RETURN)
-            method.instructions.insertBefore(instruction, finishScope(scopeLocal, "close"));
+        for (var instruction : method.instructions.toArray())
+            if (instruction.getOpcode() == Opcodes.RETURN)
+                method.instructions.insertBefore(instruction, finishScope(scopeLocal, "close"));
         entry.add(new VarInsnNode(Opcodes.ALOAD, scopeLocal));
         entry.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, SCOPE, "consumed", "()Z", false));
         entry.add(new JumpInsnNode(Opcodes.IFEQ, proceed));

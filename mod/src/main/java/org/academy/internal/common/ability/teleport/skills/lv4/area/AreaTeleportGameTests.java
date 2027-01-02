@@ -27,8 +27,8 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.api.common.gametest.GameTestData;
+import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 
 import java.util.List;
 import java.util.Objects;

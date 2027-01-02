@@ -1,7 +1,6 @@
 package org.academy.internal.client.render.vfxgraph.arc;
 
 import org.academy.api.client.render.vfxgraph.curve.CurveEmission;
-import org.academy.internal.client.render.vfxgraph.arc.CurveGenerator;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
 

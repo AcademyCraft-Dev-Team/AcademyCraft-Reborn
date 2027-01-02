@@ -67,7 +67,7 @@ public final class ScaffoldStructureLifecycle implements StructureProvenance, St
 
     @Override
     public StructureOperation.Result<Hold> renewHold(StructureOperation.Context context, UUID holdId,
-                                                    HoldRequest request) {
+                                                     HoldRequest request) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(holdId, "holdId");
         Objects.requireNonNull(request, "request");

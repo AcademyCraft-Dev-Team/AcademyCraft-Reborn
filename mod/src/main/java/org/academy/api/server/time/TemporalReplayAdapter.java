@@ -11,6 +11,7 @@ public interface TemporalReplayAdapter {
     boolean restore(Entity entity, byte[] value);
 
     interface Registration extends AutoCloseable {
-        @Override void close();
+        @Override
+        void close();
     }
 }

@@ -5,8 +5,10 @@ import net.minecraft.resources.Identifier;
 import org.academy.api.client.ability.program.ModularProgramEditorSession;
 import org.academy.api.client.ability.program.ProgramEditors;
 import org.academy.api.client.ability.program.ProgramWindow;
-import org.academy.api.common.ability.program.*;
-import org.academy.api.common.ability.program.ProgramCatalogs.*;
+import org.academy.api.common.ability.program.AbilityProgram;
+import org.academy.api.common.ability.program.ProgramCatalogs.Definition;
+import org.academy.api.common.ability.program.ProgramCatalogs.Entry;
+import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.internal.common.ability.program.AddonProgramCatalogs;
 import org.academy.internal.common.ability.program.editor.ProgramEditorNodeCatalog;
 

@@ -39,7 +39,7 @@ class DarkmatterBlockBehaviorTest {
                 Optional.of("placed"), DarkmatterBlockBehavior.Trigger.PLACE.mask(), 20,
                 DarkmatterBlockBehavior.Effect.FRACTAL, new DarkmatterBlockBehavior.AccessRule(false, List.of(listed)),
                 new DarkmatterBlockBehavior.AccessRule(true, List.of(listed)), DarkmatterBlockBehavior.Funding.ENDPOINT,
-                false, false);
+                false, false, false);
         var profile = new DarkmatterBlockProfile(15, 50, false, behavior);
         var packet = Unpooled.buffer();
         try {

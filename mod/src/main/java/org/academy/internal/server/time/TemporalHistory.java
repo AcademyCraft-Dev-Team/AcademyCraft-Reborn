@@ -46,7 +46,9 @@ final class TemporalHistory<T> {
         return time == target;
     }
 
-    void clear() { frames.clear(); }
+    void clear() {
+        frames.clear();
+    }
 
     void branch(T current) {
         long endpoint = (long) time;
@@ -55,15 +57,32 @@ final class TemporalHistory<T> {
         frames.set(slot(last), current);
     }
 
-    long firstTick() { return first; }
-    double time() { return time; }
-    long upperTick() { return (long) Math.ceil(time); }
-    int available() { return (int) (upperTick() - first); }
-    T current() { return frame(upperTick()); }
+    long firstTick() {
+        return first;
+    }
+
+    double time() {
+        return time;
+    }
+
+    long upperTick() {
+        return (long) Math.ceil(time);
+    }
+
+    int available() {
+        return (int) (upperTick() - first);
+    }
+
+    T current() {
+        return frame(upperTick());
+    }
+
     T frame(long tick) {
         if (tick < first || tick > last) throw new IllegalArgumentException("Sample outside retained history");
         return frames.get(slot(tick));
     }
 
-    private int slot(long tick) { return (int) (tick % frames.size()); }
+    private int slot(long tick) {
+        return (int) (tick % frames.size());
+    }
 }

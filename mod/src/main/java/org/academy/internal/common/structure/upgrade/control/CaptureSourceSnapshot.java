@@ -6,12 +6,7 @@ import org.academy.api.common.structure.StructureCaptureRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 public record CaptureSourceSnapshot(List<Cell> cells) {
     public static final int MAX_CELLS = StructureCaptureRequest.MAXIMUM_BLOCKS;
@@ -20,23 +15,6 @@ public record CaptureSourceSnapshot(List<Cell> cells) {
             .comparingInt((Cell cell) -> cell.position().getX())
             .thenComparingInt(cell -> cell.position().getY())
             .thenComparingInt(cell -> cell.position().getZ());
-
-    public record Cell(BlockPos position, String state, String payloadDigest) {
-        public Cell(BlockPos position, String state) { this(position, state, ""); }
-        public Cell {
-            Objects.requireNonNull(payloadDigest, "payloadDigest");
-            if (!payloadDigest.isEmpty() && !payloadDigest.matches("[0-9a-f]{64}")) throw new IllegalArgumentException("Invalid payload digest");
-            position = Objects.requireNonNull(position, "position").immutable();
-            Objects.requireNonNull(state, "state");
-            if (state.isBlank() || state.length() > MAX_STATE_LENGTH) {
-                throw new IllegalArgumentException("Invalid source state id");
-            }
-        }
-
-        String canonical() {
-            return position.getX() + "," + position.getY() + "," + position.getZ() + "=" + state + (payloadDigest.isEmpty() ? "" : "#" + payloadDigest);
-        }
-    }
 
     public CaptureSourceSnapshot {
         Objects.requireNonNull(cells, "cells");
@@ -93,5 +71,26 @@ public record CaptureSourceSnapshot(List<Cell> cells) {
             z = Math.min(z, cell.position().getZ());
         }
         return new BlockPos(x, y, z);
+    }
+
+    public record Cell(BlockPos position, String state, String payloadDigest) {
+        public Cell(BlockPos position, String state) {
+            this(position, state, "");
+        }
+
+        public Cell {
+            Objects.requireNonNull(payloadDigest, "payloadDigest");
+            if (!payloadDigest.isEmpty() && !payloadDigest.matches("[0-9a-f]{64}"))
+                throw new IllegalArgumentException("Invalid payload digest");
+            position = Objects.requireNonNull(position, "position").immutable();
+            Objects.requireNonNull(state, "state");
+            if (state.isBlank() || state.length() > MAX_STATE_LENGTH) {
+                throw new IllegalArgumentException("Invalid source state id");
+            }
+        }
+
+        String canonical() {
+            return position.getX() + "," + position.getY() + "," + position.getZ() + "=" + state + (payloadDigest.isEmpty() ? "" : "#" + payloadDigest);
+        }
     }
 }

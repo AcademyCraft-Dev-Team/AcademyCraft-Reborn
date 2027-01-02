@@ -1,6 +1,5 @@
 package org.academy.internal.client.render.vfxgraph.arc;
 
-import org.academy.internal.client.render.vfxgraph.arc.BlenderCurves;
 import org.academy.api.client.render.vfxgraph.curve.TubeCurve;
 import org.academy.api.client.render.vfxgraph.render.CurveLighting;
 

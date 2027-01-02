@@ -1,6 +1,5 @@
 package org.academy.internal.common.structure.physics;
 
-import org.academy.nativebridge.physics.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -18,6 +17,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.academy.internal.common.structure.space.NativeStructureChanges;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.nativebridge.physics.NativePhysicsWorld;
+import org.academy.nativebridge.physics.PhysicsBox;
+import org.academy.nativebridge.physics.PhysicsQuaternion;
+import org.academy.nativebridge.physics.PhysicsVector;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -47,21 +50,7 @@ public final class NativeStructurePhysicsGeometry {
             StemBlock.class, AttachedStemBlock.class, NetherWartBlock.class, SugarCaneBlock.class,
             SweetBerryBushBlock.class);
 
-    private NativeStructurePhysicsGeometry() {}
-
-    public enum Failure {
-        INVALID_BOUNDS, UNLOADED_CHUNK, LIMIT_EXCEEDED, UNSUPPORTED_CONTENT, UNSTABLE_SOURCE, INVALID_SHAPE
-    }
-
-    public static final class GeometryException extends IllegalStateException {
-        private final Failure failure;
-
-        private GeometryException(Failure failure, String message) {
-            super(message);
-            this.failure = failure;
-        }
-
-        public Failure failure() { return failure; }
+    private NativeStructurePhysicsGeometry() {
     }
 
     public static Snapshot captureStructure(ServerLevel storage) {
@@ -74,23 +63,26 @@ public final class NativeStructurePhysicsGeometry {
         var getter = new LoadedGetter(storage, true, null, MAX_READS);
         var result = new ArrayList<PhysicsBox>();
         int nonAir = 0;
-        for (int chunkX = -2; chunkX < 2; chunkX++) for (int chunkZ = -2; chunkZ < 2; chunkZ++) {
-            var chunk = getter.chunk(chunkX, chunkZ);
-            var sections = chunk.getSections();
-            for (int index = 0; index < sections.length; index++) {
-                var section = sections[index];
-                if (section.hasOnlyAir()) continue;
-                int baseY = storage.getMinY() + index * 16;
-                for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
-                    if (section.getBlockState(x, y, z).isAir()) continue;
-                    if (++nonAir > MAX_STRUCTURE_CELLS) {
-                        throw denied(Failure.LIMIT_EXCEEDED, "Structure exceeds the physical non-air cell budget");
-                    }
-                    var position = new BlockPos(chunkX * 16 + x, baseY + y, chunkZ * 16 + z);
-                    captureCell(getter, position, PhysicsVector.ZERO, NativePhysicsWorld.MAX_BOXES, result);
+        for (int chunkX = -2; chunkX < 2; chunkX++)
+            for (int chunkZ = -2; chunkZ < 2; chunkZ++) {
+                var chunk = getter.chunk(chunkX, chunkZ);
+                var sections = chunk.getSections();
+                for (int index = 0; index < sections.length; index++) {
+                    var section = sections[index];
+                    if (section.hasOnlyAir()) continue;
+                    int baseY = storage.getMinY() + index * 16;
+                    for (int y = 0; y < 16; y++)
+                        for (int x = 0; x < 16; x++)
+                            for (int z = 0; z < 16; z++) {
+                                if (section.getBlockState(x, y, z).isAir()) continue;
+                                if (++nonAir > MAX_STRUCTURE_CELLS) {
+                                    throw denied(Failure.LIMIT_EXCEEDED, "Structure exceeds the physical non-air cell budget");
+                                }
+                                var position = new BlockPos(chunkX * 16 + x, baseY + y, chunkZ * 16 + z);
+                                captureCell(getter, position, PhysicsVector.ZERO, NativePhysicsWorld.MAX_BOXES, result);
+                            }
                 }
             }
-        }
 
         var merged = mergeFullBlocks(result);
         if (merged.size() > NativePhysicsWorld.MAX_BOXES) {
@@ -118,11 +110,12 @@ public final class NativeStructurePhysicsGeometry {
             while (columnOfFullBlocks(remaining, start.getX(), maxX, start.getY(), maxZ + 1)) maxZ++;
             int maxY = start.getY();
             while (slabOfFullBlocks(remaining, start.getX(), maxX, start.getZ(), maxZ, maxY + 1)) maxY++;
-            for (int y = start.getY(); y <= maxY; y++) for (int x = start.getX(); x <= maxX; x++) {
-                for (int z = start.getZ(); z <= maxZ; z++) {
-                    remaining.remove(new BlockPos(x, y, z));
+            for (int y = start.getY(); y <= maxY; y++)
+                for (int x = start.getX(); x <= maxX; x++) {
+                    for (int z = start.getZ(); z <= maxZ; z++) {
+                        remaining.remove(new BlockPos(x, y, z));
+                    }
                 }
-            }
             others.add(new PhysicsBox(
                     new PhysicsVector((start.getX() + maxX + 1) / 2.0, (start.getY() + maxY + 1) / 2.0,
                             (start.getZ() + maxZ + 1) / 2.0), PhysicsQuaternion.IDENTITY,
@@ -141,9 +134,10 @@ public final class NativeStructurePhysicsGeometry {
 
     private static boolean slabOfFullBlocks(Set<BlockPos> remaining, int minX, int maxX,
                                             int minZ, int maxZ, int y) {
-        for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++) {
-            if (!remaining.contains(new BlockPos(x, y, z))) return false;
-        }
+        for (int x = minX; x <= maxX; x++)
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!remaining.contains(new BlockPos(x, y, z))) return false;
+            }
         return true;
     }
 
@@ -163,7 +157,8 @@ public final class NativeStructurePhysicsGeometry {
 
     public static Snapshot captureTerrain(ServerLevel host, AABB worldBounds, PhysicsVector origin, int maxBoxes) {
         var scan = terrainScan(host, worldBounds, origin, maxBoxes);
-        return captureTerrainPartition(host, scan, scan.inflate(1), origin, maxBoxes, MAX_READS, ignored -> {});
+        return captureTerrainPartition(host, scan, scan.inflate(1), origin, maxBoxes, MAX_READS, ignored -> {
+        });
     }
 
     static AABB terrainScan(ServerLevel host, AABB worldBounds, PhysicsVector origin, int maxBoxes) {
@@ -187,10 +182,11 @@ public final class NativeStructurePhysicsGeometry {
     }
 
     static Snapshot captureTerrainPartition(ServerLevel host, AABB cells, AABB readBounds,
-                                             PhysicsVector origin, int maxBoxes, int maxReads,
-                                             IntConsumer scannedCells) {
+                                            PhysicsVector origin, int maxBoxes, int maxReads,
+                                            IntConsumer scannedCells) {
         requireThread(host);
-        if (maxReads < 0 || maxReads > MAX_READS) throw denied(Failure.LIMIT_EXCEEDED, "Invalid remaining terrain read budget");
+        if (maxReads < 0 || maxReads > MAX_READS)
+            throw denied(Failure.LIMIT_EXCEEDED, "Invalid remaining terrain read budget");
         int minX = (int) cells.minX, minY = (int) cells.minY, minZ = (int) cells.minZ;
         int maxX = (int) cells.maxX - 1, maxY = (int) cells.maxY - 1, maxZ = (int) cells.maxZ - 1;
         var getter = new LoadedGetter(host, false, readBounds, maxReads);
@@ -221,7 +217,8 @@ public final class NativeStructurePhysicsGeometry {
             reads = Math.addExact(reads, partition.readCount());
             requireTerrainBudget(Math.addExact(boxes.size(), partition.boxes.size()), reads, maxBoxes);
             for (var getter : partition.observations) {
-                if (getter.level != host || getter.structure) throw denied(Failure.INVALID_BOUNDS, "Cannot combine unrelated terrain observations");
+                if (getter.level != host || getter.structure)
+                    throw denied(Failure.INVALID_BOUNDS, "Cannot combine unrelated terrain observations");
                 observations.add(getter);
             }
             boxes.addAll(partition.boxes);
@@ -320,7 +317,8 @@ public final class NativeStructurePhysicsGeometry {
     }
 
     static List<List<PhysicsBox>> batches(List<PhysicsBox> boxes) {
-        if (boxes.size() > NativePhysicsWorld.MAX_BOXES) throw denied(Failure.LIMIT_EXCEEDED, "World box budget exceeded");
+        if (boxes.size() > NativePhysicsWorld.MAX_BOXES)
+            throw denied(Failure.LIMIT_EXCEEDED, "World box budget exceeded");
         var result = new ArrayList<List<PhysicsBox>>();
         for (int offset = 0; offset < boxes.size(); offset += NativePhysicsWorld.MAX_BOXES_PER_BODY) {
             result.add(List.copyOf(boxes.subList(offset, Math.min(boxes.size(), offset + NativePhysicsWorld.MAX_BOXES_PER_BODY))));
@@ -336,6 +334,49 @@ public final class NativeStructurePhysicsGeometry {
         if (x > MAX_TERRAIN_CELLS || y > MAX_TERRAIN_CELLS || z > MAX_TERRAIN_CELLS
                 || x * y > MAX_TERRAIN_CELLS || x * y * z > MAX_TERRAIN_CELLS) {
             throw denied(Failure.LIMIT_EXCEEDED, "Terrain cell budget exceeded before reading chunks");
+        }
+    }
+
+    private static boolean validBounds(AABB bounds) {
+        return finite(bounds) && bounds.minX <= bounds.maxX && bounds.minY <= bounds.maxY && bounds.minZ <= bounds.maxZ
+                && bounds.minX >= -WORLD_LIMIT && bounds.maxX <= WORLD_LIMIT
+                && bounds.minY >= -WORLD_LIMIT && bounds.maxY <= WORLD_LIMIT
+                && bounds.minZ >= -WORLD_LIMIT && bounds.maxZ <= WORLD_LIMIT;
+    }
+
+    private static boolean finite(AABB bounds) {
+        return Double.isFinite(bounds.minX) && Double.isFinite(bounds.minY) && Double.isFinite(bounds.minZ)
+                && Double.isFinite(bounds.maxX) && Double.isFinite(bounds.maxY) && Double.isFinite(bounds.maxZ);
+    }
+
+    private static int floor(double value) {
+        return (int) Math.floor(value);
+    }
+
+    static GeometryException denied(Failure failure, String message) {
+        return new GeometryException(failure, message);
+    }
+
+    private static void requireThread(ServerLevel level) {
+        Objects.requireNonNull(level, "level");
+        if (!level.getServer().isSameThread())
+            throw new IllegalStateException("Physics geometry requires the server thread");
+    }
+
+    public enum Failure {
+        INVALID_BOUNDS, UNLOADED_CHUNK, LIMIT_EXCEEDED, UNSUPPORTED_CONTENT, UNSTABLE_SOURCE, INVALID_SHAPE
+    }
+
+    public static final class GeometryException extends IllegalStateException {
+        private final Failure failure;
+
+        private GeometryException(Failure failure, String message) {
+            super(message);
+            this.failure = failure;
+        }
+
+        public Failure failure() {
+            return failure;
         }
     }
 
@@ -366,11 +407,25 @@ public final class NativeStructurePhysicsGeometry {
             this.bounds = bounds == null ? EMPTY_BOUNDS : bounds;
         }
 
-        public List<PhysicsBox> boxes() { return boxes; }
-        public List<List<PhysicsBox>> batches() { return NativeStructurePhysicsGeometry.batches(boxes); }
-        public AABB bounds() { return bounds; }
-        public long sourceRevision() { return sourceRevision; }
-        public int nonAirCells() { return nonAirCells; }
+        public List<PhysicsBox> boxes() {
+            return boxes;
+        }
+
+        public List<List<PhysicsBox>> batches() {
+            return NativeStructurePhysicsGeometry.batches(boxes);
+        }
+
+        public AABB bounds() {
+            return bounds;
+        }
+
+        public long sourceRevision() {
+            return sourceRevision;
+        }
+
+        public int nonAirCells() {
+            return nonAirCells;
+        }
 
         int readCount() {
             int total = 0;
@@ -383,7 +438,8 @@ public final class NativeStructurePhysicsGeometry {
                 var level = observation.level;
                 requireThread(level);
                 if (level.getServer().getLevel(level.dimension()) != level
-                        || observation.structure && NativeStructureChanges.revision(level) != sourceRevision) return false;
+                        || observation.structure && NativeStructureChanges.revision(level) != sourceRevision)
+                    return false;
                 for (var entry : observation.chunks.entrySet()) {
                     var pos = entry.getKey();
                     if (level.getChunkSource().getChunkNow(pos.x(), pos.z()) != entry.getValue()) return false;
@@ -398,7 +454,8 @@ public final class NativeStructurePhysicsGeometry {
         }
     }
 
-    private record ChunkKey(int x, int z) {}
+    private record ChunkKey(int x, int z) {
+    }
 
     private static final class LoadedGetter implements BlockGetter {
         private final ServerLevel level;
@@ -420,11 +477,13 @@ public final class NativeStructurePhysicsGeometry {
             var current = level.getChunkSource().getChunkNow(x, z);
             if (current == null) throw denied(Failure.UNLOADED_CHUNK, "Physics refuses to load chunk " + x + ", " + z);
             var previous = chunks.putIfAbsent(new ChunkKey(x, z), current);
-            if (previous != null && previous != current) throw denied(Failure.UNSTABLE_SOURCE, "Chunk identity changed during geometry read");
+            if (previous != null && previous != current)
+                throw denied(Failure.UNSTABLE_SOURCE, "Chunk identity changed during geometry read");
             return current;
         }
 
-        @Override public BlockState getBlockState(BlockPos position) {
+        @Override
+        public BlockState getBlockState(BlockPos position) {
             if (++reads > maxReads) throw denied(Failure.LIMIT_EXCEEDED, "Collision shape state-read budget exceeded");
             if (level.isOutsideBuildHeight(position)) return Blocks.AIR.defaultBlockState();
             if (structure && !NativeStructureDimensions.contains(position)) {
@@ -437,36 +496,29 @@ public final class NativeStructurePhysicsGeometry {
             }
             var state = chunk(position.getX() >> 4, position.getZ() >> 4).getBlockState(position);
             var previous = states.putIfAbsent(position.immutable(), state);
-            if (previous != null && previous != state) throw denied(Failure.UNSTABLE_SOURCE, "Block state changed during geometry read");
+            if (previous != null && previous != state)
+                throw denied(Failure.UNSTABLE_SOURCE, "Block state changed during geometry read");
             return state;
         }
 
-        @Override public @Nullable BlockEntity getBlockEntity(BlockPos position) {
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos position) {
             throw denied(Failure.UNSUPPORTED_CONTENT, "Block entity dependent collision shape requires an adapter");
         }
 
-        @Override public FluidState getFluidState(BlockPos position) { return getBlockState(position).getFluidState(); }
-        @Override public int getHeight() { return level.getHeight(); }
-        @Override public int getMinY() { return level.getMinY(); }
-    }
+        @Override
+        public FluidState getFluidState(BlockPos position) {
+            return getBlockState(position).getFluidState();
+        }
 
-    private static boolean validBounds(AABB bounds) {
-        return finite(bounds) && bounds.minX <= bounds.maxX && bounds.minY <= bounds.maxY && bounds.minZ <= bounds.maxZ
-                && bounds.minX >= -WORLD_LIMIT && bounds.maxX <= WORLD_LIMIT
-                && bounds.minY >= -WORLD_LIMIT && bounds.maxY <= WORLD_LIMIT
-                && bounds.minZ >= -WORLD_LIMIT && bounds.maxZ <= WORLD_LIMIT;
-    }
+        @Override
+        public int getHeight() {
+            return level.getHeight();
+        }
 
-    private static boolean finite(AABB bounds) {
-        return Double.isFinite(bounds.minX) && Double.isFinite(bounds.minY) && Double.isFinite(bounds.minZ)
-                && Double.isFinite(bounds.maxX) && Double.isFinite(bounds.maxY) && Double.isFinite(bounds.maxZ);
-    }
-
-    private static int floor(double value) { return (int) Math.floor(value); }
-    static GeometryException denied(Failure failure, String message) { return new GeometryException(failure, message); }
-
-    private static void requireThread(ServerLevel level) {
-        Objects.requireNonNull(level, "level");
-        if (!level.getServer().isSameThread()) throw new IllegalStateException("Physics geometry requires the server thread");
+        @Override
+        public int getMinY() {
+            return level.getMinY();
+        }
     }
 }

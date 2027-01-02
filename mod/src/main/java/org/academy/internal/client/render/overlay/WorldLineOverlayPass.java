@@ -5,21 +5,22 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.util.LightCoordsUtil;
-import org.academy.api.client.compatibility.IrisIntegration;
-import org.jspecify.annotations.Nullable;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.LightCoordsUtil;
 import org.academy.AcademyCraft;
+import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.MatrixStack;
 import org.academy.api.client.render.Render;
 import org.joml.Matrix4fc;
+import org.academy.api.client.render.AvatarBackPose;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.util.Optional;
@@ -36,9 +37,6 @@ public final class WorldLineOverlayPass {
     private static boolean collectingEntities;
     private static @Nullable SubmitNodeCollector irisBlockCollector;
     private static boolean hasFeatures;
-
-    private WorldLineOverlayPass() {
-    }
 
     static {
         LevelRenderEvent.registerGeometryRouter(new LevelRenderEvent.GeometryRouter() {
@@ -62,6 +60,9 @@ public final class WorldLineOverlayPass {
         });
     }
 
+    private WorldLineOverlayPass() {
+    }
+
     public static void beginFrame(ClientLevel level) {
         if (hasFeatures) drain();
         collectingEntities = false;
@@ -70,7 +71,12 @@ public final class WorldLineOverlayPass {
     }
 
     public static void beginEntities() {
+        AvatarBackPose.clear();
         collectingEntities = !IrisIntegration.isRenderingShadowPass();
+    }
+
+    public static boolean collectingEntities() {
+        return collectingEntities;
     }
 
     public static boolean endEntities() {

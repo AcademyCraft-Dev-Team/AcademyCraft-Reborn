@@ -16,25 +16,6 @@ import java.util.function.Supplier;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TemporalInputFallbackTest {
-    @AfterEach
-    void resetMarkers() throws ReflectiveOperationException {
-        var input = TemporalClientRuntime.class.getDeclaredField("inputHookActive");
-        input.setAccessible(true);
-        input.setBoolean(null, false);
-        var boundary = TemporalBoundaryProtection.class.getDeclaredField("boundaryHookActive");
-        boundary.setAccessible(true);
-        boundary.setBoolean(null, false);
-        assertFalse(TemporalClientRuntime.inputRouted());
-    }
-
-    @Test
-    void standaloneAndTransformedInputsEachRouteOneEventAndOneAttack() {
-        verifyDispatch(false);
-        TemporalClientRuntime.markInputHookActive();
-        assertTrue(TemporalBoundaryProtection.useMixinBoundary());
-        verifyDispatch(true);
-    }
-
     private static void verifyDispatch(boolean enhanced) {
         var routed = new AtomicInteger();
         var closed = new AtomicInteger();
@@ -60,6 +41,40 @@ class TemporalInputFallbackTest {
         assertEquals(1, closed.get());
         assertEquals(1, vanilla.get());
         assertFalse(TemporalClientRuntime.inputRouted());
+    }
+
+    private static TemporalClientRuntime.InputBoundaryScope routedScope(
+            AtomicInteger closed, Consumer<CallbackInfo> dispatch) {
+        return new TemporalClientRuntime.InputBoundaryScope(new InputSystem.TemporalDispatchScope() {
+            @Override
+            public void close() {
+                closed.incrementAndGet();
+            }
+
+            @Override
+            public void abort() {
+                close();
+            }
+        }).route(dispatch);
+    }
+
+    @AfterEach
+    void resetMarkers() throws ReflectiveOperationException {
+        var input = TemporalClientRuntime.class.getDeclaredField("inputHookActive");
+        input.setAccessible(true);
+        input.setBoolean(null, false);
+        var boundary = TemporalBoundaryProtection.class.getDeclaredField("boundaryHookActive");
+        boundary.setAccessible(true);
+        boundary.setBoolean(null, false);
+        assertFalse(TemporalClientRuntime.inputRouted());
+    }
+
+    @Test
+    void standaloneAndTransformedInputsEachRouteOneEventAndOneAttack() {
+        verifyDispatch(false);
+        TemporalClientRuntime.markInputHookActive();
+        assertTrue(TemporalBoundaryProtection.useMixinBoundary());
+        verifyDispatch(true);
     }
 
     @Test
@@ -88,7 +103,8 @@ class TemporalInputFallbackTest {
                 () -> fail("consumed input reached vanilla"));
         assertFalse(TemporalClientRuntime.inputRouted());
         assertThrows(IllegalStateException.class, () -> TemporalClientRuntime.routeInputFallback(
-                () -> routedScope(closed, callback -> {}), () -> {
+                () -> routedScope(closed, callback -> {
+                }), () -> {
                     TemporalClientRuntime.routeInputFallback(() -> routedScope(closed, CallbackInfo::cancel),
                             () -> fail("nested input reached vanilla"));
                     assertTrue(TemporalClientRuntime.inputRouted());
@@ -116,13 +132,5 @@ class TemporalInputFallbackTest {
         assertFalse(original.isCancelled());
         original.cancel();
         assertTrue(original.isCancelled());
-    }
-
-    private static TemporalClientRuntime.InputBoundaryScope routedScope(
-            AtomicInteger closed, Consumer<CallbackInfo> dispatch) {
-        return new TemporalClientRuntime.InputBoundaryScope(new InputSystem.TemporalDispatchScope() {
-            @Override public void close() { closed.incrementAndGet(); }
-            @Override public void abort() { close(); }
-        }).route(dispatch);
     }
 }

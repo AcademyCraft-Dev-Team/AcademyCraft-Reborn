@@ -3,7 +3,6 @@ package org.academy.internal.common.ability.teleport.skills.lv3;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -12,7 +11,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -28,11 +26,7 @@ import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.common.ability.SyncTypes;
+import org.academy.api.common.ability.*;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
@@ -45,7 +39,6 @@ import org.academy.internal.common.ability.teleport.skills.lv2.PiercingTeleporta
 import org.academy.internal.common.ability.teleport.skills.lv2.SpatialSynergy;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.LocationTeleportData;
 import org.academy.internal.common.skilldata.LocationTeleportData.Mark;
 import org.academy.internal.common.sounds.SkillSounds;
@@ -53,11 +46,10 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -212,15 +204,15 @@ public final class LocationTeleport extends Skill {
         private static final Map<UUID, ReturnAnchor> RETURN_ANCHORS = new WeakHashMap<>();
 
         @SubscribePacket
-        public static void handleRequest(RequestMarksPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleRequest(RequestMarksPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var data = getData(player);
             if (data != null && Skills.LOCATION_TELEPORT.get().isEnabled(player)) sync(player, data);
         }
 
         @SubscribePacket
-        public static void handleSave(SaveMarkPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleSave(SaveMarkPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var data = getData(player);
             var maximumMarks = Skills.LOCATION_TELEPORT.get().hasProficiencyMilestone(player, 2)
                     ? MILESTONE_MAX_MARKS : MAX_MARKS;
@@ -239,8 +231,8 @@ public final class LocationTeleport extends Skill {
         }
 
         @SubscribePacket
-        public static void handleRemove(RemoveMarkPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleRemove(RemoveMarkPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var data = getData(player);
             if (data == null || !Skills.LOCATION_TELEPORT.get().isEnabled(player)) return;
             if (packet.index < 0 || packet.lastIndex < packet.index || packet.lastIndex >= MILESTONE_MAX_MARKS) return;
@@ -258,8 +250,8 @@ public final class LocationTeleport extends Skill {
         }
 
         @SubscribePacket
-        public static void handleSelect(SelectMarkPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleSelect(SelectMarkPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var data = getData(player);
             if (data == null || !Skills.LOCATION_TELEPORT.get().isEnabled(player)) return;
             if (packet.index < -1 || packet.index >= data.getMarks().size()) return;
@@ -269,8 +261,8 @@ public final class LocationTeleport extends Skill {
         }
 
         @SubscribePacket
-        public static void handleTeleport(TeleportToMarkPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleTeleport(TeleportToMarkPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var data = getData(player);
             if (data == null || packet.index < 0 || packet.index >= data.getMarks().size()) return;
             var skill = Skills.LOCATION_TELEPORT.get();
@@ -380,22 +372,15 @@ public final class LocationTeleport extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RequestMarksPacket extends Packet<ServerGamePacketListenerImpl, RequestMarksPacket> {
+    public static final class RequestMarksPacket implements Serverbound {
         public static final RequestMarksPacket INSTANCE = new RequestMarksPacket();
         public static final StreamCodec<ByteBuf, RequestMarksPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private RequestMarksPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RequestMarksPacket> getPacketType() {
-            return PacketTypes.LOCATION_TELEPORT_REQUEST.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SaveMarkPacket extends Packet<ServerGamePacketListenerImpl, SaveMarkPacket> {
+    public static final class SaveMarkPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SaveMarkPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.BOOL.encode(buf, packet.useCurrent);
@@ -424,14 +409,9 @@ public final class LocationTeleport extends Skill {
         public String getName() {
             return name;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SaveMarkPacket> getPacketType() {
-            return PacketTypes.LOCATION_TELEPORT_SAVE.get();
-        }
     }
 
-    public abstract static class IndexPacket<T extends IndexPacket<T>> extends Packet<ServerGamePacketListenerImpl, T> {
+    public abstract static class IndexPacket implements Serverbound {
         protected final int index;
 
         protected IndexPacket(int index) {
@@ -443,8 +423,7 @@ public final class LocationTeleport extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RemoveMarkPacket extends IndexPacket<RemoveMarkPacket> {
+    public static final class RemoveMarkPacket extends IndexPacket {
         public static final StreamCodec<ByteBuf, RemoveMarkPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT, RemoveMarkPacket::getIndex,
                 ByteBufCodecs.VAR_INT, packet -> packet.lastIndex,
@@ -458,15 +437,9 @@ public final class LocationTeleport extends Skill {
             this.lastIndex = lastIndex;
             this.revision = revision;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RemoveMarkPacket> getPacketType() {
-            return PacketTypes.LOCATION_TELEPORT_REMOVE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SelectMarkPacket extends IndexPacket<SelectMarkPacket> {
+    public static final class SelectMarkPacket extends IndexPacket {
         public static final StreamCodec<ByteBuf, SelectMarkPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.INT.encode(buf, packet.index);
@@ -483,29 +456,17 @@ public final class LocationTeleport extends Skill {
             super(index);
             this.defensive = defensive;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SelectMarkPacket> getPacketType() {
-            return PacketTypes.LOCATION_TELEPORT_SELECT.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TeleportToMarkPacket extends IndexPacket<TeleportToMarkPacket> {
+    public static final class TeleportToMarkPacket extends IndexPacket {
         public static final StreamCodec<ByteBuf, TeleportToMarkPacket> CODEC = ByteBufCodecs.VAR_INT.map(TeleportToMarkPacket::new, TeleportToMarkPacket::getIndex);
 
         public TeleportToMarkPacket(int index) {
             super(index);
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TeleportToMarkPacket> getPacketType() {
-            return PacketTypes.LOCATION_TELEPORT_RUN.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class MarksSyncPacket extends Packet<ClientPacketListener, MarksSyncPacket> {
+    public static final class MarksSyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, MarksSyncPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.marks.size());
@@ -557,11 +518,6 @@ public final class LocationTeleport extends Skill {
 
         public int getDefensiveMarkIndex() {
             return defensiveMarkIndex;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, MarksSyncPacket> getPacketType() {
-            return PacketTypes.LOCATION_TELEPORT_SYNC.get();
         }
     }
 

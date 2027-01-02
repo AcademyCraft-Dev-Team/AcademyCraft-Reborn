@@ -7,7 +7,7 @@ import java.nio.ByteBuffer
 import java.util.concurrent.BlockingQueue
 
 internal class BufferStreamer(
-    private val alPlayer: AlSourceManager,
+    private val alPlayer: PlaybackSource,
     private val decodedDataQueue: BlockingQueue<Any>,
     private val channels: Int,
     startFrame: Long,
@@ -18,19 +18,18 @@ internal class BufferStreamer(
     var streamReadFinished = false
         private set
     private var baseSampleOffset = startFrame
-    private var seeking = false
+    private var seeking: DecoderThread.SeekComplete? = null
     private var nextBufferIndex = 0
 
     val isFinished: Boolean
         get() = StreamDrainPolicy.isFinished(streamReadFinished, alPlayer.queuedBufferCount)
 
-    fun seek(frame: Long) {
+    fun seek(request: DecoderThread.SeekComplete) {
         alPlayer.stop()
-        alPlayer.resetBufferQueue()
         isPrimed = false
         streamReadFinished = false
-        baseSampleOffset = frame
-        seeking = true
+        baseSampleOffset = request.frame
+        seeking = request
         nextBufferIndex = 0
     }
 
@@ -72,7 +71,7 @@ internal class BufferStreamer(
 
         when (item) {
             is DecoderThread.SeekComplete -> {
-                seeking = false
+                if (item === seeking) seeking = null
                 return false
             }
 
@@ -81,24 +80,27 @@ internal class BufferStreamer(
                 return false
             }
 
-            is ByteBuffer -> {
-                if (seeking) {
-                    MemoryUtil.memFree(item)
-                    return false
-                }
-
+            is ByteBuffer -> return consume(item) {
+                if (seeking != null) return@consume false
                 val format = if (channels == 1) AL11.AL_FORMAT_MONO16 else AL11.AL_FORMAT_STEREO16
                 alPlayer.queueBuffer(bufferId, format, item, sampleRate)
-                MemoryUtil.memFree(item)
-                return true
+                true
             }
 
             else -> return false
         }
     }
 
+    companion object {
+        internal inline fun consume(item: ByteBuffer, upload: () -> Boolean): Boolean = try {
+            upload()
+        } finally {
+            MemoryUtil.memFree(item)
+        }
+    }
+
     private fun updateSampleOffset(bufferId: Int) {
-        if (channels > 0 && alPlayer.isPlaying) {
+        if (channels > 0) {
             val bytesInBuf = alPlayer.getBufferSize(bufferId)
             val framesInBuf = bytesInBuf / (channels * 2)
             baseSampleOffset += framesInBuf

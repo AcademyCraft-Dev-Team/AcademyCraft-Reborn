@@ -13,15 +13,8 @@ public final class ProgramEditorMetrics {
     private long frameCount;
     private long frameNanos;
 
-    public enum Counter {
-        NODES_REQUESTS, NODE_VIEWS_REBUILT, SCHEMA_DECODES, PALETTE_REBUILT,
-        PALETTE_REQUESTS, VALIDATION_REQUESTS, VALIDATION_REBUILT,
-        NODES_DRAWN, EDGES_DRAWN, NODE_CACHE_HITS, PALETTE_CACHE_HITS,
-        VALIDATION_CACHE_HITS, NODES_CULLED, EDGES_CULLED;
-
-        private final String key = name().toLowerCase(Locale.ROOT);
-
-        public String key() { return key; }
+    private static long percentile(long[] sorted, double quantile) {
+        return sorted.length == 0 ? 0 : sorted[(int) Math.ceil(sorted.length * quantile) - 1];
     }
 
     public void reset(boolean enabled) {
@@ -63,7 +56,16 @@ public final class ProgramEditorMetrics {
         return Map.copyOf(result);
     }
 
-    private static long percentile(long[] sorted, double quantile) {
-        return sorted.length == 0 ? 0 : sorted[(int) Math.ceil(sorted.length * quantile) - 1];
+    public enum Counter {
+        NODES_REQUESTS, NODE_VIEWS_REBUILT, SCHEMA_DECODES, PALETTE_REBUILT,
+        PALETTE_REQUESTS, VALIDATION_REQUESTS, VALIDATION_REBUILT,
+        NODES_DRAWN, EDGES_DRAWN, NODE_CACHE_HITS, PALETTE_CACHE_HITS,
+        VALIDATION_CACHE_HITS, NODES_CULLED, EDGES_CULLED;
+
+        private final String key = name().toLowerCase(Locale.ROOT);
+
+        public String key() {
+            return key;
+        }
     }
 }

@@ -1,14 +1,21 @@
 package org.academy.internal.client.animation;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.internal.client.animation.TemporalAvatarPose.FirstPersonSnapshot;
 import org.academy.api.client.animation.WingFlightAnimationTimeline.Phase;
 import org.academy.api.client.animation.WingFlightAnimationTimeline.Playback;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.internal.client.animation.TemporalAvatarPose.FirstPersonSnapshot;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class TemporalAvatarPoseTest {
+    private static TemporalAvatarPose pose(float elapsed) {
+        var flight = new Playback(Phase.STOP_FLYING_SLOW, elapsed);
+        var cast = new FirstPersonSnapshot(SkillCastPoseId.MELT_PALM_BEAM, 1, elapsed * 2, elapsed, elapsed,
+                false, 0, 0, 0, 1);
+        return new TemporalAvatarPose(flight, cast, false, true);
+    }
+
     @Test
     void restoresExpiredCastAndWingClipWithoutRunningTheLiveControllers() {
         var first = pose(0.2F);
@@ -32,12 +39,5 @@ class TemporalAvatarPoseTest {
         var next = pose(0.05F);
         assertSame(old.cast(), old.interpolateCast(next, 0.25F));
         assertSame(next.cast(), old.interpolateCast(next, 0.75F));
-    }
-
-    private static TemporalAvatarPose pose(float elapsed) {
-        var flight = new Playback(Phase.STOP_FLYING_SLOW, elapsed);
-        var cast = new FirstPersonSnapshot(SkillCastPoseId.MELT_PALM_BEAM, 1, elapsed * 2, elapsed, elapsed,
-                false, 0, 0, 0, 1);
-        return new TemporalAvatarPose(flight, cast, false, true);
     }
 }

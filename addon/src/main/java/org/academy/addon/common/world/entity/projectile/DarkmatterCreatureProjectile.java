@@ -8,8 +8,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +21,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
+import org.academy.addon.common.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.addon.common.world.entity.ability.DarkmatterBeetle;
 import org.academy.addon.registry.AddonItems;
@@ -55,6 +54,44 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
         setNoGravity(true);
     }
 
+    private static Vec3 muzzle(Vec3 feet, Vec3 aim) {
+        var forward = new Vec3(aim.x - feet.x, 0, aim.z - feet.z);
+        return feet.add(0, .54, 0).add(forward.normalize().scale(Math.min(.68, forward.length() * .5)));
+    }
+
+    public static boolean hasClearShot(DarkmatterBeetle creator, Vec3 feet, Vec3 aim, boolean homing) {
+        var muzzle = muzzle(feet, aim);
+
+        var range = homing ? 46 : 38;
+        if (muzzle.distanceToSqr(aim) > range * range) return false;
+        var start = feet.add(0, creator.getBbHeight() * .5, 0);
+        return clear(creator, start, muzzle) && clear(creator, muzzle, aim);
+    }
+
+    private static boolean clear(DarkmatterBeetle creator, Vec3 start, Vec3 end) {
+        return creator.level().clipIncludingBorder(new ClipContext(start, end, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, creator)).getType() == HitResult.Type.MISS;
+    }
+
+    private static boolean hurtWithPenetration(ServerLevel level, LivingEntity target,
+                                               DamageSource source,
+                                               float damage, float penetration) {
+        return DarkmatterModifierRuntime.hurtWithPenetration(level, target, source, damage,
+                PENETRATION_ID, penetration);
+    }
+
+    private static float finitePositive(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
+
+    private static @Nullable UUID parseUuid(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
     public void configure(ServerPlayer owner, DarkmatterBeetle creator, LivingEntity target,
                           boolean homing, float damage, float penetration, float betaPower,
                           float speed, boolean outputAdjustmentBypassed) {
@@ -73,25 +110,6 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
         var direction = target.getBoundingBox().getCenter().subtract(position());
         if (direction.lengthSqr() < 1.0e-8) direction = creator.getLookAngle();
         setDeltaMovement(direction.normalize().scale(this.speed));
-    }
-
-    private static Vec3 muzzle(Vec3 feet, Vec3 aim) {
-        var forward = new Vec3(aim.x - feet.x, 0, aim.z - feet.z);
-        return feet.add(0, .54, 0).add(forward.normalize().scale(Math.min(.68, forward.length() * .5)));
-    }
-
-    public static boolean hasClearShot(DarkmatterBeetle creator, Vec3 feet, Vec3 aim, boolean homing) {
-        var muzzle = muzzle(feet, aim);
-
-        var range = homing ? 46 : 38;
-        if (muzzle.distanceToSqr(aim) > range * range) return false;
-        var start = feet.add(0, creator.getBbHeight() * .5, 0);
-        return clear(creator, start, muzzle) && clear(creator, muzzle, aim);
-    }
-
-    private static boolean clear(DarkmatterBeetle creator, Vec3 start, Vec3 end) {
-        return creator.level().clipIncludingBorder(new ClipContext(start, end, ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, creator)).getType() == HitResult.Type.MISS;
     }
 
     @Override
@@ -156,25 +174,6 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
         if (!level().isClientSide()) discard();
     }
 
-    private static boolean hurtWithPenetration(ServerLevel level, LivingEntity target,
-                                               DamageSource source,
-                                               float damage, float penetration) {
-        var armor = target.getAttribute(Attributes.ARMOR);
-        if (armor == null || penetration <= 0.0f) {
-            return DarkmatterTargeting.hurt(level, target, source, damage);
-        }
-        var previous = armor.getModifier(PENETRATION_ID);
-        if (previous != null) armor.removeModifier(PENETRATION_ID);
-        armor.addTransientModifier(new AttributeModifier(
-                PENETRATION_ID, -penetration, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
-        try {
-            return DarkmatterTargeting.hurt(level, target, source, damage);
-        } finally {
-            armor.removeModifier(PENETRATION_ID);
-            if (previous != null) armor.addTransientModifier(previous);
-        }
-    }
-
     @Override
     public ItemStack getItem() {
         return new ItemStack(AddonItems.DARKMATTER.get());
@@ -213,17 +212,5 @@ public final class DarkmatterCreatureProjectile extends AbstractArrow implements
         output.putInt("academy_lifetime", maximumLifetime);
         output.putInt(
                 "academy_output_adjustment_bypassed", outputAdjustmentBypassed ? 1 : 0);
-    }
-
-    private static float finitePositive(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-    }
-
-    private static @Nullable UUID parseUuid(String value) {
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException ignored) {
-            return null;
-        }
     }
 }

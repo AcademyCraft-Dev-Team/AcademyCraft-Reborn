@@ -41,6 +41,40 @@ public class AbilityData {
         return new Builder();
     }
 
+    private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {
+        var caller = STATE_STACK_WALKER.walk(frames -> frames
+                .dropWhile(frame -> frame.getDeclaringClass() != AbilityData.class
+                        || !frame.getMethodName().equals(entryMethod))
+                .skip(1)
+                .map(StackWalker.StackFrame::getDeclaringClass)
+                .findFirst()).orElse(null);
+        return sameStateCodeSource(caller, AcademyCraft.class)
+                || sameStateCodeSource(caller, owner);
+    }
+
+    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
+        if (left == null || right == null) return false;
+        var leftDomain = stateProtectionDomain(left);
+        var rightDomain = stateProtectionDomain(right);
+        if (leftDomain != null && leftDomain == rightDomain) return true;
+        var leftLocation = stateCodeSourceLocation(leftDomain);
+        var rightLocation = stateCodeSourceLocation(rightDomain);
+        return leftLocation != null && leftLocation.equals(rightLocation);
+    }
+
+    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
+        try {
+            return type.getProtectionDomain();
+        } catch (SecurityException ignored) {
+            return null;
+        }
+    }
+
+    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
+        return domain == null || domain.getCodeSource() == null
+                ? null : domain.getCodeSource().getLocation();
+    }
+
     public void markDirty() {
         isDirty = true;
     }
@@ -156,40 +190,6 @@ public class AbilityData {
         if (isStateMutationCallerAllowed("bindStatusProtection", AcademyCraft.class)) {
             statusOwner = Objects.requireNonNull(owner, "owner");
         }
-    }
-
-    private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {
-        var caller = STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != AbilityData.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()).orElse(null);
-        return sameStateCodeSource(caller, AcademyCraft.class)
-                || sameStateCodeSource(caller, owner);
-    }
-
-    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
-        if (left == null || right == null) return false;
-        var leftDomain = stateProtectionDomain(left);
-        var rightDomain = stateProtectionDomain(right);
-        if (leftDomain != null && leftDomain == rightDomain) return true;
-        var leftLocation = stateCodeSourceLocation(leftDomain);
-        var rightLocation = stateCodeSourceLocation(rightDomain);
-        return leftLocation != null && leftLocation.equals(rightLocation);
-    }
-
-    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
-        try {
-            return type.getProtectionDomain();
-        } catch (SecurityException ignored) {
-            return null;
-        }
-    }
-
-    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
-        return domain == null || domain.getCodeSource() == null
-                ? null : domain.getCodeSource().getLocation();
     }
 
     public int getCurrSP() {
@@ -398,9 +398,9 @@ public class AbilityData {
     public static class CpOccupationData {
         private final String skillId;
         private final boolean isPermanent;
+        private final String stackGroup;
         private float amount;
         private int iterationTicks;
-        private final String stackGroup;
 
         public CpOccupationData(float amount, int iterationTicks, String skillId, boolean isPermanent) {
             this(amount, iterationTicks, skillId, isPermanent, skillId);
@@ -413,6 +413,16 @@ public class AbilityData {
             this.skillId = skillId;
             this.isPermanent = isPermanent;
             this.stackGroup = stackGroup;
+        }
+
+        private static boolean isOccupationMutationCallerAllowed(String entryMethod) {
+            var caller = STATE_STACK_WALKER.walk(frames -> frames
+                    .dropWhile(frame -> frame.getDeclaringClass() != CpOccupationData.class
+                            || !frame.getMethodName().equals(entryMethod))
+                    .skip(1)
+                    .map(StackWalker.StackFrame::getDeclaringClass)
+                    .findFirst()).orElse(null);
+            return AbilityData.sameStateCodeSource(caller, AcademyCraft.class);
         }
 
         public boolean isFree() {
@@ -449,16 +459,6 @@ public class AbilityData {
 
         public boolean isPermanent() {
             return isPermanent;
-        }
-
-        private static boolean isOccupationMutationCallerAllowed(String entryMethod) {
-            var caller = STATE_STACK_WALKER.walk(frames -> frames
-                    .dropWhile(frame -> frame.getDeclaringClass() != CpOccupationData.class
-                            || !frame.getMethodName().equals(entryMethod))
-                    .skip(1)
-                    .map(StackWalker.StackFrame::getDeclaringClass)
-                    .findFirst()).orElse(null);
-            return AbilityData.sameStateCodeSource(caller, AcademyCraft.class);
         }
     }
 }

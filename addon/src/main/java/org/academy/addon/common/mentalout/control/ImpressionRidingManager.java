@@ -2,7 +2,6 @@ package org.academy.addon.common.mentalout.control;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -86,7 +85,7 @@ public final class ImpressionRidingManager {
         return MountResult.PENDING;
     }
 
-    public static void tick(MinecraftServer server) {
+    public static void tick() {
         for (var session : List.copyOf(BY_RIDER.values())) {
             if (!isRetained(session)) {
                 stop(session, session.active);
@@ -257,39 +256,9 @@ public final class ImpressionRidingManager {
 
     private static void applyControlledPlayerMovement(RideSession session, ServerPlayer player) {
         var frame = controlFrame(session);
-        var oldPosition = player.position();
-        var oldYaw = player.getYRot();
-        var oldPitch = player.getXRot();
         try {
-            player.setYRot(frame.yaw());
-            player.setXRot(frame.pitch());
-            player.setYHeadRot(frame.yaw());
-            player.setYBodyRot(frame.yaw());
-            player.setShiftKeyDown(false);
-            player.setSprinting(frame.sprint()
-                    && (Math.abs(frame.forward()) > 0.01f || Math.abs(frame.strafe()) > 0.01f));
-
-            var verticalInput = verticalInput(frame);
-            COMBAT.runWithMotionSource(session.rider, () -> {
-                if (frame.jump() && player.onGround()
-                        && frame.mode() != PlayerMovementMode.SWIM
-                        && frame.mode() != PlayerMovementMode.FLY) {
-                    var velocity = player.getDeltaMovement();
-                    player.setDeltaMovement(velocity.x, Math.max(0.42, velocity.y), velocity.z);
-                }
-                player.travel(new Vec3(frame.strafe(), verticalInput, frame.forward()));
-            });
-            session.lastGoodPosition = player.position();
-            player.syncVelocity = true;
-
-            if (oldPosition.distanceToSqr(player.position()) > 1.0e-8
-                    || Math.abs(Mth.wrapDegrees(oldYaw - frame.yaw())) > 0.01f
-                    || Math.abs(oldPitch - frame.pitch()) > 0.01f) {
-                var position = player.position();
-                COMBAT.runInternalCorrection(player, () -> player.connection.teleport(
-                        position.x, position.y, position.z, frame.yaw(), frame.pitch()
-                ));
-            }
+            session.lastGoodPosition = PlayerControlSessionManager.movePlayer(
+                    session.rider, player, frame, false, verticalInput(frame));
         } catch (RuntimeException exception) {
             AcademyCraft.LOGGER.error(
                     "Failed to apply impression-riding input to player {}",

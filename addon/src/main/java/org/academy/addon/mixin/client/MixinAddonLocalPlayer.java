@@ -15,6 +15,7 @@ public abstract class MixinAddonLocalPlayer extends AbstractClientPlayer {
     protected MixinAddonLocalPlayer(ClientLevel level, GameProfile gameProfile) {
         super(level, gameProfile);
     }
+
     @Inject(
             method = "aiStep",
             at = @At(

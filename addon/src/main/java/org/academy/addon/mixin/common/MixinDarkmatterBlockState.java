@@ -12,11 +12,12 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(BlockBehaviour.BlockStateBase.class)
 abstract class MixinDarkmatterBlockState {
-    @Shadow public abstract Block getBlock();
+    @Shadow
+    public abstract Block getBlock();
 
     @ModifyReturnValue(method = "getDestroySpeed", at = @At("RETURN"))
     private float academy$placedHardness(float original, BlockGetter level, BlockPos pos) {
-        if (original >= 0 && getBlock() instanceof DarkmatterConfigurableBlock && level != null && pos != null) {
+        if (original >= 0 && getBlock() instanceof DarkmatterConfigurableBlock) {
             return DarkmatterConfigurableBlock.profile(level, pos).hardness();
         }
         return original;

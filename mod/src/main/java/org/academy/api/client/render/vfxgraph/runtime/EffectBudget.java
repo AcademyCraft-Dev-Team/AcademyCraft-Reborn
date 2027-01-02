@@ -5,14 +5,14 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 public final class EffectBudget {
-    private int maxParticlesPerEffect = 10000;
-    private float maxRenderDistance = 96f;
-    private boolean frustumCullingEnabled = true;
-    private float effectRadius = 8f;
     private final FrustumIntersection frustum = new FrustumIntersection();
     private final Matrix4f projectionCache = new Matrix4f();
     private final Matrix4f viewCache = new Matrix4f();
     private final Matrix4f combined = new Matrix4f();
+    private int maxParticlesPerEffect = 10000;
+    private float maxRenderDistance = 96f;
+    private boolean frustumCullingEnabled = true;
+    private float effectRadius = 8f;
     private boolean prepared;
 
     public void setMaxParticlesPerEffect(int value) {
@@ -37,6 +37,10 @@ public final class EffectBudget {
 
     public void setEffectRadius(float value) {
         effectRadius = Math.max(0f, value);
+    }
+
+    public int maxParticlesPerEffect() {
+        return maxParticlesPerEffect;
     }
 
     public boolean canSpawnMore(int count) {

@@ -1,20 +1,15 @@
 package org.academy.api.common.ability;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
-import org.academy.api.common.network.PacketTypes;
 import org.jspecify.annotations.Nullable;
-import org.misaka.api.common.network.future.packet.RequestPacket;
-import org.misaka.api.common.network.future.packet.ResponsePacket;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.ServerboundRequest;
 
-public class StartLevelDevPacket extends RequestPacket<ServerGamePacketListenerImpl, StartLevelDevPacket, ClientPacketListener, StartLevelDevPacket.Response> {
+public class StartLevelDevPacket implements ServerboundRequest<StartLevelDevPacket.Response> {
     public static final StreamCodec<ByteBuf, StartLevelDevPacket> CODEC = StreamCodec.of(
             (buf, packet) -> {
                 DevelopmentSource.CODEC.encode(buf, packet.source);
@@ -66,16 +61,6 @@ public class StartLevelDevPacket extends RequestPacket<ServerGamePacketListenerI
         return mode;
     }
 
-    @Override
-    public PacketType<ClientPacketListener, Response> getResponsePacketType() {
-        return PacketTypes.START_LEVEL_DEV_RESPONSE.get();
-    }
-
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, StartLevelDevPacket> getPacketType() {
-        return PacketTypes.START_LEVEL_DEV.get();
-    }
-
     public enum Mode {
         DIRECT,
         PREVIEW,
@@ -88,7 +73,7 @@ public class StartLevelDevPacket extends RequestPacket<ServerGamePacketListenerI
         }
     }
 
-    public static class Response extends ResponsePacket<ClientPacketListener, Response> {
+    public static class Response {
         public static final StreamCodec<ByteBuf, Response> CODEC = StreamCodec.of(
                 (buf, response) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, response.status.ordinal());
@@ -141,11 +126,6 @@ public class StartLevelDevPacket extends RequestPacket<ServerGamePacketListenerI
 
         public @Nullable Identifier getRecommendedCategory() {
             return recommendedCategory;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, Response> getPacketType() {
-            return PacketTypes.START_LEVEL_DEV_RESPONSE.get();
         }
 
         public enum Status {

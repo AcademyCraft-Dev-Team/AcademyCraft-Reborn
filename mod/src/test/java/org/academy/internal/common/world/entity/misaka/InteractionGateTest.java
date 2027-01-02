@@ -10,6 +10,12 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class InteractionGateTest {
+    private static MisakaSisterRecord awakened() {
+        var record = new MisakaSisterRecord(UUID.randomUUID(), 100_001, MisakaPersonality.TIMID, 0);
+        record.awakened = true;
+        return record;
+    }
+
     @Test
     void unawakenedOnlyAllowsLeashAndTowerAwaken() {
         var record = new MisakaSisterRecord(UUID.randomUUID(), 100_001, MisakaPersonality.TIMID, 0);
@@ -112,11 +118,5 @@ class InteractionGateTest {
         assertTrue(FavorService.isPrivilegePlayer(record, "feeder"));
         assertEquals(1, record.perception);
         assertEquals(2000L + PerceptionService.AWAKE_WINDOW_TICKS, record.awakeWindowEndGameTime);
-    }
-
-    private static MisakaSisterRecord awakened() {
-        var record = new MisakaSisterRecord(UUID.randomUUID(), 100_001, MisakaPersonality.TIMID, 0);
-        record.awakened = true;
-        return record;
     }
 }

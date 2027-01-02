@@ -7,9 +7,9 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.ProgramFactor;
 
-import java.util.Optional;
-import java.util.Locale;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
@@ -19,7 +19,8 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
     public static final int MAX_RANGE = 16;
     public static final int MAX_DELAY = 1_200;
     public static final DarkmatterBlockBehavior NONE =
-            new DarkmatterBlockBehavior(Optional.empty(), 1, Optional.empty(), 0, 20);
+            new DarkmatterBlockBehavior(Optional.empty(), 1, Optional.empty(), 0, 20,
+                    Effect.NONE, AccessRule.NONE, AccessRule.ALL, Funding.CASTER, false, true, false);
 
     public static final Codec<DarkmatterBlockBehavior> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Identifier.CODEC.optionalFieldOf("template").forGetter(DarkmatterBlockBehavior::template),
@@ -41,34 +42,6 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
     ).apply(instance, (template, range, name, triggers, delay, effect, passage, visibility, funding, glint, jade, real) ->
             new DarkmatterBlockBehavior(template, range, name, triggers, delay, effect, passage, visibility, funding,
                     glint.orElse(template.isPresent()), jade, real)));
-
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
-                                   int triggers, int delayTicks, Effect effect, AccessRule passage, AccessRule visibility,
-                                   Funding funding, boolean glint, boolean jadeDisguise) {
-        this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, funding, glint, jadeDisguise, false);
-    }
-
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
-                                   int triggers, int delayTicks, Effect effect, AccessRule passage,
-                                   AccessRule visibility, Funding funding) {
-        this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, funding,
-                template.isPresent(), true);
-    }
-
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
-                                   int triggers, int delayTicks) {
-        this(template, range, packageName, triggers, delayTicks, Effect.NONE);
-    }
-
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
-                                   int triggers, int delayTicks, Effect effect) {
-        this(template, range, packageName, triggers, delayTicks, effect, AccessRule.NONE, AccessRule.ALL);
-    }
-
-    public DarkmatterBlockBehavior(Optional<Identifier> template, int range, Optional<String> packageName,
-                                   int triggers, int delayTicks, Effect effect, AccessRule passage, AccessRule visibility) {
-        this(template, range, packageName, triggers, delayTicks, effect, passage, visibility, Funding.CASTER);
-    }
 
     public DarkmatterBlockBehavior {
         packageName.ifPresent(ProgramFactor.PackageReference::new);
@@ -92,25 +65,6 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
 
     public boolean customAppearance() {
         return glint || template.isPresent() || !visibility.equals(AccessRule.ALL);
-    }
-
-    public record AccessRule(boolean denyList, List<UUID> members) {
-        public static final int MAX_MEMBERS = 64;
-        public static final AccessRule NONE = new AccessRule(false, List.of());
-        public static final AccessRule ALL = new AccessRule(true, List.of());
-        public static final Codec<AccessRule> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.BOOL.fieldOf("deny_list").forGetter(AccessRule::denyList),
-                UUIDUtil.STRING_CODEC.listOf(0, MAX_MEMBERS).fieldOf("members").forGetter(AccessRule::members)
-        ).apply(instance, AccessRule::new));
-
-        public AccessRule {
-            if (members.size() > MAX_MEMBERS) throw new IllegalArgumentException("Too many darkmatter list members");
-            members = members.stream().distinct().toList();
-        }
-
-        public boolean permits(UUID subject) {
-            return denyList != members.contains(subject);
-        }
     }
 
     public enum Trigger {
@@ -158,6 +112,25 @@ public record DarkmatterBlockBehavior(Optional<Identifier> template, int range, 
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public record AccessRule(boolean denyList, List<UUID> members) {
+        public static final int MAX_MEMBERS = 64;
+        public static final AccessRule NONE = new AccessRule(false, List.of());
+        public static final AccessRule ALL = new AccessRule(true, List.of());
+        public static final Codec<AccessRule> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.BOOL.fieldOf("deny_list").forGetter(AccessRule::denyList),
+                UUIDUtil.STRING_CODEC.listOf(0, MAX_MEMBERS).fieldOf("members").forGetter(AccessRule::members)
+        ).apply(instance, AccessRule::new));
+
+        public AccessRule {
+            if (members.size() > MAX_MEMBERS) throw new IllegalArgumentException("Too many darkmatter list members");
+            members = members.stream().distinct().toList();
+        }
+
+        public boolean permits(UUID subject) {
+            return denyList != members.contains(subject);
         }
     }
 }

@@ -19,14 +19,21 @@ import java.util.Map;
 
 @Mixin(LivingEntity.class)
 public abstract class MixinTemporalEquipmentSync implements TemporalEquipmentSync {
-    @Shadow @Final protected EntityEquipment equipment;
-    @Unique private boolean academy$equipmentReplayed;
+    @Shadow
+    @Final
+    protected EntityEquipment equipment;
+    @Unique
+    private boolean academy$equipmentReplayed;
 
-    @Override public boolean academy$hasStandardEquipment() {
+    @Override
+    public boolean academy$hasStandardEquipment() {
         return equipment.getClass() == ((Object) this instanceof Player ? PlayerEquipment.class : EntityEquipment.class);
     }
 
-    @Override public void academy$markEquipmentReplayed() { academy$equipmentReplayed = true; }
+    @Override
+    public void academy$markEquipmentReplayed() {
+        academy$equipmentReplayed = true;
+    }
 
     @Inject(method = "handleHandSwap", at = @At("HEAD"), cancellable = true)
     private void academy$preferAbsoluteEquipment(Map<EquipmentSlot, ItemStack> ignoredChanges, CallbackInfo ci) {

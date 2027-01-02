@@ -11,11 +11,7 @@ import org.academy.addon.common.mentalout.precision.PrecisionOperationManager;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.ability.program.ModularProgramEditorSession;
 import org.academy.api.client.ability.program.ProgramWindow;
-import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.api.common.ability.program.ProgramEditorLayout;
-import org.academy.api.common.ability.program.ProgramExecutionFeedbackType;
-import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.common.ability.program.ProgramRuntime;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
 import org.academy.api.common.ability.program.editor.PrecisionProgramExporter;
 import org.academy.api.common.ability.program.migration.PrecisionProgramAliases;
@@ -42,10 +38,6 @@ public final class PrecisionOperationClient {
     private static final int[] LAST_PORTS = filledInts();
     private static final boolean[] ACTIVE_SLOTS = new boolean[SLOT_COUNT];
     private static final boolean[] ACTIVE_FAILURES = new boolean[SLOT_COUNT];
-    private static long revision;
-    private static int selectedSlot;
-    @Nullable
-    private static ProgramWindow screen;
     private static final ModularProgramEditorSession<ProgramWindow> EDITOR_SESSION =
             new ModularProgramEditorSession<>() {
                 @Override
@@ -132,6 +124,13 @@ public final class PrecisionOperationClient {
                     PrecisionOperationClient.clearDiagnostic(slot);
                 }
             };
+    private static long revision;
+    private static int selectedSlot;
+    @Nullable
+    private static ProgramWindow screen;
+
+    private PrecisionOperationClient() {
+    }
 
     private static PrecisionGraph[] emptyGraphs() {
         var graphs = new PrecisionGraph[SLOT_COUNT];
@@ -149,9 +148,6 @@ public final class PrecisionOperationClient {
         var values = new int[SLOT_COUNT];
         Arrays.fill(values, -1);
         return values;
-    }
-
-    private PrecisionOperationClient() {
     }
 
     public static void openEditor() {

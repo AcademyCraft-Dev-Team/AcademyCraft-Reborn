@@ -14,19 +14,6 @@ import java.util.UUID;
  * Server-thread program access with the same ownership, Level 5 and capability checks as the GUI.
  */
 public final class AbilityProgramService {
-    /**
-     * Implementation-provided backend; registered once during common setup.
-     */
-    public interface Backend {
-        Result save(ServerPlayer player, int slot, AbilityProgram program);
-
-        ProgramBook book(ServerPlayer player);
-
-        Result execute(ServerPlayer player, int slot, AbilityProgram program);
-
-        void cancel(ServerPlayer player, int slot, UUID programId);
-    }
-
     private static volatile @Nullable Backend backend;
 
     private AbilityProgramService() {
@@ -34,18 +21,6 @@ public final class AbilityProgramService {
 
     public static void registerBackend(Backend backend) {
         AbilityProgramService.backend = Objects.requireNonNull(backend);
-    }
-
-    public enum Status {COMPLETED, DEFERRED, REJECTED, FAILED}
-
-    public record Result(Status status, int nodeId, String reason, List<ProgramDiagnostic> diagnostics) {
-        public Result {
-            diagnostics = List.copyOf(diagnostics);
-        }
-
-        public boolean accepted() {
-            return status == Status.COMPLETED || status == Status.DEFERRED;
-        }
     }
 
     public static Result save(ServerPlayer player, int slot, AbilityProgram program) {
@@ -68,5 +43,30 @@ public final class AbilityProgramService {
         var current = backend;
         if (current == null) throw new IllegalStateException("Ability program backend is not registered");
         return current;
+    }
+
+    public enum Status {COMPLETED, DEFERRED, REJECTED, FAILED}
+
+    /**
+     * Implementation-provided backend; registered once during common setup.
+     */
+    public interface Backend {
+        Result save(ServerPlayer player, int slot, AbilityProgram program);
+
+        ProgramBook book(ServerPlayer player);
+
+        Result execute(ServerPlayer player, int slot, AbilityProgram program);
+
+        void cancel(ServerPlayer player, int slot, UUID programId);
+    }
+
+    public record Result(Status status, int nodeId, String reason, List<ProgramDiagnostic> diagnostics) {
+        public Result {
+            diagnostics = List.copyOf(diagnostics);
+        }
+
+        public boolean accepted() {
+            return status == Status.COMPLETED || status == Status.DEFERRED;
+        }
     }
 }

@@ -20,15 +20,27 @@ final class ExternalAbilityLease implements ExternalAbilityExecution {
 
     ExternalAbilityLease(LongSupplier clock, Runnable requireThread, Supplier<String> admission,
                          AbilityExecutionHandle delegate, int duration) {
-        this.clock = Objects.requireNonNull(clock); this.requireThread = Objects.requireNonNull(requireThread);
-        this.admission = Objects.requireNonNull(admission); this.delegate = Objects.requireNonNull(delegate);
+        this.clock = Objects.requireNonNull(clock);
+        this.requireThread = Objects.requireNonNull(requireThread);
+        this.admission = Objects.requireNonNull(admission);
+        this.delegate = Objects.requireNonNull(delegate);
         if (duration < 1 || duration > 1200) throw new IllegalArgumentException("Invalid ability lease duration");
-        this.duration = duration; this.startedAt = clock.getAsLong();
+        this.duration = duration;
+        this.startedAt = clock.getAsLong();
     }
 
-    @Override public State state() { return state; }
-    @Override public String detail() { return detail; }
-    @Override public boolean tick() {
+    @Override
+    public State state() {
+        return state;
+    }
+
+    @Override
+    public String detail() {
+        return detail;
+    }
+
+    @Override
+    public boolean tick() {
         requireThread.run();
         if (state != State.RUNNING) return false;
         try {
@@ -60,14 +72,19 @@ final class ExternalAbilityLease implements ExternalAbilityExecution {
         }
         return false;
     }
-    @Override public void stop() {
+
+    @Override
+    public void stop() {
         requireThread.run();
         if (state == State.RUNNING) finish(State.CANCELLED, "Cancelled");
     }
+
     private void finish(State next, String reason) {
-        state = next; detail = reason;
-        try { delegate.stop(); }
-        catch (RuntimeException | LinkageError failure) {
+        state = next;
+        detail = reason;
+        try {
+            delegate.stop();
+        } catch (RuntimeException | LinkageError failure) {
             state = State.FAILED;
             detail = reason + "; cleanup: " + failure.getClass().getSimpleName() + ": " + failure.getMessage();
         }

@@ -17,14 +17,6 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
     private final ProgramEditorNodeCatalog catalog;
     private final ProgramCompileContext context;
 
-    ProgramEditorNodeCatalog catalog() {
-        return catalog;
-    }
-
-    ProgramValidationResult validationOf(AbilityProgram candidate) {
-        return ProgramGraphValidator.validate(candidate.graph(), context, catalog);
-    }
-
     public ProgramEditorDocument(
             AbilityProgram program,
             ProgramEditorNodeCatalog catalog,
@@ -109,6 +101,42 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
                 new ProgramGraph(nodes, program.graph().edges()),
                 program.editorLayout()
         );
+    }
+
+    private static boolean cycleFrom(
+            int nodeId,
+            Map<Integer, List<Integer>> outgoing,
+            Set<Integer> visiting,
+            Set<Integer> visited
+    ) {
+        if (visited.contains(nodeId)) return false;
+        if (!visiting.add(nodeId)) return true;
+        for (var target : outgoing.getOrDefault(nodeId, List.of())) {
+            if (cycleFrom(target, outgoing, visiting, visited)) return true;
+        }
+        visiting.remove(nodeId);
+        visited.add(nodeId);
+        return false;
+    }
+
+    private static EditResult success(ProgramEditorDocument document) {
+        return new EditResult(document, null);
+    }
+
+    private static EditResult failure(
+            ProgramDiagnosticCode code,
+            int nodeId,
+            @Nullable String port
+    ) {
+        return new EditResult(null, new ProgramDiagnostic(code, nodeId, port));
+    }
+
+    ProgramEditorNodeCatalog catalog() {
+        return catalog;
+    }
+
+    ProgramValidationResult validationOf(AbilityProgram candidate) {
+        return ProgramGraphValidator.validate(candidate.graph(), context, catalog);
     }
 
     public AbilityProgram program() {
@@ -355,22 +383,6 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
         return false;
     }
 
-    private static boolean cycleFrom(
-            int nodeId,
-            Map<Integer, List<Integer>> outgoing,
-            Set<Integer> visiting,
-            Set<Integer> visited
-    ) {
-        if (visited.contains(nodeId)) return false;
-        if (!visiting.add(nodeId)) return true;
-        for (var target : outgoing.getOrDefault(nodeId, List.of())) {
-            if (cycleFrom(target, outgoing, visiting, visited)) return true;
-        }
-        visiting.remove(nodeId);
-        visited.add(nodeId);
-        return false;
-    }
-
     private @Nullable ProgramNodeSchema schema(int nodeId) {
         return schema(program.graph(), nodeId);
     }
@@ -407,18 +419,6 @@ public final class ProgramEditorDocument implements ProgramCatalogs.Document {
                 graph,
                 new ProgramEditorLayout(positions)
         ), catalog, context.capabilities(), context.limits());
-    }
-
-    private static EditResult success(ProgramEditorDocument document) {
-        return new EditResult(document, null);
-    }
-
-    private static EditResult failure(
-            ProgramDiagnosticCode code,
-            int nodeId,
-            @Nullable String port
-    ) {
-        return new EditResult(null, new ProgramDiagnostic(code, nodeId, port));
     }
 
     public record EditResult(

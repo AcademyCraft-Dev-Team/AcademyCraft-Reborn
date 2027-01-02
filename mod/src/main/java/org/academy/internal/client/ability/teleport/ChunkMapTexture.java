@@ -1,13 +1,11 @@
 package org.academy.internal.client.ability.teleport;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.ExternalTextureProvider;
-import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import org.academy.AcademyCraft;
+import org.academy.api.client.gui.environment.UiImageTexture;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.jspecify.annotations.Nullable;
 
@@ -16,10 +14,11 @@ public final class ChunkMapTexture {
     public static final int WINDOW_CHUNKS = SIZE / MapTileBuilder.DETAIL;
     private static final long UPLOAD_INTERVAL_MS = 200L;
 
-    private static final Identifier TEXTURE_ID = AcademyCraft.academy("chunk_leap/map");
+    private static long nextId;
+    private final Identifier textureId = AcademyCraft.academy("chunk_leap/map_" + ++nextId);
 
     private final NativeImage image;
-    private @Nullable TextureResources texture;
+    private @Nullable UiImageTexture texture;
     private int originChunkX;
     private int originChunkZ;
     private boolean dirty;
@@ -29,8 +28,13 @@ public final class ChunkMapTexture {
         this.originChunkX = originChunkX;
         this.originChunkZ = originChunkZ;
         this.image = new NativeImage(NativeImage.Format.RGBA, SIZE, SIZE, true);
-        this.texture = TextureResources.from2dImage(() -> "academy_chunk_leap_map", image);
-        Minecraft.getInstance().getTextureManager().registerProvider(TEXTURE_ID, new ExternalTextureProvider(texture));
+        texture = UiImageTexture.create("academy_chunk_leap_map", image);
+        try {
+            Minecraft.getInstance().getTextureManager().registerProvider(textureId, texture.provider());
+        } catch (Throwable failure) {
+            texture.close();
+            throw failure;
+        }
     }
 
     public int originChunkX() {
@@ -91,19 +95,22 @@ public final class ChunkMapTexture {
         if (!force && now - lastUploadMs < UPLOAD_INTERVAL_MS) return;
         dirty = false;
         lastUploadMs = now;
-        if (texture != null) image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture.texture());
+        if (texture != null) texture.upload();
     }
 
     public Identifier textureId() {
-        return TEXTURE_ID;
+        return textureId;
     }
 
     public void close() {
         if (texture != null) {
-            Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
-            texture.close();
+            var previous = texture;
             texture = null;
-            image.close();
+            try {
+                Minecraft.getInstance().getTextureManager().release(textureId);
+            } finally {
+                previous.close();
+            }
         }
     }
 }

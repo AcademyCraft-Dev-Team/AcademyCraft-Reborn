@@ -2,13 +2,13 @@ package org.academy.internal.common.ability.shared.linear;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
-import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.electromaster.skills.lv4.ElectromagneticShield;
@@ -117,20 +117,24 @@ public final class LinearReflectionResolver {
     public static boolean tryActivate(@Nullable LinearReflectionCandidate candidate) {
         if (candidate == null) return false;
         return switch (candidate.mode()) {
-            case REFLECTION -> candidate.reflector() instanceof ServerPlayer player ? VectorReflection.Server.tryReflectLinearAttack(
-                    player,
-                    candidate.expectedDamage(),
-                    candidate.mirrorPoint(),
-                    candidate.incomingDirection()
-            ) : ActorVectorReflection.linear(candidate.reflector(), candidate.expectedDamage());
-            case REFRACTION -> candidate.reflector() instanceof ServerPlayer player && VectorDeviation.Server.tryRefractLinearAttack(
-                    player,
-                    candidate.expectedDamage(),
-                    candidate.mirrorPoint(),
-                    candidate.incomingDirection()
-            );
-            case ELECTROMAGNETIC_SHIELD_REFRACTION -> candidate.reflector() instanceof ServerPlayer player && ElectromagneticShield.Server.isActive(player);
-            case LIGHT_SHIELD_REFRACTION -> candidate.reflector().getExistingData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get()).orElse(false);
+            case REFLECTION ->
+                    candidate.reflector() instanceof ServerPlayer player ? VectorReflection.Server.tryReflectLinearAttack(
+                            player,
+                            candidate.expectedDamage(),
+                            candidate.mirrorPoint(),
+                            candidate.incomingDirection()
+                    ) : ActorVectorReflection.linear(candidate.reflector(), candidate.expectedDamage());
+            case REFRACTION ->
+                    candidate.reflector() instanceof ServerPlayer player && VectorDeviation.Server.tryRefractLinearAttack(
+                            player,
+                            candidate.expectedDamage(),
+                            candidate.mirrorPoint(),
+                            candidate.incomingDirection()
+                    );
+            case ELECTROMAGNETIC_SHIELD_REFRACTION ->
+                    candidate.reflector() instanceof ServerPlayer player && ElectromagneticShield.Server.isActive(player);
+            case LIGHT_SHIELD_REFRACTION ->
+                    candidate.reflector().getExistingData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get()).orElse(false);
         };
     }
 

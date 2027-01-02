@@ -1,8 +1,8 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramActionRejection;
+import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
@@ -11,6 +11,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ProgramFailureLoggingTest {
+    private static long record(UUID program, RuntimeException cause, long tick) {
+        var transaction = ProgramActionTransaction.sequential();
+        var wrapped = assertThrows(ProgramActionTransaction.SettlementException.class,
+                () -> transaction.stage(2, () -> {
+                    throw cause;
+                }));
+        return ProgramVm.recordFailure(program, 2, AcademyCraft.academy("test/action"), wrapped, tick);
+    }
+
     @Test
     void settlementWrappersDoNotSuppressDifferentRootCausesOrReasons() {
         var program = UUID.randomUUID();
@@ -40,14 +49,5 @@ class ProgramFailureLoggingTest {
         var prefix = "native detail ".repeat(40);
         assertEquals(0, record(program, new IllegalStateException(prefix + "first"), 100));
         assertEquals(-1, record(program, new IllegalStateException(prefix + "second"), 101));
-    }
-
-    private static long record(UUID program, RuntimeException cause, long tick) {
-        var transaction = ProgramActionTransaction.sequential();
-        var wrapped = assertThrows(ProgramActionTransaction.SettlementException.class,
-                () -> transaction.stage(2, () -> {
-                    throw cause;
-                }));
-        return ProgramVm.recordFailure(program, 2, AcademyCraft.academy("test/action"), wrapped, tick);
     }
 }

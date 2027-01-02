@@ -14,65 +14,16 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 public final class AbilityDescriptionFormatter {
+    private static volatile Supplier<Policy> policy = () -> Policy.DEFAULT;
+    private static volatile Function<Identifier, ProgramSpatialLimits> ranges =
+            category -> ProgramSpatialLimits.uniform(switch (category.getPath()) {
+                case "teleport" -> 64;
+                case "accelerator" -> 24;
+                case "electromaster" -> 48;
+                default -> 32;
+            });
+
     private AbilityDescriptionFormatter() {
-    }
-
-    public interface SkillLookup {
-        SkillLookup DEFAULT = _ -> SkillTuning.Entry.DEFAULT;
-
-        SkillTuning.Entry entry(String skillPath);
-
-        default float globalDamageMultiplier() {
-            return 1.0f;
-        }
-    }
-
-    public record Context(
-            @Nullable String skillPath,
-            float damageMultiplier,
-            float rangeMultiplier,
-            float costMultiplier,
-            float maxHealthDamageMultiplier,
-            boolean allowsMaxHealthDamage,
-            int iterationTicks,
-            Map<String, Float> floatParams,
-            SkillTuning.CategoryTuningSnapshot categoryTuning,
-            Policy proficiencyPolicy,
-            double precisionRangeMultiplier,
-            @Nullable Identifier programCategory,
-            SkillLookup skillLookup
-    ) {
-        public static final Context DEFAULT = new Context(
-                null,
-                1.0f,
-                1.0f,
-                1.0f,
-                1.0f,
-                true,
-                SkillTuning.USE_DEFAULT,
-                Map.of(),
-                SkillTuning.CategoryTuningSnapshot.DEFAULT,
-                Policy.DEFAULT,
-                1.0,
-                null,
-                SkillLookup.DEFAULT
-        );
-
-        public Context {
-            floatParams = floatParams == null ? Map.of() : Map.copyOf(floatParams);
-            if (categoryTuning == null) categoryTuning = SkillTuning.CategoryTuningSnapshot.DEFAULT;
-            if (proficiencyPolicy == null) proficiencyPolicy = Policy.DEFAULT;
-            if (!Double.isFinite(precisionRangeMultiplier) || precisionRangeMultiplier <= 0.0) {
-                precisionRangeMultiplier = 1.0;
-            }
-            if (skillLookup == null) skillLookup = SkillLookup.DEFAULT;
-        }
-
-        public float floatParam(@Nullable String key, float fallback) {
-            if (key == null) return fallback;
-            var value = floatParams.get(key);
-            return value != null && Float.isFinite(value) ? value : fallback;
-        }
     }
 
     public static String format(@Nullable String template, @Nullable Context context) {
@@ -264,8 +215,7 @@ public final class AbilityDescriptionFormatter {
             }
             case "op_range" -> resolveOperationRange(parseCategory(arg), false, ctx.precisionRangeMultiplier());
             case "op_query_range" -> resolveOperationRange(parseCategory(arg), true, ctx.precisionRangeMultiplier());
-            case "skill_range", "skill_cost", "skill_damage", "skill_iter" ->
-                    resolveCrossSkillToken(kind, arg, ctx);
+            case "skill_range", "skill_cost", "skill_damage", "skill_iter" -> resolveCrossSkillToken(kind, arg, ctx);
             default -> null;
         };
     }
@@ -281,7 +231,8 @@ public final class AbilityDescriptionFormatter {
         return switch (kind) {
             case "skill_range" -> formatNumber(base * entry.rangeMultiplier());
             case "skill_cost" -> formatNumber(base * entry.costMultiplier());
-            case "skill_damage" -> formatNumber(base * entry.damageMultiplier() * ctx.skillLookup().globalDamageMultiplier());
+            case "skill_damage" ->
+                    formatNumber(base * entry.damageMultiplier() * ctx.skillLookup().globalDamageMultiplier());
             case "skill_iter" -> formatNumber(entry.iterationTicks() != SkillTuning.USE_DEFAULT
                     ? entry.iterationTicks() : base);
             default -> null;
@@ -316,29 +267,84 @@ public final class AbilityDescriptionFormatter {
         }
     }
 
-    public interface Policy {
-        Policy DEFAULT = new Limits(40, 64, 96);
-        int maxAreaTeleportAxis();
-        int maxCapturedProjectiles();
-        int maxBonusEntitiesPerTick();
+    public static Policy clientPolicy() {
+        return policy.get();
     }
-
-    private record Limits(int maxAreaTeleportAxis, int maxCapturedProjectiles, int maxBonusEntitiesPerTick) implements Policy {}
-
-    private static volatile Supplier<Policy> policy = () -> Policy.DEFAULT;
-    private static volatile Function<Identifier, ProgramSpatialLimits> ranges =
-            category -> ProgramSpatialLimits.uniform(switch (category.getPath()) {
-                case "teleport" -> 64;
-                case "accelerator" -> 24;
-                case "electromaster" -> 48;
-                default -> 32;
-            });
-
-    public static Policy clientPolicy() { return policy.get(); }
 
     public static void install(Supplier<Policy> client,
                                Function<Identifier, ProgramSpatialLimits> limits) {
         policy = client;
         ranges = limits;
+    }
+
+    public interface SkillLookup {
+        SkillLookup DEFAULT = _ -> SkillTuning.Entry.DEFAULT;
+
+        SkillTuning.Entry entry(String skillPath);
+
+        default float globalDamageMultiplier() {
+            return 1.0f;
+        }
+    }
+    public interface Policy {
+        Policy DEFAULT = new Limits(40, 64, 96);
+
+        int maxAreaTeleportAxis();
+
+        int maxCapturedProjectiles();
+
+        int maxBonusEntitiesPerTick();
+    }
+
+    public record Context(
+            @Nullable String skillPath,
+            float damageMultiplier,
+            float rangeMultiplier,
+            float costMultiplier,
+            float maxHealthDamageMultiplier,
+            boolean allowsMaxHealthDamage,
+            int iterationTicks,
+            Map<String, Float> floatParams,
+            SkillTuning.CategoryTuningSnapshot categoryTuning,
+            Policy proficiencyPolicy,
+            double precisionRangeMultiplier,
+            @Nullable Identifier programCategory,
+            SkillLookup skillLookup
+    ) {
+        public static final Context DEFAULT = new Context(
+                null,
+                1.0f,
+                1.0f,
+                1.0f,
+                1.0f,
+                true,
+                SkillTuning.USE_DEFAULT,
+                Map.of(),
+                SkillTuning.CategoryTuningSnapshot.DEFAULT,
+                Policy.DEFAULT,
+                1.0,
+                null,
+                SkillLookup.DEFAULT
+        );
+
+        public Context {
+            floatParams = floatParams == null ? Map.of() : Map.copyOf(floatParams);
+            if (categoryTuning == null) categoryTuning = SkillTuning.CategoryTuningSnapshot.DEFAULT;
+            if (proficiencyPolicy == null) proficiencyPolicy = Policy.DEFAULT;
+            if (!Double.isFinite(precisionRangeMultiplier) || precisionRangeMultiplier <= 0.0) {
+                precisionRangeMultiplier = 1.0;
+            }
+            if (skillLookup == null) skillLookup = SkillLookup.DEFAULT;
+        }
+
+        public float floatParam(@Nullable String key, float fallback) {
+            if (key == null) return fallback;
+            var value = floatParams.get(key);
+            return value != null && Float.isFinite(value) ? value : fallback;
+        }
+    }
+
+    private record Limits(int maxAreaTeleportAxis, int maxCapturedProjectiles,
+                          int maxBonusEntitiesPerTick) implements Policy {
     }
 }

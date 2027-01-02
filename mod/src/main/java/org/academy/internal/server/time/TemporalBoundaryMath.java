@@ -3,7 +3,8 @@ package org.academy.internal.server.time;
 import net.minecraft.world.phys.Vec3;
 
 final class TemporalBoundaryMath {
-    private TemporalBoundaryMath() {}
+    private TemporalBoundaryMath() {
+    }
 
     static double entry(Vec3 start, Vec3 delta, Vec3 center, double radius) {
         double x = start.x - center.x;

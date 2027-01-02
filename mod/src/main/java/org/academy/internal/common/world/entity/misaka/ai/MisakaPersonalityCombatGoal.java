@@ -71,7 +71,9 @@ public final class MisakaPersonalityCombatGoal extends Goal {
     }
 
     @Override
-    public boolean requiresUpdateEveryTick() { return true; }
+    public boolean requiresUpdateEveryTick() {
+        return true;
+    }
 
     private void castDefensiveSkill(LivingEntity target) {
         if (!EntityAbilityService.mayTarget(sister, target)) return;

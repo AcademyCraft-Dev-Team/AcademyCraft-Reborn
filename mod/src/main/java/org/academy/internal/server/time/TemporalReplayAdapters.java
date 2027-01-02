@@ -49,6 +49,14 @@ final class TemporalReplayAdapters {
         registrations.clear();
     }
 
+    static final class Frame {
+        private final byte[] @Nullable [] values;
+
+        private Frame(byte[] @Nullable [] values) {
+            this.values = values;
+        }
+    }
+
     private final class Entry implements TemporalReplayAdapter.Registration {
         final Identifier id;
         final EntityType<?> type;
@@ -62,7 +70,8 @@ final class TemporalReplayAdapters {
             this.owner = owner;
         }
 
-        @Override public void close() {
+        @Override
+        public void close() {
             if (!server.isSameThread()) throw new IllegalStateException("Replay adapter access off the server thread");
             requireIdle();
             if (adapter == null) return;
@@ -72,12 +81,6 @@ final class TemporalReplayAdapters {
             adapter = null;
             registrations.remove(id, this);
         }
-    }
-
-    static final class Frame {
-        private final byte[] @Nullable [] values;
-
-        private Frame(byte[] @Nullable [] values) { this.values = values; }
     }
 
     final class Recording {
@@ -93,9 +96,17 @@ final class TemporalReplayAdapters {
             }
         }
 
-        int skipped() { return skipped; }
-        void beginFrame() { remaining = MAX_FRAME_BYTES; }
-        void resume() { blocked.clear(); }
+        int skipped() {
+            return skipped;
+        }
+
+        void beginFrame() {
+            remaining = MAX_FRAME_BYTES;
+        }
+
+        void resume() {
+            blocked.clear();
+        }
 
         @Nullable Frame capture(Entity entity, @Nullable Frame previous) {
             var entries = byType.get(entity.getType());

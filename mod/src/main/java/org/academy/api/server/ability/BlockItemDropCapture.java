@@ -33,10 +33,6 @@ public final class BlockItemDropCapture implements AutoCloseable {
         return new BlockItemDropCapture(level);
     }
 
-    public List<ItemStack> drops() {
-        return drops.stream().map(ItemStack::copy).toList();
-    }
-
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onItemAdded(EntityJoinLevelEvent event) {
         var capture = ACTIVE.get();
@@ -44,6 +40,10 @@ public final class BlockItemDropCapture implements AutoCloseable {
                 || !(event.getEntity() instanceof ItemEntity item)) return;
         if (!item.getItem().isEmpty()) capture.drops.add(item.getItem().copy());
         event.setCanceled(true);
+    }
+
+    public List<ItemStack> drops() {
+        return drops.stream().map(ItemStack::copy).toList();
     }
 
     @Override

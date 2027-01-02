@@ -14,6 +14,41 @@ public interface StructureOrientation {
     double MAX_ANGULAR_ACCELERATION = 1_000.0;
     double MAX_TORQUE = 10_000.0;
 
+    private static void requireRotation(StructurePose value) {
+        Objects.requireNonNull(value, "targetRotation");
+        if (value.worldOrigin().x != 0.0 || value.worldOrigin().y != 0.0 || value.worldOrigin().z != 0.0) {
+            throw new IllegalArgumentException("targetRotation must not contain a translation");
+        }
+    }
+
+    private static Vec3 unitAxis(Vec3 axis) {
+        Objects.requireNonNull(axis, "axis");
+        if (!Double.isFinite(axis.x) || !Double.isFinite(axis.y) || !Double.isFinite(axis.z)) {
+            throw new IllegalArgumentException("axis must be finite");
+        }
+        double scale = Math.max(Math.abs(axis.x), Math.max(Math.abs(axis.y), Math.abs(axis.z)));
+        if (scale == 0.0) throw new IllegalArgumentException("axis must be nonzero");
+        double x = axis.x / scale, y = axis.y / scale, z = axis.z / scale;
+        double length = Math.sqrt(x * x + y * y + z * z);
+        return new Vec3(x / length, y / length, z / length);
+    }
+
+    private static void duration(int ticks, String name) {
+        if (ticks <= 0 || ticks > MAX_DURATION_TICKS)
+            throw new IllegalArgumentException(name + " outside duration budget");
+    }
+
+    private static void positive(double value, double maximum, String name) {
+        nonnegative(value, maximum, name);
+        if (value == 0.0) throw new IllegalArgumentException(name + " must be positive");
+    }
+
+    private static void nonnegative(double value, double maximum, String name) {
+        if (!Double.isFinite(value) || value < 0.0 || value > maximum) {
+            throw new IllegalArgumentException(name + " outside [0, " + maximum + "]");
+        }
+    }
+
     StructureOperation.Result<Snapshot> rotateTo(StructureOperation.Context context, RotateRequest request);
 
     StructureOperation.Result<Snapshot> reset(StructureOperation.Context context, ResetRequest request);
@@ -24,14 +59,19 @@ public interface StructureOrientation {
 
     StructureOperation.Result<Snapshot> status(StructureOperation.Context context, StatusRequest request);
 
-    enum AxisFrame { WORLD, LOCAL }
-    enum Kind { ROTATE_TO, RESET, SPIN }
-    enum Phase { PREPARING, CONTROLLING, BRAKING, COMPLETED, BLOCKED, STOPPED, EXPIRED }
-    enum ResetMode { CAPTURE_BASELINE, WORLD_UP_KEEP_YAW, NEAREST_GRID_YAW }
-    enum MissingBaselinePolicy { REJECT, USE_WORLD_GRID }
-    enum StopMode { BRAKE, RELEASE_INERTIA }
+    enum AxisFrame {WORLD, LOCAL}
 
-    enum BaselineSource { CAPTURED_BLOCK_FRAME, BACKEND_LOCAL_GRID, WORLD_UP, WORLD_GRID, NOT_APPLICABLE }
+    enum Kind {ROTATE_TO, RESET, SPIN}
+
+    enum Phase {PREPARING, CONTROLLING, BRAKING, COMPLETED, BLOCKED, STOPPED, EXPIRED}
+
+    enum ResetMode {CAPTURE_BASELINE, WORLD_UP_KEEP_YAW, NEAREST_GRID_YAW}
+
+    enum MissingBaselinePolicy {REJECT, USE_WORLD_GRID}
+
+    enum StopMode {BRAKE, RELEASE_INERTIA}
+
+    enum BaselineSource {CAPTURED_BLOCK_FRAME, BACKEND_LOCAL_GRID, WORLD_UP, WORLD_GRID, NOT_APPLICABLE}
 
     record Limits(double maxAngularSpeed, double maxAngularAcceleration, double maxTorque,
                   int timeoutTicks, double angleTolerance, double angularSpeedTolerance,
@@ -132,40 +172,6 @@ public interface StructureOrientation {
             nonnegative(angleError, Math.PI, "angleError");
             if (!Double.isFinite(angularSpeed)) throw new IllegalArgumentException("angularSpeed must be finite");
             if (elapsedTicks < 0) throw new IllegalArgumentException("elapsedTicks cannot be negative");
-        }
-    }
-
-    private static void requireRotation(StructurePose value) {
-        Objects.requireNonNull(value, "targetRotation");
-        if (value.worldOrigin().x != 0.0 || value.worldOrigin().y != 0.0 || value.worldOrigin().z != 0.0) {
-            throw new IllegalArgumentException("targetRotation must not contain a translation");
-        }
-    }
-
-    private static Vec3 unitAxis(Vec3 axis) {
-        Objects.requireNonNull(axis, "axis");
-        if (!Double.isFinite(axis.x) || !Double.isFinite(axis.y) || !Double.isFinite(axis.z)) {
-            throw new IllegalArgumentException("axis must be finite");
-        }
-        double scale = Math.max(Math.abs(axis.x), Math.max(Math.abs(axis.y), Math.abs(axis.z)));
-        if (scale == 0.0) throw new IllegalArgumentException("axis must be nonzero");
-        double x = axis.x / scale, y = axis.y / scale, z = axis.z / scale;
-        double length = Math.sqrt(x * x + y * y + z * z);
-        return new Vec3(x / length, y / length, z / length);
-    }
-
-    private static void duration(int ticks, String name) {
-        if (ticks <= 0 || ticks > MAX_DURATION_TICKS) throw new IllegalArgumentException(name + " outside duration budget");
-    }
-
-    private static void positive(double value, double maximum, String name) {
-        nonnegative(value, maximum, name);
-        if (value == 0.0) throw new IllegalArgumentException(name + " must be positive");
-    }
-
-    private static void nonnegative(double value, double maximum, String name) {
-        if (!Double.isFinite(value) || value < 0.0 || value > maximum) {
-            throw new IllegalArgumentException(name + " outside [0, " + maximum + "]");
         }
     }
 }

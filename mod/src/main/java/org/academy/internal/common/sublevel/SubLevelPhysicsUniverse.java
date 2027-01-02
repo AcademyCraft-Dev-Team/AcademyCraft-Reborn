@@ -1,22 +1,9 @@
 package org.academy.internal.common.sublevel;
 
-import org.academy.nativebridge.physics.BodyType;
-import org.academy.nativebridge.physics.NativePhysicsBody;
-import org.academy.nativebridge.physics.NativePhysicsWorld;
-import org.academy.nativebridge.physics.PhysicsBox;
-import org.academy.nativebridge.physics.PhysicsBodyState;
-import org.academy.nativebridge.physics.PhysicsPose;
-import org.academy.nativebridge.physics.PhysicsQuaternion;
-import org.academy.nativebridge.physics.PhysicsVector;
+import org.academy.nativebridge.physics.*;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.DoubleConsumer;
 
 public final class SubLevelPhysicsUniverse {
@@ -30,6 +17,89 @@ public final class SubLevelPhysicsUniverse {
 
     public SubLevelPhysicsUniverse(NativePhysicsWorld world) {
         this.world = Objects.requireNonNull(world, "world");
+    }
+
+    private static Motion readMotion(Entry entry) {
+        var primary = entry.bodies.getFirst().state();
+        if (entry.bodies.size() == 1) {
+            var principal = primary.principalInertia();
+            entry.maximumInertia = Math.max(principal.x(), Math.max(principal.y(), principal.z()));
+            if (!Double.isFinite(primary.mass()) || primary.mass() <= 0.0
+                    || !Double.isFinite(entry.maximumInertia) || entry.maximumInertia <= 0.0) {
+                throw new IllegalStateException("Sub-level body reported invalid mass or inertia");
+            }
+            return new Motion(primary.pose(), primary.linearVelocity(), primary.angularVelocity(),
+                    primary.localCenterOfMass(), primary.mass(), primary.sleeping());
+        }
+        var states = new ArrayList<PhysicsBodyState>(entry.bodies.size());
+        double mass = 0.0;
+        double comX = 0.0, comY = 0.0, comZ = 0.0;
+        double velocityX = 0.0, velocityY = 0.0, velocityZ = 0.0;
+        boolean sleeping = true;
+        for (int index = 0; index < entry.bodies.size(); index++) {
+
+            var state = index == 0 ? primary : entry.bodies.get(index).state();
+            states.add(state);
+            if (!Double.isFinite(state.mass()) || state.mass() <= 0.0) {
+                throw new IllegalStateException("Sub-level body reported invalid mass");
+            }
+            mass += state.mass();
+            var center = worldCenter(state.pose(), state.localCenterOfMass());
+            comX += center.x() * state.mass();
+            comY += center.y() * state.mass();
+            comZ += center.z() * state.mass();
+            velocityX += state.linearVelocity().x() * state.mass();
+            velocityY += state.linearVelocity().y() * state.mass();
+            velocityZ += state.linearVelocity().z() * state.mass();
+            sleeping &= state.sleeping();
+        }
+        if (!Double.isFinite(mass) || mass <= 0.0) throw new IllegalStateException("Sub-level has no mass");
+        var worldCenter = new PhysicsVector(comX / mass, comY / mass, comZ / mass);
+        var rotation = primary.pose().rotation();
+        var localCenter = rotate(new PhysicsQuaternion(-rotation.x(), -rotation.y(), -rotation.z(), rotation.w()),
+                worldCenter.subtract(primary.pose().position()));
+        double maximumInertia = 0.0;
+        for (var state : states) {
+            var principal = state.principalInertia();
+            var offset = worldCenter(state.pose(), state.localCenterOfMass()).subtract(worldCenter);
+
+            maximumInertia += Math.max(principal.x(), Math.max(principal.y(), principal.z()))
+                    + state.mass() * (offset.x() * offset.x() + offset.y() * offset.y() + offset.z() * offset.z());
+        }
+        if (!Double.isFinite(maximumInertia) || maximumInertia <= 0.0) {
+            throw new IllegalStateException("Sub-level has invalid aggregate inertia");
+        }
+        entry.maximumInertia = maximumInertia;
+        return new Motion(primary.pose(), new PhysicsVector(velocityX / mass, velocityY / mass, velocityZ / mass),
+                primary.angularVelocity(), localCenter, mass, sleeping);
+    }
+
+    private static PhysicsVector worldCenter(PhysicsPose pose, PhysicsVector localCenter) {
+        return pose.position().add(rotate(pose.rotation(), localCenter));
+    }
+
+    private static PhysicsVector cross(PhysicsVector first, PhysicsVector second) {
+        return new PhysicsVector(first.y() * second.z() - first.z() * second.y(),
+                first.z() * second.x() - first.x() * second.z(),
+                first.x() * second.y() - first.y() * second.x());
+    }
+
+    private static PhysicsVector rotate(PhysicsQuaternion rotation, PhysicsVector value) {
+        var imaginary = new PhysicsVector(rotation.x(), rotation.y(), rotation.z());
+        var first = cross(imaginary, value);
+        var second = cross(imaginary, first);
+        return new PhysicsVector(value.x() + 2.0 * (rotation.w() * first.x() + second.x()),
+                value.y() + 2.0 * (rotation.w() * first.y() + second.y()),
+                value.z() + 2.0 * (rotation.w() * first.z() + second.z()));
+    }
+
+    private static List<List<PhysicsBox>> batches(List<PhysicsBox> boxes) {
+        var result = new ArrayList<List<PhysicsBox>>();
+        for (int start = 0; start < boxes.size(); start += NativePhysicsWorld.MAX_BOXES_PER_BODY) {
+            result.add(List.copyOf(boxes.subList(start,
+                    Math.min(boxes.size(), start + NativePhysicsWorld.MAX_BOXES_PER_BODY))));
+        }
+        return List.copyOf(result);
     }
 
     public void add(SubLevelId id, PhysicsPose pose, List<PhysicsBox> boxes) {
@@ -56,8 +126,11 @@ public final class SubLevelPhysicsUniverse {
             revision = Math.incrementExact(revision);
         } catch (RuntimeException | Error failure) {
             for (var body : bodies) {
-                try { body.close(); }
-                catch (RuntimeException | AssertionError cleanup) { failure.addSuppressed(cleanup); }
+                try {
+                    body.close();
+                } catch (RuntimeException | AssertionError cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
             }
             throw failure;
         }
@@ -69,8 +142,9 @@ public final class SubLevelPhysicsUniverse {
         if (entry == null) return false;
         RuntimeException failure = null;
         for (var body : entry.bodies) {
-            try { body.close(); }
-            catch (RuntimeException | AssertionError closeFailure) {
+            try {
+                body.close();
+            } catch (RuntimeException | AssertionError closeFailure) {
                 if (failure == null) failure = new RuntimeException("Sub-level body close failed");
                 failure.addSuppressed(closeFailure);
             }
@@ -227,89 +301,6 @@ public final class SubLevelPhysicsUniverse {
 
     public NativePhysicsWorld world() {
         return world;
-    }
-
-    private static Motion readMotion(Entry entry) {
-        var primary = entry.bodies.getFirst().state();
-        if (entry.bodies.size() == 1) {
-            var principal = primary.principalInertia();
-            entry.maximumInertia = Math.max(principal.x(), Math.max(principal.y(), principal.z()));
-            if (!Double.isFinite(primary.mass()) || primary.mass() <= 0.0
-                    || !Double.isFinite(entry.maximumInertia) || entry.maximumInertia <= 0.0) {
-                throw new IllegalStateException("Sub-level body reported invalid mass or inertia");
-            }
-            return new Motion(primary.pose(), primary.linearVelocity(), primary.angularVelocity(),
-                    primary.localCenterOfMass(), primary.mass(), primary.sleeping());
-        }
-        var states = new ArrayList<PhysicsBodyState>(entry.bodies.size());
-        double mass = 0.0;
-        double comX = 0.0, comY = 0.0, comZ = 0.0;
-        double velocityX = 0.0, velocityY = 0.0, velocityZ = 0.0;
-        boolean sleeping = true;
-        for (int index = 0; index < entry.bodies.size(); index++) {
-
-            var state = index == 0 ? primary : entry.bodies.get(index).state();
-            states.add(state);
-            if (!Double.isFinite(state.mass()) || state.mass() <= 0.0) {
-                throw new IllegalStateException("Sub-level body reported invalid mass");
-            }
-            mass += state.mass();
-            var center = worldCenter(state.pose(), state.localCenterOfMass());
-            comX += center.x() * state.mass();
-            comY += center.y() * state.mass();
-            comZ += center.z() * state.mass();
-            velocityX += state.linearVelocity().x() * state.mass();
-            velocityY += state.linearVelocity().y() * state.mass();
-            velocityZ += state.linearVelocity().z() * state.mass();
-            sleeping &= state.sleeping();
-        }
-        if (!Double.isFinite(mass) || mass <= 0.0) throw new IllegalStateException("Sub-level has no mass");
-        var worldCenter = new PhysicsVector(comX / mass, comY / mass, comZ / mass);
-        var rotation = primary.pose().rotation();
-        var localCenter = rotate(new PhysicsQuaternion(-rotation.x(), -rotation.y(), -rotation.z(), rotation.w()),
-                worldCenter.subtract(primary.pose().position()));
-        double maximumInertia = 0.0;
-        for (var state : states) {
-            var principal = state.principalInertia();
-            var offset = worldCenter(state.pose(), state.localCenterOfMass()).subtract(worldCenter);
-
-            maximumInertia += Math.max(principal.x(), Math.max(principal.y(), principal.z()))
-                    + state.mass() * (offset.x() * offset.x() + offset.y() * offset.y() + offset.z() * offset.z());
-        }
-        if (!Double.isFinite(maximumInertia) || maximumInertia <= 0.0) {
-            throw new IllegalStateException("Sub-level has invalid aggregate inertia");
-        }
-        entry.maximumInertia = maximumInertia;
-        return new Motion(primary.pose(), new PhysicsVector(velocityX / mass, velocityY / mass, velocityZ / mass),
-                primary.angularVelocity(), localCenter, mass, sleeping);
-    }
-
-    private static PhysicsVector worldCenter(PhysicsPose pose, PhysicsVector localCenter) {
-        return pose.position().add(rotate(pose.rotation(), localCenter));
-    }
-
-    private static PhysicsVector cross(PhysicsVector first, PhysicsVector second) {
-        return new PhysicsVector(first.y() * second.z() - first.z() * second.y(),
-                first.z() * second.x() - first.x() * second.z(),
-                first.x() * second.y() - first.y() * second.x());
-    }
-
-    private static PhysicsVector rotate(PhysicsQuaternion rotation, PhysicsVector value) {
-        var imaginary = new PhysicsVector(rotation.x(), rotation.y(), rotation.z());
-        var first = cross(imaginary, value);
-        var second = cross(imaginary, first);
-        return new PhysicsVector(value.x() + 2.0 * (rotation.w() * first.x() + second.x()),
-                value.y() + 2.0 * (rotation.w() * first.y() + second.y()),
-                value.z() + 2.0 * (rotation.w() * first.z() + second.z()));
-    }
-
-    private static List<List<PhysicsBox>> batches(List<PhysicsBox> boxes) {
-        var result = new ArrayList<List<PhysicsBox>>();
-        for (int start = 0; start < boxes.size(); start += NativePhysicsWorld.MAX_BOXES_PER_BODY) {
-            result.add(List.copyOf(boxes.subList(start,
-                    Math.min(boxes.size(), start + NativePhysicsWorld.MAX_BOXES_PER_BODY))));
-        }
-        return List.copyOf(result);
     }
 
     public record Motion(PhysicsPose pose, PhysicsVector linearVelocity, PhysicsVector angularVelocity,

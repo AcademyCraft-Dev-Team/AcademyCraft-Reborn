@@ -9,15 +9,16 @@
 ## 强制性前提
 
 1. **每个 Java 包必须有 `package-info.java`，并标注 JSpecify 的 `@NullMarked`。**
-2. **可空位置一律使用 `org.jspecify.annotations.Nullable`，不得使用其它 `Nullable`（如 `javax.annotation.Nullable`、`org.jetbrains.annotations.Nullable`）。**
+2. **可空位置一律使用 `org.jspecify.annotations.Nullable`，不得使用其它 `Nullable`（如 `javax.annotation.Nullable`、
+   `org.jetbrains.annotations.Nullable`）。**
 3. **禁止把 `null` 当作跨层、跨模块的默认“无值”传递手段**；可空值必须收敛在最小范围内，不得层层贯穿。
 
 ## 文档索引
 
-| 文档                                         | 内容                                                         |
-|----------------------------------------------|--------------------------------------------------------------|
-| [null_annotations.md](./null_annotations.md) | `package-info.java`、`@NullMarked`、`@Nullable` 的声明规则   |
-| [null_passing.md](./null_passing.md)         | 禁止过度 `null` 传递：返回、参数、集合、失败处理的约定        |
+| 文档                                         | 内容                                                       |
+|----------------------------------------------|------------------------------------------------------------|
+| [null_annotations.md](./null_annotations.md) | `package-info.java`、`@NullMarked`、`@Nullable` 的声明规则 |
+| [null_passing.md](./null_passing.md)         | 禁止过度 `null` 传递：返回、参数、集合、失败处理的约定     |
 
 ## 总则
 

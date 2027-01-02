@@ -5,29 +5,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.LivingEntity;
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 public final class GroupControlApi {
-    public interface Backend {
-        void registerAdapter(Identifier id, int priority, GroupControlAdapter adapter);
-
-        GroupControlResult dispatch(GroupControlRequest request);
-
-        void setWorkPaused(MinecraftServer server, UUID controller, Set<UUID> subjects, boolean paused);
-
-        void cancelWork(MinecraftServer server, UUID controller, Set<UUID> subjects);
-
-        Optional<GroupControlInspection> inspect(LivingEntity subject);
-
-        void cancelByControllerAndSource(UUID controllerId, Identifier source);
-
-        void cancelSubjects(UUID controllerId, Identifier source, Set<UUID> subjectIds);
-    }
-
     private static volatile @Nullable Backend backend;
 
     private GroupControlApi() {
@@ -84,5 +64,21 @@ public final class GroupControlApi {
     ) {
         var current = backend;
         if (current != null) current.cancelSubjects(controllerId, source, subjectIds);
+    }
+
+    public interface Backend {
+        void registerAdapter(Identifier id, int priority, GroupControlAdapter adapter);
+
+        GroupControlResult dispatch(GroupControlRequest request);
+
+        void setWorkPaused(MinecraftServer server, UUID controller, Set<UUID> subjects, boolean paused);
+
+        void cancelWork(MinecraftServer server, UUID controller, Set<UUID> subjects);
+
+        Optional<GroupControlInspection> inspect(LivingEntity subject);
+
+        void cancelByControllerAndSource(UUID controllerId, Identifier source);
+
+        void cancelSubjects(UUID controllerId, Identifier source, Set<UUID> subjectIds);
     }
 }

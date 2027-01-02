@@ -34,13 +34,16 @@ public final class ProgramStructureOrientationNodes {
         return new OrientationNodeType<>(MapCodec.unit(false).codec(),
                 groupSchema(ProgramPortDefinition.optionalInput("pose", ProgramValueTypes.STRUCTURE_POSE)), scope);
     }
+
     public static ProgramNodeType<ResetConfiguration> groupResetType(ProgramNodeScope scope) {
         return new OrientationNodeType<>(ResetConfiguration.CODEC, groupSchema(null), scope);
     }
+
     public static ProgramNodeType<SpinConfiguration> groupSpinType(ProgramNodeScope scope) {
         return new OrientationNodeType<>(SpinConfiguration.CODEC,
                 groupSchema(ProgramPortDefinition.optionalInput("axis", ProgramValueTypes.DIRECTION)), scope);
     }
+
     private static ProgramNodeSchema groupSchema(@Nullable ProgramPortDefinition parameter) {
         var inputs = new ArrayList<>(List.of(ProgramPortDefinition.requiredInput("flow", ProgramValueTypes.FLOW),
                 ProgramPortDefinition.optionalInput("structures", ProgramValueTypes.STRUCTURE_SET),
@@ -77,6 +80,33 @@ public final class ProgramStructureOrientationNodes {
                 ProgramPortDefinition.output("control", ProgramValueTypes.STRUCTURE_CONTROL),
                 ProgramPortDefinition.output("result", ProgramValueTypes.STRUCTURE_OPERATION_RESULT),
                 ProgramPortDefinition.output("flow", ProgramValueTypes.FLOW)));
+    }
+
+    private static <E extends Enum<E>> Codec<E> enumCodec(Class<E> type) {
+        return Codec.STRING.comapFlatMap(value -> {
+            for (var candidate : type.getEnumConstants()) {
+                if (candidate.name().toLowerCase(Locale.ROOT).equals(value)) return DataResult.success(candidate);
+            }
+            return DataResult.error(() -> "Unknown " + type.getSimpleName() + ": " + value);
+        }, value -> value.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static Codec<Double> finiteRange(double minimum, double maximum, boolean nonzero) {
+        return Codec.DOUBLE.comapFlatMap(value -> Double.isFinite(value) && value >= minimum && value <= maximum
+                        && (!nonzero || value != 0.0)
+                        ? DataResult.success(value) : DataResult.error(() -> "Value outside finite orientation budget"),
+                value -> value);
+    }
+
+    private static int durationTicks(double seconds) {
+        requireSeconds(seconds);
+        return (int) Math.ceil(seconds * 20.0);
+    }
+
+    private static void requireSeconds(double seconds) {
+        if (!Double.isFinite(seconds) || seconds < 0.05 || seconds > 60.0) {
+            throw new IllegalArgumentException("Orientation duration must be in [0.05, 60] seconds");
+        }
     }
 
     public record ResetConfiguration(StructureOrientation.ResetMode resetMode,
@@ -132,37 +162,25 @@ public final class ProgramStructureOrientationNodes {
     }
 
     private record OrientationNodeType<C>(Codec<C> configurationCodec, ProgramNodeSchema ports,
-                                           ProgramNodeScope scope) implements ProgramNodeType<C> {
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(C configuration) { return ports; }
-        @Override public ProgramNodeRole role() { return ProgramNodeRole.ACTION; }
-        @Override public ProgramNodePurity purity() { return ProgramNodePurity.ACTION; }
-    }
+                                          ProgramNodeScope scope) implements ProgramNodeType<C> {
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
 
-    private static <E extends Enum<E>> Codec<E> enumCodec(Class<E> type) {
-        return Codec.STRING.comapFlatMap(value -> {
-            for (var candidate : type.getEnumConstants()) {
-                if (candidate.name().toLowerCase(Locale.ROOT).equals(value)) return DataResult.success(candidate);
-            }
-            return DataResult.error(() -> "Unknown " + type.getSimpleName() + ": " + value);
-        }, value -> value.name().toLowerCase(Locale.ROOT));
-    }
+        @Override
+        public ProgramNodeSchema schema(C configuration) {
+            return ports;
+        }
 
-    private static Codec<Double> finiteRange(double minimum, double maximum, boolean nonzero) {
-        return Codec.DOUBLE.comapFlatMap(value -> Double.isFinite(value) && value >= minimum && value <= maximum
-                        && (!nonzero || value != 0.0)
-                ? DataResult.success(value) : DataResult.error(() -> "Value outside finite orientation budget"),
-                value -> value);
-    }
+        @Override
+        public ProgramNodeRole role() {
+            return ProgramNodeRole.ACTION;
+        }
 
-    private static int durationTicks(double seconds) {
-        requireSeconds(seconds);
-        return (int) Math.ceil(seconds * 20.0);
-    }
-
-    private static void requireSeconds(double seconds) {
-        if (!Double.isFinite(seconds) || seconds < 0.05 || seconds > 60.0) {
-            throw new IllegalArgumentException("Orientation duration must be in [0.05, 60] seconds");
+        @Override
+        public ProgramNodePurity purity() {
+            return ProgramNodePurity.ACTION;
         }
     }
 }

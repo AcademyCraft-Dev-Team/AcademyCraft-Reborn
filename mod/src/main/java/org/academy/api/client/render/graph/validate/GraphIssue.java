@@ -6,11 +6,6 @@ import java.util.Optional;
  * 校验诊断（契约）。{@code nodeId} 为关联节点 id，全局问题时为空。
  */
 public record GraphIssue(Severity severity, String message, Optional<String> nodeId) {
-    public enum Severity {
-        ERROR,
-        WARNING
-    }
-
     public static GraphIssue error(String message, String nodeId) {
         return new GraphIssue(Severity.ERROR, message, Optional.of(nodeId));
     }
@@ -21,5 +16,10 @@ public record GraphIssue(Severity severity, String message, Optional<String> nod
 
     public static GraphIssue warning(String message, String nodeId) {
         return new GraphIssue(Severity.WARNING, message, Optional.of(nodeId));
+    }
+
+    public enum Severity {
+        ERROR,
+        WARNING
     }
 }

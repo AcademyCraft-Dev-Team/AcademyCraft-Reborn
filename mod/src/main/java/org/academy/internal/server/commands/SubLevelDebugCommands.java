@@ -11,7 +11,8 @@ import org.academy.internal.common.structure.upgrade.lifecycle.LocalStructureRes
 import org.academy.internal.common.sublevel.SubLevelServer;
 
 final class SubLevelDebugCommands {
-    private SubLevelDebugCommands() {}
+    private SubLevelDebugCommands() {
+    }
 
     static LiteralArgumentBuilder<CommandSourceStack> register() {
         return Commands.literal("sublevel")

@@ -26,7 +26,8 @@ public final class InputSovereignty {
     private static boolean step;
     private static boolean compensated;
 
-    private InputSovereignty() {}
+    private InputSovereignty() {
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void begin(ClientTickEvent.Pre ignored) {
@@ -120,7 +121,8 @@ public final class InputSovereignty {
     private static boolean protect(Object receiver) {
         try {
             var mc = Minecraft.getInstance();
-            return mc != null && protectedInput(mc) && (receiver == mc.player.input || receiver instanceof KeyMapping);
+            var player = mc == null ? null : mc.player;
+            return player != null && protectedInput(mc) && (receiver == player.input || receiver instanceof KeyMapping);
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("input write", failure);
             return false;

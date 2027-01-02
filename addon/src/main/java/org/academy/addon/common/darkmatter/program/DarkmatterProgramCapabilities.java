@@ -1,8 +1,8 @@
 package org.academy.addon.common.darkmatter.program;
 
-import org.academy.addon.registry.AddonSkillNames;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
+import org.academy.addon.registry.AddonSkillNames;
 
 public final class DarkmatterProgramCapabilities {
     public static final Identifier DISASSEMBLE =

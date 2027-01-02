@@ -9,13 +9,15 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class StructureCaptureEvidenceTest {
     private static final Identifier DIMENSION = Identifier.fromNamespaceAndPath("minecraft", "overworld");
     private static final Identifier BACKEND = Identifier.fromNamespaceAndPath("academy", "sublevel");
+
+    private static StructureCaptureRequest request(BlockPos position) {
+        return new StructureCaptureRequest(List.of(position), 256, 24, StructureCaptureRequest.ALLOW, true);
+    }
 
     @Test
     void onlyThePreviewedSubmissionCanBindTheCompletedSource() {
@@ -32,9 +34,5 @@ class StructureCaptureEvidenceTest {
         assertFalse(evidence.matches(DIMENSION,
                 new StructureRef(UUID.randomUUID(), DIMENSION, BACKEND, 1), request));
         assertFalse(evidence.matches(Identifier.fromNamespaceAndPath("minecraft", "the_nether"), reference, request));
-    }
-
-    private static StructureCaptureRequest request(BlockPos position) {
-        return new StructureCaptureRequest(List.of(position), 256, 24, StructureCaptureRequest.ALLOW, true);
     }
 }

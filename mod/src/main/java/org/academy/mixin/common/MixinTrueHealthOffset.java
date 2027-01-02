@@ -21,7 +21,8 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = LivingEntity.class, priority = 900)
 public abstract class MixinTrueHealthOffset implements HealthOffsetAccess {
-    @Unique private @Nullable HealthOffsetState academy$offsetState;
+    @Unique
+    private @Nullable HealthOffsetState academy$offsetState;
 
     @Override
     public @Nullable HealthOffsetState academy$getHealthOffset() {
@@ -37,7 +38,8 @@ public abstract class MixinTrueHealthOffset implements HealthOffsetAccess {
     public void academy$syncHealthOffset(float ceiling) {
         var entity = LivingEntity.class.cast(this);
         if (ceiling < 0) {
-            if (entity.hasData(AttachmentTypes.TRUE_HEALTH_CEILING)) entity.removeData(AttachmentTypes.TRUE_HEALTH_CEILING);
+            if (entity.hasData(AttachmentTypes.TRUE_HEALTH_CEILING))
+                entity.removeData(AttachmentTypes.TRUE_HEALTH_CEILING);
         } else if (!entity.hasData(AttachmentTypes.TRUE_HEALTH_CEILING)
                 || entity.getData(AttachmentTypes.TRUE_HEALTH_CEILING) != ceiling) {
             entity.setData(AttachmentTypes.TRUE_HEALTH_CEILING, ceiling);
@@ -87,7 +89,7 @@ public abstract class MixinTrueHealthOffset implements HealthOffsetAccess {
 
     @WrapMethod(method = "checkTotemDeathProtection")
     private boolean academy$releaseForDeathProtection(DamageSource source,
-                                                       Operation<Boolean> original) {
+                                                      Operation<Boolean> original) {
         var state = academy$offsetState;
         if (state == null) return original.call(source);
         academy$offsetState = null;

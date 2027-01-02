@@ -21,18 +21,15 @@ public final class MisakaComputeContribution {
     public static final float CP_PER_MSK = 2.0f;
 
     public static final int SETTLE_INTERVAL_TICKS = MisakaComputeAccess.WINDOW_TICKS;
-
+    public static final ConcurrentHashMap<String, Float> lastSatisfactionByName = new ConcurrentHashMap<>();
+    public static final ConcurrentHashMap<String, Float> lastAllocatedMskByName = new ConcurrentHashMap<>();
+    public static final ConcurrentHashMap<UUID, Float> lastNetworkDemand = new ConcurrentHashMap<>();
+    public static final ConcurrentHashMap<UUID, Float> lastNetworkPriorityAllocated = new ConcurrentHashMap<>();
+    public static final ConcurrentHashMap<UUID, Float> lastNetworkSharedAllocated = new ConcurrentHashMap<>();
     private static final float DEMAND_EPS = 1.0e-5f;
 
-    public static final ConcurrentHashMap<String, Float> lastSatisfactionByName = new ConcurrentHashMap<>();
-
-    public static final ConcurrentHashMap<String, Float> lastAllocatedMskByName = new ConcurrentHashMap<>();
-
-    public static final ConcurrentHashMap<UUID, Float> lastNetworkDemand = new ConcurrentHashMap<>();
-
-    public static final ConcurrentHashMap<UUID, Float> lastNetworkPriorityAllocated = new ConcurrentHashMap<>();
-
-    public static final ConcurrentHashMap<UUID, Float> lastNetworkSharedAllocated = new ConcurrentHashMap<>();
+    private MisakaComputeContribution() {
+    }
 
     public static void clearRuntime() {
         lastSatisfactionByName.clear();
@@ -40,9 +37,6 @@ public final class MisakaComputeContribution {
         lastNetworkDemand.clear();
         lastNetworkPriorityAllocated.clear();
         lastNetworkSharedAllocated.clear();
-    }
-
-    private MisakaComputeContribution() {
     }
 
     public static float cpPerMsk(MinecraftServer server) {

@@ -12,11 +12,7 @@ import org.academy.api.common.structure.BlockStructureCollision;
 import org.academy.api.common.structure.BlockStructureSnapshot;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.OptionalDouble;
+import java.util.*;
 import java.util.function.Consumer;
 
 public final class BlockStructureCollisionGeometry {
@@ -61,101 +57,6 @@ public final class BlockStructureCollisionGeometry {
         return merged.isEmpty() ? EMPTY : new BlockStructureCollisionGeometry(merged);
     }
 
-    public boolean isEmpty() {
-        return localBoxes.isEmpty();
-    }
-
-    public List<AABB> worldBoxes(
-            Vec3 position,
-            float yawDegrees,
-            BlockStructureSnapshot snapshot
-    ) {
-        if (cachedPosition != null
-                && cachedPosition.equals(position)
-                && Float.compare(cachedYaw, yawDegrees) == 0) {
-            return cachedWorldBoxes;
-        }
-        var transformed = new ArrayList<AABB>(localBoxes.size());
-        for (var box : localBoxes) {
-            transformed.add(rotateBox(
-                    box,
-                    snapshot.pivotX(),
-                    snapshot.pivotZ(),
-                    yawDegrees
-            ).move(position));
-        }
-        cachedPosition = position;
-        cachedYaw = yawDegrees;
-        cachedWorldBoxes = List.copyOf(transformed);
-        cachedWorldShapes = List.of();
-        return cachedWorldBoxes;
-    }
-
-    public void collectCollisionShapes(
-            AABB bounds,
-            Vec3 position,
-            float yawDegrees,
-            BlockStructureSnapshot snapshot,
-            Consumer<VoxelShape> output
-    ) {
-        var boxes = worldBoxes(position, yawDegrees, snapshot);
-        if (cachedWorldShapes.size() != boxes.size()) {
-            var shapes = new ArrayList<VoxelShape>(boxes.size());
-            for (var box : boxes) shapes.add(Shapes.create(box));
-            cachedWorldShapes = List.copyOf(shapes);
-        }
-        var query = bounds.inflate(MERGE_EPSILON);
-        for (var index = 0; index < boxes.size(); index++) {
-            if (boxes.get(index).intersects(query)) output.accept(cachedWorldShapes.get(index));
-        }
-    }
-
-    public AABB worldBounds(
-            Vec3 position,
-            float yawDegrees,
-            BlockStructureSnapshot snapshot
-    ) {
-        var localBounds = new AABB(
-                0.0, 0.0, 0.0,
-                snapshot.width(), snapshot.height(), snapshot.depth()
-        );
-        if (collisionLocalBounds != null) localBounds = localBounds.minmax(collisionLocalBounds);
-        return rotateBox(
-                localBounds,
-                snapshot.pivotX(),
-                snapshot.pivotZ(),
-                yawDegrees
-        ).move(position);
-    }
-
-    public boolean supports(
-            AABB entityBounds,
-            double tolerance,
-            Vec3 position,
-            float yawDegrees,
-            BlockStructureSnapshot snapshot
-    ) {
-        return supports(
-                worldBoxes(position, yawDegrees, snapshot),
-                entityBounds,
-                tolerance
-        );
-    }
-
-    public OptionalDouble supportSurfaceY(
-            AABB entityBounds,
-            double tolerance,
-            Vec3 position,
-            float yawDegrees,
-            BlockStructureSnapshot snapshot
-    ) {
-        return supportSurfaceY(
-                worldBoxes(position, yawDegrees, snapshot),
-                entityBounds,
-                tolerance
-        );
-    }
-
     static boolean supports(
             List<AABB> collisionBoxes,
             AABB entityBounds,
@@ -194,40 +95,6 @@ public final class BlockStructureCollisionGeometry {
                 : OptionalDouble.of(bestSurface);
     }
 
-    public Vec3 collideWithWorld(
-            Entity entity,
-            Level level,
-            Vec3 position,
-            float yawDegrees,
-            BlockStructureSnapshot snapshot,
-            Vec3 requestedMovement
-    ) {
-        if (requestedMovement.lengthSqr() <= 1.0e-14) return Vec3.ZERO;
-        var boxes = worldBoxes(position, yawDegrees, snapshot);
-        if (boxes.isEmpty()) return requestedMovement;
-        var searchBounds = worldBounds(position, yawDegrees, snapshot)
-                .expandTowards(requestedMovement)
-                .inflate(MERGE_EPSILON);
-        var colliders = new ArrayList<VoxelShape>();
-        level.getBlockCollisions(entity, searchBounds).forEach(colliders::add);
-        var worldBorder = level.getWorldBorder();
-        if (worldBorder.isInsideCloseToBorder(entity, searchBounds)) {
-            colliders.add(worldBorder.getCollisionShape());
-        }
-        for (var candidate : level.getEntities(
-                entity,
-                searchBounds,
-                candidate -> candidate instanceof BlockStructureCollision
-                        && entity.canCollideWith(candidate)
-        )) {
-            ((BlockStructureCollision) candidate).collectCollisionShapes(
-                    searchBounds,
-                    colliders::add
-            );
-        }
-        return collideBoxes(boxes, colliders, requestedMovement);
-    }
-
     static Vec3 collideBoxes(
             List<AABB> boxes,
             List<VoxelShape> colliders,
@@ -250,24 +117,6 @@ public final class BlockStructureCollisionGeometry {
             resolvedMovement = resolvedMovement.with(axis, axisMovement);
         }
         return resolvedMovement;
-    }
-
-    public @Nullable BlockStructureSweepHit firstSweepHit(
-            @Nullable AABB target,
-            Vec3 position,
-            float yawDegrees,
-            BlockStructureSnapshot snapshot,
-            @Nullable Vec3 movement
-    ) {
-        if (target == null || movement == null || movement.lengthSqr() <= 1.0e-14) return null;
-        BlockStructureSweepHit earliest = null;
-        for (var box : worldBoxes(position, yawDegrees, snapshot)) {
-            var hit = sweep(box, target, movement);
-            if (hit != null && (earliest == null || hit.time() < earliest.time())) {
-                earliest = hit;
-            }
-        }
-        return earliest;
     }
 
     static List<AABB> mergeBoxes(List<AABB> input) {
@@ -444,6 +293,153 @@ public final class BlockStructureCollisionGeometry {
 
     private static boolean same(double first, double second) {
         return Math.abs(first - second) <= MERGE_EPSILON;
+    }
+
+    public boolean isEmpty() {
+        return localBoxes.isEmpty();
+    }
+
+    public List<AABB> worldBoxes(
+            Vec3 position,
+            float yawDegrees,
+            BlockStructureSnapshot snapshot
+    ) {
+        if (cachedPosition != null
+                && cachedPosition.equals(position)
+                && Float.compare(cachedYaw, yawDegrees) == 0) {
+            return cachedWorldBoxes;
+        }
+        var transformed = new ArrayList<AABB>(localBoxes.size());
+        for (var box : localBoxes) {
+            transformed.add(rotateBox(
+                    box,
+                    snapshot.pivotX(),
+                    snapshot.pivotZ(),
+                    yawDegrees
+            ).move(position));
+        }
+        cachedPosition = position;
+        cachedYaw = yawDegrees;
+        cachedWorldBoxes = List.copyOf(transformed);
+        cachedWorldShapes = List.of();
+        return cachedWorldBoxes;
+    }
+
+    public void collectCollisionShapes(
+            AABB bounds,
+            Vec3 position,
+            float yawDegrees,
+            BlockStructureSnapshot snapshot,
+            Consumer<VoxelShape> output
+    ) {
+        var boxes = worldBoxes(position, yawDegrees, snapshot);
+        if (cachedWorldShapes.size() != boxes.size()) {
+            var shapes = new ArrayList<VoxelShape>(boxes.size());
+            for (var box : boxes) shapes.add(Shapes.create(box));
+            cachedWorldShapes = List.copyOf(shapes);
+        }
+        var query = bounds.inflate(MERGE_EPSILON);
+        for (var index = 0; index < boxes.size(); index++) {
+            if (boxes.get(index).intersects(query)) output.accept(cachedWorldShapes.get(index));
+        }
+    }
+
+    public AABB worldBounds(
+            Vec3 position,
+            float yawDegrees,
+            BlockStructureSnapshot snapshot
+    ) {
+        var localBounds = new AABB(
+                0.0, 0.0, 0.0,
+                snapshot.width(), snapshot.height(), snapshot.depth()
+        );
+        if (collisionLocalBounds != null) localBounds = localBounds.minmax(collisionLocalBounds);
+        return rotateBox(
+                localBounds,
+                snapshot.pivotX(),
+                snapshot.pivotZ(),
+                yawDegrees
+        ).move(position);
+    }
+
+    public boolean supports(
+            AABB entityBounds,
+            double tolerance,
+            Vec3 position,
+            float yawDegrees,
+            BlockStructureSnapshot snapshot
+    ) {
+        return supports(
+                worldBoxes(position, yawDegrees, snapshot),
+                entityBounds,
+                tolerance
+        );
+    }
+
+    public OptionalDouble supportSurfaceY(
+            AABB entityBounds,
+            double tolerance,
+            Vec3 position,
+            float yawDegrees,
+            BlockStructureSnapshot snapshot
+    ) {
+        return supportSurfaceY(
+                worldBoxes(position, yawDegrees, snapshot),
+                entityBounds,
+                tolerance
+        );
+    }
+
+    public Vec3 collideWithWorld(
+            Entity entity,
+            Level level,
+            Vec3 position,
+            float yawDegrees,
+            BlockStructureSnapshot snapshot,
+            Vec3 requestedMovement
+    ) {
+        if (requestedMovement.lengthSqr() <= 1.0e-14) return Vec3.ZERO;
+        var boxes = worldBoxes(position, yawDegrees, snapshot);
+        if (boxes.isEmpty()) return requestedMovement;
+        var searchBounds = worldBounds(position, yawDegrees, snapshot)
+                .expandTowards(requestedMovement)
+                .inflate(MERGE_EPSILON);
+        var colliders = new ArrayList<VoxelShape>();
+        level.getBlockCollisions(entity, searchBounds).forEach(colliders::add);
+        var worldBorder = level.getWorldBorder();
+        if (worldBorder.isInsideCloseToBorder(entity, searchBounds)) {
+            colliders.add(worldBorder.getCollisionShape());
+        }
+        for (var candidate : level.getEntities(
+                entity,
+                searchBounds,
+                candidate -> candidate instanceof BlockStructureCollision
+                        && entity.canCollideWith(candidate)
+        )) {
+            ((BlockStructureCollision) candidate).collectCollisionShapes(
+                    searchBounds,
+                    colliders::add
+            );
+        }
+        return collideBoxes(boxes, colliders, requestedMovement);
+    }
+
+    public @Nullable BlockStructureSweepHit firstSweepHit(
+            @Nullable AABB target,
+            Vec3 position,
+            float yawDegrees,
+            BlockStructureSnapshot snapshot,
+            @Nullable Vec3 movement
+    ) {
+        if (target == null || movement == null || movement.lengthSqr() <= 1.0e-14) return null;
+        BlockStructureSweepHit earliest = null;
+        for (var box : worldBoxes(position, yawDegrees, snapshot)) {
+            var hit = sweep(box, target, movement);
+            if (hit != null && (earliest == null || hit.time() < earliest.time())) {
+                earliest = hit;
+            }
+        }
+        return earliest;
     }
 
     private record Partition(int x, int y, int z) {

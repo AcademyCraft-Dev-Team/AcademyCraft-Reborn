@@ -14,8 +14,13 @@ public final class OwnedProjectileLaunchEvent extends Event {
         this.projectile = projectile;
     }
 
-    public ServerPlayer player() { return player; }
-    public Projectile projectile() { return projectile; }
+    public ServerPlayer player() {
+        return player;
+    }
+
+    public Projectile projectile() {
+        return projectile;
+    }
 
     public boolean isCurrent() {
         return AcademySpatialServices.isCurrent(this);

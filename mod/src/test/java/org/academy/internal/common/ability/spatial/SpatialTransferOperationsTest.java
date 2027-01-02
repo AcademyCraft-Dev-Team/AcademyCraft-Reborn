@@ -22,7 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SpatialTransferOperationsTest {
-    @Test void translatingEitherHalfPreservesTheOffsetOfEveryAssociatedBlock() {
+    @Test
+    void translatingEitherHalfPreservesTheOffsetOfEveryAssociatedBlock() {
         var level = ResourceKey.create(Registries.DIMENSION, Identifier.parse("minecraft:overworld"));
         var selected = new BlockPos(-12, 64, 21);
         var offset = new BlockPos(8, -3, -6);
@@ -38,7 +39,8 @@ class SpatialTransferOperationsTest {
         }
     }
 
-    @Test void pricesMatchDimensionCooperationAndBlockCount() {
+    @Test
+    void pricesMatchDimensionCooperationAndBlockCount() {
         assertEquals(new SpatialTransferOperations.Quote(100, 30, 8), SpatialTransferOperations.quote(ENTITY, 1, false, false, false));
         assertEquals(new SpatialTransferOperations.Quote(200, 60, 16), SpatialTransferOperations.quote(ENTITY, 1, true, false, true));
         assertEquals(new SpatialTransferOperations.Quote(240, 80, 20), SpatialTransferOperations.quote(ENTITY, 1, false, true, false));
@@ -48,7 +50,8 @@ class SpatialTransferOperationsTest {
         assertThrows(IllegalArgumentException.class, () -> SpatialTransferOperations.quote(BLOCKS, 65, false, false, false));
     }
 
-    @Test void boundedSettingsRejectMalformedWireAndPersistentValues() {
+    @Test
+    void boundedSettingsRejectMalformedWireAndPersistentValues() {
         var point = new Point("minecraft:overworld", 1, 100, 2);
         assertThrows(IllegalArgumentException.class, () -> new Point("BAD ID", 0, 0, 0));
         assertThrows(IllegalArgumentException.class, () -> new Point("minecraft:overworld", Double.NaN, 0, 0));
@@ -58,7 +61,8 @@ class SpatialTransferOperationsTest {
         assertThrows(RuntimeException.class, () -> JSON.fromJson(invalid, Settings.class));
     }
 
-    @Test void commandAndFullPreviewRoundTripPreserveOperationTokens() {
+    @Test
+    void commandAndFullPreviewRoundTripPreserveOperationTokens() {
         var point = new Point("minecraft:overworld", 1, 100, 2);
         var id = UUID.randomUUID();
         var target = UUID.randomUUID();
@@ -78,6 +82,8 @@ class SpatialTransferOperationsTest {
                     List.of("Friend"), 4, 1000, true, false, "ready", session);
             ZeroDimensionTransferPackets.Response.CODEC.encode(buffer, new ZeroDimensionTransferPackets.Response(state));
             assertEquals(state, ZeroDimensionTransferPackets.Response.CODEC.decode(buffer).state);
-        } finally { buffer.release(); }
+        } finally {
+            buffer.release();
+        }
     }
 }

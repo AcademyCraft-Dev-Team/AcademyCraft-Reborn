@@ -12,7 +12,8 @@ final class InputMutationIndex {
             "net/minecraft/client/KeyMapping", TemporalInputTransformer.RUNTIME,
             "net/minecraft/client/player/ClientInput", "net/minecraft/client/player/KeyboardInput");
 
-    private InputMutationIndex() {}
+    private InputMutationIndex() {
+    }
 
     static Set<String> initialTargets() {
         return new HashSet<>(BOUNDARIES);
@@ -28,13 +29,16 @@ final class InputMutationIndex {
         var mixinTargets = new HashSet<String>();
         var writes = new boolean[1];
         reader.accept(new ClassVisitor(Opcodes.ASM9) {
-            @Override public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+            @Override
+            public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                 if (!descriptor.equals("Lorg/spongepowered/asm/mixin/Mixin;")) return null;
                 return new AnnotationVisitor(Opcodes.ASM9) {
-                    @Override public @Nullable AnnotationVisitor visitArray(String name) {
+                    @Override
+                    public @Nullable AnnotationVisitor visitArray(String name) {
                         if (!name.equals("value") && !name.equals("targets")) return null;
                         return new AnnotationVisitor(Opcodes.ASM9) {
-                            @Override public void visit(String ignored, Object value) {
+                            @Override
+                            public void visit(String ignored, Object value) {
                                 if (value instanceof Type type) mixinTargets.add(type.getInternalName());
                                 else if (value instanceof String target) mixinTargets.add(target.replace('.', '/'));
                             }
@@ -43,10 +47,12 @@ final class InputMutationIndex {
                 };
             }
 
-            @Override public MethodVisitor visitMethod(int access, String name, String descriptor,
-                                                       String signature, String[] exceptions) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor,
+                                             String signature, String[] exceptions) {
                 return new MethodVisitor(Opcodes.ASM9) {
-                    @Override public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
+                    @Override
+                    public void visitFieldInsn(int opcode, String owner, String name, String descriptor) {
                         if (opcode != Opcodes.PUTFIELD) return;
                         if (TemporalInputTransformer.cameraField(owner, name)) writes[0] = true;
                         if (name.equals("keyPresses") && descriptor.equals("Lnet/minecraft/world/entity/player/Input;")
@@ -57,17 +63,21 @@ final class InputMutationIndex {
                             writes[0] = true;
                     }
 
-                    @Override public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean itf) {
+                    @Override
+                    public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean itf) {
                         if (opcode == Opcodes.INVOKEVIRTUAL && (name.equals("setDeltaMovement") || name.equals("stopUsingItem")))
                             writes[0] = true;
                     }
 
-                    @Override public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+                    @Override
+                    public @Nullable AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
                         if (!descriptor.equals("Lorg/spongepowered/asm/mixin/gen/Accessor;")) return null;
                         if (Set.of("setKeyPresses", "setMoveVector", "setDetached").contains(name)) writes[0] = true;
                         return new AnnotationVisitor(Opcodes.ASM9) {
-                            @Override public void visit(String key, Object value) {
-                                if (key.equals("value") && Set.of("keyPresses", "moveVector", "detached").contains(value)) writes[0] = true;
+                            @Override
+                            public void visit(String key, Object value) {
+                                if (key.equals("value") && Set.of("keyPresses", "moveVector", "detached").contains(value))
+                                    writes[0] = true;
                             }
                         };
                     }

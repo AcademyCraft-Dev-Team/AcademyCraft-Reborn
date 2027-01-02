@@ -20,6 +20,54 @@ class ProgramTextNodesTest {
     private static final ProgramWorldPosition ORIGIN = new ProgramWorldPosition(
             Identifier.parse("minecraft:the_nether"), 10, 64, -20);
 
+    private static ProgramTargetResolver resolver() {
+        return new ProgramTargetResolver() {
+            public Object caster() {
+                return "caster";
+            }
+
+            public Optional<ProgramWorldPosition> positionOf(@Nullable Object reference) {
+                return Optional.of("other".equals(reference)
+                        ? new ProgramWorldPosition(ORIGIN.dimension(), 100, 70, 200) : ORIGIN);
+            }
+
+            public Optional<ProgramDirection> lookDirectionOf(@Nullable Object reference) {
+                return Optional.of(new ProgramDirection(0, 0, 1));
+            }
+
+            public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
+                return List.of();
+            }
+
+            public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin,
+                                                               ProgramDirection direction, double distance) {
+                return Optional.empty();
+            }
+        };
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <C> ProgramNodeStep execute(Identifier id, C configuration, ProgramVmContext context,
+                                               Map<String, ? extends ProgramValue<?>> values) {
+        var inputs = new HashMap<String, List<ProgramValue<?>>>();
+        values.forEach((key, value) -> inputs.put(key, List.of(value)));
+        var executor = (ProgramNodeExecutor<C>) CommonProgramExecutors.INSTANCE.find(id);
+        assertNotNull(executor, id::toString);
+        return executor.execute(context, configuration, new ProgramInputView(inputs));
+    }
+
+    private static ProgramValue<?> text(String value) {
+        return new ProgramValue<>(ProgramValueTypes.TEXT, value);
+    }
+
+    private static ProgramValue<?> integer(int value) {
+        return new ProgramValue<>(ProgramValueTypes.INTEGER, value);
+    }
+
+    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
+        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
+    }
+
     @Test
     void chatSplitParseAndBranchExecuteTogetherAndInvalidInputDoesNotAct() {
         var definition = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator"));
@@ -101,37 +149,5 @@ class ProgramTextNodesTest {
                 "text", text("(1 2 3) 然后 (~ ~1 ~)"), "match_index", integer(1),
                 "reference", new ProgramValue<>(ProgramValueTypes.ENTITY_REFERENCE, "other")));
         assertEquals(new ProgramWorldPosition(ORIGIN.dimension(), 100, 71, 200), step.outputs().get("result").value());
-    }
-
-    private static ProgramTargetResolver resolver() {
-        return new ProgramTargetResolver() {
-            public Object caster() { return "caster"; }
-            public Optional<ProgramWorldPosition> positionOf(@Nullable Object reference) {
-                return Optional.of("other".equals(reference)
-                        ? new ProgramWorldPosition(ORIGIN.dimension(), 100, 70, 200) : ORIGIN);
-            }
-            public Optional<ProgramDirection> lookDirectionOf(@Nullable Object reference) {
-                return Optional.of(new ProgramDirection(0, 0, 1));
-            }
-            public List<?> entitiesAround(ProgramWorldPosition center, double radius) { return List.of(); }
-            public Optional<ProgramBlockPosition> raycastBlock(ProgramWorldPosition origin,
-                    ProgramDirection direction, double distance) { return Optional.empty(); }
-        };
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <C> ProgramNodeStep execute(Identifier id, C configuration, ProgramVmContext context,
-                                               Map<String, ProgramValue<?>> values) {
-        var inputs = new HashMap<String, List<ProgramValue<?>>>();
-        values.forEach((key, value) -> inputs.put(key, List.of(value)));
-        var executor = (ProgramNodeExecutor<C>) CommonProgramExecutors.INSTANCE.find(id);
-        assertNotNull(executor, id::toString);
-        return executor.execute(context, configuration, new ProgramInputView(inputs));
-    }
-
-    private static ProgramValue<?> text(String value) { return new ProgramValue<>(ProgramValueTypes.TEXT, value); }
-    private static ProgramValue<?> integer(int value) { return new ProgramValue<>(ProgramValueTypes.INTEGER, value); }
-    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
-        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
     }
 }

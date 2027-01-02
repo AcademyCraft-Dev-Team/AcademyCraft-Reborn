@@ -19,7 +19,7 @@ vitrail = "0.13.0-beta+mc26.4.1"
 jei = "32.5.0.18"
 curios = "18.0.0-beta.2+26.4"
 jade = "26.4.3+neoforge"
-misaka = "26.4.1.0"
+misaka = "26.4.1.1"
 
 jflac = "1.5.2"
 jlayer = "1.0.3"
@@ -45,7 +45,6 @@ jei = { group = "mezz.jei", name = "jei-26.4.1-neoforge", version.ref = "jei" }
 jei-api = { group = "mezz.jei", name = "jei-26.4.1-neoforge-api", version.ref = "jei" }
 curios = { group = "top.theillusivec4.curios", name = "curios-neoforge", version.ref = "curios" }
 jade = { group = "maven.modrinth", name = "jade", version.ref = "jade" }
-misaka = { group = "org.academy", name = "misaka-network", version.ref = "misaka" }
 
 jflac = { group = "org.jflac", name = "jflac-codec", version.ref = "jflac" }
 jlayer = { group = "com.github.umjammer", name = "jlayer", version.ref = "jlayer" }

@@ -8,6 +8,12 @@ import java.util.UUID;
 
 public interface ProgramStructureOrientationRuntime {
 
+    private static void requireDuration(int ticks) {
+        if (ticks <= 0 || ticks > StructureOrientation.MAX_DURATION_TICKS) {
+            throw new IllegalArgumentException("Orientation duration is outside the tick budget");
+        }
+    }
+
     default Operation rotateOrientation(ProgramStructureControl control, @Nullable ProgramStructurePose pose) {
         Objects.requireNonNull(control, "control");
         return Operation.unavailable("structure_orientation_unavailable");
@@ -96,12 +102,6 @@ public interface ProgramStructureOrientationRuntime {
             Objects.requireNonNull(result, "result");
             return result.status() == ProgramStructureOperationResult.Status.PENDING
                     ? rejected("orientation_receipt_missing") : new Operation(result, null);
-        }
-    }
-
-    private static void requireDuration(int ticks) {
-        if (ticks <= 0 || ticks > StructureOrientation.MAX_DURATION_TICKS) {
-            throw new IllegalArgumentException("Orientation duration is outside the tick budget");
         }
     }
 }

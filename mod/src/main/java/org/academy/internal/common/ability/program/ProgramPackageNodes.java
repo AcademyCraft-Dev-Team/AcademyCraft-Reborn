@@ -130,9 +130,10 @@ public final class ProgramPackageNodes {
         var result = new ArrayList<ProgramPortDefinition>();
         if (flow) result.addAll(flowInputs(ports));
         if (selector) result.add(ProgramPortDefinition.optionalInput("package_name", TEXT));
-        for (var port : ports) if (!port.type().equals(FLOW)) {
-            result.add(new ProgramPortDefinition(port.name(), port.type(), port.required(), 1));
-        }
+        for (var port : ports)
+            if (!port.type().equals(FLOW)) {
+                result.add(new ProgramPortDefinition(port.name(), port.type(), port.required(), 1));
+            }
         return result;
     }
 
@@ -190,9 +191,24 @@ public final class ProgramPackageNodes {
 
     private record Type<C>(Codec<C> configurationCodec, ProgramNodeRole role, ProgramNodePurity purity,
                            Function<C, ProgramNodeSchema> schemas) implements ProgramNodeType<C> {
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(C configuration) { return schemas.apply(configuration); }
-        @Override public ProgramNodeScope scope() { return ProgramNodeScope.COMMON; }
-        @Override public List<ProgramConfigurationPort> configurationPorts(C configuration) { return List.of(); }
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeSchema schema(C configuration) {
+            return schemas.apply(configuration);
+        }
+
+        @Override
+        public ProgramNodeScope scope() {
+            return ProgramNodeScope.COMMON;
+        }
+
+        @Override
+        public List<ProgramConfigurationPort> configurationPorts(C configuration) {
+            return List.of();
+        }
     }
 }

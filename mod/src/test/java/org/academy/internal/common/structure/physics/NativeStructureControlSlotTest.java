@@ -18,6 +18,13 @@ class NativeStructureControlSlotTest {
     private static final StructurePhysicsControl ANCHOR = new StructurePhysicsControl.Anchor(
             new Vec3(0.5, 0.5, 0.5), new Vec3(2, 3, 4), Vec3.ZERO, 10, 1, 100);
 
+    private static void assertTerminal(NativeStructureControlSlot.Ticket ticket,
+                                       StructurePhysicsLease.State expected) {
+        assertEquals(expected, ticket.state());
+        assertEquals(0, ticket.remainingTicks());
+        assertTrue(ticket.control().isEmpty());
+    }
+
     @Test
     void consumedLeasedForceStillExcludesEveryOtherWriterUntilExpiry() {
         var slot = new NativeStructureControlSlot();
@@ -253,12 +260,5 @@ class NativeStructureControlSlotTest {
         slot.setUnleased(ANCHOR);
         assertEquals(ANCHOR, slot.control().orElseThrow());
         assertTrue(slot.clearUnleased());
-    }
-
-    private static void assertTerminal(NativeStructureControlSlot.Ticket ticket,
-                                       StructurePhysicsLease.State expected) {
-        assertEquals(expected, ticket.state());
-        assertEquals(0, ticket.remainingTicks());
-        assertTrue(ticket.control().isEmpty());
     }
 }

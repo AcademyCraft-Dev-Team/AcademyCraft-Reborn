@@ -14,7 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class ExternalAbilityRuntime {
     private static final Map<Identifier, ExternalAbilityProvider> PROVIDERS = new ConcurrentHashMap<>();
 
-    private ExternalAbilityRuntime() { }
+    private ExternalAbilityRuntime() {
+    }
 
     public static void register(ExternalAbilityProvider provider) {
         Objects.requireNonNull(provider, "provider");
@@ -23,7 +24,7 @@ public final class ExternalAbilityRuntime {
     }
 
     public static Optional<ExternalAbilityDescriptor> describe(AbilityActorContext actor,
-                                                              ExternalAbilityRequest request) {
+                                                               ExternalAbilityRequest request) {
         thread(actor.level());
         var provider = PROVIDERS.get(request.provider());
         return provider == null ? Optional.empty() : provider.describe(actor, request.abilityId());
@@ -49,7 +50,8 @@ public final class ExternalAbilityRuntime {
 
     static int preparedLifetime(ExternalAbilityProvider.Prepared prepared, int requestedDurationTicks) {
         int lifetime = prepared.lifetimeTicks(requestedDurationTicks);
-        if (lifetime < 1 || lifetime > 1200) throw new IllegalArgumentException("Prepared ability lifetime is out of range");
+        if (lifetime < 1 || lifetime > 1200)
+            throw new IllegalArgumentException("Prepared ability lifetime is out of range");
         return lifetime;
     }
 
@@ -96,16 +98,33 @@ public final class ExternalAbilityRuntime {
         Plan(AbilityActorContext actor, ServerLevel level, ExternalAbilityAuthority authority,
              ExternalAbilityRequest request, ExternalAbilityDescriptor descriptor,
              ExternalAbilityProvider provider, ExternalAbilityProvider.Prepared prepared, int lifetime) {
-            this.actor = actor; this.level = level; this.authority = authority; this.request = request;
-            this.descriptor = descriptor; this.provider = provider; this.prepared = prepared;
+            this.actor = actor;
+            this.level = level;
+            this.authority = authority;
+            this.request = request;
+            this.descriptor = descriptor;
+            this.provider = provider;
+            this.prepared = prepared;
             this.lifetime = lifetime;
         }
 
-        @Override public ExternalAbilityDescriptor descriptor() { return descriptor; }
-        @Override public ExternalAbilityRequest request() { return request; }
-        @Override public int lifetimeTicks() { return lifetime; }
+        @Override
+        public ExternalAbilityDescriptor descriptor() {
+            return descriptor;
+        }
 
-        @Override public ExternalAbilityExecution start() {
+        @Override
+        public ExternalAbilityRequest request() {
+            return request;
+        }
+
+        @Override
+        public int lifetimeTicks() {
+            return lifetime;
+        }
+
+        @Override
+        public ExternalAbilityExecution start() {
             thread(level);
             if (used) throw new IllegalStateException("Ability plan already consumed");
             used = true;

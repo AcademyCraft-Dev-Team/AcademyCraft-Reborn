@@ -2,6 +2,7 @@ package org.academy.desktop.platform
 
 import com.mojang.renderpearl.api.device.GpuBackend
 import org.lwjgl.sdl.SDLError
+import org.lwjgl.sdl.SDLEvents.*
 import org.lwjgl.sdl.SDLVideo
 import org.lwjgl.sdl.SDL_Event
 import org.lwjgl.system.MemoryStack
@@ -49,60 +50,70 @@ class DesktopWindow(
         if (handle == 0L) {
             throw IllegalStateException("Failed to create window: ${SDLError.SDL_GetError()}")
         }
-        SDLVideo.SDL_SetWindowMinimumSize(handle, MIN_WIDTH, MIN_HEIGHT)
-        shouldClose = false
-        isIconified = false
-        isFocused = true
-        refreshFramebufferSize()
-        LOGGER.info("Created window using SDL video driver: {}", SDLVideo.SDL_GetCurrentVideoDriver())
+        try {
+            SDLVideo.SDL_SetWindowMinimumSize(handle, MIN_WIDTH, MIN_HEIGHT)
+            refreshSize()
+            LOGGER.info("Created window using SDL video driver: {}", SDLVideo.SDL_GetCurrentVideoDriver())
+        } catch (failure: Throwable) {
+            runCatching { close() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
     }
 
     fun setTitle(title: String) {
         SDLVideo.SDL_SetWindowTitle(handle, title)
     }
 
-    /**
-     * 处理一个 SDL 事件，返回 true 表示 framebuffer 尺寸发生变化，宿主需重建渲染目标 / surface。
-     */
     fun handleEvent(event: SDL_Event): Boolean {
         when (event.type()) {
             SDL_EVENT_QUIT, SDL_EVENT_TERMINATING, SDL_EVENT_WINDOW_CLOSE_REQUESTED -> shouldClose = true
             SDL_EVENT_WINDOW_RESIZED -> {
                 width = event.window().data1()
                 height = event.window().data2()
+                return true
             }
 
             SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED -> {
-                val w = event.window().data1()
-                val h = event.window().data2()
-                if (w > 0 && h > 0) {
-                    framebufferWidth = w
-                    framebufferHeight = h
-                    return true
-                }
+                framebufferWidth = event.window().data1()
+                framebufferHeight = event.window().data2()
+                return true
             }
 
-            SDL_EVENT_WINDOW_MINIMIZED -> isIconified = true
-            SDL_EVENT_WINDOW_RESTORED, SDL_EVENT_WINDOW_MAXIMIZED -> isIconified = false
+            SDL_EVENT_WINDOW_MINIMIZED -> {
+                isIconified = true
+                return true
+            }
+
+            SDL_EVENT_WINDOW_RESTORED, SDL_EVENT_WINDOW_MAXIMIZED -> {
+                isIconified = false
+                refreshSize()
+                return true
+            }
+
             SDL_EVENT_WINDOW_FOCUS_GAINED -> isFocused = true
             SDL_EVENT_WINDOW_FOCUS_LOST -> isFocused = false
-            SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED -> {
-                refreshFramebufferSize()
+            SDL_EVENT_WINDOW_DISPLAY_CHANGED, SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED -> {
+                refreshSize()
                 return true
             }
         }
         return false
     }
 
-    fun refreshFramebufferSize() {
+    private fun refreshSize() {
         MemoryStack.stackPush().use { stack ->
             val outWidth = stack.mallocInt(1)
             val outHeight = stack.mallocInt(1)
+            check(SDLVideo.SDL_GetWindowSize(handle, outWidth, outHeight)) {
+                "Failed to query window size: ${SDLError.SDL_GetError()}"
+            }
+            width = outWidth.get(0)
+            height = outHeight.get(0)
             if (!SDLVideo.SDL_GetWindowSizeInPixels(handle, outWidth, outHeight)) {
                 throw IllegalStateException("Failed to query window size in pixels: ${SDLError.SDL_GetError()}")
             }
-            framebufferWidth = maxOf(outWidth.get(0), 1)
-            framebufferHeight = maxOf(outHeight.get(0), 1)
+            framebufferWidth = outWidth.get(0)
+            framebufferHeight = outHeight.get(0)
         }
     }
 
@@ -118,17 +129,5 @@ class DesktopWindow(
 
         /** SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY. */
         const val FLAGS = 8224L
-
-        const val SDL_EVENT_QUIT = 0x100
-        const val SDL_EVENT_TERMINATING = 0x210
-        const val SDL_EVENT_WINDOW_CLOSE_REQUESTED = 0x101
-        const val SDL_EVENT_WINDOW_RESIZED = 0x206
-        const val SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED = 0x207
-        const val SDL_EVENT_WINDOW_MINIMIZED = 0x209
-        const val SDL_EVENT_WINDOW_MAXIMIZED = 0x20A
-        const val SDL_EVENT_WINDOW_RESTORED = 0x20B
-        const val SDL_EVENT_WINDOW_FOCUS_GAINED = 0x20E
-        const val SDL_EVENT_WINDOW_FOCUS_LOST = 0x20F
-        const val SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED = 0x213
     }
 }

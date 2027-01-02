@@ -24,14 +24,6 @@ public record ProgramDirection(double x, double y, double z) {
         z *= inverseLength;
     }
 
-    public ProgramDirection opposite() {
-        return new ProgramDirection(-x, -y, -z);
-    }
-
-    public double dot(ProgramDirection other) {
-        return x * other.x + y * other.y + z * other.z;
-    }
-
     public static ProgramDirection between(
             ProgramWorldPosition from,
             ProgramWorldPosition to
@@ -40,5 +32,13 @@ public record ProgramDirection(double x, double y, double z) {
             throw new IllegalArgumentException("Cannot derive a direction across dimensions");
         }
         return new ProgramDirection(to.x() - from.x(), to.y() - from.y(), to.z() - from.z());
+    }
+
+    public ProgramDirection opposite() {
+        return new ProgramDirection(-x, -y, -z);
+    }
+
+    public double dot(ProgramDirection other) {
+        return x * other.x + y * other.y + z * other.z;
     }
 }

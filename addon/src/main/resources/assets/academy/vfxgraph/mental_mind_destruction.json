@@ -10,10 +10,34 @@
       "default": {
         "type": "CURVE",
         "curve": [
-          {"t": 0, "v": 0.25, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 0.1, "v": 1.0, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 0.65, "v": 0.55, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 1, "v": 0, "it": 0, "ot": 0, "i": "SMOOTH"}
+          {
+            "t": 0,
+            "v": 0.25,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 0.1,
+            "v": 1.0,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 0.65,
+            "v": 0.55,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          }
         ]
       }
     }
@@ -207,11 +231,24 @@
   ],
   "operators": [],
   "flow": [
-    {"from": "spawn", "to": "init"},
-    {"from": "init", "to": "update"},
-    {"from": "update", "to": "output"}
+    {
+      "from": "spawn",
+      "to": "init"
+    },
+    {
+      "from": "init",
+      "to": "update"
+    },
+    {
+      "from": "update",
+      "to": "output"
+    }
   ],
   "blockFlows": [],
   "dataEdges": [],
-  "outputs": ["out_shards", "out_ring", "out_sparks"]
+  "outputs": [
+    "out_shards",
+    "out_ring",
+    "out_sparks"
+  ]
 }

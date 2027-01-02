@@ -1,21 +1,19 @@
 package org.academy.api.client.hud.terminal
 
-import com.mojang.blaze3d.buffers.Std140Builder
-import com.mojang.blaze3d.buffers.Std140SizeCalculator
+import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.platform.InputConstants
-import com.mojang.blaze3d.platform.Window
-import com.mojang.blaze3d.resource.RenderTargetDescriptor
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.screens.Screen
+import net.minecraft.network.chat.Component
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.PreeditEvent
-import net.minecraft.client.renderer.DynamicGpuDataStorage.DynamicGpuData
 import net.minecraft.resources.Identifier
 import net.minecraft.util.Mth
 import net.neoforged.bus.api.SubscribeEvent
@@ -26,75 +24,54 @@ import org.academy.AcademyCraftConfig
 import org.academy.api.client.app.App
 import org.academy.api.client.gui.animation.*
 import org.academy.api.client.gui.animation.ObjectAnimator.Companion.ofFloat
-import org.academy.api.client.gui.animation.ValueAnimator.Companion.ofFloat
-import org.academy.api.client.gui.command.LocalBounds
-import org.academy.api.client.gui.command.PosTexRectDrawCommand
 import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.event.CharTypedEvent
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.KeyEvent
 import org.academy.api.client.gui.event.MouseEvent
-import org.academy.api.client.gui.event.MouseEvent.Companion.createDragEvent
 import org.academy.api.client.gui.event.MouseEvent.Companion.createMoveEvent
 import org.academy.api.client.gui.event.MouseEvent.Companion.createPressEvent
 import org.academy.api.client.gui.event.MouseEvent.Companion.createReleaseEvent
+import org.academy.api.client.gui.frame.UiSampleWindow
 import org.academy.api.client.gui.layout.Gravity
-import org.academy.api.client.gui.layout.SizeMode
-import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.render.UiContext
+import org.academy.api.client.gui.render.UploadResult
 import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.input.*
 import org.academy.api.client.render.Render
-import org.academy.api.client.render.UniformPayload
 import org.academy.api.client.resources.R
 import org.academy.api.client.thread.MainThread
 import org.academy.api.client.util.ClientUtil
-import org.academy.api.common.util.MathUtil
 import org.joml.Matrix4f
-import org.joml.Quaternionf
 import org.joml.Vector3f
 import org.joml.Vector4f
 import org.lwjgl.sdl.SDLMouse
-import java.nio.ByteBuffer
 import java.util.*
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import java.util.function.Consumer
 import kotlin.concurrent.Volatile
 import kotlin.math.abs
 import kotlin.math.sign
-import kotlin.math.tan
 import net.minecraft.client.input.KeyEvent as VanillaKeyEvent
 
 class TerminalHud private constructor() {
-    private var context: Context = Context()
+    private val context: Context
     private val uiContext: UiContext
     private val config: TerminalConfig
 
     val root: WidgetContainer
         get() = context.get()
 
-    /**
-     * 0.0f : 面向鼠标喵
-     *
-     * 1.0f : 平行于屏幕喵
-     */
-    private var viewStateProgress = 0.0f
-    private var viewMarginRight = 32f
-
-    @Volatile
-    private var xPos = 0.0
-
-    @Volatile
-    private var yPos = 0.0
-
-    @Volatile
+    private val frames = TerminalFrames()
+    private var cursor = TerminalCursor(0.0, 0.0)
+    private var pressedButton = -1
     private var posChanged = false
 
     init {
         AcademyCraftConfig.registerTypeHandler(CONFIG_KEY, TerminalConfig.Action.INSTANCE)
         config = AcademyCraftClient.Config.INSTANCE.getConfig(CONFIG_KEY)
+        context = Context(config)
 
         val defaultKey = InputSystem.combo(
             InputSystem.InputType.KEYBOARD,
@@ -108,71 +85,43 @@ class TerminalHud private constructor() {
             InputSystem.afterSharedInput { if (!isActive) toggleActive() }
         }
 
-        uiContext = createUiContext()
-    }
-
-    private fun createUiContext(): UiContext {
-        return object : UiContext() {
-            override fun generateCommands(
-                context: Canvas, rootWidget: WidgetContainer, mouseX: Double, mouseY: Double, partialTick: Float
-            ) {
-                super.generateCommands(context, rootWidget, mouseX, mouseY, partialTick)
-
-                context.pose().pushPose()
-                run {
-                    context.pose().translate(xPos.toFloat(), yPos.toFloat())
-
-                    var sdfData = SDFData(Vector4f(0f, 0f, 0f, 0.75f), 0.5f, 0.5f)
-
-                    context.pose().pushPose()
-                    run {
-                        context.pose().translate(-2f, -2f)
-                        submitGlowCommand(context, 4f, sdfData)
-                    }
-                    context.pose().popPose()
-
-                    context.pose().pushPose()
-                    run {
-                        context.pose().translate(-1.5f, -1.5f)
-                        sdfData = SDFData(Vector4f(1f, 1f, 1f, 1f), 0.5f, 0.25f)
-                        submitGlowCommand(context, 3f, sdfData)
-                    }
-                    context.pose().popPose()
-                }
-                context.pose().popPose()
-            }
-
-            fun submitGlowCommand(context: Canvas, size: Float, sdfData: SDFData) {
-                val glowCommand: PosTexRectDrawCommand = object : PosTexRectDrawCommand(
-                    Render.RenderPipelines.SDF_CIRCLE_GLOW,
-                    size,
-                    size,
-                    0f,
-                    0f,
-                    1f,
-                    1f,
-                    mutableListOf(),
-                    listOf(
-                        UniformPayload(
-                            "GlowUniforms", SDFData::class.java, sdfData, SDFData.UBO_SIZE
-                        )
-                    )
-                ) {
-                    override fun localBounds(): LocalBounds? = null
-                }
-                context.submit(glowCommand)
-            }
-        }
+        uiContext = UiContext()
     }
 
     @MainThread
     fun toggleActive() {
-        if (ClientUtil.hasScreen()) return
+        val mc = Minecraft.getInstance()
+        when (mc.gui.screen()) {
+            null -> mc.gui.setScreen(TerminalScreen())
+            is TerminalScreen -> mc.gui.setScreen(null)
+        }
+    }
 
+    private inner class TerminalScreen : Screen(Component.translatable("app.academy.settings.keybind.group.terminal")) {
+        override fun extractRenderState(graphics: GuiGraphicsExtractor) {}
+
+        override fun extractBackground(graphics: GuiGraphicsExtractor) {}
+
+        override fun isInGameUi(): Boolean = true
+
+        override fun isPauseScreen(): Boolean = false
+
+        override fun added() {
+            super.added()
+            setActive(true)
+        }
+
+        override fun removed() {
+            setActive(false)
+            super.removed()
+        }
+    }
+
+    private fun setActive(active: Boolean) {
+        if (isActive == active) return
         InputSystem.cancelPendingTaps()
-        val last: Boolean = isActive
-        isActive = !last
-        if (!isActive) InputSystem.cancelRebind()
+        isActive = active
+        if (!active) InputSystem.cancelRebind()
 
         val mc = Minecraft.getInstance()
         val w = mc.window
@@ -182,159 +131,149 @@ class TerminalHud private constructor() {
             mapping.setDown(false)
             mapping.clickCount = 0
         }
+        frames.discard()
+        uiContext.invalidateRoot()
+        pressedButton = -1
+        posChanged = false
         context.reset()
         if (isActive) {
             mc.gameMode?.stopDestroyBlock()
             ClientUtil.playDownSound()
             val width = w.guiScaledWidth
             val height = w.guiScaledHeight
-            xPos = width / 2.0
-            yPos = height / 2.0
-            mc.mouseHandler.releaseMouse()
+            cursor = TerminalCursor(width / 2.0, height / 2.0)
             SDLMouse.SDL_HideCursor()
             context.get().requestLayout()
         } else {
             SDLMouse.SDL_ShowCursor()
-            mc.mouseHandler.grabMouse()
         }
     }
 
     @MainThread
-    fun perform(mouseX: Double, mouseY: Double, deltaPartialTick: Float) {
+    fun perform(deltaPartialTick: Float) {
         if (!isActive) return
+        frames.discard()
+        val mc = Minecraft.getInstance()
+        val window = mc.window
+        if (window.width <= 0 || window.height <= 0 || window.guiScaledWidth <= 0 || window.guiScaledHeight <= 0) return
+        if (!mc.isWindowActive && pressedButton >= 0) {
+            pressedButton = -1
+            root.cancelPointerCapture()
+        }
+        val position = cursor
+        val frameRoot = root
         if (posChanged) {
-            context.get().dispatchEvent(createMoveEvent(xPos, yPos))
+            posChanged = false
+            frameRoot.dispatchEvent(createMoveEvent(position.x, position.y))
         }
-        uiContext.perform(context.get(), mouseX, mouseY, deltaPartialTick)
-        posChanged = false
-    }
-
-    fun render(
-        width: Int, height: Int,
-        color: GpuTextureView,
-        depth: GpuTextureView,
-        drewStencil: AtomicBoolean
-    ) {
-        if (!isActive) return
-
-        val desc = RenderTargetDescriptor(
-            width, height,
-            RenderTargetDescriptor.TextureProperties(Vector4f(0f), GpuFormat.RGBA8_UNORM),
-            RenderTargetDescriptor.TextureProperties(Vector4f(0f), GpuFormat.D32_FLOAT_S8_UINT)
-        )
-        val terminalTarget = Render.Buffers.getResourcePool().acquire(desc)
-
-        try {
-            uiContext.upload(terminalTarget, false)
-
-            val terminalView = terminalTarget.getColorTextureView() ?: return
-
-            val mc = Minecraft.getInstance()
-            val window = mc.window
-
-            val aspectRatio = window.width.toFloat() / window.height
-            val fovY = MathUtil.calculateVerticalFov(80.0, aspectRatio.toDouble()).toFloat()
-
-            val viewMatrix = calculateViewMatrix(window, fovY)
-            val dynamicTransformsSlice: GpuBufferSlice = createDynamicTransformsSlice(viewMatrix)
-            val projectionUBSlice: GpuBufferSlice = createProjectionUboSlice(fovY, aspectRatio)
-
-            val commandEncoder = RenderSystem.getDevice().createCommandEncoder()
-
-            commandEncoder.createRenderPass(
-                { "Blit Pass to $color $depth" },
-                Render.COLOR_DEPTH_STENCIL, color, Optional.empty(), depth, OptionalDouble.of(1.0)
-            ).use { renderPass ->
-                renderPass.setPipeline(RenderSystem.getCompiledPipeline(Render.RenderPipelines.IMAGE_STENCIL_PREMULTIPLIED_ALPHA, renderPass.activeSubpass()))
-                renderPass.setUniform(
-                    "Sampler0",
-                    terminalView,
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
-                )
-                renderPass.setUniform("Projection", projectionUBSlice)
-                renderPass.setUniform("DynamicTransforms", dynamicTransformsSlice)
-
-                renderPass.setVertexBuffer(0, Render.Buffers.getInstance().fsQuadUvColorVBSDC.slice())
-                val sequentialBuffer = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS)
-                renderPass.setIndexBuffer(sequentialBuffer.getBuffer(6), sequentialBuffer.type())
-                renderPass.drawIndexed(6, 1, 0, 0, 0)
-            }
-            drewStencil.set(true)
-        } finally {
-            Render.Buffers.getResourcePool().release(desc, terminalTarget)
-        }
-    }
-
-    private fun calculateViewMatrix(window: Window, fovY: Float): Matrix4f {
+        if (!isActive || root !== frameRoot) return
+        val width = window.width
+        val height = window.height
         val guiWidth = window.guiScaledWidth
         val guiHeight = window.guiScaledHeight
-        val viewMatrix = Matrix4f().identity()
+        val progress = context.viewStateProgress
+        val margin = context.viewMarginRight
+        val radius = getBlurRadius()
+        val recording = uiContext.record(
+            frameRoot, position.x, position.y, deltaPartialTick, guiWidth.toFloat(), guiHeight.toFloat(),
+            window.guiScale.toFloat(), width, height, overlay = position::appendTo
+        ) ?: return
+        if (isActive && root === frameRoot) {
+            frames.publish(
+                TerminalFrame(
+                    width,
+                    height,
+                    guiWidth,
+                    guiHeight,
+                    position,
+                    progress,
+                    margin,
+                    radius,
+                    recording
+                )
+            )
+        }
+    }
 
-        val z = -2.5125f
-        val scale = (2 * abs(z) * tan((fovY / 2).toDouble()) / guiHeight).toFloat()
+    internal fun consumeFrame(width: Int, height: Int, draw: (TerminalFrame) -> Boolean) =
+        frames.consume(width, height, draw)
 
-        viewMatrix.translate(0.0f, 0.0f, z)
-        viewMatrix.scale(scale, scale, scale)
+    internal fun accounting() = frames.accounting()
 
-        viewMatrix.translate(0f, 0f, 0f)
+    internal fun render(
+        frame: TerminalFrame,
+        content: RenderTarget,
+        color: GpuTextureView,
+        depth: GpuTextureView
+    ): Boolean {
+        if (!isActive || uiContext.submit(content, false, frame.recording) != UploadResult.CONSUMED) return false
+        val terminalView = content.colorTextureView ?: return false
+        val dynamicTransformsSlice = createDynamicTransformsSlice(frame.viewMatrix())
+        val projectionUBSlice = createProjectionUboSlice(frame.fovY, frame.aspectRatio)
+        val pipeline = Render.RenderPipelines.IMAGE_STENCIL_PREMULTIPLIED_ALPHA
+        RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+            { "Blit Pass to $color $depth" },
+            Render.COLOR_DEPTH_STENCIL, color, Optional.empty(), depth, OptionalDouble.of(1.0)
+        ).use { renderPass ->
+            renderPass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, renderPass.activeSubpass()))
+            renderPass.setUniform(
+                "Sampler0",
+                terminalView,
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+            )
+            renderPass.setUniform("Projection", projectionUBSlice)
+            renderPass.setUniform("DynamicTransforms", dynamicTransformsSlice)
 
-        val dx = (xPos - guiWidth - viewMarginRight - R.ui.terminal_hud.main_width / 2f).toFloat()
-        val dy = (yPos - guiHeight / 2.0f).toFloat()
-
-        val rotateY = Mth.lerp(viewStateProgress, dx * 0.05f - 5, 0f)
-        val rotateX = Mth.lerp(viewStateProgress, -dy * 0.05f - 1, 0f)
-        val centerX: Float = (guiWidth / 2.0f) - viewMarginRight - R.ui.terminal_hud.main_width / 2f
-
-        viewMatrix.translate(centerX, 0f, 0.0f)
-        viewMatrix.rotate(
-            Quaternionf().fromAxisAngleDeg(Vector3f(0.0f, 1.0f, 0.0f), rotateY)
-        )
-        viewMatrix.rotate(
-            Quaternionf().fromAxisAngleDeg(Vector3f(1.0f, 0.0f, 0.0f), rotateX)
-        )
-        viewMatrix.translate(-centerX, 0f, 0.0f)
-
-        viewMatrix.translate(-(guiWidth / 2.0f), -(guiHeight / 2.0f), 0.0f)
-
-        return viewMatrix
+            renderPass.setVertexBuffer(0, Render.Buffers.getInstance().fsQuadUvColorVBSDC.slice())
+            val sequentialBuffer = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS)
+            renderPass.setIndexBuffer(sequentialBuffer.getBuffer(6), sequentialBuffer.type())
+            renderPass.drawIndexed(6, 1, 0, 0, 0)
+        }
+        UiSampleWindow.recordBlit(pipeline)
+        return true
     }
 
     fun closeApp() {
         context.closeApp()
     }
 
+    internal val appOpening get() = config.appOpening
+
+    @MainThread
+    internal fun previewOpening(opening: AppOpening) {
+        if (config.appOpening != opening) {
+            config.appOpening = opening
+            AcademyCraftClient.Config.INSTANCE.save()
+        }
+        context.replayOpening()
+    }
+
     @MainThread
     @JvmOverloads
     fun openApp(id: Identifier, target: Identifier? = null): Boolean {
         val app = LINKS[id] ?: return false
-        if (ClientUtil.hasScreen() || (app is App.Conditional && !app.isAvailable())) return false
-        if (!isActive) toggleActive()
+        if (app is App.Conditional && !app.isAvailable()) return false
+        if (!isActive && ClientUtil.hasNoScreen()) toggleActive()
+        if (!isActive) return false
         context.openApp(app, target)
         return true
     }
 
     @SubscribeEvent
     fun onMouseMove(event: MouseMoveEvent) {
-        if (isActive && ClientUtil.hasNoScreen()) {
-            val guiScale = Minecraft.getInstance().window.guiScale
-            val deltaGuiX = event.xpos / guiScale
-            val deltaGuiY = event.ypos / guiScale
+        if (isActive) {
             val window = Minecraft.getInstance().window
-            val newX = Math.clamp(deltaGuiX, 0.0, window.guiScaledWidth.toDouble())
-            val newY = Math.clamp(deltaGuiY, 0.0, window.guiScaledHeight.toDouble())
-            if (newX != xPos || newY != yPos) {
-                xPos = newX
-                yPos = newY
-                posChanged = true
-            }
-            if (InputSystem.currentMouseAction == 1 || InputSystem.currentMouseAction == 2) {
-                context.get().dispatchEvent(
-                    createDragEvent(
-                        xPos, yPos, InputSystem.currentMouseButton, deltaGuiX, deltaGuiY
-                    )
+            if (window.screenWidth > 0 && window.screenHeight > 0) {
+                val previous = cursor
+                cursor = TerminalCursor.fromWindow(
+                    event.xpos, event.ypos, window.screenWidth, window.screenHeight,
+                    window.guiScaledWidth, window.guiScaledHeight
                 )
+                if (previous != cursor) {
+                    posChanged = true
+                    if (pressedButton >= 0) root.dispatchEvent(cursor.dragFrom(previous, pressedButton))
+                }
             }
-
             event.setCanceled(true)
         }
     }
@@ -342,8 +281,8 @@ class TerminalHud private constructor() {
     @SubscribeEvent
     fun onMouseButton(event: MouseButtonEvent) {
         if (!isActive && event.action == InputConstants.PRESS) InputSystem.cancelPendingTaps()
-        if (isActive && Minecraft.getInstance().gui.screen() == null) {
-            if (InputSystem.matchesKeyBinding(
+        if (isActive) {
+            if (InputSystem.matchesUiKeyBinding(
                     KEY_NAME_TOGGLE,
                     InputSystem.InputType.MOUSE,
                     event.button,
@@ -358,12 +297,13 @@ class TerminalHud private constructor() {
             InputSystem.currentMouseButton = event.button
             InputSystem.currentMouseAction = event.action
             InputSystem.currentMouseModifier = event.modifiers
-            val inputEvent =
-                if (event.action == 1)
-                    createPressEvent(xPos, yPos, event.button)
-                else
-                    createReleaseEvent(xPos, yPos, event.button)
-            context.get().dispatchEvent(inputEvent)
+            if (event.action == InputConstants.PRESS && pressedButton < 0) {
+                pressedButton = event.button
+                root.dispatchEvent(createPressEvent(cursor.x, cursor.y, event.button))
+            } else if (event.action == InputConstants.RELEASE && pressedButton == event.button) {
+                pressedButton = -1
+                root.dispatchEvent(createReleaseEvent(cursor.x, cursor.y, event.button))
+            }
             event.setCanceled(true)
         }
     }
@@ -371,119 +311,60 @@ class TerminalHud private constructor() {
     @SubscribeEvent
     fun onMouseScroll(event: MouseScrollEvent) {
         if (!isActive) InputSystem.cancelPendingTaps()
-        if (isActive && ClientUtil.hasNoScreen()) {
+        if (isActive) {
             val options = Minecraft.getInstance().options
             val d0 = ((if (options.discreteMouseScroll().get()) sign(event.yOffset) else
                 event.yOffset
                     ) * options.mouseWheelSensitivity().get())
-            context.get().dispatchEvent(MouseEvent.createScrollEvent(xPos, yPos, d0))
+            context.get().dispatchEvent(MouseEvent.createScrollEvent(cursor.x, cursor.y, d0))
             event.setCanceled(true)
         }
     }
 
-    @SubscribeEvent
     fun onKey(event: KeyInputEvent) {
-        if (!isActive || !ClientUtil.hasNoScreen()) return
-        if (TextInputFocus.isActive() && event.key != InputConstants.KEY_ESCAPE) {
-            if (!ClientUtil.isControlKey(event.key, event.scanCode, event.modifiers)) {
-                context.get().dispatchEvent(
-                    KeyEvent(
-                        if (event.action == InputConstants.RELEASE) EventType.KEY_RELEASED
-                        else EventType.KEY_PRESSED,
-                        event.key,
-                        event.scanCode,
-                        event.modifiers
-                    )
-                )
-            }
-            event.setCanceled(true)
-            return
-        }
-        if (InputSystem.matchesKeyBinding(
-                KEY_NAME_TOGGLE,
-                InputSystem.InputType.KEYBOARD,
-                event.key,
-                event.action,
-                event.modifiers
+        if (!isActive) return
+        val pressed = event.action == InputConstants.PRESS
+        val escape = event.key == InputConstants.KEY_ESCAPE
+        if (!escape && !TextInputFocus.isActiveWithin(context.get())) {
+            val inventory = pressed && Minecraft.getInstance().options.keyInventory.matches(
+                VanillaKeyEvent(event.key, event.scanCode, event.modifiers, false)
             )
-        ) {
-            toggleActive()
-            event.setCanceled(true)
-            return
-        }
-        if (event.action == InputConstants.PRESS) {
-            val vanillaEvent = VanillaKeyEvent(
-                event.key,
-                event.scanCode,
-                event.modifiers,
-                false
-            )
-            if (event.key == InputConstants.KEY_ESCAPE) {
-                val routed = KeyEvent(
-                    EventType.KEY_PRESSED,
-                    event.key,
-                    event.scanCode,
-                    event.modifiers
+            if (inventory || InputSystem.matchesUiKeyBinding(
+                    KEY_NAME_TOGGLE, InputSystem.InputType.KEYBOARD, event.key, event.action, event.modifiers
                 )
-                context.get().dispatchEvent(routed)
-                if (routed.isConsumed) {
-                    event.setCanceled(true)
-                    return
-                }
+            ) {
                 toggleActive()
-                event.setCanceled(true)
-                return
-            }
-            if (Minecraft.getInstance().options.keyInventory.matches(vanillaEvent)) {
-                toggleActive()
-                event.setCanceled(true)
                 return
             }
         }
-        if (!ClientUtil.isControlKey(event.key, event.scanCode, event.modifiers)) {
-            val keyEvent = KeyEvent(
-                if (event.action == InputConstants.RELEASE) EventType.KEY_RELEASED else EventType.KEY_PRESSED,
-                event.key, event.scanCode, event.modifiers
-            )
-            context.get().dispatchEvent(keyEvent)
-            event.setCanceled(true)
-        }
+        val routed = KeyEvent(
+            if (event.action == InputConstants.RELEASE) EventType.KEY_RELEASED else EventType.KEY_PRESSED,
+            event.key, event.scanCode, event.modifiers
+        )
+        context.get().dispatchEvent(routed)
+        if (escape && pressed && !routed.isConsumed && isActive) toggleActive()
     }
 
     private fun onCharacterInput(event: CharacterEvent): Boolean {
-        if (!isActive || !ClientUtil.hasNoScreen()) return false
-        val inputEvent = CharTypedEvent(event.codepoint())
-        context.get().dispatchEvent(inputEvent)
-        return inputEvent.isConsumed
+        if (!isActive) return false
+        context.get().dispatchEvent(CharTypedEvent(event.codepoint()))
+        return true
     }
 
     private fun onPreeditInput(event: PreeditEvent?): Boolean {
-        return !(!isActive || !ClientUtil.hasNoScreen()) && TextInputFocus.handlePreedit(event)
+        return isActive && TextInputFocus.handlePreedit(event)
     }
 
     @SubscribeEvent
     fun onScreenChange(event: ScreenEvent.Opening) {
         InputSystem.cancelPendingTaps()
-        if (isActive) toggleActive()
     }
 
-    private data class SDFData(
-        val color: Vector4f, val radius: Float,
-        val softness: Float
-    ) : DynamicGpuData {
-        override fun write(buffer: ByteBuffer) {
-            Std140Builder.intoBuffer(buffer)
-                .putVec4(color)
-                .putFloat(radius)
-                .putFloat(softness)
-        }
-
-        companion object {
-            val UBO_SIZE: Int = Std140SizeCalculator().putVec4().putFloat().putFloat().get()
-        }
-    }
-
-    inner class Context : WidgetContext {
+    class Context(private val config: TerminalConfig = TerminalConfig()) : WidgetContext {
+        var viewStateProgress = 0f
+            private set
+        val viewMarginRight get() = (1f - viewStateProgress) * 32f
+        private var transition = App.Transition.CROSSFADE
         private var main = FrameLayoutWidget()
         private var content = LinearLayoutWidget()
         private var appContainer = FrameLayoutWidget()
@@ -495,7 +376,7 @@ class TerminalHud private constructor() {
 
         fun reset() {
             viewStateProgress = 0f
-            viewMarginRight = 32f
+            transition = App.Transition.CROSSFADE
 
             if (root.isAttached()) root.dispatchDetached()
             main.cancelAnimations()
@@ -509,98 +390,98 @@ class TerminalHud private constructor() {
         }
 
         fun createRoot(): FrameLayoutWidget {
-            val root = FrameLayoutWidget()
-
-            val appRows = standaloneColumn(spacing = 4f) {
-                lp {
-                    sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
-                }
-            }
-
             val visible = (APPS + LAST_APPS).filter { it !is App.Conditional || it.isAvailable() }
-            visible.chunked(R.ui.terminal_hud.apps_per_row).forEachIndexed { rowIndex, rowApps ->
-                val row = appRows.row("app_row_$rowIndex") {
-                    lp {
-                        sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
-                    }
-                }
-                rowApps.forEach { app ->
-                    row.add(app.name(), createApp(app))
-                }
-            }
 
-            root.apply {
+            return FrameLayoutWidget().apply {
+                onLayoutComplete = { applyViewState(viewStateProgress) }
+
                 main = frame("main") {
-                    lp {
-                        gravity(Gravity.CENTER_RIGHT)
-                        margin(0f, 0f, 32f, 0f)
-                        size(R.ui.terminal_hud.main_width, R.ui.terminal_hud.main_height)
-                    }
+                    lp(R.ui.terminal_hud.unfolded_main_width, R.ui.terminal_hud.main_height, Gravity.CENTER)
 
                     fill(R.ui.terminal_hud.background_color, "back")
 
                     content = column("content", spacing = 2f) {
+                        lp(width = R.ui.terminal_hud.main_width, gravity = Gravity.CENTER)
+
                         image(R.textures.gui.terminal.icon, "icon") {
-                            lp {
-                                size(16f, 16f)
-                                gravity(Gravity.START)
-                                margin(2f, 2f, 0f, 0f)
-                            }
+                            lp(16f, 16f, Gravity.START) { margin(2f, 2f, 0f, 0f) }
                         }
 
                         fill(R.ui.terminal_hud.primary_color, "split_line") {
-                            lp {
-                                height(1f)
-                                widthMode(SizeMode.MATCH_PARENT)
-                                padding(2f, 0f)
-                            }
+                            lp(height = 1f) { padding(2f, 0f) }
                         }
 
-                        scrollPanel(name = "apps", content = appRows) {
-                            lp {
-                                widthMode(SizeMode.MATCH_PARENT)
-                                gravity(Gravity.CENTER)
-                                padding(4f, 4f, 4f, 2f)
-                            }
+                        scrollPanel(name = "apps") {
+                            lp(gravity = Gravity.CENTER, weight = 1f) { padding(4f, 4f, 4f, 2f) }
 
-                            weight(1f)
+                            linearContent(spacing = 4f) {
+                                visible.chunked(R.ui.terminal_hud.apps_per_row).forEachIndexed { index, apps ->
+                                    row("app_row_$index") {
+                                        apps.forEach { app -> add(app.name(), createApp(app)) }
+                                    }
+                                }
+                            }
                         }
                     }
 
                     appContainer = frame("app_container") {
-                        lp {
-                            sizeMode(SizeMode.MATCH_PARENT, SizeMode.MATCH_PARENT)
-                        }
-
                         isEnabled = false
                         visibility = Widget.Visibility.INVISIBLE
                         alpha = 0f
                     }
                 }
             }
-
-            return root
         }
 
         @JvmOverloads
         fun openApp(app: App, target: Identifier? = null) {
-            content.isEnabled = false
-
-            val fadeOut = animateAlpha(content, 0f, baseDuration = 100)
-            fadeOut.addListener(object : AnimatorListener {
-                override fun onAnimationEnd(animation: Animator) {
-                    content.visibility = Widget.Visibility.INVISIBLE
-                }
-            })
-
-            appContainer.isEnabled = true
-            appContainer.visibility = Widget.Visibility.VISIBLE
+            transition = app.transition
             appContainer.clearChildren()
             val page = if (target != null && app is App.Targeted) app.createContext(target) else app.createContext()
-            appContainer.addChild("current_app", page.get())
-            animateAlpha(appContainer, 1f, baseDuration = 100, startDelay = 100)
+            appContainer.add("current_app", page.get())
+            playOpening()
+        }
 
-            animateMain(1f, root, main)
+        internal fun replayOpening() {
+            if (!appContainer.isVisible()) return
+            content.visibility = Widget.Visibility.VISIBLE
+            content.alpha = 1f
+            appContainer.alpha = 0f
+            applyViewState(0f)
+            playOpening()
+        }
+
+        private fun playOpening() {
+            main.cancelAnimations()
+            content.cancelAnimations()
+            appContainer.cancelAnimations()
+            content.isEnabled = false
+            appContainer.visibility = Widget.Visibility.VISIBLE
+
+            val opening = config.appOpening
+            val start = viewStateProgress
+            val menuAlpha = content.alpha
+            val pageAlpha = appContainer.alpha
+            val distance = maxOf(1f - start, menuAlpha, 1f - pageAlpha)
+            val sequential = transition == App.Transition.FADE_THROUGH && menuAlpha > 0f
+            val fadeOut = if (sequential) 40f else 60f
+            val delay = if (sequential) fadeOut else 0f
+            val fadeIn = if (sequential) 80f else 100f
+            val animator = ofFloat({ fraction ->
+                val elapsed = fraction * opening.durationMillis
+                val exit = (elapsed / fadeOut).coerceAtMost(1f)
+                val entry = (elapsed - delay).coerceAtLeast(0f)
+                content.alpha = menuAlpha * (1f - exit) * (1f - exit)
+                if (exit == 1f) content.visibility = Widget.Visibility.INVISIBLE
+                val opacity = EasingFunctions.EASE_IN_OUT_SINE.getInterpolation((entry / fadeIn).coerceAtMost(1f))
+                appContainer.alpha = Mth.lerp(opacity, pageAlpha, 1f)
+                val interactive = appContainer.alpha > 0f
+                if (appContainer.isEnabled != interactive) appContainer.isEnabled = interactive
+                opening.placePage(appContainer, Mth.lerp(entry / (opening.durationMillis - delay), pageAlpha, 1f))
+                applyViewState(Mth.lerp(opening.expansion.getInterpolation(fraction), start, 1f))
+            }, 0f, 1f).setDuration((opening.durationMillis * distance).toLong())
+            animator.maxFrameStepMillis = OPENING_MAX_STEP_MS
+            main.startPlacementAnimation(animator)
         }
 
         fun closeApp() {
@@ -610,6 +491,7 @@ class TerminalHud private constructor() {
 
             if (appContainer.visibility == Widget.Visibility.INVISIBLE) return
 
+            appContainer.focusedChild = null
             appContainer.isEnabled = false
             val fadeOut = animateAlpha(appContainer, 0f, baseDuration = 75)
             fadeOut.addListener(object : AnimatorListener {
@@ -618,57 +500,19 @@ class TerminalHud private constructor() {
                 }
             })
 
-            animateMain(0f, root, main)
-        }
-
-        fun animateMain(target: Float, root: Widget, main: Widget) {
-            val currentProgress = viewStateProgress
             main.cancelAnimations()
-
-            val distance = abs(target - currentProgress)
-            val baseDuration = 400L
-            val newDuration = (baseDuration * distance).toLong()
-
-            val animator = ofFloat(currentProgress, target)
-                .setDuration(newDuration)
+            val animator = ofFloat(::applyViewState, viewStateProgress, 0f)
+                .setDuration((400L * viewStateProgress).toLong())
                 .setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
-
-            animator.addUpdateListener { anim ->
-                applyViewState(anim.animatedValue, root, main)
-            }
-
-            animator.addListener(object : AnimatorListener {
-                override fun onAnimationEnd(animation: Animator) {
-                    viewStateProgress = target
-                    applyViewState(target, root, main)
-                    main.translationX = 0f
-                    val lp = main.layoutParams as FrameLayoutWidget.LayoutParams
-                    lp.gravity = if (target == 1f) Gravity.CENTER else Gravity.CENTER_RIGHT
-                    main.layoutParams = lp
-                    content.isEnabled = target != 1f
-                }
-            })
-
-            main.startAnimation(animator)
+            main.startPlacementAnimation(animator)
         }
 
-        private fun applyViewState(progress: Float, root: Widget, main: Widget) {
+        private fun applyViewState(progress: Float) {
             viewStateProgress = progress
-
-            main.width = Mth.lerp(progress, R.ui.terminal_hud.main_width, R.ui.terminal_hud.unfolded_main_width)
-
-            viewMarginRight = (1f - progress) * 32f
-            val lp = main.layoutParams
-            if (lp.marginRight != viewMarginRight) {
-                lp.marginRight = viewMarginRight
-                main.layoutParams = lp
-            }
-
-            val parentWidth = root.width
-            val rightAlignedX = parentWidth - viewMarginRight - main.width
-            val centerX = (parentWidth - main.width) / 2f
-            val desiredX = Mth.lerp(progress, rightAlignedX, centerX)
-            main.translationX = desiredX - main.x
+            val fullWidth = R.ui.terminal_hud.unfolded_main_width
+            val visibleWidth = Mth.lerp(progress, R.ui.terminal_hud.main_width, fullWidth)
+            main.revealX = visibleWidth / fullWidth
+            main.translationX = (1f - progress) * (root.width - R.ui.terminal_hud.main_width) / 2f - viewMarginRight
         }
 
         private fun animateAlpha(
@@ -686,7 +530,7 @@ class TerminalHud private constructor() {
                 .setStartDelay(startDelay)
 
             widget.cancelAnimations()
-            widget.startAnimation(anim)
+            widget.startPlacementAnimation(anim)
             return anim
         }
 
@@ -694,19 +538,14 @@ class TerminalHud private constructor() {
             val icon = app.icon()
             val name = app.name()
 
-            val size = 48
-            val height = 62
+            val size = 48f
+            val height = 62f
 
             return standaloneColumn(spacing = 1f) {
-                lp {
-                    size(size.toFloat(), height.toFloat())
-                }
+                lp(size, height)
 
                 button("icon_area") {
-                    lp {
-                        size(size.toFloat(), size.toFloat())
-                    }
-
+                    lp(size, size)
                     onClick { openApp(app) }
 
                     val back = image(R.textures.gui.element.app_back, "back") {
@@ -714,11 +553,7 @@ class TerminalHud private constructor() {
                     }
 
                     val iconWidget = image(icon, "icon") {
-                        lp {
-                            size(size / 2f, size / 2f)
-                            gravity(Gravity.CENTER)
-                        }
-
+                        lp(size / 2f, size / 2f, Gravity.CENTER)
                         rgb(0.9f, 0.9f, 0.9f)
                     }
 
@@ -748,13 +583,7 @@ class TerminalHud private constructor() {
                 }
 
                 text(name, "name") {
-                    lp {
-                        height(0f)
-                        gravity(Gravity.CENTER)
-                    }
-
-                    weight(1f)
-
+                    lp(height = 0f, gravity = Gravity.CENTER, weight = 1f)
                     gravity = Gravity.CENTER
                     ellipsize = Ellipsize.MARQUEE
                     marqueeFadeSize = 6f
@@ -766,6 +595,8 @@ class TerminalHud private constructor() {
     companion object {
         const val CONFIG_KEY: String = "terminal_hud_config"
         const val KEY_NAME_TOGGLE: String = "terminal_hud_config_toggle"
+
+        private const val OPENING_MAX_STEP_MS = 60L
 
         @Volatile
         var isActive: Boolean = false
@@ -806,6 +637,14 @@ class TerminalHud private constructor() {
         fun addLastApp(app: App) {
             if (app !in APPS && app !in LAST_APPS) LAST_APPS.add(app)
         }
+
+        internal fun openingLabels(): List<String> = (APPS.asSequence() + LAST_APPS.asSequence())
+            .filterNot { it is App.Conditional }
+            .take(R.ui.terminal_hud.apps_per_row * 3)
+            .map { it.name() }
+            .filter { it.length in 1..64 }
+            .distinct()
+            .toList()
 
         fun initMain() {
             INSTANCE = TerminalHud()

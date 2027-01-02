@@ -20,6 +20,14 @@ public final class AcademyCraftAdvancementProvider extends AdvancementSubProvide
         super(output);
     }
 
+    private static Component title(String name) {
+        return Component.translatable("advancements.academy.ability." + name + ".title");
+    }
+
+    private static Component description(String name) {
+        return Component.translatable("advancements.academy.ability." + name + ".description");
+    }
+
     @Override
     public void generate() {
         var root = Advancement.Builder.advancement()
@@ -67,13 +75,5 @@ public final class AcademyCraftAdvancementProvider extends AdvancementSubProvide
                 )
                 .build(id)
                 .register(output);
-    }
-
-    private static Component title(String name) {
-        return Component.translatable("advancements.academy.ability." + name + ".title");
-    }
-
-    private static Component description(String name) {
-        return Component.translatable("advancements.academy.ability." + name + ".description");
     }
 }

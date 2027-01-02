@@ -1,20 +1,21 @@
 package org.academy.internal.common.authority;
 
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.time.TemporalPauseSource;
+import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.accelerator.skills.lv5.CrossingTheAbyss;
 import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.academy.api.server.time.TemporalPauseSource;
-import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 
 public final class VectorIntegrityRuntime {
-    private VectorIntegrityRuntime() {}
+    private VectorIntegrityRuntime() {
+    }
 
     public static boolean isTemporalProtected(@Nullable Entity entity) {
         if (entity == null || entity.level().isClientSide()) return false;

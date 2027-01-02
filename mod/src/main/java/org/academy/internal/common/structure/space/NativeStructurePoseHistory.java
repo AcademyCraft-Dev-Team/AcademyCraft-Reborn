@@ -11,10 +11,9 @@ public final class NativeStructurePoseHistory {
     private static final int MAX_FRAMES = 8;
     private final ArrayDeque<Frame> frames = new ArrayDeque<>();
 
-    public record Frame(long tick, long revision, long contentRevision, StructurePose pose) {}
-
     public void remember(long tick, long revision, long contentRevision, StructurePose pose) {
-        if (tick < 0 || revision < 0 || contentRevision < 0) throw new IllegalArgumentException("Negative observation version");
+        if (tick < 0 || revision < 0 || contentRevision < 0)
+            throw new IllegalArgumentException("Negative observation version");
         Objects.requireNonNull(pose, "pose");
         var last = frames.peekLast();
         if (last != null) {
@@ -35,10 +34,18 @@ public final class NativeStructurePoseHistory {
         return frames.stream().filter(frame -> frame.revision == revision && frame.contentRevision == contentRevision).findFirst();
     }
 
-    public void clear() { frames.clear(); }
+    public void clear() {
+        frames.clear();
+    }
 
     private void expire(long now) {
-        if (now < 0 || !frames.isEmpty() && now < frames.getLast().tick) { clear(); return; }
+        if (now < 0 || !frames.isEmpty() && now < frames.getLast().tick) {
+            clear();
+            return;
+        }
         while (!frames.isEmpty() && now - frames.getFirst().tick > MAX_AGE_TICKS) frames.removeFirst();
+    }
+
+    public record Frame(long tick, long revision, long contentRevision, StructurePose pose) {
     }
 }

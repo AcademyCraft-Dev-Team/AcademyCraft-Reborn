@@ -17,7 +17,9 @@ class NativeStructureUseResultPacketTest {
                 assertEquals(19, result.requestId());
                 assertEquals(status, result.status());
                 assertFalse(buffer.isReadable());
-            } finally { buffer.release(); }
+            } finally {
+                buffer.release();
+            }
         }
     }
 
@@ -27,21 +29,29 @@ class NativeStructureUseResultPacketTest {
             var buffer = Unpooled.buffer().writeLong(id).writeByte(0);
             try {
                 assertThrows(IllegalArgumentException.class, () -> NativeStructureUseResultPacket.CODEC.decode(buffer));
-            } finally { buffer.release(); }
+            } finally {
+                buffer.release();
+            }
         }
         for (int status : new int[]{NativeStructureUseResultPacket.Status.values().length, 255}) {
             var buffer = Unpooled.buffer().writeLong(1).writeByte(status);
             try {
                 assertThrows(IllegalArgumentException.class, () -> NativeStructureUseResultPacket.CODEC.decode(buffer));
-            } finally { buffer.release(); }
+            } finally {
+                buffer.release();
+            }
         }
         var truncated = Unpooled.buffer().writeLong(1);
         try {
             assertThrows(IndexOutOfBoundsException.class, () -> NativeStructureUseResultPacket.CODEC.decode(truncated));
-        } finally { truncated.release(); }
+        } finally {
+            truncated.release();
+        }
         var extra = Unpooled.buffer().writeLong(1).writeByte(0).writeByte(0);
         try {
             assertThrows(IllegalArgumentException.class, () -> NativeStructureUseResultPacket.CODEC.decode(extra));
-        } finally { extra.release(); }
+        } finally {
+            extra.release();
+        }
     }
 }

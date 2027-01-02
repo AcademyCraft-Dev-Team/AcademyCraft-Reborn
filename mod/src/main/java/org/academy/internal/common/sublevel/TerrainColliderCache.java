@@ -6,14 +6,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import org.academy.AcademyCraft;
-import org.academy.nativebridge.physics.BodyType;
-import org.academy.nativebridge.physics.NativePhysicsBody;
-import org.academy.nativebridge.physics.NativePhysicsWorld;
-import org.academy.nativebridge.physics.PhysicsBox;
-import org.academy.nativebridge.physics.PhysicsPose;
-import org.academy.nativebridge.physics.PhysicsQuaternion;
-import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.space.NativeStructureTickets;
+import org.academy.nativebridge.physics.*;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -23,10 +17,10 @@ import java.util.function.ToIntFunction;
 public final class TerrainColliderCache implements AutoCloseable {
     public static final int DEFAULT_MAX_SECTIONS = 64;
     public static final int DEFAULT_MAX_BOXES = 28_000;
-    private static final int OPTIONAL_PREWARM_SECTIONS = 16;
-    private static final int BOXES_PER_SECTION = 256;
     static final int MAX_CANDIDATE_SECTIONS = 512;
     static final int MAX_REQUIRED_CHUNKS = 64;
+    private static final int OPTIONAL_PREWARM_SECTIONS = 16;
+    private static final int BOXES_PER_SECTION = 256;
     private static final int MAX_SYNC_CHUNK_LOADS_PER_TICK = 4;
 
     private final ServerLevel host;
@@ -61,11 +55,114 @@ public final class TerrainColliderCache implements AutoCloseable {
     public TerrainColliderCache(ServerLevel host, NativePhysicsWorld world, int maxSections, int maxBoxes) {
         this.host = Objects.requireNonNull(host, "host");
         this.world = Objects.requireNonNull(world, "world");
-        if (maxSections < 1 || maxSections > 64) throw new IllegalArgumentException("Terrain section budget must be in [1, 64]");
+        if (maxSections < 1 || maxSections > 64)
+            throw new IllegalArgumentException("Terrain section budget must be in [1, 64]");
         if (maxBoxes < 1) throw new IllegalArgumentException("Terrain box budget must be positive");
         if (host.getServer() == null) throw new IllegalArgumentException("Terrain host is not attached to a server");
         this.maxSections = maxSections;
         this.maxBoxes = maxBoxes;
+    }
+
+    static boolean covers(CoveragePlan plan, Predicate<SectionKey> receipt) {
+        return plan.bounded() && plan.required().stream().allMatch(receipt);
+    }
+
+    private static double distanceToBounds(SectionKey key, Collection<AABB> activeBounds) {
+        double centerX = key.x() * 16.0 + 8, centerY = key.y() * 16.0 + 8, centerZ = key.z() * 16.0 + 8;
+        double best = Double.POSITIVE_INFINITY;
+        for (var bounds : activeBounds) {
+            if (bounds == null || !finite(bounds)) continue;
+            double dx = Math.max(Math.max(bounds.minX - centerX, centerX - bounds.maxX), 0.0);
+            double dy = Math.max(Math.max(bounds.minY - centerY, centerY - bounds.maxY), 0.0);
+            double dz = Math.max(Math.max(bounds.minZ - centerZ, centerZ - bounds.maxZ), 0.0);
+            best = Math.min(best, dx * dx + dy * dy + dz * dz);
+        }
+        return best;
+    }
+
+    static ChunkPlan planRequiredChunks(Collection<SectionKey> requiredSections) {
+        var chunks = new LinkedHashSet<ChunkPos>();
+        boolean bounded = true;
+        for (var section : requiredSections) {
+            var position = new ChunkPos(section.x(), section.z());
+            if (chunks.contains(position)) continue;
+            if (chunks.size() >= MAX_REQUIRED_CHUNKS) {
+                bounded = false;
+                continue;
+            }
+            chunks.add(position);
+        }
+        return new ChunkPlan(List.copyOf(chunks), bounded);
+    }
+
+    static CoveragePlan planCoverage(Collection<@Nullable AABB> activeBounds, int minHeight, int maxHeight) {
+        var relevant = new ArrayList<AABB>();
+        for (var bounds : activeBounds) {
+            if (bounds != null && finite(bounds) && bounds.maxY > minHeight && bounds.minY < maxHeight) {
+                relevant.add(bounds.inflate(0.1));
+            }
+        }
+        var mandatory = planRequiredCoverage(activeBounds, minHeight, maxHeight);
+        var required = new LinkedHashSet<>(mandatory.required());
+        var nearby = new LinkedHashSet<SectionKey>();
+        halo:
+        for (var key : required)
+            for (int x = key.x() - 1; x <= key.x() + 1; x++) {
+                for (int y = Math.max(minHeight >> 4, key.y() - 1); y <= Math.min((maxHeight - 1) >> 4, key.y() + 1); y++) {
+                    for (int z = key.z() - 1; z <= key.z() + 1; z++) {
+                        if (required.size() + nearby.size() >= MAX_CANDIDATE_SECTIONS) break halo;
+                        var candidate = new SectionKey(x, y, z);
+                        if (!required.contains(candidate)) nearby.add(candidate);
+                    }
+                }
+            }
+        var ordered = new ArrayList<>(nearby);
+        ordered.sort(Comparator.comparingDouble(key -> distanceToBounds(key, relevant)));
+        return new CoveragePlan(List.copyOf(required), List.copyOf(ordered), mandatory.bounded());
+    }
+
+    static CoveragePlan planRequiredCoverage(Collection<@Nullable AABB> activeBounds, int minHeight, int maxHeight) {
+        var required = new LinkedHashSet<SectionKey>();
+        boolean bounded = true;
+        for (var raw : activeBounds) {
+            if (raw == null || !finite(raw)) {
+                bounded = false;
+                continue;
+            }
+            if (raw.maxY <= minHeight || raw.minY >= maxHeight) continue;
+            var bounds = raw.inflate(0.1);
+            int minX = floorSection(bounds.minX), maxX = floorSection(bounds.maxX);
+            int minY = Math.max(floorSection(minHeight), floorSection(bounds.minY));
+            int maxY = Math.min(floorSection(maxHeight - 1.0), floorSection(bounds.maxY));
+            int minZ = floorSection(bounds.minZ), maxZ = floorSection(bounds.maxZ);
+            long nx = (long) maxX - minX + 1, ny = (long) maxY - minY + 1, nz = (long) maxZ - minZ + 1;
+            if (nx <= 0 || ny <= 0 || nz <= 0 || nx > MAX_CANDIDATE_SECTIONS || ny > MAX_CANDIDATE_SECTIONS
+                    || nz > MAX_CANDIDATE_SECTIONS || nx * ny * nz > MAX_CANDIDATE_SECTIONS) {
+                bounded = false;
+                continue;
+            }
+            for (int x = minX; x <= maxX; x++)
+                for (int y = minY; y <= maxY; y++)
+                    for (int z = minZ; z <= maxZ; z++) {
+                        var key = new SectionKey(x, y, z);
+                        if (required.contains(key)) continue;
+                        if (required.size() >= MAX_CANDIDATE_SECTIONS) {
+                            bounded = false;
+                            break;
+                        }
+                        required.add(key);
+                    }
+        }
+        return new CoveragePlan(List.copyOf(required), List.of(), bounded);
+    }
+
+    private static int floorSection(double coordinate) {
+        return (int) Math.floor(coordinate) >> 4;
+    }
+
+    private static boolean finite(AABB bounds) {
+        return Double.isFinite(bounds.minX) && Double.isFinite(bounds.minY) && Double.isFinite(bounds.minZ)
+                && Double.isFinite(bounds.maxX) && Double.isFinite(bounds.maxY) && Double.isFinite(bounds.maxZ);
     }
 
     public void onBlockChanged(BlockPos position) {
@@ -212,7 +309,9 @@ public final class TerrainColliderCache implements AutoCloseable {
         return new Diagnostics(sections.size(), boxes, 0, skipped);
     }
 
-    public boolean coverageComplete() { return coverageComplete; }
+    public boolean coverageComplete() {
+        return coverageComplete;
+    }
 
     public boolean covers(AABB bounds) {
         return covers(requiredPlan(bounds), this::hasReceipt);
@@ -252,13 +351,13 @@ public final class TerrainColliderCache implements AutoCloseable {
         if (coverageFailure.isEmpty()) coverageFailure = reason;
     }
 
-    static boolean covers(CoveragePlan plan, Predicate<SectionKey> receipt) {
-        return plan.bounded() && plan.required().stream().allMatch(receipt);
+    public String coverageFailure() {
+        return coverageFailure;
     }
 
-    public String coverageFailure() { return coverageFailure; }
-
-    public int collisionTicketCount() { return collisionTickets.size(); }
+    public int collisionTicketCount() {
+        return collisionTickets.size();
+    }
 
     public int synchronousChunkLoadsThisTick() {
         return chunkLoadTick == host.getServer().getTickCount() ? syncChunkLoads : 0;
@@ -267,10 +366,12 @@ public final class TerrainColliderCache implements AutoCloseable {
     public boolean needsUpdate() {
         if (!coverageComplete || !invalidated.isEmpty()) return true;
         for (var entry : sections.entrySet()) {
-            if (host.getChunkSource().getChunkNow(entry.getKey().x(), entry.getKey().z()) != entry.getValue().chunk) return true;
+            if (host.getChunkSource().getChunkNow(entry.getKey().x(), entry.getKey().z()) != entry.getValue().chunk)
+                return true;
         }
         for (var entry : emptySections.entrySet()) {
-            if (host.getChunkSource().getChunkNow(entry.getKey().x(), entry.getKey().z()) != entry.getValue()) return true;
+            if (host.getChunkSource().getChunkNow(entry.getKey().x(), entry.getKey().z()) != entry.getValue())
+                return true;
         }
         return false;
     }
@@ -343,81 +444,27 @@ public final class TerrainColliderCache implements AutoCloseable {
             return true;
         } catch (RuntimeException | AssertionError failure) {
             for (var body : bodies) {
-                try { body.close(); }
-                catch (RuntimeException closeFailure) { failure.addSuppressed(closeFailure); }
+                try {
+                    body.close();
+                } catch (RuntimeException closeFailure) {
+                    failure.addSuppressed(closeFailure);
+                }
             }
             AcademyCraft.LOGGER.debug("Unable to install terrain section {}: {}", key, failure.toString());
             return false;
         }
     }
 
-    static final class AdmissionBudget {
-        private final int maxSections;
-        private final int maxBoxes;
-        private final Set<SectionKey> required = new LinkedHashSet<>();
-
-        AdmissionBudget(int maxSections, int maxBoxes) {
-            this.maxSections = maxSections;
-            this.maxBoxes = maxBoxes;
-        }
-
-        Set<SectionKey> required() { return required; }
-
-        Set<SectionKey> with(Collection<SectionKey> request) {
-            var combined = new LinkedHashSet<>(required);
-            combined.addAll(request);
-            return combined;
-        }
-
-        boolean fitsKnown(Collection<SectionKey> request, ToIntFunction<SectionKey> boxes) {
-            return fits(request, boxes, false);
-        }
-
-        boolean fitsComplete(Collection<SectionKey> request, ToIntFunction<SectionKey> boxes) {
-            return fits(request, boxes, true);
-        }
-
-        private boolean fits(Collection<SectionKey> request, ToIntFunction<SectionKey> boxes,
-                             boolean requireComplete) {
-            var combined = with(request);
-            if (combined.size() > MAX_CANDIDATE_SECTIONS || !planRequiredChunks(combined).bounded()) return false;
-            int solidSections = 0;
-            long boxCount = 0;
-            for (var key : combined) {
-                int count = boxes.applyAsInt(key);
-                if (count < 0) {
-                    if (requireComplete) return false;
-                    continue;
-                }
-                if (count > 0) solidSections++;
-                boxCount += count;
-                if (solidSections > maxSections || boxCount > maxBoxes) return false;
-            }
-            return true;
-        }
-
-        void reserve(Collection<SectionKey> request) { required.addAll(request); }
-    }
     private void remove(SectionKey key) {
         var entry = sections.remove(key);
         if (entry == null) return;
         for (var body : entry.bodies) {
-            try { body.close(); }
-            catch (RuntimeException failure) { AcademyCraft.LOGGER.warn("Terrain body close failed", failure); }
+            try {
+                body.close();
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.warn("Terrain body close failed", failure);
+            }
         }
-    }
-
-    private static double distanceToBounds(SectionKey key, Collection<AABB> activeBounds) {
-        double centerX = key.x() * 16.0 + 8, centerY = key.y() * 16.0 + 8, centerZ = key.z() * 16.0 + 8;
-        double best = Double.POSITIVE_INFINITY;
-        for (var bounds : activeBounds) {
-            if (bounds == null || !finite(bounds)) continue;
-            double dx = Math.max(Math.max(bounds.minX - centerX, centerX - bounds.maxX), 0.0);
-            double dy = Math.max(Math.max(bounds.minY - centerY, centerY - bounds.maxY), 0.0);
-            double dz = Math.max(Math.max(bounds.minZ - centerZ, centerZ - bounds.maxZ), 0.0);
-            best = Math.min(best, dx * dx + dy * dy + dz * dz);
-        }
-        return best;
     }
 
     private void updateRequiredChunks(ChunkPlan plan) {
@@ -471,80 +518,58 @@ public final class TerrainColliderCache implements AutoCloseable {
         if (failure != null) throw failure;
     }
 
-    static ChunkPlan planRequiredChunks(Collection<SectionKey> requiredSections) {
-        var chunks = new LinkedHashSet<ChunkPos>();
-        boolean bounded = true;
-        for (var section : requiredSections) {
-            var position = new ChunkPos(section.x(), section.z());
-            if (chunks.contains(position)) continue;
-            if (chunks.size() >= MAX_REQUIRED_CHUNKS) {
-                bounded = false;
-                continue;
-            }
-            chunks.add(position);
-        }
-        return new ChunkPlan(List.copyOf(chunks), bounded);
-    }
+    private enum CaptureResult {SOLID, EMPTY, UNLOADED, BUDGET, FAILED}
 
-    static CoveragePlan planCoverage(Collection<@Nullable AABB> activeBounds, int minHeight, int maxHeight) {
-        var relevant = new ArrayList<AABB>();
-        for (var bounds : activeBounds) {
-            if (bounds != null && finite(bounds) && bounds.maxY > minHeight && bounds.minY < maxHeight) {
-                relevant.add(bounds.inflate(0.1));
-            }
+    static final class AdmissionBudget {
+        private final int maxSections;
+        private final int maxBoxes;
+        private final Set<SectionKey> required = new LinkedHashSet<>();
+
+        AdmissionBudget(int maxSections, int maxBoxes) {
+            this.maxSections = maxSections;
+            this.maxBoxes = maxBoxes;
         }
-        var mandatory = planRequiredCoverage(activeBounds, minHeight, maxHeight);
-        var required = new LinkedHashSet<>(mandatory.required());
-        var nearby = new LinkedHashSet<SectionKey>();
-        halo:
-        for (var key : required) for (int x = key.x() - 1; x <= key.x() + 1; x++) {
-            for (int y = Math.max(minHeight >> 4, key.y() - 1); y <= Math.min((maxHeight - 1) >> 4, key.y() + 1); y++) {
-                for (int z = key.z() - 1; z <= key.z() + 1; z++) {
-                    if (required.size() + nearby.size() >= MAX_CANDIDATE_SECTIONS) break halo;
-                    var candidate = new SectionKey(x, y, z);
-                    if (!required.contains(candidate)) nearby.add(candidate);
+
+        Set<SectionKey> required() {
+            return required;
+        }
+
+        Set<SectionKey> with(Collection<SectionKey> request) {
+            var combined = new LinkedHashSet<>(required);
+            combined.addAll(request);
+            return combined;
+        }
+
+        boolean fitsKnown(Collection<SectionKey> request, ToIntFunction<SectionKey> boxes) {
+            return fits(request, boxes, false);
+        }
+
+        boolean fitsComplete(Collection<SectionKey> request, ToIntFunction<SectionKey> boxes) {
+            return fits(request, boxes, true);
+        }
+
+        private boolean fits(Collection<SectionKey> request, ToIntFunction<SectionKey> boxes,
+                             boolean requireComplete) {
+            var combined = with(request);
+            if (combined.size() > MAX_CANDIDATE_SECTIONS || !planRequiredChunks(combined).bounded()) return false;
+            int solidSections = 0;
+            long boxCount = 0;
+            for (var key : combined) {
+                int count = boxes.applyAsInt(key);
+                if (count < 0) {
+                    if (requireComplete) return false;
+                    continue;
                 }
+                if (count > 0) solidSections++;
+                boxCount += count;
+                if (solidSections > maxSections || boxCount > maxBoxes) return false;
             }
+            return true;
         }
-        var ordered = new ArrayList<>(nearby);
-        ordered.sort(Comparator.comparingDouble(key -> distanceToBounds(key, relevant)));
-        return new CoveragePlan(List.copyOf(required), List.copyOf(ordered), mandatory.bounded());
-    }
 
-    static CoveragePlan planRequiredCoverage(Collection<@Nullable AABB> activeBounds, int minHeight, int maxHeight) {
-        var required = new LinkedHashSet<SectionKey>();
-        boolean bounded = true;
-        for (var raw : activeBounds) {
-            if (raw == null || !finite(raw)) { bounded = false; continue; }
-            if (raw.maxY <= minHeight || raw.minY >= maxHeight) continue;
-            var bounds = raw.inflate(0.1);
-            int minX = floorSection(bounds.minX), maxX = floorSection(bounds.maxX);
-            int minY = Math.max(floorSection(minHeight), floorSection(bounds.minY));
-            int maxY = Math.min(floorSection(maxHeight - 1.0), floorSection(bounds.maxY));
-            int minZ = floorSection(bounds.minZ), maxZ = floorSection(bounds.maxZ);
-            long nx = (long) maxX - minX + 1, ny = (long) maxY - minY + 1, nz = (long) maxZ - minZ + 1;
-            if (nx <= 0 || ny <= 0 || nz <= 0 || nx > MAX_CANDIDATE_SECTIONS || ny > MAX_CANDIDATE_SECTIONS
-                    || nz > MAX_CANDIDATE_SECTIONS || nx * ny * nz > MAX_CANDIDATE_SECTIONS) {
-                bounded = false;
-                continue;
-            }
-            for (int x = minX; x <= maxX; x++) for (int y = minY; y <= maxY; y++) for (int z = minZ; z <= maxZ; z++) {
-                var key = new SectionKey(x, y, z);
-                if (required.contains(key)) continue;
-                if (required.size() >= MAX_CANDIDATE_SECTIONS) { bounded = false; break; }
-                required.add(key);
-            }
+        void reserve(Collection<SectionKey> request) {
+            required.addAll(request);
         }
-        return new CoveragePlan(List.copyOf(required), List.of(), bounded);
-    }
-
-    private static int floorSection(double coordinate) {
-        return (int) Math.floor(coordinate) >> 4;
-    }
-
-    private static boolean finite(AABB bounds) {
-        return Double.isFinite(bounds.minX) && Double.isFinite(bounds.minY) && Double.isFinite(bounds.minZ)
-                && Double.isFinite(bounds.maxX) && Double.isFinite(bounds.maxY) && Double.isFinite(bounds.maxZ);
     }
 
     public record Diagnostics(int sections, int boxes, int created, int skipped) {
@@ -553,9 +578,11 @@ public final class TerrainColliderCache implements AutoCloseable {
     record SectionKey(int x, int y, int z) {
     }
 
-    record CoveragePlan(List<SectionKey> required, List<SectionKey> nearby, boolean bounded) {}
+    record CoveragePlan(List<SectionKey> required, List<SectionKey> nearby, boolean bounded) {
+    }
 
-    record ChunkPlan(List<ChunkPos> required, boolean bounded) {}
+    record ChunkPlan(List<ChunkPos> required, boolean bounded) {
+    }
 
     static final class CoveragePlanner {
         private List<SectionRange> footprint = List.of();
@@ -595,13 +622,14 @@ public final class TerrainColliderCache implements AutoCloseable {
         }
     }
 
-    private record SectionRange(int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {}
+    private record SectionRange(int minX, int maxX, int minY, int maxY, int minZ, int maxZ) {
+    }
 
-    private enum CaptureResult { SOLID, EMPTY, UNLOADED, BUDGET, FAILED }
+    private record SectionEstimate(LevelChunk chunk, int boxes) {
+    }
 
-    private record SectionEstimate(LevelChunk chunk, int boxes) {}
-
-    private record PreparedSection(LevelChunk chunk, List<PhysicsBox> boxes) {}
+    private record PreparedSection(LevelChunk chunk, List<PhysicsBox> boxes) {
+    }
 
     private static final class Entry {
         private final LevelChunk chunk;

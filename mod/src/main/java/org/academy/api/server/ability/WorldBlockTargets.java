@@ -22,32 +22,12 @@ import java.util.Objects;
 import java.util.Optional;
 
 public final class WorldBlockTargets {
-    private WorldBlockTargets() {}
+    private WorldBlockTargets() {
+    }
 
     public static boolean hasChunkAt(LevelAccessor level, BlockPos pos) {
         Objects.requireNonNull(level, "level");
         return level.hasChunk(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
-    }
-
-    public enum Source { NONE, TERRAIN, STRUCTURE }
-
-    public record Target(Vec3 position, boolean hit, Source source, @Nullable BlockPos terrainBlock, @Nullable Vec3 normal) {
-        public Target(Vec3 position, boolean hit, Source source, @Nullable BlockPos terrainBlock) {
-            this(position, hit, source, terrainBlock, null);
-        }
-
-        public Target(Vec3 position, boolean hit, Source source) {
-            this(position, hit, source, null);
-        }
-
-        public Target(Vec3 position, boolean hit) {
-            this(position, hit, hit ? Source.TERRAIN : Source.NONE);
-        }
-
-        public Target {
-            Objects.requireNonNull(position, "position");
-            Objects.requireNonNull(source, "source");
-        }
     }
 
     public static Vec3 aimedPoint(Entity source, double range) {
@@ -65,13 +45,16 @@ public final class WorldBlockTargets {
 
     public static Target clip(ServerLevel host, @Nullable Entity source, Vec3 from, Vec3 to,
                               ClipContext.Block shape) {
-        if (!host.getServer().isSameThread()) throw new IllegalStateException("World targets require the server thread");
-        if (source != null && source.level() != host) throw new IllegalArgumentException("Source must belong to the host level");
+        if (!host.getServer().isSameThread())
+            throw new IllegalStateException("World targets require the server thread");
+        if (source != null && source.level() != host)
+            throw new IllegalArgumentException("Source must belong to the host level");
         requireFinite(from);
         requireFinite(to);
         double length = from.distanceTo(to);
         if (length < 1.0E-6) return new Target(to, false, Source.NONE);
-        if (!Double.isFinite(length) || length > 4096) throw new IllegalArgumentException("Skill ray exceeds 4096 blocks");
+        if (!Double.isFinite(length) || length > 4096)
+            throw new IllegalArgumentException("Skill ray exceeds 4096 blocks");
         int segments = (int) Math.ceil(length / 255.0);
         var terrain = new HostBlocks(host);
         for (int index = 0; index < segments; index++) {
@@ -133,18 +116,55 @@ public final class WorldBlockTargets {
         }
     }
 
+    public enum Source {NONE, TERRAIN, STRUCTURE}
+
+    public record Target(Vec3 position, boolean hit, Source source, @Nullable BlockPos terrainBlock,
+                         @Nullable Vec3 normal) {
+        public Target(Vec3 position, boolean hit, Source source, @Nullable BlockPos terrainBlock) {
+            this(position, hit, source, terrainBlock, null);
+        }
+
+        public Target(Vec3 position, boolean hit, Source source) {
+            this(position, hit, source, null);
+        }
+
+        public Target(Vec3 position, boolean hit) {
+            this(position, hit, hit ? Source.TERRAIN : Source.NONE);
+        }
+
+        public Target {
+            Objects.requireNonNull(position, "position");
+            Objects.requireNonNull(source, "source");
+        }
+    }
+
     private record HostBlocks(ServerLevel host) implements BlockGetter {
-        @Override public BlockState getBlockState(BlockPos pos) {
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
             if (pos.getY() < getMinY() || pos.getY() >= getMinY() + getHeight()) return Blocks.AIR.defaultBlockState();
             var chunk = host.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             return chunk == null ? Blocks.BARRIER.defaultBlockState() : chunk.getBlockState(pos);
         }
-        @Override public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
             var chunk = host.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             return chunk == null ? null : chunk.getBlockEntities().get(pos);
         }
-        @Override public FluidState getFluidState(BlockPos pos) { return getBlockState(pos).getFluidState(); }
-        @Override public int getHeight() { return host.getHeight(); }
-        @Override public int getMinY() { return host.getMinY(); }
+
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
+            return getBlockState(pos).getFluidState();
+        }
+
+        @Override
+        public int getHeight() {
+            return host.getHeight();
+        }
+
+        @Override
+        public int getMinY() {
+            return host.getMinY();
+        }
     }
 }

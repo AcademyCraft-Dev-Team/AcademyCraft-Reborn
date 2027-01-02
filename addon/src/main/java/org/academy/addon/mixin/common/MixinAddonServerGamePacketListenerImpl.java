@@ -1,6 +1,6 @@
 package org.academy.addon.mixin.common;
 
-import net.minecraft.network.protocol.game.*;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.addon.common.mentalout.control.PlayerControlSessionManager;
 import org.spongepowered.asm.mixin.Mixin;

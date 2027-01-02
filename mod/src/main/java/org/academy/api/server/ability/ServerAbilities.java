@@ -1,5 +1,6 @@
 package org.academy.api.server.ability;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.Skill;
@@ -13,7 +14,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public interface ServerAbilities {
-    record TimedOccupationCharge(float amount, int iterationPoints) {}
+    void bindSubsystem(AbilitySubsystem subsystem, Identifier type, Runnable release);
 
     AbilitySync getSyncManager();
 
@@ -76,4 +77,7 @@ public interface ServerAbilities {
     float getPlayerCalculationIntensity(UUID uuid);
 
     float getPlayerAbilityPowerMultiplier(UUID uuid);
+
+    record TimedOccupationCharge(float amount, int iterationPoints) {
+    }
 }

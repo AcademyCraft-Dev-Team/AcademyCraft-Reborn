@@ -1,8 +1,8 @@
 package org.academy.addon.registry;
 
-import org.academy.api.common.ability.AbilityExtensions;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.AbilityExtensions;
 import org.academy.api.common.ability.AbilityFactorProfile;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.ability.SkillProficiencyProfiles;

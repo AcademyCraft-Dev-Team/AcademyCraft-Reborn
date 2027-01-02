@@ -14,18 +14,14 @@ import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Function;
 
 public final class FavorService {
 
     public static final int LAN_PROXIMITY_CHUNKS = 4;
+    private static final ResourceKey<Level> OVERWORLD_KEY =
+            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
 
     private FavorService() {
     }
@@ -263,7 +259,4 @@ public final class FavorService {
     private static ResourceKey<Level> positionDimension(MisakaSisterRecord record) {
         return record.lastKnownDimension != null ? record.lastKnownDimension : OVERWORLD_KEY;
     }
-
-    private static final ResourceKey<Level> OVERWORLD_KEY =
-            ResourceKey.create(Registries.DIMENSION, Identifier.withDefaultNamespace("overworld"));
 }

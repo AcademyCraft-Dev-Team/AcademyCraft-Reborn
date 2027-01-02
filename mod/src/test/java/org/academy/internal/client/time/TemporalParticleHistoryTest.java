@@ -4,7 +4,8 @@ import org.academy.internal.common.network.TemporalVisualFields.Field;
 import org.junit.jupiter.api.Test;
 
 import static org.academy.internal.common.network.TemporalVisualFields.PARTICLE;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TemporalParticleHistoryTest {
     @Test

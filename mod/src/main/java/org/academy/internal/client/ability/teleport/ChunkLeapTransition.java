@@ -21,7 +21,8 @@ public final class ChunkLeapTransition {
     private static long startedAt;
     private static long revealAt;
 
-    private ChunkLeapTransition() {}
+    private ChunkLeapTransition() {
+    }
 
     public static void travel(ChunkLeapPackets.TravelPacket packet) {
         if (packet.phase() == ChunkLeapPackets.TravelPacket.Phase.TERRAIN_SENT) {
@@ -85,8 +86,6 @@ public final class ChunkLeapTransition {
         return new Frame(rise * (1 - fade * fade), reveal * reveal * (3 - 2 * reveal));
     }
 
-    record Frame(float strength, float reveal) {}
-
     public static void clear() {
         if (destination != null) ChunkLeapBlur.release();
         destination = null;
@@ -97,5 +96,8 @@ public final class ChunkLeapTransition {
     static boolean withinWindow(long requestedAt, long now, long windowMillis) {
         if (requestedAt == Long.MIN_VALUE) return false;
         return now < requestedAt || now - requestedAt <= windowMillis;
+    }
+
+    record Frame(float strength, float reveal) {
     }
 }

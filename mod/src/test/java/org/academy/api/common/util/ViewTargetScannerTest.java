@@ -10,6 +10,10 @@ class ViewTargetScannerTest {
     private static final Vec3 ORIGIN = Vec3.ZERO;
     private static final Vec3 FORWARD = new Vec3(0.0, 0.0, 1.0);
 
+    private static AABB centeredAt(Vec3 center) {
+        return new AABB(center, center).inflate(0.25);
+    }
+
     @Test
     void widenedRayBuildsAabbAroundTheDirectedScanPath() {
         var shape = ViewTargetScanner.widenedRay(0.85, 1.15, 0.2, 0.2);
@@ -144,9 +148,5 @@ class ViewTargetScannerTest {
                 new Vec3(0.0, 0.0, 8.0),
                 new AABB(-1.0, -1.0, 3.0, 1.0, 1.0, 5.0)
         ).orElseThrow(), 1.0e-9);
-    }
-
-    private static AABB centeredAt(Vec3 center) {
-        return new AABB(center, center).inflate(0.25);
     }
 }

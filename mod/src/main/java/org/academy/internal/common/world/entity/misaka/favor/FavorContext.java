@@ -22,14 +22,6 @@ public record FavorContext(
         int currentDay,
         @Nullable MisakaSisterEntity witness
 ) {
-    public enum Kind {
-        ATTACKED_BY_PLAYER,
-        KILLED_BY_PLAYER,
-        FEED_FAVORITE_FOOD,
-        ANNIVERSARY_CAKE,
-        HOT_SPRING
-    }
-
     public static FavorContext attacked(MisakaSisterEntity sister, MisakaSisterRecord record, Player attacker, DamageSource source) {
         return new FavorContext(
                 Kind.ATTACKED_BY_PLAYER,
@@ -103,5 +95,13 @@ public record FavorContext(
 
     private static int currentDay(LivingEntity entity) {
         return MisakaDayTime.dayIndex(entity.level());
+    }
+
+    public enum Kind {
+        ATTACKED_BY_PLAYER,
+        KILLED_BY_PLAYER,
+        FEED_FAVORITE_FOOD,
+        ANNIVERSARY_CAKE,
+        HOT_SPRING
     }
 }

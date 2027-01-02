@@ -5,18 +5,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.EffectBudget;
-import org.academy.api.server.time.TemporalTimeline;
 import org.academy.api.client.render.vfxgraph.runtime.TemporalGraphFrame;
+import org.academy.api.server.time.TemporalTimeline;
 import org.academy.internal.client.time.TemporalReplayClient.Track;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.NavigableMap;
-import java.util.TreeMap;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -24,7 +18,9 @@ import java.util.function.Supplier;
 public final class TemporalEffectHistory {
     private static final History<TemporalGraphFrame> GRAPHS = new History<>(64L << 20, 4L << 20);
     private static final List<Projection<?>> PROJECTED = new CopyOnWriteArrayList<>();
-    private TemporalEffectHistory() {}
+
+    private TemporalEffectHistory() {
+    }
 
     public static void forget(UUID id) {
         GRAPHS.forget(id);
@@ -36,11 +32,18 @@ public final class TemporalEffectHistory {
         PROJECTED.forEach(channel -> channel.history.branch(id, tick));
     }
 
-    public static void clearGraphs() { GRAPHS.clear(); }
+    public static void clearGraphs() {
+        GRAPHS.clear();
+    }
+
     public static void clearVisuals() {
         PROJECTED.forEach(Projection::clear);
     }
-    public static void beginGraphs() { GRAPHS.begin(); }
+
+    public static void beginGraphs() {
+        GRAPHS.begin();
+    }
+
     public static void beginVisuals() {
         for (var channel : PROJECTED) if (!channel.early) channel.beginFrame();
     }
@@ -50,7 +53,8 @@ public final class TemporalEffectHistory {
         if (frame == null) return;
         var graph = effect.effect();
         if (graph.buffer().count() == 0 && graph.buffer().strips().count() == 0
-                && (graph.arcBuffer() == null || graph.arcBuffer().count() == 0)) return;
+                && (graph.arcBuffer() == null || graph.arcBuffer().count() == 0)
+                && (graph.instanceGeometry() == null || graph.instanceGeometry().isEmpty())) return;
         GRAPHS.add(frame, subject, TemporalGraphFrame.estimatedBytes(graph),
                 () -> TemporalGraphFrame.capture(effect, budget));
     }
@@ -77,7 +81,9 @@ public final class TemporalEffectHistory {
             return new Projection<>(limit, frameLimit, true);
         }
 
-        public void beginFrame() { history.begin(); }
+        public void beginFrame() {
+            history.begin();
+        }
 
         public boolean live(Vec3 center, long bytes, @Nullable SharedGeometry mesh, Supplier<T> capture) {
             return live(null, center, bytes, mesh, capture);
@@ -94,16 +100,26 @@ public final class TemporalEffectHistory {
             return true;
         }
 
-        public void replay(float partialTick, Consumer<T> draw) { history.replay(partialTick, draw); }
-        public void clear() { history.clear(); }
+        public void replay(float partialTick, Consumer<T> draw) {
+            history.replay(partialTick, draw);
+        }
+
+        public void clear() {
+            history.clear();
+        }
     }
 
     public static final class SharedGeometry {
         private final long bytes;
         private int references;
 
-        public SharedGeometry(long bytes) { this.bytes = bytes; }
-        private long cost() { return references == 0 ? bytes : 0; }
+        public SharedGeometry(long bytes) {
+            this.bytes = bytes;
+        }
+
+        private long cost() {
+            return references == 0 ? bytes : 0;
+        }
     }
 
     record Sample<T>(@Nullable UUID actor, T data, @Nullable SharedGeometry mesh) {
@@ -126,7 +142,9 @@ public final class TemporalEffectHistory {
         final List<Sample<T>> samples = new ArrayList<>();
         long bytes;
 
-        Frame(long sequence) { this.sequence = sequence; }
+        Frame(long sequence) {
+            this.sequence = sequence;
+        }
     }
 
     static final class History<T> {

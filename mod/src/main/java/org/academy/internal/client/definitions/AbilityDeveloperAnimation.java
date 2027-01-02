@@ -116,6 +116,9 @@ public final class AbilityDeveloperAnimation {
             ))
             .build();
 
+    private AbilityDeveloperAnimation() {
+    }
+
     private static AnimationChannel scale(Keyframe... keyframes) {
         return new AnimationChannel(AnimationChannel.Targets.SCALE, keyframes);
     }
@@ -138,8 +141,5 @@ public final class AbilityDeveloperAnimation {
 
     private static Keyframe positionKeyframe(float time, float y, float z) {
         return new Keyframe(time, KeyframeAnimations.posVec(0.0F, y, z), AnimationChannel.Interpolations.LINEAR);
-    }
-
-    private AbilityDeveloperAnimation() {
     }
 }

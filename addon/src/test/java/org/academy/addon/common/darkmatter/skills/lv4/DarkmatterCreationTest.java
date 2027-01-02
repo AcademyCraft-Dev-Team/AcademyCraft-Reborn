@@ -34,15 +34,23 @@ class DarkmatterCreationTest {
         DarkmatterCreation.SummonPacket.CODEC.encode(buffer,
                 new DarkmatterCreation.SummonPacket(2, expected));
         var decoded = DarkmatterCreation.SummonPacket.CODEC.decode(buffer);
-        assertEquals(2, decoded.slot);
-        assertNotNull(decoded.blueprint);
-        assertEquals(expected.name(), decoded.blueprint.name());
-        assertEquals(expected.investment(), decoded.blueprint.investment());
+        assertEquals(2, decoded.slot());
+        assertNotNull(decoded.blueprint());
+        assertEquals(expected.name(), decoded.blueprint().name());
+        assertEquals(expected.investment(), decoded.blueprint().investment());
 
         var quickBuffer = Unpooled.buffer();
         DarkmatterCreation.SummonPacket.CODEC.encode(quickBuffer,
                 new DarkmatterCreation.SummonPacket(1));
-        assertNull(DarkmatterCreation.SummonPacket.CODEC.decode(quickBuffer).blueprint);
+        assertNull(DarkmatterCreation.SummonPacket.CODEC.decode(quickBuffer).blueprint());
+    }
+
+    @Test
+    void summonPacketsNormalizeSlotsAndMissingResults() {
+        assertEquals(0, new DarkmatterCreation.SummonPacket(-1).slot());
+        assertEquals(3, new DarkmatterCreation.SummonPacket(4).slot());
+        assertEquals(DarkmatterCreation.SummonResult.SPAWN_FAILED,
+                new DarkmatterCreation.SummonResultPacket(null).result());
     }
 
     @Test
@@ -52,7 +60,7 @@ class DarkmatterCreationTest {
             DarkmatterCreation.SummonResultPacket.CODEC.encode(buffer,
                     new DarkmatterCreation.SummonResultPacket(result));
             assertEquals(result,
-                    DarkmatterCreation.SummonResultPacket.CODEC.decode(buffer).result);
+                    DarkmatterCreation.SummonResultPacket.CODEC.decode(buffer).result());
         }
     }
 }

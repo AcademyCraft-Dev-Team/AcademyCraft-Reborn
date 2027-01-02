@@ -11,12 +11,6 @@ import org.academy.internal.server.config.DimensionEffectsConfig;
  * but does not bypass team protection, block permissions or other gameplay requirements.
  */
 public final class AbilityEffectPolicy {
-    public enum Decision {
-        DEFAULT,
-        ALLOW,
-        DENY
-    }
-
     private AbilityEffectPolicy() {
     }
 
@@ -40,5 +34,11 @@ public final class AbilityEffectPolicy {
         if (rule.blacklist.contains(dimension)) return Decision.DENY;
         if (rule.whitelist.contains(dimension)) return Decision.ALLOW;
         return Decision.DEFAULT;
+    }
+
+    public enum Decision {
+        DEFAULT,
+        ALLOW,
+        DENY
     }
 }

@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class MixinItemModelResolver {
     @Inject(method = "updateForTopItem", at = @At("HEAD"))
     private void academy$prepareHeldItem(ItemStackRenderState ignoredOutput, ItemStack stack, ItemDisplayContext displayContext,
-                                        @Nullable Level level, @Nullable ItemOwner owner, int ignoredSeed, CallbackInfo ignoredCi) {
+                                         @Nullable Level level, @Nullable ItemOwner owner, int ignoredSeed, CallbackInfo ignoredCi) {
         if (!displayContext.firstPerson() || !(owner instanceof LivingEntity entity)) return;
         AbilityControlTabletSpecialRenderer.prepareItemRender(entity, stack, displayContext);
         ImagPhaseDowsingRodSpecialRenderer.prepareItemRender(entity, stack, displayContext);

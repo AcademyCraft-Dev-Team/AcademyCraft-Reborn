@@ -1,8 +1,11 @@
 package org.academy.internal.client.gui.screen
 
 import net.minecraft.core.BlockPos
-import org.academy.api.client.gui.dsl.height
-import org.academy.api.client.gui.dsl.matchWidth
+import org.academy.api.client.gui.animation.EasingFunctions
+import org.academy.api.client.gui.animation.ObjectAnimator
+import org.academy.api.client.gui.dsl.add
+import org.academy.api.client.gui.dsl.lp
+import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.ContainerUiScreen
 import org.academy.api.client.gui.util.wirelessPanel
 import org.academy.api.client.gui.widget.FrameLayoutWidget
@@ -19,31 +22,52 @@ internal fun ContainerUiScreen<*>.setupWirelessPage(
     mainPos: BlockPos,
     wirelessButton: RadioButtonWidget
 ) {
-    val wirelessPage = content.wirelessPanel(mainPos, true, "page_wireless") {
+    val pageWireless = content.wirelessPanel(mainPos, true, "page_wireless") {
         visibility = Widget.Visibility.GONE
         isEnabled = false
     }
 
-    wirelessButton.matchWidth()
-    wirelessButton.height(16f)
-
-    pageButtons.addChild("wireless", wirelessButton)
-    pageButtons.onSelectionChanged = {
-        when (it.name) {
-            "inv" -> {
-                AnimationUtil.hide(wirelessPage)
-                AnimationUtil.show(invPage)
-                isHandleContainer = true
-                isRenderInventory = true
-            }
-
-            "wireless" -> {
-                AnimationUtil.hide(invPage)
-                AnimationUtil.show(wirelessPage)
-                isHandleContainer = false
-                isRenderInventory = false
+    pageButtons.apply {
+        add("wireless", wirelessButton) {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(16f)
             }
         }
+
+        onSelectionChanged = {
+            when (it.name) {
+                "inv" -> {
+                    AnimationUtil.hide(pageWireless)
+                    AnimationUtil.show(invPage)
+                    isHandleContainer = true
+                    isRenderInventory = true
+                }
+
+                "wireless" -> {
+                    AnimationUtil.hide(invPage)
+                    AnimationUtil.show(pageWireless)
+                    isHandleContainer = false
+                    isRenderInventory = false
+                }
+            }
+        }
+
+        selectButton(invButton)
     }
-    pageButtons.selectButton(invButton)
+}
+
+internal fun RadioGroupWidget.animatePageButtons() {
+    val duration = 600L
+
+    startAnimation(
+        ObjectAnimator.ofFloat({ alpha = it }, 0f, 1f)
+            .setDuration(duration - 100)
+    )
+
+    startAnimation(
+        ObjectAnimator.ofFloat({ translationY = it }, 20f, 0f)
+            .setDuration(duration)
+            .setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
+    )
 }

@@ -40,6 +40,17 @@ public final class SkillSettingsRegistry {
         return modules == null ? List.of() : List.copyOf(modules.values());
     }
 
+    public sealed interface Entry permits Toggle, IntegerRange, Choice, FloatRange, Action {
+        String id();
+
+        String labelKey();
+    }
+
+    @FunctionalInterface
+    public interface FloatSupplier {
+        float getAsFloat();
+    }
+
     public record Module(String id, String titleKey, List<Entry> entries) {
         public Module {
             if (id.isBlank()) {
@@ -53,12 +64,6 @@ public final class SkillSettingsRegistry {
                 }
             }
         }
-    }
-
-    public sealed interface Entry permits Toggle, IntegerRange, Choice, FloatRange, Action {
-        String id();
-
-        String labelKey();
     }
 
     public record Toggle(String id, String labelKey, BooleanSupplier getter, Consumer<Boolean> setter,
@@ -95,11 +100,6 @@ public final class SkillSettingsRegistry {
         public int clampIndex(int index) {
             return Math.clamp(index, 0, optionKeys.size() - 1);
         }
-    }
-
-    @FunctionalInterface
-    public interface FloatSupplier {
-        float getAsFloat();
     }
 
     public record FloatRange(String id, String labelKey, float min, float max, float step, FloatSupplier getter,

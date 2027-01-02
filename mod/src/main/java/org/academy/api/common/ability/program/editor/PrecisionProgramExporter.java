@@ -1,10 +1,10 @@
 package org.academy.api.common.ability.program.editor;
 
+import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.migration.PrecisionProgramAliases;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
-import org.academy.api.common.ability.program.AbilityProgram;
-import org.academy.api.common.ability.program.precision.PrecisionGraph;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;

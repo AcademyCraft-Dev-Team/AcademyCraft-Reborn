@@ -1,10 +1,7 @@
 package org.academy.internal.client.render.vfxgraph.arc;
 
 import org.academy.api.client.render.vfxgraph.curve.MeshDistance;
-
 import org.academy.api.client.render.vfxgraph.curve.SurfaceDistributor;
-
-
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;

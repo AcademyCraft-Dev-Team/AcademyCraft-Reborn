@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -26,23 +25,20 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.ElectromasterGraphEffects;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class LightningNova extends Skill {
     private static final int MAX_RADIUS = 16;
@@ -62,6 +58,10 @@ public class LightningNova extends Skill {
                 .maxStacks(1)
                 .dependsOn(Skills.THUNDER_LANCE)
         );
+    }
+
+    static boolean withinWavefront(double distanceSquared, double innerSquared, double outerSquared) {
+        return distanceSquared >= innerSquared && distanceSquared <= outerSquared;
     }
 
     @Override
@@ -120,8 +120,8 @@ public class LightningNova extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(ActivatePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(ActivatePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             tryActivate(player);
         }
 
@@ -136,33 +136,34 @@ public class LightningNova extends Skill {
     }
 
     public static final class Context extends ServerContext {
-        private static final AtomicInteger NEXT_VISUAL_ID = new AtomicInteger();
-        private final int visualId = NEXT_VISUAL_ID.getAndIncrement() & 0xFFFFFF;
-        private int ticks;
-        private int phaseTicks;
+        private final long visualId = ElectromasterGraphEffects.nextNovaId();
         private final int milestone;
-        private final int maximumRadius;
+        private final ForcedEvolution.Phase phase;
+        private final float maximumRadius;
         private final int outwardDuration;
-        private boolean echo;
         private final Set<UUID> outwardHits = new HashSet<>();
         private final Set<UUID> echoHits = new HashSet<>();
-        private boolean ended;
-        private int nextVisualTick = 1;
         private final long visualSeed;
         private final ServerLevel castLevel;
         private final SkillDamageSource outwardSource;
         private final SkillDamageSource echoSource;
+        private int ticks;
+        private int phaseTicks;
+        private boolean echo;
+        private boolean ended;
+        private int nextVisualTick = 1;
 
         private Context(ServerPlayer player, int milestone) {
             super(player);
             this.milestone = milestone;
             castLevel = player.level();
             visualSeed = castLevel.getRandom().nextLong();
-            outwardSource = SkillDamageSource.of(player, Skills.LIGHTNING_NOVA.get(),
-                    DamageTypes.ELECTRO_DAMAGE).withElectricalChargePoints(2);
-            echoSource = SkillDamageSource.of(player, Skills.LIGHTNING_NOVA.get(),
-                    DamageTypes.ELECTRO_DAMAGE).withElectricalChargePoints(1);
-            maximumRadius = Math.round(Skills.LIGHTNING_NOVA.get().scaledRange(player,
+            phase = ForcedEvolution.phase(player);
+            outwardSource = phase.source(SkillDamageSource.of(player, Skills.LIGHTNING_NOVA.get(),
+                    DamageTypes.ELECTRO_DAMAGE).withElectricalChargePoints(2));
+            echoSource = phase.source(SkillDamageSource.of(player, Skills.LIGHTNING_NOVA.get(),
+                    DamageTypes.ELECTRO_DAMAGE).withElectricalChargePoints(1));
+            maximumRadius = phase.range * Math.round(Skills.LIGHTNING_NOVA.get().scaledRange(player,
                     milestone >= 2 ? Math.round(MAX_RADIUS * 1.25f) : MAX_RADIUS));
             outwardDuration = milestone >= 2
                     ? Math.max(1, Math.round(PULSE_DURATION * 1.25f / 1.15f))
@@ -198,14 +199,14 @@ public class LightningNova extends Skill {
             var currentRadius = echo
                     ? Math.max(0.0f, maximumRadius * (1.0f - progress))
                     : 1.0f + progress * maximumRadius;
-            var innerRadius = Math.max(0, currentRadius - 1.5f);
-            var outerRadius = echo ? currentRadius + 1.5f : currentRadius;
+            var innerRadius = Math.max(0, currentRadius - 1.5f * phase.range);
+            var outerRadius = echo ? currentRadius + 1.5f * phase.range : currentRadius;
 
             if (ticks >= nextVisualTick) {
                 var visualTicks = Math.min(VISUAL_INTERVAL, outwardDuration - phaseTicks);
                 ElectromasterGraphEffects.spawnNovaRing(castLevel, player.position(), player.getId(), 1,
                         currentRadius, (echo ? -1 : 1) * maximumRadius * 20f / outwardDuration,
-                        visualTicks / 20f, ticks / 20f, visualSeed, visualId);
+                        visualTicks / 20f, ticks / 20f, visualSeed, visualId, ticks);
                 nextVisualTick = ticks + visualTicks;
             }
             var phaseHits = echo ? echoHits : outwardHits;
@@ -225,7 +226,7 @@ public class LightningNova extends Skill {
                 for (var target : targets) {
                     phaseHits.add(target.getUUID());
                     SkillSounds.LIGHTNING_NOVA_HIT.pulse(player, target.position(), 3);
-                    target.hurtServer(castLevel, source, damage * (echo ? 0.5f : 1.0f));
+                    target.hurtServer(castLevel, source, damage * phase.damage * (echo ? 0.5f : 1.0f));
                 }
             }
         }
@@ -245,21 +246,11 @@ public class LightningNova extends Skill {
         }
     }
 
-    static boolean withinWavefront(double distanceSquared, double innerSquared, double outerSquared) {
-        return distanceSquared >= innerSquared && distanceSquared <= outerSquared;
-    }
-
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActivatePacket extends Packet<ServerGamePacketListenerImpl, ActivatePacket> {
+    public static final class ActivatePacket implements Serverbound {
         public static final ActivatePacket INSTANCE = new ActivatePacket();
         public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ActivatePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActivatePacket> getPacketType() {
-            return PacketTypes.LIGHTNING_NOVA_ACTIVATE_P4.get();
         }
     }
 }

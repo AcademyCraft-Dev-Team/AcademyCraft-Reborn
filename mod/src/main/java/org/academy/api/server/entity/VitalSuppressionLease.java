@@ -5,8 +5,14 @@ import org.jspecify.annotations.Nullable;
 
 public interface VitalSuppressionLease extends AutoCloseable {
 
-    default @Nullable Entity subject() { return null; }
+    default @Nullable Entity subject() {
+        return null;
+    }
+
     boolean isActive();
+
     boolean refresh(int durationTicks);
-    @Override void close();
+
+    @Override
+    void close();
 }

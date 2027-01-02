@@ -7,7 +7,8 @@ import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
 final class RuntimeHookActivation {
-    private RuntimeHookActivation() {}
+    private RuntimeHookActivation() {
+    }
 
     static int install(ClassNode owner, String marker) {
         if (owner.methods.stream().noneMatch(method -> method.name.equals(marker) && method.desc.equals("()V")

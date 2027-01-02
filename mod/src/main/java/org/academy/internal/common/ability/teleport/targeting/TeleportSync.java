@@ -1,15 +1,14 @@
 package org.academy.internal.common.ability.teleport.targeting;
 
-import org.academy.api.server.util.ServerPlayerUtil;
-import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
-import org.academy.internal.common.ability.teleport.network.InstantTeleportSyncPacket;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
+import org.academy.api.server.util.ServerPlayerUtil;
+import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
+import org.academy.internal.common.ability.teleport.network.InstantTeleportSyncPacket;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
@@ -19,9 +18,9 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 public final class TeleportSync {
-    private static final double CLIENT_SNAP_RANGE_SQUARED = 256.0 * 256.0;
     static final Set<Relative> PRESERVED_VIEW_ROTATION =
             Set.of(Relative.Y_ROT, Relative.X_ROT);
+    private static final double CLIENT_SNAP_RANGE_SQUARED = 256.0 * 256.0;
     private static final Set<Entity> PENDING_ABSOLUTE_SYNCS =
             Collections.newSetFromMap(new WeakHashMap<>());
 

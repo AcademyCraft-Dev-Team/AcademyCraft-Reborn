@@ -22,6 +22,15 @@ public final class CodecSkillData<T> extends SkillData {
         value(value);
     }
 
+    public static <T> CodecSkillData<T> decode(SkillStateType<T> type, JsonObject raw) {
+        var version = raw.has("stateVersion") ? raw.get("stateVersion").getAsInt() : 1;
+        if (version > type.version() || version < 1)
+            throw new IllegalArgumentException("Unsupported state version " + version);
+        var value = Objects.requireNonNull(raw.get("state"), "Missing addon state").deepCopy();
+        if (version != type.version()) value = type.migration().migrate(version, value);
+        return new CodecSkillData<>(type, type.codec().parse(JsonOps.INSTANCE, value).getOrThrow());
+    }
+
     @Override
     public Identifier getType() {
         return type.id();
@@ -46,14 +55,5 @@ public final class CodecSkillData<T> extends SkillData {
         result.addProperty("stateVersion", type.version());
         result.add("state", type.codec().encodeStart(JsonOps.INSTANCE, value).getOrThrow());
         return result;
-    }
-
-    public static <T> CodecSkillData<T> decode(SkillStateType<T> type, JsonObject raw) {
-        var version = raw.has("stateVersion") ? raw.get("stateVersion").getAsInt() : 1;
-        if (version > type.version() || version < 1)
-            throw new IllegalArgumentException("Unsupported state version " + version);
-        var value = Objects.requireNonNull(raw.get("state"), "Missing addon state").deepCopy();
-        if (version != type.version()) value = type.migration().migrate(version, value);
-        return new CodecSkillData<>(type, type.codec().parse(JsonOps.INSTANCE, value).getOrThrow());
     }
 }

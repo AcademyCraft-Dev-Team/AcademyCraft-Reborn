@@ -4,7 +4,6 @@ import org.academy.internal.client.app.music.common.PlaybackState
 import org.academy.internal.client.app.music.decoder.AudioStream
 import org.academy.internal.client.app.music.decoder.DecoderFactory
 import org.academy.internal.client.app.music.decoder.DecoderThread
-import org.lwjgl.system.MemoryUtil
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.concurrent.ArrayBlockingQueue
@@ -14,7 +13,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.min
 
 class StreamingPlaybackSession private constructor(
-    private val alPlayer: AlSourceManager,
+    private val alPlayer: PlaybackSource,
     private val decoderRunnable: DecoderThread,
     private val decoderThread: Thread,
     private val decodedDataQueue: BlockingQueue<Any>,
@@ -24,41 +23,61 @@ class StreamingPlaybackSession private constructor(
     private val desiredState: AtomicReference<PlaybackState>,
     private val shutdownDecoder: AtomicBoolean
 ) {
-    val currentTime: Float get() = bufferStreamer.getCurrentTime(sampleRate)
+    val currentTime: Float
+        @Synchronized get() = if (shutdownDecoder.get()) 0f else bufferStreamer.getCurrentTime(
+            sampleRate
+        )
     val totalDuration: Float get() = if (sampleRate > 0) totalSamples.toFloat() / sampleRate else 0f
-    val isFinished: Boolean get() = bufferStreamer.isFinished
+    val isFinished: Boolean @Synchronized get() = shutdownDecoder.get() || bufferStreamer.isFinished
 
-    fun seek(frame: Long) {
-        bufferStreamer.seek(frame)
-        decoderRunnable.seek(frame)
+    @Synchronized
+    fun seek(frame: Long): Boolean {
+        val request = decoderRunnable.seek(frame) ?: return false
+        withSource { bufferStreamer.seek(request) }
+        return true
     }
 
+    @Synchronized
     fun destroy() {
-        shutdownDecoder.set(true)
+        if (!shutdownDecoder.compareAndSet(false, true)) return
         decoderThread.interrupt()
         try {
             decoderThread.join(1000)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
+        } finally {
+            try {
+                DecoderThread.drain(decodedDataQueue)
+            } finally {
+                alPlayer.destroy()
+            }
         }
-        alPlayer.destroy()
-
-        decodedDataQueue.forEach { if (it is ByteBuffer) MemoryUtil.memFree(it) }
-        decodedDataQueue.clear()
     }
 
+    @Synchronized
     fun update() {
-        bufferStreamer.update()
-
-        when (desiredState.get()) {
-            PlaybackState.PLAYING -> if (bufferStreamer.isPrimed && !alPlayer.isPlaying) alPlayer.play()
-            PlaybackState.PAUSED -> if (alPlayer.isPlaying) alPlayer.pause()
-            PlaybackState.IDLE -> if (alPlayer.isPlaying) alPlayer.pause()
+        if (shutdownDecoder.get()) return
+        withSource {
+            bufferStreamer.update()
+            when (desiredState.get()) {
+                PlaybackState.PLAYING -> if (bufferStreamer.isPrimed && !bufferStreamer.isFinished && !alPlayer.isPlaying) alPlayer.play()
+                PlaybackState.PAUSED, PlaybackState.IDLE -> if (alPlayer.isPlaying) alPlayer.pause()
+            }
         }
     }
 
+    private inline fun withSource(operation: () -> Unit) {
+        try {
+            operation()
+        } catch (failure: Throwable) {
+            runCatching { destroy() }.exceptionOrNull()?.let(failure::addSuppressed)
+            throw failure
+        }
+    }
+
+    @Synchronized
     fun setVolume(value: Float) {
-        alPlayer.setVolume(value)
+        if (!shutdownDecoder.get()) withSource { alPlayer.setVolume(value) }
     }
 
     companion object {
@@ -91,29 +110,39 @@ class StreamingPlaybackSession private constructor(
             volume: Float,
             startFrame: (AudioStream) -> Long
         ): StreamingPlaybackSession {
+            val alPlayer = AlSourceManager()
             val stream = DecoderFactory.create(audioData) ?: throw IOException("Failed to create audio stream")
-            val frame = startFrame(stream)
-            val sampleRate = stream.sampleRate
-            val totalSamples = stream.totalSamples
+            return start(stream, alPlayer, desiredState, volume, startFrame)
+        }
 
-            val alPlayer = AlSourceManager().apply {
-                initialize()
-                setVolume(volume)
+        internal fun start(
+            stream: AudioStream,
+            alPlayer: PlaybackSource,
+            desiredState: AtomicReference<PlaybackState>,
+            volume: Float,
+            startFrame: (AudioStream) -> Long
+        ): StreamingPlaybackSession {
+            try {
+                val frame = startFrame(stream)
+                val sampleRate = stream.sampleRate
+                val totalSamples = stream.totalSamples
+                alPlayer.initialize()
+                alPlayer.setVolume(volume)
+                val queue: BlockingQueue<Any> = ArrayBlockingQueue(QUEUE_CAPACITY)
+                val streamer = BufferStreamer(alPlayer, queue, stream.channels, frame, sampleRate)
+                val shutdown = AtomicBoolean(false)
+                val decoder = DecoderThread(stream, queue, shutdown, frame)
+                val thread = Thread(decoder, "AC-Music-Decoder").apply { isDaemon = true }
+                val session = StreamingPlaybackSession(
+                    alPlayer, decoder, thread, queue, streamer, sampleRate, totalSamples, desiredState, shutdown
+                )
+                thread.start()
+                return session
+            } catch (failure: Throwable) {
+                runCatching { alPlayer.destroy() }.exceptionOrNull()?.let(failure::addSuppressed)
+                runCatching { stream.close() }.exceptionOrNull()?.let(failure::addSuppressed)
+                throw failure
             }
-
-            val decodedDataQueue: BlockingQueue<Any> = ArrayBlockingQueue(QUEUE_CAPACITY)
-            val bufferStreamer = BufferStreamer(alPlayer, decodedDataQueue, stream.channels, frame, sampleRate)
-            val shutdownDecoder = AtomicBoolean(false)
-            val decoderRunnable = DecoderThread(stream, decodedDataQueue, shutdownDecoder, frame)
-            val decoderThread = Thread(decoderRunnable, "AC-Music-Decoder").apply {
-                isDaemon = true
-                start()
-            }
-
-            return StreamingPlaybackSession(
-                alPlayer, decoderRunnable, decoderThread, decodedDataQueue,
-                bufferStreamer, sampleRate, totalSamples, desiredState, shutdownDecoder
-            )
         }
     }
 }

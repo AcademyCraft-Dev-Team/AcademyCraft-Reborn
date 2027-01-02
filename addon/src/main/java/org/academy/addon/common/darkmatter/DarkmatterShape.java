@@ -27,6 +27,12 @@ public enum DarkmatterShape {
         this.requiredAbilityLevel = Math.clamp(requiredAbilityLevel, 1, 5);
     }
 
+    public static DarkmatterShape byId(@Nullable String id) {
+        if (id == null) return TOOL;
+        for (var value : values()) if (value.id().equals(id)) return value;
+        return TOOL;
+    }
+
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
@@ -72,11 +78,5 @@ public enum DarkmatterShape {
 
     public boolean carriesActiveItemEffects() {
         return this != COATING && this != BLOCK;
-    }
-
-    public static DarkmatterShape byId(@Nullable String id) {
-        if (id == null) return TOOL;
-        for (var value : values()) if (value.id().equals(id)) return value;
-        return TOOL;
     }
 }

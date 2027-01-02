@@ -1,8 +1,5 @@
 package org.academy;
 
-import org.academy.api.server.ability.electromaster.MagneticTransfer.Plan;
-import org.academy.api.server.ability.electromaster.MagneticImbuement;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -19,17 +16,20 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import org.academy.api.server.ability.SkillTuning;
+import org.academy.api.server.ability.electromaster.MagneticImbuement;
+import org.academy.api.server.ability.electromaster.MagneticTransfer.Plan;
+import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.MagneticTargets;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
-import org.academy.api.server.ability.SkillTuning;
-import org.academy.internal.common.ability.Skills;
 
 import java.util.Comparator;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class AcademyMagneticTransfer {
-    private AcademyMagneticTransfer() {}
+    private AcademyMagneticTransfer() {
+    }
 
     public static Plan plan(ServerPlayer player, BlockPos pos, int hotbarSlot, boolean collect) {
         return plan(player.level(), player, pos, hotbarSlot, collect);
@@ -48,7 +48,8 @@ public final class AcademyMagneticTransfer {
         var state = level.getBlockState(pos);
         var stored = inventory.getItem(slot);
         if (!collect) {
-            if (stored.isEmpty() || !state.isAir()) throw new IllegalArgumentException("Magnetic transfer needs an item and an empty block");
+            if (stored.isEmpty() || !state.isAir())
+                throw new IllegalArgumentException("Magnetic transfer needs an item and an empty block");
             var item = stored.copyWithCount(1);
             var blockItem = item.getItem() instanceof BlockItem block ? block : null;
             boolean magnetic = MagneticTargets.isMagnetic(item)
@@ -85,7 +86,8 @@ public final class AcademyMagneticTransfer {
                 throw new IllegalArgumentException("Magnetic transfer cannot collect this block");
             }
             var item = new ItemStack(block.asItem());
-            if (space(stored, item) < 1) throw new IllegalArgumentException("Hotbar slot cannot hold the collected block");
+            if (space(stored, item) < 1)
+                throw new IllegalArgumentException("Hotbar slot cannot hold the collected block");
             return new Plan(MagneticTargets.isMagnetic(state), () -> {
                 if (NeoForge.EVENT_BUS.post(new BreakBlockEvent(level, pos, state, player)).isCanceled()
                         || level.getBlockState(pos) != state || inventory.getItem(slot) != stored

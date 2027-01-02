@@ -12,16 +12,6 @@ import java.util.UUID;
 
 public interface StructureDamage {
 
-    sealed interface Authority permits ActiveActor, Launched {}
-
-    record ActiveActor(StructureOperation.ActorContext context) implements Authority {
-        public ActiveActor { Objects.requireNonNull(context, "context"); }
-    }
-
-    record Launched(StructureImpactFeed.LaunchAuthority authority) implements Authority {
-        public Launched { Objects.requireNonNull(authority, "authority"); }
-    }
-
     StructureOperation.Result<Batch> query(Authority authority, Request request);
 
     default StructurePathDamage.Result path(Authority authority, StructurePathDamage.Request request) {
@@ -46,23 +36,57 @@ public interface StructureDamage {
 
     StructureOperation.Result<Progress> cancel(Authority authority, UUID operationId);
 
-    enum DropPolicy { EXISTING_SKILL_RULES, NO_DROPS }
-    enum Phase { QUERYING, READY, APPLYING, COMPLETED, CANCELLED, RECOVERY_REQUIRED }
+    enum DropPolicy {EXISTING_SKILL_RULES, NO_DROPS}
+
+    enum Phase {QUERYING, READY, APPLYING, COMPLETED, CANCELLED, RECOVERY_REQUIRED}
+
+    sealed interface Authority permits ActiveActor, Launched {
+    }
+
+    record ActiveActor(StructureOperation.ActorContext context) implements Authority {
+        public ActiveActor {
+            Objects.requireNonNull(context, "context");
+        }
+    }
+
+    record Launched(StructureImpactFeed.LaunchAuthority authority) implements Authority {
+        public Launched {
+            Objects.requireNonNull(authority, "authority");
+        }
+    }
 
     record Targets(boolean host, Optional<StructureRef> only, Optional<StructureRef> excluded, boolean descendants) {
         public static final Targets ALL = new Targets(true, Optional.empty(), Optional.empty());
-        public Targets(boolean host, Optional<StructureRef> only, Optional<StructureRef> excluded) { this(host, only, excluded, false); }
-        public Targets { Objects.requireNonNull(only); Objects.requireNonNull(excluded); }
-        public static Targets excluding(StructureRef source) { return new Targets(true, Optional.empty(), Optional.of(source)); }
-        public static Targets structure(StructureRef source) { return new Targets(false, Optional.of(source), Optional.empty()); }
-        public static Targets fragments(StructureRef source) { return new Targets(false, Optional.of(source), Optional.empty(), true); }
-        public boolean includes(StructureRef reference) {
-            return only.map(value -> same(value, reference)).orElse(true)
-                    && excluded.map(value -> !same(value, reference)).orElse(true);
+
+        public Targets(boolean host, Optional<StructureRef> only, Optional<StructureRef> excluded) {
+            this(host, only, excluded, false);
         }
+
+        public Targets {
+            Objects.requireNonNull(only);
+            Objects.requireNonNull(excluded);
+        }
+
+        public static Targets excluding(StructureRef source) {
+            return new Targets(true, Optional.empty(), Optional.of(source));
+        }
+
+        public static Targets structure(StructureRef source) {
+            return new Targets(false, Optional.of(source), Optional.empty());
+        }
+
+        public static Targets fragments(StructureRef source) {
+            return new Targets(false, Optional.of(source), Optional.empty(), true);
+        }
+
         private static boolean same(StructureRef first, StructureRef second) {
             return first.id().equals(second.id()) && first.backend().equals(second.backend())
                     && first.dimension().equals(second.dimension());
+        }
+
+        public boolean includes(StructureRef reference) {
+            return only.map(value -> same(value, reference)).orElse(true)
+                    && excluded.map(value -> !same(value, reference)).orElse(true);
         }
     }
 
@@ -72,6 +96,7 @@ public interface StructureDamage {
                        int maxScans, int maxChanges, DropPolicy drops) {
             this(effectId, center, radius, energy, maxScans, maxChanges, drops, Targets.ALL);
         }
+
         public Request {
             Objects.requireNonNull(effectId, "effectId");
             Objects.requireNonNull(center, "center");

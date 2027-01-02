@@ -19,7 +19,8 @@ public final class TemporalBoundaryTransformer {
             "org/academy/api/client/input/InputSystem", Set.of("handleKey", "handleMouseButton", "handleMouseScroll")
     );
 
-    private TemporalBoundaryTransformer() {}
+    private TemporalBoundaryTransformer() {
+    }
 
     public static void apply(ClassNode owner) {
         switch (owner.name) {
@@ -36,7 +37,7 @@ public final class TemporalBoundaryTransformer {
                 var boundaries = INPUT_BOUNDARIES.get(owner.name);
                 if (boundaries != null) {
                     rewrite(owner, method -> boundaries.contains(method.name)
-                            || boundaries.stream().anyMatch(name -> method.name.startsWith(name + "$mixinextras$")),
+                                    || boundaries.stream().anyMatch(name -> method.name.startsWith(name + "$mixinextras$")),
                             CLIENT, "protectInputCallback", -1);
                 }
             }

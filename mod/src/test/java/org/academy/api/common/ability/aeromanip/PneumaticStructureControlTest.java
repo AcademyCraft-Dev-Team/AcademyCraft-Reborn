@@ -6,7 +6,8 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PneumaticStructureControlTest {
-    @Test void compoundBodyHasOneBudgetAndMassAwareResponse() {
+    @Test
+    void compoundBodyHasOneBudgetAndMassAwareResponse() {
         var single = PneumaticStructureControl.settings(2.25, 0, 0, 24);
         var compound = PneumaticStructureControl.settings(50, 0, 0, 24);
         assertTrue(compound.maxMass() >= 50);
@@ -19,7 +20,8 @@ class PneumaticStructureControlTest {
         assertTrue(PneumaticStructureControl.resourceMultiplier(50) > PneumaticStructureControl.resourceMultiplier(2));
     }
 
-    @Test void levelCeilingsRemainFiniteAndOversizeBodiesRemainRejectable() {
+    @Test
+    void levelCeilingsRemainFiniteAndOversizeBodiesRemainRejectable() {
         var settings = PneumaticStructureControl.settings(10_000, 2, 3, 24);
         assertEquals(512, settings.maxMass());
         assertTrue(settings.maxForce() <= StructurePhysicsControl.MAX_FORCE);

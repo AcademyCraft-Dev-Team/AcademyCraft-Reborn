@@ -10,10 +10,34 @@
       "default": {
         "type": "CURVE",
         "curve": [
-          {"t": 0, "v": 0.1, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 0.12, "v": 1.0, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 0.55, "v": 0.72, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 1, "v": 0, "it": 0, "ot": 0, "i": "SMOOTH"}
+          {
+            "t": 0,
+            "v": 0.1,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 0.12,
+            "v": 1.0,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 0.55,
+            "v": 0.72,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 1,
+            "v": 0,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          }
         ]
       }
     },
@@ -24,9 +48,27 @@
       "default": {
         "type": "CURVE",
         "curve": [
-          {"t": 0, "v": 0.45, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 0.35, "v": 1.1, "it": 0, "ot": 0, "i": "SMOOTH"},
-          {"t": 1, "v": 1.75, "it": 0, "ot": 0, "i": "SMOOTH"}
+          {
+            "t": 0,
+            "v": 0.45,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 0.35,
+            "v": 1.1,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          },
+          {
+            "t": 1,
+            "v": 1.75,
+            "it": 0,
+            "ot": 0,
+            "i": "SMOOTH"
+          }
         ]
       }
     }
@@ -186,11 +228,23 @@
   ],
   "operators": [],
   "flow": [
-    {"from": "spawn", "to": "init"},
-    {"from": "init", "to": "update"},
-    {"from": "update", "to": "output"}
+    {
+      "from": "spawn",
+      "to": "init"
+    },
+    {
+      "from": "init",
+      "to": "update"
+    },
+    {
+      "from": "update",
+      "to": "output"
+    }
   ],
   "blockFlows": [],
   "dataEdges": [],
-  "outputs": ["out_star", "out_wave"]
+  "outputs": [
+    "out_star",
+    "out_wave"
+  ]
 }

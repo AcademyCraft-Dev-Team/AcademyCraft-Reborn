@@ -26,6 +26,16 @@ public final class OutlineBoneGeoLayer<T extends GeoAnimatable, O, R extends Geo
         super(renderer);
     }
 
+    private static List<CuboidGeoBone> outlineBones(RenderPassInfo<?> renderPassInfo) {
+        List<CuboidGeoBone> bones = new ArrayList<>();
+        for (GeoBone bone : renderPassInfo.model().boneLookup().get().values()) {
+            if (bone.name().endsWith(OUTLINE_SUFFIX) && bone instanceof CuboidGeoBone cuboid) {
+                bones.add(cuboid);
+            }
+        }
+        return bones;
+    }
+
     @Override
     public void preRender(RenderPassInfo<R> renderPassInfo, SubmitNodeCollector renderTasks) {
         if (!renderPassInfo.willRender()) {
@@ -83,15 +93,5 @@ public final class OutlineBoneGeoLayer<T extends GeoAnimatable, O, R extends Geo
             }
             poseStack.popPose();
         });
-    }
-
-    private static List<CuboidGeoBone> outlineBones(RenderPassInfo<?> renderPassInfo) {
-        List<CuboidGeoBone> bones = new ArrayList<>();
-        for (GeoBone bone : renderPassInfo.model().boneLookup().get().values()) {
-            if (bone.name().endsWith(OUTLINE_SUFFIX) && bone instanceof CuboidGeoBone cuboid) {
-                bones.add(cuboid);
-            }
-        }
-        return bones;
     }
 }

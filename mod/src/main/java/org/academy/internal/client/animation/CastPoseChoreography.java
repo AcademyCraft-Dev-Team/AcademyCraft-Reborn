@@ -1,7 +1,7 @@
 package org.academy.internal.client.animation;
 
-import org.academy.api.client.animation.MotionCurves;
 import net.minecraft.util.Mth;
+import org.academy.api.client.animation.MotionCurves;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.joml.Quaternionf;
 import org.joml.Vector2f;
@@ -326,7 +326,8 @@ public final class CastPoseChoreography {
                 out.rightKneeBend = (22.0f * posK) * D2R;
                 out.legWeight = 0.72f;
             }
-            case TELEPORT_SPATIAL_SLICE -> evaluatePlaneSyncedSlash(0.0f, 0.0f, 0.0f, 1.0f, u, false, false, leftHanded, out);
+            case TELEPORT_SPATIAL_SLICE ->
+                    evaluatePlaneSyncedSlash(0.0f, 0.0f, 0.0f, 1.0f, u, false, false, leftHanded, out);
             case TELEPORT_COOP_LINK -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.16f, 0.42f, 0.72f, 0.20f, 0.10f);
@@ -452,7 +453,8 @@ public final class CastPoseChoreography {
                 out.rightKneeBend = (34.0f * posK) * D2R;
                 out.legWeight = 0.82f;
             }
-            case MELT_ZERO_POINT_CUT -> evaluatePlaneSyncedSlash(rollRadians, forwardX, forwardY, forwardZ, u, true, false, leftHanded, out);
+            case MELT_ZERO_POINT_CUT ->
+                    evaluatePlaneSyncedSlash(rollRadians, forwardX, forwardY, forwardZ, u, true, false, leftHanded, out);
 
             case VECTOR_PALM_SNAP -> {
 
@@ -527,7 +529,8 @@ public final class CastPoseChoreography {
                 out.rightKneeBend = (28.0f) * D2R;
                 out.legWeight = 0.90f;
             }
-            case VECTOR_ABYSS_SEVER -> evaluatePlaneSyncedSlash(-42.0f * D2R, 0.0f, 0.0f, 1.0f, u, true, false, leftHanded, out);
+            case VECTOR_ABYSS_SEVER ->
+                    evaluatePlaneSyncedSlash(-42.0f * D2R, 0.0f, 0.0f, 1.0f, u, true, false, leftHanded, out);
             case VECTOR_WING_SURGE -> {
 
                 float k = MotionCurves.kineticBurst(u, 0.22f, 0.46f, 0.74f, 0.45f, 0.16f);
@@ -733,7 +736,6 @@ public final class CastPoseChoreography {
                 out.leftArmWeight = 1.0f;
             }
             case SLASH_SWEEP ->
-
                     evaluatePlaneSyncedSlash(rollRadians, forwardX, forwardY, forwardZ, u, false, true, leftHanded, out);
             case WINGS_SPREAD -> {
 
@@ -910,11 +912,13 @@ public final class CastPoseChoreography {
                 float sweepPitch = -Mth.sin(theta) * 14.0f;
                 SkillCastCameraImpulse.addImpulse(sweepPitch, sweepYaw, strength);
             }
-            case MELT_PALM_BEAM, VECTOR_ABYSS_SEVER -> SkillCastCameraImpulse.addImpulse(-22.0f, 10.0f * mirrorSign, strength);
-            case TELEPORT_SNAP_BLINK, MELT_JET_DASH -> SkillCastCameraImpulse.addImpulse(12.0f, 20.0f * mirrorSign, strength);
-            case VECTOR_WING_SURGE, ELECTRO_NOVA_BURST ->
-                    SkillCastCameraImpulse.addImpulse(-18.0f, 0.0f, strength);
-            case ELECTRO_SKY_CALL, MENTAL_QUEEN_SHATTER -> SkillCastCameraImpulse.addImpulse(20.0f, 4.0f * mirrorSign, strength);
+            case MELT_PALM_BEAM, VECTOR_ABYSS_SEVER ->
+                    SkillCastCameraImpulse.addImpulse(-22.0f, 10.0f * mirrorSign, strength);
+            case TELEPORT_SNAP_BLINK, MELT_JET_DASH ->
+                    SkillCastCameraImpulse.addImpulse(12.0f, 20.0f * mirrorSign, strength);
+            case VECTOR_WING_SURGE, ELECTRO_NOVA_BURST -> SkillCastCameraImpulse.addImpulse(-18.0f, 0.0f, strength);
+            case ELECTRO_SKY_CALL, MENTAL_QUEEN_SHATTER ->
+                    SkillCastCameraImpulse.addImpulse(20.0f, 4.0f * mirrorSign, strength);
             default -> SkillCastCameraImpulse.addImpulse(-12.0f, 8.0f * mirrorSign, strength);
         }
     }

@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,33 +22,30 @@ import org.academy.api.client.ability.ClientContext;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
-import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.SkillTuning;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.ArrayList;
 import java.util.Random;
@@ -70,6 +66,66 @@ public class Disarm extends Skill {
         );
     }
 
+    private static void disarmTarget(LivingEntity target, boolean delayedPickup) {
+        var level = target.level();
+        var rng = new Random();
+
+        var offHand = target.getOffhandItem();
+        if (!offHand.isEmpty()) {
+            dropItem(level, target, offHand, rng, delayedPickup);
+            target.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            return;
+        }
+
+        var mainHand = target.getMainHandItem();
+        if (!mainHand.isEmpty()) {
+            dropItem(level, target, mainHand, rng, delayedPickup);
+            target.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            return;
+        }
+
+        var armorSlots = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        var armorItems = new ArrayList<EquipmentSlot>();
+        for (var slot : armorSlots) {
+            if (!target.getItemBySlot(slot).isEmpty()) armorItems.add(slot);
+        }
+        if (!armorItems.isEmpty()) {
+            var slot = armorItems.get(rng.nextInt(armorItems.size()));
+            dropItem(level, target, target.getItemBySlot(slot), rng, delayedPickup);
+            target.setItemSlot(slot, ItemStack.EMPTY);
+            return;
+        }
+
+        if (target instanceof Player playerTarget) {
+            var inv = playerTarget.getInventory();
+            for (var i = 0; i < 9; i++) {
+                var stack = inv.getItem(i);
+                if (!stack.isEmpty()) {
+                    dropItem(level, target, stack, rng, delayedPickup);
+                    inv.setItem(i, ItemStack.EMPTY);
+                    return;
+                }
+            }
+            for (var i = 9; i < inv.getContainerSize(); i++) {
+                var stack = inv.getItem(i);
+                if (!stack.isEmpty()) {
+                    dropItem(level, target, stack, rng, delayedPickup);
+                    inv.setItem(i, ItemStack.EMPTY);
+                    return;
+                }
+            }
+        }
+    }
+
+    private static void dropItem(Level level, LivingEntity target, ItemStack stack, Random rng,
+                                 boolean delayedPickup) {
+        var item = new ItemEntity(level, target.getX(), target.getY() + 1, target.getZ(), stack.copy());
+        level.addFreshEntity(item);
+        SkillSounds.DISARM_DROP.play(item);
+        if (delayedPickup || !(target instanceof Player)) item.setPickUpDelay(100);
+        item.setDeltaMovement(new Vec3(
+                rng.nextDouble() * 4 - 2, rng.nextDouble() * 2, rng.nextDouble() * 4 - 2));
+    }
 
     @Override
     public void initClient() {
@@ -176,71 +232,10 @@ public class Disarm extends Skill {
         }
     }
 
-    private static void disarmTarget(LivingEntity target, boolean delayedPickup) {
-        var level = target.level();
-        var rng = new Random();
-
-        var offHand = target.getOffhandItem();
-        if (!offHand.isEmpty()) {
-            dropItem(level, target, offHand, rng, delayedPickup);
-            target.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
-            return;
-        }
-
-        var mainHand = target.getMainHandItem();
-        if (!mainHand.isEmpty()) {
-            dropItem(level, target, mainHand, rng, delayedPickup);
-            target.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-            return;
-        }
-
-        var armorSlots = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-        var armorItems = new ArrayList<EquipmentSlot>();
-        for (var slot : armorSlots) {
-            if (!target.getItemBySlot(slot).isEmpty()) armorItems.add(slot);
-        }
-        if (!armorItems.isEmpty()) {
-            var slot = armorItems.get(rng.nextInt(armorItems.size()));
-            dropItem(level, target, target.getItemBySlot(slot), rng, delayedPickup);
-            target.setItemSlot(slot, ItemStack.EMPTY);
-            return;
-        }
-
-        if (target instanceof Player playerTarget) {
-            var inv = playerTarget.getInventory();
-            for (var i = 0; i < 9; i++) {
-                var stack = inv.getItem(i);
-                if (!stack.isEmpty()) {
-                    dropItem(level, target, stack, rng, delayedPickup);
-                    inv.setItem(i, ItemStack.EMPTY);
-                    return;
-                }
-            }
-            for (var i = 9; i < inv.getContainerSize(); i++) {
-                var stack = inv.getItem(i);
-                if (!stack.isEmpty()) {
-                    dropItem(level, target, stack, rng, delayedPickup);
-                    inv.setItem(i, ItemStack.EMPTY);
-                    return;
-                }
-            }
-        }
-    }
-
-    private static void dropItem(Level level, LivingEntity target, ItemStack stack, Random rng,
-                                 boolean delayedPickup) {
-        var item = new ItemEntity(level, target.getX(), target.getY() + 1, target.getZ(), stack.copy());
-        level.addFreshEntity(item);
-        SkillSounds.DISARM_DROP.play(item);
-        if (delayedPickup || !(target instanceof Player)) item.setPickUpDelay(100);
-        item.setDeltaMovement(new Vec3(
-                rng.nextDouble() * 4 - 2, rng.nextDouble() * 2, rng.nextDouble() * 4 - 2));
-    }
-
     public static final class Server {
         @SubscribePacket
-        public static void handle(UsePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(UsePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.DISARM.get();
             var range = skill.scaledRange(player, skill.hasProficiencyMilestone(player, 2) ? 20.0 : MAX_RANGE);
             if (!(player.level().getEntity(packet.getTargetEntityId()) instanceof LivingEntity target)
@@ -267,8 +262,7 @@ public class Disarm extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public static final class UsePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.VAR_INT
                 .map(UsePacket::new, UsePacket::getTargetEntityId);
         private final int targetEntityId;
@@ -279,11 +273,6 @@ public class Disarm extends Skill {
 
         public int getTargetEntityId() {
             return targetEntityId;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return PacketTypes.DISARM_USE.get();
         }
     }
 }

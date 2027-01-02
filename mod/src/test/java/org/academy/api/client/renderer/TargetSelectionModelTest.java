@@ -13,6 +13,12 @@ import java.util.Objects;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TargetSelectionModelTest {
+    private static List<Surface> surfaces(TargetSelectionModel.Layout layout, double time) {
+        var result = new ArrayList<Surface>();
+        TargetSelectionModel.emit(layout, time, 0, (a, b, c, d, opacity) -> result.add(new Surface(List.of(a, b, c, d), opacity)));
+        return result;
+    }
+
     @ParameterizedTest
     @CsvSource({"0.2,0.4,0.2", "0.6,1.8,0.6", "0.6,1.5,0.6", "2,0.8,2", "2,1,0.4", "4,8,4"})
     void frameEnclosesCollisionCornersWithoutClosingEdges(double width, double height, double depth) {
@@ -126,8 +132,10 @@ class TargetSelectionModelTest {
         assertEquals(66, surfaces.size());
         for (var surface : surfaces) {
             if (surface.points().stream().anyMatch(p -> p.y > layout.bounds().minY + layout.verticalLength() + 1e-9
-                    && p.y < layout.bounds().maxY - layout.verticalLength() - 1e-9)) assertTrue(surface.opacity() <= 0.04f);
-            for (var point : surface.points()) assertTrue(Double.isFinite(point.x) && Double.isFinite(point.y) && Double.isFinite(point.z));
+                    && p.y < layout.bounds().maxY - layout.verticalLength() - 1e-9))
+                assertTrue(surface.opacity() <= 0.04f);
+            for (var point : surface.points())
+                assertTrue(Double.isFinite(point.x) && Double.isFinite(point.y) && Double.isFinite(point.z));
         }
         assertEquals(64, surfaces(layout, 0.7).size());
         assertEquals(0.5, TargetSelectionModel.scanProgress(0.35), 1e-9);
@@ -152,10 +160,6 @@ class TargetSelectionModelTest {
         assertNull(TargetSelectionModel.layout(new AABB(0, 0, 0, Double.POSITIVE_INFINITY, 1, 1), false, 0));
     }
 
-    private record Surface(List<Vec3> points, float opacity) { }
-    private static List<Surface> surfaces(TargetSelectionModel.Layout layout, double time) {
-        var result = new ArrayList<Surface>();
-        TargetSelectionModel.emit(layout, time, 0, (a, b, c, d, opacity) -> result.add(new Surface(List.of(a, b, c, d), opacity)));
-        return result;
+    private record Surface(List<Vec3> points, float opacity) {
     }
 }

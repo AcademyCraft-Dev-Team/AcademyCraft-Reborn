@@ -124,68 +124,14 @@ final class ProgramCompilationCache {
     private final IdentityHashMap<ProgramGraph, GraphUse> identities = new IdentityHashMap<>();
     private long weight;
 
-    ProgramCompilationCache() { this(MAX_ENTRIES, MAX_WEIGHT); }
+    ProgramCompilationCache() {
+        this(MAX_ENTRIES, MAX_WEIGHT);
+    }
 
     ProgramCompilationCache(int maxEntries, long maxWeight) {
         if (maxEntries < 1 || maxWeight < 1) throw new IllegalArgumentException("Cache budgets must be positive");
         this.maxEntries = maxEntries;
         this.maxWeight = maxWeight;
-    }
-
-    ProgramCompileResult compile(ProgramGraph graph, ProgramCompileContext context,
-                                 Map<Identifier, ProgramNodeType<?>> categoryTypes,
-                                 Supplier<ProgramCompileResult> compiler) {
-        if (graph.nodes().isEmpty() || graph.nodes().size() > context.limits().maxNodes()
-                || graph.edges().size() > context.limits().maxEdges() || !knownNodes(graph, categoryTypes)) {
-            AcademyProfiler.incrementCounter("program.compile.cache_bypass");
-            return compiler.get();
-        }
-        synchronized (this) {
-            long capabilityWeight = 0;
-            for (var capability : context.capabilities()) {
-                capabilityWeight += 256L + 4L * (capability.getNamespace().length() + capability.getPath().length() + 1);
-                if (capabilityWeight > maxWeight) {
-                    AcademyProfiler.incrementCounter("program.compile.cache_bypass");
-                    AcademyProfiler.incrementCounter("program.compile.cache_oversized_capabilities");
-                    return compiler.get();
-                }
-            }
-            var known = identities.get(graph);
-            var inspected = known == null ? inspectGraph(graph) : known;
-            if (inspected == null) {
-                AcademyProfiler.incrementCounter("program.compile.cache_bypass");
-                AcademyProfiler.incrementCounter("program.compile.cache_budget_or_mutable_graph");
-                return compiler.get();
-            }
-            var key = new Key(inspected.structure, context.capabilities());
-            var cached = entries.get(key);
-            if (cached != null) {
-                AcademyProfiler.incrementCounter("program.compile.cache_hit");
-                return cached.result;
-            }
-            AcademyProfiler.incrementCounter("program.compile.cache_miss");
-            var result = compiler.get();
-            var compiled = result.valid() ? result.program() : null;
-            if (compiled == null || compiled.nodes().values().stream()
-                    .anyMatch(node -> !immutableConfiguration(node.configuration(), 0))) {
-                AcademyProfiler.incrementCounter("program.compile.cache_bypass");
-                AcademyProfiler.incrementCounter("program.compile.cache_result_not_admitted");
-                return result;
-            }
-            long entryWeight = inspected.weight * 2 + graph.nodes().size() * 1024L
-                    + graph.edges().size() * 256L + capabilityWeight + 512;
-            if (entryWeight > maxWeight) {
-                AcademyProfiler.incrementCounter("program.compile.cache_bypass");
-                AcademyProfiler.incrementCounter("program.compile.cache_oversized_result");
-                return result;
-            }
-            while (entries.size() >= maxEntries || weight + entryWeight > maxWeight) evict();
-            entries.put(key, new Entry(result, entryWeight, graph));
-            weight += entryWeight;
-            var use = identities.computeIfAbsent(graph, _ -> inspected);
-            use.references++;
-            return result;
-        }
     }
 
     private static boolean knownNodes(ProgramGraph graph, Map<Identifier, ProgramNodeType<?>> categoryTypes) {
@@ -197,23 +143,12 @@ final class ProgramCompilationCache {
         return true;
     }
 
-    private @Nullable GraphUse inspectGraph(ProgramGraph graph) {
-        long result = 128L + graph.nodes().size() * 128L + graph.edges().size() * 128L;
-        var nodes = new ArrayList<NodeKey>();
-        for (var node : graph.nodes()) {
-            var text = new StringBuilder();
-            long json = jsonWeight(node.configuration(), 0, maxWeight - result, text);
-            if (json < 0) return null;
-            result += json;
-            if (result > maxWeight) return null;
-            nodes.add(new NodeKey(node.id(), node.type(), node.schemaVersion(), text.toString()));
-        }
-        return new GraphUse(result, new Structure(List.copyOf(nodes), graph.edges()));
-    }
-
     private static long jsonWeight(JsonElement value, int depth, long remaining, StringBuilder text) {
         if (depth > 32 || remaining < 16) return -1;
-        if (value.isJsonNull()) { text.append('z'); return 16; }
+        if (value.isJsonNull()) {
+            text.append('z');
+            return 16;
+        }
         if (value.isJsonPrimitive()) {
             var primitive = value.getAsJsonPrimitive();
             var contents = primitive.getAsString();
@@ -289,6 +224,76 @@ final class ProgramCompilationCache {
         }
     }
 
+    ProgramCompileResult compile(ProgramGraph graph, ProgramCompileContext context,
+                                 Map<Identifier, ProgramNodeType<?>> categoryTypes,
+                                 Supplier<ProgramCompileResult> compiler) {
+        if (graph.nodes().isEmpty() || graph.nodes().size() > context.limits().maxNodes()
+                || graph.edges().size() > context.limits().maxEdges() || !knownNodes(graph, categoryTypes)) {
+            AcademyProfiler.incrementCounter("program.compile.cache_bypass");
+            return compiler.get();
+        }
+        synchronized (this) {
+            long capabilityWeight = 0;
+            for (var capability : context.capabilities()) {
+                capabilityWeight += 256L + 4L * (capability.getNamespace().length() + capability.getPath().length() + 1);
+                if (capabilityWeight > maxWeight) {
+                    AcademyProfiler.incrementCounter("program.compile.cache_bypass");
+                    AcademyProfiler.incrementCounter("program.compile.cache_oversized_capabilities");
+                    return compiler.get();
+                }
+            }
+            var known = identities.get(graph);
+            var inspected = known == null ? inspectGraph(graph) : known;
+            if (inspected == null) {
+                AcademyProfiler.incrementCounter("program.compile.cache_bypass");
+                AcademyProfiler.incrementCounter("program.compile.cache_budget_or_mutable_graph");
+                return compiler.get();
+            }
+            var key = new Key(inspected.structure, context.capabilities());
+            var cached = entries.get(key);
+            if (cached != null) {
+                AcademyProfiler.incrementCounter("program.compile.cache_hit");
+                return cached.result;
+            }
+            AcademyProfiler.incrementCounter("program.compile.cache_miss");
+            var result = compiler.get();
+            var compiled = result.valid() ? result.program() : null;
+            if (compiled == null || compiled.nodes().values().stream()
+                    .anyMatch(node -> !immutableConfiguration(node.configuration(), 0))) {
+                AcademyProfiler.incrementCounter("program.compile.cache_bypass");
+                AcademyProfiler.incrementCounter("program.compile.cache_result_not_admitted");
+                return result;
+            }
+            long entryWeight = inspected.weight * 2 + graph.nodes().size() * 1024L
+                    + graph.edges().size() * 256L + capabilityWeight + 512;
+            if (entryWeight > maxWeight) {
+                AcademyProfiler.incrementCounter("program.compile.cache_bypass");
+                AcademyProfiler.incrementCounter("program.compile.cache_oversized_result");
+                return result;
+            }
+            while (entries.size() >= maxEntries || weight + entryWeight > maxWeight) evict();
+            entries.put(key, new Entry(result, entryWeight, graph));
+            weight += entryWeight;
+            var use = identities.computeIfAbsent(graph, _ -> inspected);
+            use.references++;
+            return result;
+        }
+    }
+
+    private @Nullable GraphUse inspectGraph(ProgramGraph graph) {
+        long result = 128L + graph.nodes().size() * 128L + graph.edges().size() * 128L;
+        var nodes = new ArrayList<NodeKey>();
+        for (var node : graph.nodes()) {
+            var text = new StringBuilder();
+            long json = jsonWeight(node.configuration(), 0, maxWeight - result, text);
+            if (json < 0) return null;
+            result += json;
+            if (result > maxWeight) return null;
+            nodes.add(new NodeKey(node.id(), node.type(), node.schemaVersion(), text.toString()));
+        }
+        return new GraphUse(result, new Structure(List.copyOf(nodes), graph.edges()));
+    }
+
     private void evict() {
         var iterator = entries.entrySet().iterator();
         var removed = iterator.next();
@@ -307,17 +312,33 @@ final class ProgramCompilationCache {
         AcademyProfiler.incrementCounter("program.compile.cache_clear");
     }
 
-    synchronized Stats stats() { return new Stats(entries.size(), weight, identities.size(), maxEntries, maxWeight); }
+    synchronized Stats stats() {
+        return new Stats(entries.size(), weight, identities.size(), maxEntries, maxWeight);
+    }
 
-    record Stats(int entries, long weight, int identityGraphs, int maxEntries, long maxWeight) {}
-    private record Key(Structure graph, Set<Identifier> capabilities) {}
-    private record Structure(List<NodeKey> nodes, List<ProgramGraph.Edge> edges) {}
-    private record NodeKey(int id, Identifier type, int version, String configuration) {}
-    private record Entry(ProgramCompileResult result, long weight, ProgramGraph identityGraph) {}
+    record Stats(int entries, long weight, int identityGraphs, int maxEntries, long maxWeight) {
+    }
+
+    private record Key(Structure graph, Set<Identifier> capabilities) {
+    }
+
+    private record Structure(List<NodeKey> nodes, List<ProgramGraph.Edge> edges) {
+    }
+
+    private record NodeKey(int id, Identifier type, int version, String configuration) {
+    }
+
+    private record Entry(ProgramCompileResult result, long weight, ProgramGraph identityGraph) {
+    }
+
     private static final class GraphUse {
         private final long weight;
         private final Structure structure;
         private int references;
-        private GraphUse(long weight, Structure structure) { this.weight = weight; this.structure = structure; }
+
+        private GraphUse(long weight, Structure structure) {
+            this.weight = weight;
+            this.structure = structure;
+        }
     }
 }

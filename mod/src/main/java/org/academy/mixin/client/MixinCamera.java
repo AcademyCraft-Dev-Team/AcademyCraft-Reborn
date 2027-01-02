@@ -25,12 +25,25 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Camera.class)
 public abstract class MixinCamera {
-    @Shadow private float eyeHeight;
-    @Shadow private float eyeHeightOld;
-    @Shadow protected abstract void setRotation(float yaw, float pitch, float roll);
-    @Shadow protected abstract void move(float forwards, float up, float right);
-    @Shadow private boolean detached;
-    @Shadow private float getMaxZoom(float distance) { throw new AssertionError(); }
+    @Shadow
+    private float eyeHeight;
+    @Shadow
+    private float eyeHeightOld;
+    @Shadow
+    private boolean detached;
+    @Shadow
+    private float depthFar;
+
+    @Shadow
+    protected abstract void setRotation(float yaw, float pitch, float roll);
+
+    @Shadow
+    protected abstract void move(float forwards, float up, float right);
+
+    @Shadow
+    private float getMaxZoom(float distance) {
+        throw new AssertionError();
+    }
 
     @Inject(method = {"setPosition", "setRotation", "move", "setEntity"}, at = @At("HEAD"), cancellable = true)
     private void academy$guardCameraMutation(CallbackInfo ci) {
@@ -136,8 +149,6 @@ public abstract class MixinCamera {
         }
     }
 
-    @Shadow
-    private float depthFar;
     @Inject(method = "update", at = @At("TAIL"))
     private void academy$applySkyStrikeShake(DeltaTracker ignoredDeltaTracker, CallbackInfo ignoredCi) {
         academy$shake();

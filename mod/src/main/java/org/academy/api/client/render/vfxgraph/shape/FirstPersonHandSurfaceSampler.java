@@ -11,6 +11,14 @@ public final class FirstPersonHandSurfaceSampler implements SurfaceSampler {
         this.entityId = entityId;
     }
 
+    private static int triangleCount() {
+        var count = 0;
+        for (var capture : FirstPersonHandSurface.captures()) {
+            count += TriangleSurface.count(capture.triangles());
+        }
+        return count;
+    }
+
     @Override
     public int slotCount() {
         return Math.max(1, triangleCount());
@@ -57,14 +65,6 @@ public final class FirstPersonHandSurfaceSampler implements SurfaceSampler {
             }
         }
         return found;
-    }
-
-    private static int triangleCount() {
-        var count = 0;
-        for (var capture : FirstPersonHandSurface.captures()) {
-            count += TriangleSurface.count(capture.triangles());
-        }
-        return count;
     }
 
     private boolean isOutsideFirstPersonView() {

@@ -20,9 +20,42 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructureRecoveryCommitTest {
-    @TempDir Path directory;
     private static final UUID REGION = new UUID(0, 100);
     private static final AABB BOUNDS = new AABB(0, 64, 0, 24, 88, 24);
+    @TempDir
+    Path directory;
+
+    private static void assertReloadedEntry(NativeStructureManifest.Entry expected,
+                                            NativeStructureManifest.Entry actual) {
+        assertEquals(expected.withPose(actual.pose()), actual);
+        assertEquals(expected.pose().worldOrigin(), actual.pose().worldOrigin());
+
+        assertEquals(expected.pose().rotationX(), actual.pose().rotationX(), 1.0e-15);
+        assertEquals(expected.pose().rotationY(), actual.pose().rotationY(), 1.0e-15);
+        assertEquals(expected.pose().rotationZ(), actual.pose().rotationZ(), 1.0e-15);
+        assertEquals(expected.pose().rotationW(), actual.pose().rotationW(), 1.0e-15);
+    }
+
+    private static NativeStructureManifest.Entry failed(long id, int slot, UUID region, AABB bounds) {
+        var reference = new StructureRef(new UUID(0, id), Identifier.parse("minecraft:overworld"),
+                Identifier.parse("academy:native_level"), 0);
+        var motion = new NativeStructurePhysicsAttachment.Motion(new Vec3(8, 16, 17), new Vec3(12, -1, -22),
+                new Vec3(0.5, 0.5, 0.5), false, "a".repeat(64));
+        return new NativeStructureManifest.Entry(reference, slot,
+                new StructurePose(new Vec3(5 + slot, 70, 5), 0.2, 0, -0.3, 0.9),
+                true, false, new NativeStructurePhysicsAttachment(region, bounds, motion, false));
+    }
+
+    private static NativeStructureManifest.Entry recovered(NativeStructureManifest.Entry entry) {
+        var original = entry.physicsAttachment();
+        assertNotNull(original);
+        var previousMotion = original.motion();
+        assertNotNull(previousMotion);
+        var motion = new NativeStructurePhysicsAttachment.Motion(Vec3.ZERO, Vec3.ZERO,
+                previousMotion.localCenterOfMass(), false, "b".repeat(64));
+        return entry.withPhysicsAttachment(new NativeStructurePhysicsAttachment(
+                original.regionId(), original.bounds(), motion, true));
+    }
 
     @Test
     void durableWholeCohortReplacementPreservesPosesIdentitiesSlotsAndOtherRegions() throws IOException {
@@ -98,37 +131,5 @@ class NativeStructureRecoveryCommitTest {
                 () -> manifest.replaceAllAtomically(expected, List.of(recovered(first), recovered(second))));
         assertFalse(manifest.get(first.reference().id()).orElseThrow().active());
         assertArrayEquals(original, Files.readAllBytes(directory.resolve("metadata.dat")));
-    }
-
-    private static void assertReloadedEntry(NativeStructureManifest.Entry expected,
-                                            NativeStructureManifest.Entry actual) {
-        assertEquals(expected.withPose(actual.pose()), actual);
-        assertEquals(expected.pose().worldOrigin(), actual.pose().worldOrigin());
-
-        assertEquals(expected.pose().rotationX(), actual.pose().rotationX(), 1.0e-15);
-        assertEquals(expected.pose().rotationY(), actual.pose().rotationY(), 1.0e-15);
-        assertEquals(expected.pose().rotationZ(), actual.pose().rotationZ(), 1.0e-15);
-        assertEquals(expected.pose().rotationW(), actual.pose().rotationW(), 1.0e-15);
-    }
-
-    private static NativeStructureManifest.Entry failed(long id, int slot, UUID region, AABB bounds) {
-        var reference = new StructureRef(new UUID(0, id), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:native_level"), 0);
-        var motion = new NativeStructurePhysicsAttachment.Motion(new Vec3(8, 16, 17), new Vec3(12, -1, -22),
-                new Vec3(0.5, 0.5, 0.5), false, "a".repeat(64));
-        return new NativeStructureManifest.Entry(reference, slot,
-                new StructurePose(new Vec3(5 + slot, 70, 5), 0.2, 0, -0.3, 0.9),
-                true, false, new NativeStructurePhysicsAttachment(region, bounds, motion, false));
-    }
-
-    private static NativeStructureManifest.Entry recovered(NativeStructureManifest.Entry entry) {
-        var original = entry.physicsAttachment();
-        assertNotNull(original);
-        var previousMotion = original.motion();
-        assertNotNull(previousMotion);
-        var motion = new NativeStructurePhysicsAttachment.Motion(Vec3.ZERO, Vec3.ZERO,
-                previousMotion.localCenterOfMass(), false, "b".repeat(64));
-        return entry.withPhysicsAttachment(new NativeStructurePhysicsAttachment(
-                original.regionId(), original.bounds(), motion, true));
     }
 }

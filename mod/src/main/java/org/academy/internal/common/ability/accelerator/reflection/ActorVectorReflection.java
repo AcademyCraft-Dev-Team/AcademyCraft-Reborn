@@ -69,7 +69,66 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
         return active(entity) && filter.test(ACTIVE.get(entity).filter);
     }
 
-    @Override public boolean tick() {
+    public static void settleMovement(LivingEntity entity) {
+        var session = ACTIVE.get(entity);
+        if (session == null) return;
+        if (!session.pay(VectorDefenseCpBudget.Channel.PROJECTILE, VectorReflection.Server.projectileReflectionCost(0))) {
+            EntityAbilityService.stop(entity, session.actor.skill().getKey());
+        } else session.releaseIfDepleted();
+    }
+
+    public static float intercept(LivingEntity defender, DamageSource source, float damage) {
+        if (!active(defender)) return damage;
+        var session = ACTIVE.get(defender);
+        if (!VectorReflection.Server.canReflectSource(defender, source)) return 0;
+        if (damage > 0 && source.getEntity() instanceof ServerPlayer attacker)
+            HostileTargetRuntime.mark(attacker, defender);
+        if (VectorIncomingDamageCoordinator.isAnomalousDamage(damage)) {
+            VectorReflection.Server.applyReflection(defender, session.actor.level(), source, damage);
+            return 0;
+        }
+        var quote = session.quote(damage);
+        if (quote.processedDamage() > 0 && session.pay(VectorDefenseCpBudget.Channel.DAMAGE, quote.baseCpCost())) {
+            VectorReflection.Server.applyReflection(defender, session.actor.level(), source, quote.processedDamage());
+            defender.damageCooldownTime = 0;
+            session.releaseIfDepleted();
+            return active(defender) ? 0 : quote.remainingDamage();
+        }
+        session.releaseIfDepleted();
+        return active(defender) ? 0 : damage;
+    }
+
+    public static boolean linear(LivingEntity defender, float amount) {
+        if (!active(defender)) return false;
+        var session = ACTIVE.get(defender);
+        var quote = session.quote(amount);
+        if (!quote.isFull() || !session.pay(VectorDefenseCpBudget.Channel.DAMAGE, quote.baseCpCost())) return false;
+        session.releaseIfDepleted();
+        return true;
+    }
+
+    public static boolean projectile(LivingEntity defender, Projectile projectile, boolean apply) {
+        if (!active(defender) || !VectorReflection.Server.canRedirectProjectileGeometry(defender, projectile))
+            return false;
+        var delta = defender.getBoundingBox().getCenter().subtract(projectile.position());
+        var velocity = projectile.getDeltaMovement();
+        if (delta.lengthSqr() > 1e-8 && velocity.dot(delta) <= 0) return false;
+        if (!apply) return true;
+        var session = ACTIVE.get(defender);
+        if (!session.pay(VectorDefenseCpBudget.Channel.PROJECTILE, VectorReflection.Server.projectileReflectionCost(velocity.length())))
+            return false;
+        if (projectile.getOwner() instanceof ServerPlayer player && !VectorProjectileRedirects.isRedirected(projectile)) {
+            HostileTargets.mark(player, defender);
+        }
+        VectorReflection.Server.turnProjectile(defender, projectile);
+        SkillVfxService.distortionRing(session.actor.level(), projectile.position(), velocity.scale(-1), defender.getId());
+        VectorReflection.Server.tryPlayReflectionSound(defender);
+        session.releaseIfDepleted();
+        return true;
+    }
+
+    @Override
+    public boolean tick() {
         var entity = actor.subject();
         if (actor.resource().current() <= 1e-5 || entity.isRemoved() || entity.level() != actor.level()) return false;
         SurvivalDefense.repairNow(entity);
@@ -89,7 +148,8 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
         return true;
     }
 
-    @Override public void stop() {
+    @Override
+    public void stop() {
         var entity = actor.subject();
         if (!ACTIVE.remove(entity, this)) return;
         survival.close();
@@ -124,60 +184,5 @@ public final class ActorVectorReflection implements AbilityExecutionHandle {
 
     private void releaseIfDepleted() {
         if (actor.resource().current() <= 1e-5) EntityAbilityService.stop(actor.subject(), actor.skill().getKey());
-    }
-
-    public static void settleMovement(LivingEntity entity) {
-        var session = ACTIVE.get(entity);
-        if (session == null) return;
-        if (!session.pay(VectorDefenseCpBudget.Channel.PROJECTILE, VectorReflection.Server.projectileReflectionCost(0))) {
-            EntityAbilityService.stop(entity, session.actor.skill().getKey());
-        } else session.releaseIfDepleted();
-    }
-
-    public static float intercept(LivingEntity defender, DamageSource source, float damage) {
-        if (!active(defender)) return damage;
-        var session = ACTIVE.get(defender);
-        if (!VectorReflection.Server.canReflectSource(defender, source)) return 0;
-        if (damage > 0 && source.getEntity() instanceof ServerPlayer attacker) HostileTargetRuntime.mark(attacker, defender);
-        if (VectorIncomingDamageCoordinator.isAnomalousDamage(damage)) {
-            VectorReflection.Server.applyReflection(defender, session.actor.level(), source, damage);
-            return 0;
-        }
-        var quote = session.quote(damage);
-        if (quote.processedDamage() > 0 && session.pay(VectorDefenseCpBudget.Channel.DAMAGE, quote.baseCpCost())) {
-            VectorReflection.Server.applyReflection(defender, session.actor.level(), source, quote.processedDamage());
-            defender.damageCooldownTime = 0;
-            session.releaseIfDepleted();
-            return active(defender) ? 0 : quote.remainingDamage();
-        }
-        session.releaseIfDepleted();
-        return active(defender) ? 0 : damage;
-    }
-
-    public static boolean linear(LivingEntity defender, float amount) {
-        if (!active(defender)) return false;
-        var session = ACTIVE.get(defender);
-        var quote = session.quote(amount);
-        if (!quote.isFull() || !session.pay(VectorDefenseCpBudget.Channel.DAMAGE, quote.baseCpCost())) return false;
-        session.releaseIfDepleted();
-        return true;
-    }
-
-    public static boolean projectile(LivingEntity defender, Projectile projectile, boolean apply) {
-        if (!active(defender) || !VectorReflection.Server.canRedirectProjectileGeometry(defender, projectile)) return false;
-        var delta = defender.getBoundingBox().getCenter().subtract(projectile.position());
-        var velocity = projectile.getDeltaMovement();
-        if (delta.lengthSqr() > 1e-8 && velocity.dot(delta) <= 0) return false;
-        if (!apply) return true;
-        var session = ACTIVE.get(defender);
-        if (!session.pay(VectorDefenseCpBudget.Channel.PROJECTILE, VectorReflection.Server.projectileReflectionCost(velocity.length()))) return false;
-        if (projectile.getOwner() instanceof ServerPlayer player && !VectorProjectileRedirects.isRedirected(projectile)) {
-            HostileTargets.mark(player, defender);
-        }
-        VectorReflection.Server.turnProjectile(defender, projectile);
-        SkillVfxService.distortionRing(session.actor.level(), projectile.position(), velocity.scale(-1), defender.getId());
-        VectorReflection.Server.tryPlayReflectionSound(defender);
-        session.releaseIfDepleted();
-        return true;
     }
 }

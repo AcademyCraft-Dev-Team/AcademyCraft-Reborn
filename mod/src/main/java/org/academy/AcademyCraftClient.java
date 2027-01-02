@@ -26,6 +26,7 @@ import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
@@ -34,20 +35,21 @@ import net.neoforged.neoforge.client.event.lifecycle.ClientStartedEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.fluid.FluidTintSources;
+import net.neoforged.neoforge.client.gui.VanillaHudLayers;
 import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
 import net.neoforged.neoforge.client.renderstate.AvatarRenderStateModifier;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.ability.ClientAddonHooks;
+import org.academy.api.client.gui.UiFailures;
+import org.academy.api.client.gui.environment.UiDeviceResources;
 import org.academy.api.client.gui.environment.UiEnvironment;
 import org.academy.api.client.gui.imgui.ImGuiUIDebugger;
 import org.academy.api.client.gui.imgui.ImGuiUtilApi;
 import org.academy.api.client.gui.screen.ScreenDispatcher;
 import org.academy.api.client.gui.text.atlas.AtlasManager;
 import org.academy.api.client.gui.text.font.FontRepository;
-import org.academy.api.client.gui.text.glyph.bitmap.BitmapFacePool;
-import org.academy.api.client.gui.text.glyph.GlyphPrewarm;
 import org.academy.api.client.hud.HudLayoutConfig;
 import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.client.input.InputSystem;
@@ -70,6 +72,8 @@ import org.academy.internal.client.animation.AbilityDeveloperSleepClient;
 import org.academy.internal.client.animation.SkillCastAnimationClient;
 import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.client.app.misaka.MisakaDeviceQuotaApp;
+import org.academy.internal.client.app.music.backend.AccountAvatarCache;
+import org.academy.internal.client.app.music.backend.AlbumArtworkCache;
 import org.academy.internal.client.app.music.backend.MusicPlayerBackend;
 import org.academy.internal.client.app.music.ui.MusicApp;
 import org.academy.internal.client.app.props.PropsApp;
@@ -88,6 +92,7 @@ import org.academy.internal.client.gui.text.debug.BitmapAtlasDebugger;
 import org.academy.internal.client.gui.text.debug.BitmapGlyphDebug;
 import org.academy.internal.client.gui.text.debug.MsdfAtlasDebugger;
 import org.academy.internal.client.hud.HudManager;
+import org.academy.internal.client.misaka.MisakaClientLifecycleGuard;
 import org.academy.internal.client.misaka.MisakaEquipmentClient;
 import org.academy.internal.client.misaka.MisakaPickupClient;
 import org.academy.internal.client.particle.*;
@@ -104,13 +109,17 @@ import org.academy.internal.client.renderer.entity.EntityRenderers;
 import org.academy.internal.client.renderer.entity.layers.CloudroomLayer;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumInterferenceLayer;
 import org.academy.internal.client.renderer.special.*;
+import org.academy.internal.client.terminal.ControlTerminalClient;
 import org.academy.internal.client.time.TemporalAnimationHistory;
 import org.academy.internal.client.time.TemporalClientRuntime;
+import org.academy.internal.client.time.TemporalEntityPresentation;
 import org.academy.internal.client.world.item.ImagPhaseDowsingRodClient;
 import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGeneration;
 import org.academy.internal.common.ability.electromaster.Electromaster;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
+import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.common.ability.teleport.network.InstantTeleportSyncPacket;
 import org.academy.internal.common.ability.teleport.skills.lv5.SpacialExcision;
 import org.academy.internal.common.attachment.AttachmentTypes;
@@ -125,6 +134,7 @@ import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.internal.common.world.level.material.Fluids;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
+import org.misaka.api.common.network.packet.S2CPacket;
 import org.slf4j.Logger;
 
 import java.io.File;
@@ -143,6 +153,8 @@ public final class AcademyCraftClient {
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static boolean renderInitialized = false;
 
+    private static @Nullable UiDeviceResources uiResources;
+
     public AcademyCraftClient(IEventBus bus) {
         EntityRenderers.register(bus);
         BlockEntityRenderers.register(bus);
@@ -150,6 +162,10 @@ public final class AcademyCraftClient {
         var screens = DependentDeferredRegister.createMenuScreens(AcademyCraft.MOD_ID);
         screens.registerScreen(MenuTypes.MISAKA_DINING_TABLE, MisakaDiningTableScreen::new);
         screens.register(bus);
+        AbilitySystemClient.SkillUpdates.register(bus);
+        TemporalEntityPresentation.register(bus);
+        ControlTerminalClient.register(bus);
+        uiResources = new UiDeviceResources(UiEnvironment.get());
     }
 
     public static boolean isUiDebugEnvironment() {
@@ -177,6 +193,7 @@ public final class AcademyCraftClient {
         SubLevelPoseBatchPacket.initClient();
         SubLevelMiningProgressPacket.initClient();
         EntityExecutionStatePacket.initClient();
+        S2CPacket.onDecoded(MisakaClientLifecycleGuard::decoded);
         MisakaPackets.initClient();
         AcceleratorVfxClient.init();
         MisakaEquipmentClient.init();
@@ -225,15 +242,7 @@ public final class AcademyCraftClient {
         }
         GlowEffect.init();
         ScreenDispatcher.Companion.init();
-        HudManager.INSTANCE.initRender();
 
-        if (FontRepository.INSTANCE.isFontsReady()) {
-            GlyphPrewarm.INSTANCE.onFontsReady();
-        } else {
-            LOGGER.info(
-                    "Text fonts not ready at initRender ({}); prewarm will be triggered by TextReloadListener",
-                    FontRepository.INSTANCE.snapshot());
-        }
         renderInitialized = true;
     }
 
@@ -242,11 +251,22 @@ public final class AcademyCraftClient {
     }
 
     @SubscribeEvent
+    public static void registerHudLayers(RegisterHudLayersEvent event) {
+        event.registerAbove(VanillaHudLayers.HOTBAR, academy("after_hotbar"),
+                HudManager.INSTANCE::extractAfterHotbar);
+    }
+
+    @SubscribeEvent
     public static void onClientStarted(ClientStartedEvent ignored) {
         ImGuiUtilInternal.INSTANCE.bootstrap();
         ImGuiUtilApi.INSTANCE.init();
         initMain();
         initRender();
+    }
+
+    @SubscribeEvent
+    public static void onClientResourcesReady(ClientResourceLoadFinishedEvent ignored) {
+        HudManager.INSTANCE.prepareOpening();
     }
 
     @SubscribeEvent
@@ -379,7 +399,7 @@ public final class AcademyCraftClient {
             target = new Vector3f(0f, 64f, 0f);
         }
         try {
-            VfxGraphManager.INSTANCE.spawn(assetId, target);
+            VfxGraphManager.INSTANCE.spawn(assetId, target).setGameTimeLifetimeSeconds(10);
             notifyClient("Spawned vfx graph: " + assetId);
             return 1;
         } catch (Exception exception) {
@@ -491,7 +511,7 @@ public final class AcademyCraftClient {
     public static void resize(int width, int height) {
         Render.resize();
         PostEffect.resize(width, height);
-        HudManager.INSTANCE.resize(width, height);
+        HudManager.INSTANCE.rebuildHudLayouts();
     }
 
     @SubscribeEvent
@@ -500,23 +520,29 @@ public final class AcademyCraftClient {
     }
 
     public static void closeClientResources() {
-        TemporalClientRuntime.reset();
-        ClientAddonHooks.runDisconnectCleanups();
-        ImGuiUtilApi.INSTANCE.close();
-        AtlasManager.INSTANCE.closeAll();
-        BitmapFacePool.INSTANCE.clear();
-        FontRepository.INSTANCE.close();
-        SpacialExcision.Client.Vfx.close();
-        PostEffect.close();
-        GlowEffect.getInstance().close();
-        VfxContexts.close();
-        VfxGraphManager.INSTANCE.close();
-        Render.close();
+        var failures = new UiFailures();
+        failures.attempt(TemporalClientRuntime::reset);
+        failures.attempt(ClientAddonHooks::runDisconnectCleanups);
+        failures.attempt(ImGuiUtilApi.INSTANCE::close);
+        failures.attempt(HudManager.INSTANCE::close);
+        failures.attempt(AccountAvatarCache.INSTANCE::clear);
+        failures.attempt(AlbumArtworkCache.INSTANCE::clear);
+        var resources = uiResources;
+        uiResources = null;
+        if (resources != null) failures.attempt(resources::close);
+        failures.attempt(SpacialExcision.Client.Vfx::close);
+        failures.attempt(PostEffect::close);
+        failures.attempt(() -> GlowEffect.getInstance().close());
+        failures.attempt(VfxContexts::close);
+        failures.attempt(VfxGraphManager.INSTANCE::close);
+        failures.attempt(Render::close);
+        failures.throwIfAny();
     }
 
     @SubscribeEvent
     public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut ignored) {
         InputSystem.cancelPendingTaps();
+        ChunkMapClientState.clear();
         TemporalClientRuntime.reset();
     }
 
@@ -592,6 +618,7 @@ public final class AcademyCraftClient {
         event.registerAvatarEntityModifier(new AvatarRenderStateModifier() {
             @Override
             public <T extends Avatar & ClientAvatarEntity> void accept(T avatar, AvatarRenderState renderState) {
+                ForcedEvolution.Client.extract(avatar, renderState, renderState.partialTick);
                 AbilityDeveloperSleepClient.extract(avatar, renderState);
                 if (!TemporalAnimationHistory.playing(avatar)) {
                     WingFlightAnimationClient.prepareRenderState(avatar, renderState, 0.0f);
@@ -693,6 +720,7 @@ public final class AcademyCraftClient {
         event.register(Fluids.IMAG_PHASE, model);
     }
 
+
     public static final class Config {
         public static final File CLIENT_CONFIG_FILE;
         public static final AcademyCraftConfig INSTANCE;
@@ -709,6 +737,5 @@ public final class AcademyCraftClient {
         private Config() {
         }
     }
-
 
 }

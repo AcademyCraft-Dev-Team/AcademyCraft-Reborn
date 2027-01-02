@@ -1,14 +1,10 @@
 package org.academy.internal.client.ability.program;
 
-import org.academy.api.common.ability.program.ProgramBindings;
 import com.google.gson.JsonElement;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.network.chat.Component;
-import org.academy.api.common.ability.program.ProgramNodeSchema;
-import org.academy.api.common.ability.program.ProgramNodeType;
-import org.academy.api.common.ability.program.ProgramPortDefinition;
-import org.academy.api.common.ability.program.ProgramValueType;
 import org.academy.api.common.ability.accelerator.program.AcceleratorProgramNodeIds;
+import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.ProgramPackageNodes;
@@ -55,6 +51,15 @@ public final class ProgramPortText {
     private static <C> ProgramNodeSchema originalSchema(ProgramNodeType<C> type, JsonElement configuration) {
         return type.configurationCodec().parse(JsonOps.INSTANCE, configuration).result()
                 .map(type::resolvedSchema).orElse(ProgramNodeSchema.EMPTY);
+    }
+
+    private static Component legacyOrExtensionType(ProgramValueType type) {
+        var id = type.id();
+        if (id.getNamespace().equals("academy") && id.getPath().startsWith("program_type/")) {
+            return Component.translatableWithFallback(PREFIX + "configuration.value_type."
+                    + id.getPath().substring("program_type/".length()), id.toString());
+        }
+        return Component.translatableWithFallback(id.toLanguageKey("program_type"), id.toString());
     }
 
     public Component label(String port, ProgramValueType type, boolean input) {
@@ -112,7 +117,8 @@ public final class ProgramPortText {
         if (input && entry.id().equals(AeromanipProgramNodeIds.LAMINAR_CUT)
                 && (port.equals("origin") || port.equals("direction"))) return "vector_or_collection";
         boolean collection = type.equals(FACTOR_COLLECTION);
-        if (entry.id().equals(AcceleratorProgramNodeIds.DISPLACE_TARGET) && port.equals("target")) return "entity_or_vector";
+        if (entry.id().equals(AcceleratorProgramNodeIds.DISPLACE_TARGET) && port.equals("target"))
+            return "entity_or_vector";
         if (!input && (SELECTIONS.contains(coreNode) && (port.equals("value") || port.equals("result"))
                 || coreNode.equals("query/crosshair_region") && port.equals("region_targets"))) {
             return switch (selection) {
@@ -139,22 +145,14 @@ public final class ProgramPortText {
         return switch (port) {
             case "entity", "caster", "attacker", "projectile" -> "entity";
             case "structure" -> "structure";
-            case "target" -> coreNode.equals(ProgramBindings.core("tune")) || coreNode.equals(ProgramBindings.core("collect"))
-                    ? "entity_or_vector" : switch (coreNode) {
-                case "action/relative_teleport" -> "entity_vector_structure";
-                case "action/mental_filter", "action/offset_attention" -> "living";
-                default -> "any";
-            };
+            case "target" ->
+                    coreNode.equals(ProgramBindings.core("tune")) || coreNode.equals(ProgramBindings.core("collect"))
+                            ? "entity_or_vector" : switch (coreNode) {
+                        case "action/relative_teleport" -> "entity_vector_structure";
+                        case "action/mental_filter", "action/offset_attention" -> "living";
+                        default -> "any";
+                    };
             default -> "any";
         };
-    }
-
-    private static Component legacyOrExtensionType(ProgramValueType type) {
-        var id = type.id();
-        if (id.getNamespace().equals("academy") && id.getPath().startsWith("program_type/")) {
-            return Component.translatableWithFallback(PREFIX + "configuration.value_type."
-                    + id.getPath().substring("program_type/".length()), id.toString());
-        }
-        return Component.translatableWithFallback(id.toLanguageKey("program_type"), id.toString());
     }
 }

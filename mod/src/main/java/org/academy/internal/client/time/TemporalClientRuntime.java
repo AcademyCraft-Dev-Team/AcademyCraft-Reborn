@@ -19,6 +19,7 @@ import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.server.time.TemporalAccumulator;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.internal.client.ability.AbilityAttackInput;
+import org.academy.internal.client.ability.VectorReflectionClientRuntime;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.academy.internal.server.time.TemporalBoundaryProtection;
 import org.academy.internal.server.time.TemporalControlProvenance;
@@ -30,10 +31,6 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public final class TemporalClientRuntime {
-    static {
-        TemporalInputAccess.registerBridge(new TemporalInputAccessBridge());
-    }
-
     private static final long TICK_NANOS = 50_000_000L;
     private static final long FREEZE_GRACE_NANOS = 55_000_000L;
     private static final int MAX_BASE_TICKS_PER_FRAME = 10;
@@ -59,6 +56,10 @@ public final class TemporalClientRuntime {
     private static boolean compensatingLocal;
     private static boolean compensatingRemote;
     private static volatile boolean inputHookActive;
+
+    static {
+        TemporalInputAccess.registerBridge(new TemporalInputAccessBridge());
+    }
 
     private TemporalClientRuntime() {
     }
@@ -99,9 +100,9 @@ public final class TemporalClientRuntime {
         SCALED_TICK_STATES.entrySet().removeIf(entry ->
                 !nextScales.containsKey(entry.getKey())
                         || Float.compare(
-                                entry.getValue().scale,
-                                nextScales.get(entry.getKey())
-                        ) != 0
+                        entry.getValue().scale,
+                        nextScales.get(entry.getKey())
+                ) != 0
         );
         revision = newRevision;
         serverHeartbeat = newServerHeartbeat;
@@ -125,7 +126,7 @@ public final class TemporalClientRuntime {
     public static boolean isExternallyImmune(@Nullable Entity entity) {
         return TemporalPlayerImmunity.isAutomatic(entity)
                 || entity != null && (immunityMasks.getOrDefault(entity.getUUID(), 0)
-                        & (1 << TemporalPauseSource.EXTERNAL_COMPATIBILITY.ordinal())) != 0;
+                & (1 << TemporalPauseSource.EXTERNAL_COMPATIBILITY.ordinal())) != 0;
     }
 
     public static @Nullable CallbackInfo protectTickCallback(
@@ -250,8 +251,26 @@ public final class TemporalClientRuntime {
         return entity instanceof LocalPlayer player ? sampleLocalPlayerPhase(player, phase) : phase;
     }
 
+    private static final ThreadLocal<Boolean> WORLD_EXTRACTION = new ThreadLocal<>();
+
+    public static void extractWorldEntities(Runnable extraction) {
+        var previous = WORLD_EXTRACTION.get();
+        WORLD_EXTRACTION.set(true);
+        try {
+            extraction.run();
+        } finally {
+            if (previous == null) WORLD_EXTRACTION.remove();
+            else WORLD_EXTRACTION.set(previous);
+        }
+    }
+
+    public static boolean extractingWorldEntities() {
+        return WORLD_EXTRACTION.get() == Boolean.TRUE;
+    }
+
     public static boolean protectsLocalRender(Entity entity) {
-        return entity instanceof LocalPlayer player && Minecraft.getInstance().player == player && protectsView(player);
+        return entity instanceof LocalPlayer player && extractingWorldEntities()
+                && Minecraft.getInstance().player == player && protectsView(player);
     }
 
     public static boolean protectsView(LocalPlayer player) {
@@ -261,7 +280,9 @@ public final class TemporalClientRuntime {
     public static boolean protectsCamera(Camera camera) {
         var minecraft = Minecraft.getInstance();
         return minecraft != null && minecraft.gameRenderer != null && minecraft.player != null
-                && minecraft.gameRenderer.mainCamera() == camera && protectsView(minecraft.player);
+                && minecraft.gameRenderer.mainCamera() == camera
+                && camera.entity == minecraft.player && protectsView(minecraft.player)
+                && !VectorReflectionClientRuntime.isReflectionProtected(minecraft.player);
     }
 
     public static boolean shouldBlockCameraMutation(Camera camera) {
@@ -274,56 +295,6 @@ public final class TemporalClientRuntime {
 
     public static boolean inputRouted() {
         return InputBoundaryScope.DEPTH.get() != null;
-    }
-
-    public static final class InputBoundaryScope implements AutoCloseable {
-        private static final ThreadLocal<@Nullable Integer> DEPTH = new ThreadLocal<>();
-        private static final InputBoundaryScope EMPTY = new InputBoundaryScope(null);
-        private InputSystem.@Nullable TemporalDispatchScope raw;
-        private boolean consumed;
-
-        InputBoundaryScope(InputSystem.@Nullable TemporalDispatchScope raw) {
-            this.raw = raw;
-        }
-
-        InputBoundaryScope route(Consumer<CallbackInfo> dispatch) {
-            var callback = new CallbackInfo("academyInput", true);
-            var depth = DEPTH.get();
-            DEPTH.set(depth == null ? 1 : depth + 1);
-            try {
-                dispatch.accept(callback);
-                consumed = callback.isCancelled();
-                return this;
-            } catch (RuntimeException | Error failure) {
-                abort();
-                throw failure;
-            }
-        }
-
-        public boolean consumed() {
-            return consumed;
-        }
-
-        public void abort() {
-            var active = detach();
-            if (active != null) active.abort();
-        }
-
-        @Override
-        public void close() {
-            var active = detach();
-            if (active != null) active.close();
-        }
-
-        private InputSystem.@Nullable TemporalDispatchScope detach() {
-            var active = raw;
-            if (active == null) return null;
-            raw = null;
-            int depth = DEPTH.get();
-            if (depth == 1) DEPTH.remove();
-            else DEPTH.set(depth - 1);
-            return active;
-        }
     }
 
     public static boolean isLocalExternallyImmune() {
@@ -605,6 +576,56 @@ public final class TemporalClientRuntime {
                     player.getUUID(),
                     ignored -> TickState.start(player.tickCount, now)
             ).observe(player.tickCount, now);
+        }
+    }
+
+    public static final class InputBoundaryScope implements AutoCloseable {
+        private static final ThreadLocal<@Nullable Integer> DEPTH = new ThreadLocal<>();
+        private static final InputBoundaryScope EMPTY = new InputBoundaryScope(null);
+        private InputSystem.@Nullable TemporalDispatchScope raw;
+        private boolean consumed;
+
+        InputBoundaryScope(InputSystem.@Nullable TemporalDispatchScope raw) {
+            this.raw = raw;
+        }
+
+        InputBoundaryScope route(Consumer<CallbackInfo> dispatch) {
+            var callback = new CallbackInfo("academyInput", true);
+            var depth = DEPTH.get();
+            DEPTH.set(depth == null ? 1 : depth + 1);
+            try {
+                dispatch.accept(callback);
+                consumed = callback.isCancelled();
+                return this;
+            } catch (RuntimeException | Error failure) {
+                abort();
+                throw failure;
+            }
+        }
+
+        public boolean consumed() {
+            return consumed;
+        }
+
+        public void abort() {
+            var active = detach();
+            if (active != null) active.abort();
+        }
+
+        @Override
+        public void close() {
+            var active = detach();
+            if (active != null) active.close();
+        }
+
+        private InputSystem.@Nullable TemporalDispatchScope detach() {
+            var active = raw;
+            if (active == null) return null;
+            raw = null;
+            var depth = DEPTH.get();
+            if (depth == null || depth == 1) DEPTH.remove();
+            else DEPTH.set(depth - 1);
+            return active;
         }
     }
 

@@ -260,6 +260,110 @@ public final class ViewTargetScanner {
         return new Union(List.copyOf(shapes));
     }
 
+    static double distanceToBoxSqr(Vec3 point, AABB box) {
+        var dx = Math.max(Math.max(box.minX - point.x, 0.0), point.x - box.maxX);
+        var dy = Math.max(Math.max(box.minY - point.y, 0.0), point.y - box.maxY);
+        var dz = Math.max(Math.max(box.minZ - point.z, 0.0), point.z - box.maxZ);
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    /**
+     * Returns the squared distance from a point to its nearest point on a segment.
+     */
+    public static double distanceToSegmentSqr(Vec3 point, Vec3 start, Vec3 end) {
+        var segment = end.subtract(start);
+        var lengthSqr = segment.lengthSqr();
+        if (!(lengthSqr > 1.0e-12)) return point.distanceToSqr(start);
+        var progress = Math.clamp(point.subtract(start).dot(segment) / lengthSqr, 0.0, 1.0);
+        return point.distanceToSqr(start.add(segment.scale(progress)));
+    }
+
+    /**
+     * Returns the normalized entry progress of a segment through an AABB.
+     */
+    public static OptionalDouble intersectionProgress(Vec3 start, Vec3 end, AABB bounds) {
+        if (isNonFinite(start) || isNonFinite(end)) return OptionalDouble.empty();
+        var direction = end.subtract(start);
+        var lengthSqr = direction.lengthSqr();
+        if (!(lengthSqr > 1.0e-12) || !Double.isFinite(lengthSqr)) {
+            return OptionalDouble.empty();
+        }
+
+        var interval = new double[]{0.0, 1.0};
+        if (clipAxis(start.x, direction.x, bounds.minX, bounds.maxX, interval)
+                && clipAxis(start.y, direction.y, bounds.minY, bounds.maxY, interval)
+                && clipAxis(start.z, direction.z, bounds.minZ, bounds.maxZ, interval)) {
+            return OptionalDouble.of(interval[0]);
+        }
+        return OptionalDouble.empty();
+    }
+
+    private static boolean validMatchDistance(double distance) {
+        return Double.isFinite(distance) && distance >= 0.0;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Entity> List<T> candidates(
+            Level level,
+            @Nullable Entity excludedEntity,
+            Class<T> entityType,
+            AABB bounds
+    ) {
+        if (excludedEntity == null) return level.getEntitiesOfClass(entityType, bounds);
+        return (List<T>) level.getEntities(
+                excludedEntity, bounds, entityType::isInstance);
+    }
+
+    private static @Nullable Vec3 normalizedDirection(
+            Vec3 origin,
+            Vec3 viewDirection,
+            double range
+    ) {
+        if (isNonFinite(origin)
+                || isNonFinite(viewDirection)
+                || !Double.isFinite(range)
+                || range < 0.0
+                || viewDirection.lengthSqr() < MIN_DIRECTION_LENGTH_SQUARED) {
+            return null;
+        }
+        return viewDirection.normalize();
+    }
+
+    private static boolean isNonFinite(Vec3 value) {
+        return !Double.isFinite(value.x)
+                || !Double.isFinite(value.y)
+                || !Double.isFinite(value.z);
+    }
+
+    private static void requireNonNegativeFinite(double value, String name) {
+        if (!Double.isFinite(value) || value < 0.0) {
+            throw new IllegalArgumentException(name + " must be finite and non-negative");
+        }
+    }
+
+    private static boolean clipAxis(
+            double start,
+            double direction,
+            double minimum,
+            double maximum,
+            double[] interval
+    ) {
+        if (Math.abs(direction) < PARALLEL_EPSILON) {
+            return start >= minimum && start <= maximum;
+        }
+        var inverse = 1.0 / direction;
+        var near = (minimum - start) * inverse;
+        var far = (maximum - start) * inverse;
+        if (near > far) {
+            var swap = near;
+            near = far;
+            far = swap;
+        }
+        interval[0] = Math.max(interval[0], near);
+        interval[1] = Math.min(interval[1], far);
+        return interval[0] <= interval[1];
+    }
+
     /**
      * A view-oriented region. Implementations provide a world-space AABB for the
      * broad-phase query and return a non-negative ordering metric for precise matches.
@@ -476,110 +580,6 @@ public final class ViewTargetScanner {
             }
             return nearest;
         }
-    }
-
-    static double distanceToBoxSqr(Vec3 point, AABB box) {
-        var dx = Math.max(Math.max(box.minX - point.x, 0.0), point.x - box.maxX);
-        var dy = Math.max(Math.max(box.minY - point.y, 0.0), point.y - box.maxY);
-        var dz = Math.max(Math.max(box.minZ - point.z, 0.0), point.z - box.maxZ);
-        return dx * dx + dy * dy + dz * dz;
-    }
-
-    /**
-     * Returns the squared distance from a point to its nearest point on a segment.
-     */
-    public static double distanceToSegmentSqr(Vec3 point, Vec3 start, Vec3 end) {
-        var segment = end.subtract(start);
-        var lengthSqr = segment.lengthSqr();
-        if (!(lengthSqr > 1.0e-12)) return point.distanceToSqr(start);
-        var progress = Math.clamp(point.subtract(start).dot(segment) / lengthSqr, 0.0, 1.0);
-        return point.distanceToSqr(start.add(segment.scale(progress)));
-    }
-
-    /**
-     * Returns the normalized entry progress of a segment through an AABB.
-     */
-    public static OptionalDouble intersectionProgress(Vec3 start, Vec3 end, AABB bounds) {
-        if (isNonFinite(start) || isNonFinite(end)) return OptionalDouble.empty();
-        var direction = end.subtract(start);
-        var lengthSqr = direction.lengthSqr();
-        if (!(lengthSqr > 1.0e-12) || !Double.isFinite(lengthSqr)) {
-            return OptionalDouble.empty();
-        }
-
-        var interval = new double[]{0.0, 1.0};
-        if (clipAxis(start.x, direction.x, bounds.minX, bounds.maxX, interval)
-                && clipAxis(start.y, direction.y, bounds.minY, bounds.maxY, interval)
-                && clipAxis(start.z, direction.z, bounds.minZ, bounds.maxZ, interval)) {
-            return OptionalDouble.of(interval[0]);
-        }
-        return OptionalDouble.empty();
-    }
-
-    private static boolean validMatchDistance(double distance) {
-        return Double.isFinite(distance) && distance >= 0.0;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T extends Entity> List<T> candidates(
-            Level level,
-            @Nullable Entity excludedEntity,
-            Class<T> entityType,
-            AABB bounds
-    ) {
-        if (excludedEntity == null) return level.getEntitiesOfClass(entityType, bounds);
-        return (List<T>) level.getEntities(
-                excludedEntity, bounds, entityType::isInstance);
-    }
-
-    private static @Nullable Vec3 normalizedDirection(
-            Vec3 origin,
-            Vec3 viewDirection,
-            double range
-    ) {
-        if (isNonFinite(origin)
-                || isNonFinite(viewDirection)
-                || !Double.isFinite(range)
-                || range < 0.0
-                || viewDirection.lengthSqr() < MIN_DIRECTION_LENGTH_SQUARED) {
-            return null;
-        }
-        return viewDirection.normalize();
-    }
-
-    private static boolean isNonFinite(Vec3 value) {
-        return !Double.isFinite(value.x)
-                || !Double.isFinite(value.y)
-                || !Double.isFinite(value.z);
-    }
-
-    private static void requireNonNegativeFinite(double value, String name) {
-        if (!Double.isFinite(value) || value < 0.0) {
-            throw new IllegalArgumentException(name + " must be finite and non-negative");
-        }
-    }
-
-    private static boolean clipAxis(
-            double start,
-            double direction,
-            double minimum,
-            double maximum,
-            double[] interval
-    ) {
-        if (Math.abs(direction) < PARALLEL_EPSILON) {
-            return start >= minimum && start <= maximum;
-        }
-        var inverse = 1.0 / direction;
-        var near = (minimum - start) * inverse;
-        var far = (maximum - start) * inverse;
-        if (near > far) {
-            var swap = near;
-            near = far;
-            far = swap;
-        }
-        interval[0] = Math.max(interval[0], near);
-        interval[1] = Math.min(interval[1], far);
-        return interval[0] <= interval[1];
     }
 
     private record ScoredTarget<T extends Entity>(T entity, double distance) {

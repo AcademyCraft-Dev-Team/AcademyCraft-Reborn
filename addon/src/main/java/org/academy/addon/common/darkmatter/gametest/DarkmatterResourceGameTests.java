@@ -72,11 +72,7 @@ import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProject
 import org.academy.addon.common.world.item.DarkmatterItemUtil;
 import org.academy.addon.common.world.item.DarkmatterNativeItemSupport;
 import org.academy.addon.common.world.level.block.entity.DarkmatterBlockEntity;
-import org.academy.addon.registry.AddonAbilityCategories;
-import org.academy.addon.registry.AddonBlocks;
-import org.academy.addon.registry.AddonEntityTypes;
-import org.academy.addon.registry.AddonItems;
-import org.academy.addon.registry.AddonSkills;
+import org.academy.addon.registry.*;
 import org.academy.addon.server.ability.DarkmatterBlockViews;
 import org.academy.api.common.damage.LawDetonationDamageSource;
 import org.academy.api.common.damage.SkillDamageSource;
@@ -106,10 +102,7 @@ public final class DarkmatterResourceGameTests {
     @SubscribeEvent
     private static void registerTests(RegisterGameTestsEvent event) {
         for (var scenario : Scenario.values()) {
-            var environment = event.registerEnvironment(
-                    AcademyCraft.academy("darkmatter/resource/" + scenario.serializedName),
-                    new TestEnvironmentDefinition.AllOf(List.of())
-            );
+            var environment = event.registerEnvironment(AcademyCraft.academy("darkmatter/resource/" + scenario.serializedName));
             var data = GameTestData.of(
                     environment,
                     Identifier.withDefaultNamespace("empty"),
@@ -209,7 +202,8 @@ public final class DarkmatterResourceGameTests {
                     var behavior = new DarkmatterBlockBehavior(
                             Optional.of(Identifier.withDefaultNamespace("gold_block")), 1, Optional.empty(), 0, 20,
                             DarkmatterBlockBehavior.Effect.NONE, DarkmatterBlockBehavior.AccessRule.NONE,
-                            new DarkmatterBlockBehavior.AccessRule(false, List.of(member.getUUID())));
+                            new DarkmatterBlockBehavior.AccessRule(false, List.of(member.getUUID())),
+                            DarkmatterBlockBehavior.Funding.CASTER, true, true, false);
                     var profile = new DarkmatterBlockProfile(5, 30, false, behavior);
                     var state = block.stateForProfile(profile, level, pos);
                     level.setBlockAndUpdate(pos, state);
@@ -568,6 +562,9 @@ public final class DarkmatterResourceGameTests {
                 helper.assertTrue(!DarkmatterItemUtil.isOperational(tool)
                                 && tool.get(DataComponents.TOOL) == null,
                         "Zero integrity did not disable the native tool component");
+                DarkmatterShaping.Server.refreshHeldNativeProfile(player);
+                helper.assertTrue(!DarkmatterItemUtil.isOperational(tool),
+                        "Refreshing enchantments repaired a depleted native tool");
                 helper.assertTrue(DarkmatterItemUtil.repairIntegrity(tool, 1.0f)
                                 && DarkmatterItemUtil.isOperational(tool)
                                 && tool.get(DataComponents.TOOL) != null,
@@ -1190,10 +1187,11 @@ public final class DarkmatterResourceGameTests {
 
     private static final class DarkmatterResourceTestInstance extends GameTestInstance {
         private static final MapCodec<DarkmatterResourceTestInstance> CODEC =
-                RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        Scenario.CODEC.fieldOf("scenario").forGetter(test -> test.scenario),
-                        TestData.CODEC.forGetter(DarkmatterResourceTestInstance::info)
-                ).apply(instance, DarkmatterResourceTestInstance::new));
+                RecordCodecBuilder.mapCodec(instance -> {
+                    var scenario = Scenario.CODEC.fieldOf("scenario").forGetter((DarkmatterResourceTestInstance test) -> test.scenario);
+                    var data = TestData.CODEC.forGetter((DarkmatterResourceTestInstance test) -> test.info());
+                    return instance.group(scenario, data).apply(instance, DarkmatterResourceTestInstance::new);
+                });
 
         private final Scenario scenario;
 

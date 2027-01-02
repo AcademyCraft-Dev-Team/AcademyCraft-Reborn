@@ -8,15 +8,9 @@ import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class StructureControlRequestsTest {
     private static final UUID CONTROL = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -24,6 +18,28 @@ class StructureControlRequestsTest {
             5.0, 20.0, 500.0, 200, 0.01, 0.05, 0.0, 1_024);
     private static final StructureExtraction.Limits EXTRACTION_LIMITS = new StructureExtraction.Limits(
             10.0, 50.0, 2_000.0, 0.5, 1_024);
+
+    private static StructureExtraction.CaptureRequest capture(StructureCaptureRequest source) {
+        return new StructureExtraction.CaptureRequest(CONTROL, source, 3, 200, 200, EXTRACTION_LIMITS);
+    }
+
+    private static StructureOrientation.SpinRequest spin(Vec3 axis, double speed, int duration) {
+        return new StructureOrientation.SpinRequest(CONTROL, axis, StructureOrientation.AxisFrame.LOCAL,
+                speed, duration, StructureOrientation.StopMode.BRAKE, ANGULAR_LIMITS);
+    }
+
+    private static StructureExtraction.PlanRequest extraction(double height) {
+        return new StructureExtraction.PlanRequest(CONTROL, StructureExtraction.SourceKind.NEW_CAPTURE,
+                StructurePose.identity(Vec3.ZERO), new Vec3(0.5, 0.5, 0.5), height,
+                200, 200, EXTRACTION_LIMITS);
+    }
+
+    private static StructureExtraction.Plan plan(List<Vec3> path, List<BlockPos> blocked) {
+        var reference = new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
+                Identifier.parse("academy:sublevel"), 1);
+        return new StructureExtraction.Plan(UUID.randomUUID(), reference, UUID.randomUUID(),
+                1, 1, 1, 200, extraction(3.0), path, blocked);
+    }
 
     @Test
     void angularRequestsCannotSmuggleTranslationOrExceedTheirOwnLifetimeAndSpeedBudgets() {
@@ -163,27 +179,5 @@ class StructureControlRequestsTest {
         var request = new StructureExtraction.CaptureRequest(CONTROL, source, 7, 300, 200, EXTRACTION_LIMITS);
         assertEquals(300, request.extractionTimeoutTicks());
         assertEquals(200, request.hoverTicks());
-    }
-
-    private static StructureExtraction.CaptureRequest capture(StructureCaptureRequest source) {
-        return new StructureExtraction.CaptureRequest(CONTROL, source, 3, 200, 200, EXTRACTION_LIMITS);
-    }
-
-    private static StructureOrientation.SpinRequest spin(Vec3 axis, double speed, int duration) {
-        return new StructureOrientation.SpinRequest(CONTROL, axis, StructureOrientation.AxisFrame.LOCAL,
-                speed, duration, StructureOrientation.StopMode.BRAKE, ANGULAR_LIMITS);
-    }
-
-    private static StructureExtraction.PlanRequest extraction(double height) {
-        return new StructureExtraction.PlanRequest(CONTROL, StructureExtraction.SourceKind.NEW_CAPTURE,
-                StructurePose.identity(Vec3.ZERO), new Vec3(0.5, 0.5, 0.5), height,
-                200, 200, EXTRACTION_LIMITS);
-    }
-
-    private static StructureExtraction.Plan plan(List<Vec3> path, List<BlockPos> blocked) {
-        var reference = new StructureRef(UUID.randomUUID(), Identifier.parse("minecraft:overworld"),
-                Identifier.parse("academy:sublevel"), 1);
-        return new StructureExtraction.Plan(UUID.randomUUID(), reference, UUID.randomUUID(),
-                1, 1, 1, 200, extraction(3.0), path, blocked);
     }
 }

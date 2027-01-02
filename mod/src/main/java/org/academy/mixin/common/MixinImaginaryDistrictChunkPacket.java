@@ -24,7 +24,7 @@ abstract class MixinImaginaryDistrictChunkPacket {
     @WrapOperation(method = "<init>(Lnet/minecraft/world/level/chunk/LevelChunk;)V", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/chunk/LevelChunk;getBlockEntities()Ljava/util/Map;"))
     private Map<BlockPos, BlockEntity> academy$blockEntities(LevelChunk chunk,
-                                                            Operation<Map<BlockPos, BlockEntity>> original) {
+                                                             Operation<Map<BlockPos, BlockEntity>> original) {
         return ImaginaryDistrictVisibility.blockEntities(chunk, original.call(chunk));
     }
 }

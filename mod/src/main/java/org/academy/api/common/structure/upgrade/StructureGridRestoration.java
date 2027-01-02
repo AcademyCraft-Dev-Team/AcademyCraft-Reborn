@@ -6,11 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureRef;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 public interface StructureGridRestoration {
     int MAX_PREVIEW_CELLS = 4_096;

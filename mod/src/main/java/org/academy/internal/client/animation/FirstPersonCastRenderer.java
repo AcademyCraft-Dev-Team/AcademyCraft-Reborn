@@ -7,6 +7,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -39,49 +40,6 @@ public final class FirstPersonCastRenderer {
     private static final float D2R = Mth.DEG_TO_RAD;
 
     private FirstPersonCastRenderer() {
-    }
-
-    public record ArmPose(
-            float shoulderOffsetX,
-            float shoulderOffsetY,
-            float shoulderOffsetZ,
-            float pitchDeg,
-            float yawInwardDeg,
-            float rollInwardDeg,
-            float elbowBendDeg,
-            float forearmTwistDeg
-    ) {
-
-        public static final ArmPose REST = new ArmPose(0.06f, -0.10f, -0.04f, -4.0f, 8.0f, 30.0f, 10.0f, 0.0f);
-
-        public ArmPose blendFromRest(float weight) {
-            float w = Math.clamp(weight, 0.0f, 1.0f);
-            return new ArmPose(
-                    Mth.lerp(w, REST.shoulderOffsetX, shoulderOffsetX),
-                    Mth.lerp(w, REST.shoulderOffsetY, shoulderOffsetY),
-                    Mth.lerp(w, REST.shoulderOffsetZ, shoulderOffsetZ),
-                    Mth.lerp(w, REST.pitchDeg, pitchDeg),
-                    Mth.lerp(w, REST.yawInwardDeg, yawInwardDeg),
-                    Mth.lerp(w, REST.rollInwardDeg, rollInwardDeg),
-                    Mth.lerp(w, REST.elbowBendDeg, elbowBendDeg),
-                    Mth.lerp(w, REST.forearmTwistDeg, forearmTwistDeg)
-            );
-        }
-    }
-
-    public record SolvedFirstPersonArm(
-            Matrix4f armMatrix,
-            float elbowBendDeg,
-            float forearmTwistDeg
-    ) {
-    }
-
-    public record EvaluatedJoints(Vector3f shoulder, Vector3f elbow, Vector3f wrist) {
-
-        public Vector2f projectedWrist() {
-            float depth = Math.max(0.05f, -wrist.z);
-            return new Vector2f(wrist.x / depth, wrist.y / depth);
-        }
     }
 
     public static boolean trySubmitCurvedEmptyArm(
@@ -128,7 +86,8 @@ public final class FirstPersonCastRenderer {
                 side, snap.weight(), entryRise
         );
 
-        if (!(Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player) instanceof AvatarRenderer<?> renderer)) return false;
+        EntityRenderer<?, ?> entityRenderer = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(player);
+        if (!(entityRenderer instanceof AvatarRenderer<?> renderer)) return false;
         PlayerModel model = renderer.getModel();
         ModelPart armPart = isRight ? model.rightArm : model.leftArm;
         ModelPart sleevePart = isRight ? model.rightSleeve : model.leftSleeve;
@@ -744,8 +703,7 @@ public final class FirstPersonCastRenderer {
                         22.0f, 52.0f, 56.0f - alt * 10.0f * sign, -16.0f * sign
                 );
             }
-            case SLASH_SWEEP ->
-                    evaluatePlaneSyncedItemSlash(rollRadians, forwardX, forwardY, forwardZ, u, side, false);
+            case SLASH_SWEEP -> evaluatePlaneSyncedItemSlash(rollRadians, forwardX, forwardY, forwardZ, u, side, false);
             case WINGS_SPREAD -> {
                 float k = MotionCurves.kineticBurst(u, 0.18f, 0.44f, 0.76f, 0.25f, 0.14f);
                 float phase = Math.clamp((k + 0.25f) / 1.39f, 0.0f, 1.0f);
@@ -794,10 +752,6 @@ public final class FirstPersonCastRenderer {
         return 0.5f * (first.minX + first.maxX);
     }
 
-    private enum ItemKind {
-        EMPTY, COIN, REMOTE, WEAPON, OTHER
-    }
-
     private static ItemKind classifyItem(@Nullable ItemStack stack) {
         if (stack == null || stack.isEmpty()) return ItemKind.EMPTY;
         String path = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
@@ -808,5 +762,52 @@ public final class FirstPersonCastRenderer {
             return ItemKind.WEAPON;
         }
         return ItemKind.OTHER;
+    }
+
+    private enum ItemKind {
+        EMPTY, COIN, REMOTE, WEAPON, OTHER
+    }
+
+    public record ArmPose(
+            float shoulderOffsetX,
+            float shoulderOffsetY,
+            float shoulderOffsetZ,
+            float pitchDeg,
+            float yawInwardDeg,
+            float rollInwardDeg,
+            float elbowBendDeg,
+            float forearmTwistDeg
+    ) {
+
+        public static final ArmPose REST = new ArmPose(0.06f, -0.10f, -0.04f, -4.0f, 8.0f, 30.0f, 10.0f, 0.0f);
+
+        public ArmPose blendFromRest(float weight) {
+            float w = Math.clamp(weight, 0.0f, 1.0f);
+            return new ArmPose(
+                    Mth.lerp(w, REST.shoulderOffsetX, shoulderOffsetX),
+                    Mth.lerp(w, REST.shoulderOffsetY, shoulderOffsetY),
+                    Mth.lerp(w, REST.shoulderOffsetZ, shoulderOffsetZ),
+                    Mth.lerp(w, REST.pitchDeg, pitchDeg),
+                    Mth.lerp(w, REST.yawInwardDeg, yawInwardDeg),
+                    Mth.lerp(w, REST.rollInwardDeg, rollInwardDeg),
+                    Mth.lerp(w, REST.elbowBendDeg, elbowBendDeg),
+                    Mth.lerp(w, REST.forearmTwistDeg, forearmTwistDeg)
+            );
+        }
+    }
+
+    public record SolvedFirstPersonArm(
+            Matrix4f armMatrix,
+            float elbowBendDeg,
+            float forearmTwistDeg
+    ) {
+    }
+
+    public record EvaluatedJoints(Vector3f shoulder, Vector3f elbow, Vector3f wrist) {
+
+        public Vector2f projectedWrist() {
+            float depth = Math.max(0.05f, -wrist.z);
+            return new Vector2f(wrist.x / depth, wrist.y / depth);
+        }
     }
 }

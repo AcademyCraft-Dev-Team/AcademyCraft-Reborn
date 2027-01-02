@@ -18,7 +18,8 @@ public final class TemporalLifecycleHooks {
     private static final ScopedValue<TemporalDeath> ACTIVE = ScopedValue.newInstance();
     private static final ScopedValue<TemporalDeath> AWARD = ScopedValue.newInstance();
 
-    private TemporalLifecycleHooks() {}
+    private TemporalLifecycleHooks() {
+    }
 
     private static @Nullable TemporalReplaySession recording(ServerLevel level, Entity entity) {
         var server = level.getServer();

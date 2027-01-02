@@ -32,10 +32,47 @@ public final class ProgramStructureOrientationControl {
     private final Map<UUID, Pending> pending = new HashMap<>();
 
     public ProgramStructureOrientationControl(ServerPlayer player, ProgramReach reach,
-                                     Function<ProgramStructureControl, @Nullable String> validateToken) {
+                                              Function<ProgramStructureControl, @Nullable String> validateToken) {
         this.player = Objects.requireNonNull(player, "player");
         this.reach = reach;
         this.validateToken = Objects.requireNonNull(validateToken, "validateToken");
+    }
+
+    static StructureOrientation.Limits limits(int ticks) {
+        return new StructureOrientation.Limits(MAX_ANGULAR_SPEED, 6.0, 1_000.0, ticks,
+                0.01, 0.02, 0.0, 16_384);
+    }
+
+    static @Nullable String spinRejection(ProgramStructureOrientationRuntime.SpinRequest request) {
+        if (Math.abs(request.angularSpeed()) > MAX_ANGULAR_SPEED) return "orientation_speed_exceeds_server_limit";
+        if (request.durationTicks() > StructureOrientation.MAX_DURATION_TICKS - BRAKE_TICKS) {
+            return "orientation_duration_leaves_no_braking_budget";
+        }
+        return null;
+    }
+
+    static Operation operation(StructureOperation.Result<StructureOrientation.Snapshot> result) {
+        return switch (result.status()) {
+            case RUNNING -> Operation.pending(result.operationId().orElseThrow(), result.detail());
+            case TERRAIN_PENDING -> result.operationId().map(id -> Operation.pending(id, result.detail()))
+                    .orElseGet(() -> Operation.blocked(result.detail()));
+            case COMPLETED -> new Operation(ProgramStructureOperationResult
+                    .completed(result.detail()), result.operationId().orElse(null));
+            case BLOCKED -> Operation.blocked(result.detail());
+            case UNSUPPORTED -> Operation.unavailable(result.detail());
+            case READY -> Operation.rejected("orientation_preview_not_started");
+            case CONFLICT, STALE, DENIED -> Operation.rejected(result.detail());
+        };
+    }
+
+    private static boolean accepted(Operation operation) {
+        return isPending(operation) || operation.result().status()
+                == ProgramStructureOperationResult.Status.COMPLETED;
+    }
+
+    private static boolean isPending(Operation operation) {
+        return operation.result().status()
+                == ProgramStructureOperationResult.Status.PENDING;
     }
 
     public Operation rotate(ProgramStructureControl control, @Nullable ProgramStructurePose pose,
@@ -112,12 +149,13 @@ public final class ProgramStructureOrientationControl {
 
     private Operation submit(ProgramStructureControl control, StructureOrientation.Limits limits, Skill skill,
                              float cost, Function<StructureOperation.Context,
-            StructureOperation.Result<StructureOrientation.Snapshot>> action) {
+                    StructureOperation.Result<StructureOrientation.Snapshot>> action) {
         var rejection = validate(control);
         if (rejection != null) return Operation.rejected(rejection);
         var context = StructureOrientations.context(player.level(), control.reference(), player).orElse(null);
         if (context == null) return Operation.unavailable("orientation_context_unavailable");
-        if (!context.runtimeId().equals(control.structureRuntimeId())) return Operation.rejected("structure_epoch_changed");
+        if (!context.runtimeId().equals(control.structureRuntimeId()))
+            return Operation.rejected("structure_epoch_changed");
         if (pending.size() >= MAX_PENDING && pending.values().stream().noneMatch(value -> value.control().equals(control))) {
             return Operation.rejected("orientation_receipt_budget");
         }
@@ -148,7 +186,8 @@ public final class ProgramStructureOrientationControl {
         if (!player.isAlive() || player.isRemoved() || player.hasDisconnected() || player.isSpectator()) {
             return "orientation_actor_unavailable";
         }
-        if (!player.level().dimension().identifier().equals(control.reference().dimension())) return "structure_wrong_dimension";
+        if (!player.level().dimension().identifier().equals(control.reference().dimension()))
+            return "structure_wrong_dimension";
         if (StructureDirectControl.validate(player.level(), control.reference(), player, control.controlId())
                 != StructureDirectControl.Status.ACTIVE) return "structure_control_expired";
         var motion = StructureDynamics.motion(player.level(), control.reference()).orElse(null);
@@ -165,43 +204,7 @@ public final class ProgramStructureOrientationControl {
                 receipt.control().controlId(), id, StructureOrientation.StopMode.RELEASE_INERTIA, receipt.limits()));
     }
 
-    static StructureOrientation.Limits limits(int ticks) {
-        return new StructureOrientation.Limits(MAX_ANGULAR_SPEED, 6.0, 1_000.0, ticks,
-                0.01, 0.02, 0.0, 16_384);
-    }
-
-    static @Nullable String spinRejection(ProgramStructureOrientationRuntime.SpinRequest request) {
-        if (Math.abs(request.angularSpeed()) > MAX_ANGULAR_SPEED) return "orientation_speed_exceeds_server_limit";
-        if (request.durationTicks() > StructureOrientation.MAX_DURATION_TICKS - BRAKE_TICKS) {
-            return "orientation_duration_leaves_no_braking_budget";
-        }
-        return null;
-    }
-
-    static Operation operation(StructureOperation.Result<StructureOrientation.Snapshot> result) {
-        return switch (result.status()) {
-            case RUNNING -> Operation.pending(result.operationId().orElseThrow(), result.detail());
-            case TERRAIN_PENDING -> result.operationId().map(id -> Operation.pending(id, result.detail()))
-                    .orElseGet(() -> Operation.blocked(result.detail()));
-            case COMPLETED -> new Operation(ProgramStructureOperationResult
-                    .completed(result.detail()), result.operationId().orElse(null));
-            case BLOCKED -> Operation.blocked(result.detail());
-            case UNSUPPORTED -> Operation.unavailable(result.detail());
-            case READY -> Operation.rejected("orientation_preview_not_started");
-            case CONFLICT, STALE, DENIED -> Operation.rejected(result.detail());
-        };
-    }
-
-    private static boolean accepted(Operation operation) {
-        return isPending(operation) || operation.result().status()
-                == ProgramStructureOperationResult.Status.COMPLETED;
-    }
-
-    private static boolean isPending(Operation operation) {
-        return operation.result().status()
-                == ProgramStructureOperationResult.Status.PENDING;
-    }
-
     private record Pending(ProgramStructureControl control, StructureOperation.Context context,
-                           StructureOrientation.Limits limits) {}
+                           StructureOrientation.Limits limits) {
+    }
 }

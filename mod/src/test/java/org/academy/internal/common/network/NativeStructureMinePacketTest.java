@@ -17,6 +17,15 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class NativeStructureMinePacketTest {
+    private static StructureHit hit() {
+        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
+                Identifier.fromNamespaceAndPath("academy", "native_level"), 3);
+        var pose = new StructurePose(new Vec3(13, 81, -17), new Quaterniond().rotationXYZ(.31, .57, -.22));
+        var local = new Vec3(-2.5, 82, 1.5);
+        return new StructureHit(new SpaceBlockRef(reference, new BlockPos(-3, 81, 1)), new UUID(3, 4), 12,
+                pose, Direction.UP, local, pose.localToWorldPoint(local), false);
+    }
+
     @Test
     void everyActiveIntentCarriesAFreshObservationWithoutClientTiming() {
         for (var action : NativeStructureMinePacket.Action.values()) {
@@ -43,7 +52,9 @@ class NativeStructureMinePacketTest {
                             .distanceTo(observation.worldPoint()) < 1.0e-10);
                 }
                 assertEquals(0, buffer.readableBytes());
-            } finally { buffer.release(); }
+            } finally {
+                buffer.release();
+            }
         }
     }
 
@@ -55,7 +66,9 @@ class NativeStructureMinePacketTest {
                 NativeStructureMinePacket.CODEC.encode(buffer, new NativeStructureMinePacket(NativeStructureMinePacket.Action.START, 1, hit()));
                 buffer.writeByte(hand);
                 assertThrows(IllegalArgumentException.class, () -> NativeStructureMinePacket.CODEC.decode(buffer));
-            } finally { buffer.release(); }
+            } finally {
+                buffer.release();
+            }
         }
     }
 
@@ -66,21 +79,27 @@ class NativeStructureMinePacketTest {
             try {
                 buffer.writeByte(action).writeLong(1);
                 assertThrows(IllegalArgumentException.class, () -> NativeStructureMinePacket.CODEC.decode(buffer));
-            } finally { buffer.release(); }
+            } finally {
+                buffer.release();
+            }
         }
         for (long id : new long[]{0, -1, Long.MIN_VALUE}) {
             var buffer = Unpooled.buffer();
             try {
                 buffer.writeByte(NativeStructureMinePacket.Action.ABORT.ordinal()).writeLong(id);
                 assertThrows(IllegalArgumentException.class, () -> NativeStructureMinePacket.CODEC.decode(buffer));
-            } finally { buffer.release(); }
+            } finally {
+                buffer.release();
+            }
         }
         var buffer = Unpooled.buffer();
         try {
             NativeStructureMinePacket.CODEC.encode(buffer, new NativeStructureMinePacket(NativeStructureMinePacket.Action.HOLD, 1, hit()));
             buffer.writeLong(1_000_000);
             assertThrows(IllegalArgumentException.class, () -> NativeStructureMinePacket.CODEC.decode(buffer));
-        } finally { buffer.release(); }
+        } finally {
+            buffer.release();
+        }
     }
 
     @Test
@@ -92,7 +111,9 @@ class NativeStructureMinePacketTest {
             try {
                 buffer.writeByte(action.ordinal()).writeLong(1);
                 assertThrows(IndexOutOfBoundsException.class, () -> NativeStructureMinePacket.CODEC.decode(buffer));
-            } finally { buffer.release(); }
+            } finally {
+                buffer.release();
+            }
         }
         assertThrows(IllegalArgumentException.class, () -> new NativeStructureMinePacket(NativeStructureMinePacket.Action.ABORT, 1, hit()));
         var buffer = Unpooled.buffer();
@@ -100,15 +121,8 @@ class NativeStructureMinePacketTest {
             buffer.writeByte(NativeStructureMinePacket.Action.ABORT.ordinal()).writeLong(1);
             NativeStructureHitCodec.CODEC.encode(buffer, hit());
             assertThrows(IllegalArgumentException.class, () -> NativeStructureMinePacket.CODEC.decode(buffer));
-        } finally { buffer.release(); }
-    }
-
-    private static StructureHit hit() {
-        var reference = new StructureRef(new UUID(1, 2), Identifier.withDefaultNamespace("overworld"),
-                Identifier.fromNamespaceAndPath("academy", "native_level"), 3);
-        var pose = new StructurePose(new Vec3(13, 81, -17), new Quaterniond().rotationXYZ(.31, .57, -.22));
-        var local = new Vec3(-2.5, 82, 1.5);
-        return new StructureHit(new SpaceBlockRef(reference, new BlockPos(-3, 81, 1)), new UUID(3, 4), 12,
-                pose, Direction.UP, local, pose.localToWorldPoint(local), false);
+        } finally {
+            buffer.release();
+        }
     }
 }

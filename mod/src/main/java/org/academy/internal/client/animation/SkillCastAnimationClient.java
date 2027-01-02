@@ -391,12 +391,12 @@ public final class SkillCastAnimationClient {
         final boolean mirrorHand;
         final double startedAtTick;
         final int durationTicks;
-        double expiresAtTick;
-        long leaseExpiresAtNanos;
-        float rollRadians;
         final float forwardX;
         final float forwardY;
         final float forwardZ;
+        double expiresAtTick;
+        long leaseExpiresAtNanos;
+        float rollRadians;
         float targetChargeProgress;
         float smoothedChargeProgress;
         double lastChargeSampleTick;

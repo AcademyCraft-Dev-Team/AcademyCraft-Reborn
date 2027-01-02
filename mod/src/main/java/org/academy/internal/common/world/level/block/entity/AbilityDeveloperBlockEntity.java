@@ -18,14 +18,13 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class AbilityDeveloperBlockEntity extends MultiBlockEntity implements WirelessUser/*, GeoBlockEntity*/ {
-    private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
     public static final int CLOSE_DELAY_TICKS = 20;
     public static final int MAX_ENERGY_STORAGE = 1_440_000;
-
     public final AnimationState openingState = new AnimationState();
     public final AnimationState closingState = new AnimationState();
     public final AnimationState standingState = new AnimationState();
     public final AnimationState lyingDownState = new AnimationState();
+    private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
     @Nullable
     public String name;
     public int energyStored;

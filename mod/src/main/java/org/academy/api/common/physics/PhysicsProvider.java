@@ -6,6 +6,42 @@ import org.academy.api.common.structure.StructurePose;
 import java.util.*;
 
 public interface PhysicsProvider {
+    private static void requireEpoch(long epoch) {
+        if (epoch < 1) throw new IllegalArgumentException("World epoch must be positive");
+    }
+
+    private static boolean differentWorlds(PhysicsObjectRef first, PhysicsObjectRef second) {
+        return !first.providerId().equals(second.providerId()) || !first.worldId().equals(second.worldId())
+                || first.worldEpoch() != second.worldEpoch();
+    }
+
+    private static void requireKind(PhysicsObjectRef reference, PhysicsObjectRef.Kind kind) {
+        if (Objects.requireNonNull(reference, "reference").kind() != kind) {
+            throw new IllegalArgumentException("Wrong physics object kind");
+        }
+    }
+
+    private static void requireText(String value, String name) {
+        if (Objects.requireNonNull(value, name).isBlank()) throw new IllegalArgumentException(name + " is blank");
+    }
+
+    private static void finite(Vec3 value, String name) {
+        Objects.requireNonNull(value, name);
+        if (!Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)) {
+            throw new IllegalArgumentException(name + " must be finite");
+        }
+    }
+
+    private static void positive(double value, String name) {
+        if (!Double.isFinite(value) || value <= 0)
+            throw new IllegalArgumentException(name + " must be positive and finite");
+    }
+
+    private static void nonnegative(double value, String name) {
+        if (!Double.isFinite(value) || value < 0)
+            throw new IllegalArgumentException(name + " must be nonnegative and finite");
+    }
+
     Descriptor descriptor();
 
     PhysicsResult<World> openWorld(WorldRequest request);
@@ -20,6 +56,56 @@ public interface PhysicsProvider {
         SCAFFOLD_UNAVAILABLE,
         LIVE_EXTERNAL_UNWIRED,
         READY
+    }
+
+    enum SoftSolver {MASS_SPRING, XPBD}
+
+    enum QueryKind {OVERLAP, SWEEP}
+
+    interface World extends AutoCloseable {
+        Identity provider();
+
+        UUID id();
+
+        long epoch();
+
+        boolean isClosed();
+
+        PhysicsResult<CreateReceipt> create(CreateBatch batch);
+
+        PhysicsResult<PhysicsResult.Done> remove(long expectedEpoch, UUID operationId, PhysicsObjectRef object);
+
+        PhysicsResult<QueryResult> query(ShapeQuery query);
+
+        PhysicsResult<TerrainReceipt> publishTerrain(TerrainPublication publication);
+
+        PhysicsResult<PhysicsResult.Done> configure(long expectedEpoch, Settings settings);
+
+        PhysicsResult<StepReceipt> step(StepRequest request);
+
+        PhysicsResult<BatchReceipt> applyBatch(CommandBatch batch);
+
+        PhysicsResult<Snapshot> snapshot(SnapshotRequest request);
+
+        PhysicsResult<ContactBatch> contacts(ContactRequest request);
+
+        @Override
+        void close();
+    }
+
+    sealed interface ObjectSpec permits RigidSpec, SoftSpec, FluidSpec {
+        PhysicsObjectRef reference();
+    }
+
+    sealed interface Command permits Impulse, Velocity, Pause {
+        PhysicsObjectRef target();
+    }
+
+    sealed interface ObjectState permits RigidState, ParticleState {
+        PhysicsObjectRef reference();
+    }
+
+    sealed interface ContactTarget permits ObjectTarget, TerrainTarget {
     }
 
     record Identity(String id, String engine, String version, String sourceRevision, int abiVersion) {
@@ -78,33 +164,6 @@ public interface PhysicsProvider {
         }
     }
 
-    interface World extends AutoCloseable {
-        Identity provider();
-        UUID id();
-        long epoch();
-        boolean isClosed();
-
-        PhysicsResult<CreateReceipt> create(CreateBatch batch);
-
-        PhysicsResult<PhysicsResult.Done> remove(long expectedEpoch, UUID operationId, PhysicsObjectRef object);
-
-        PhysicsResult<QueryResult> query(ShapeQuery query);
-
-        PhysicsResult<TerrainReceipt> publishTerrain(TerrainPublication publication);
-
-        PhysicsResult<PhysicsResult.Done> configure(long expectedEpoch, Settings settings);
-
-        PhysicsResult<StepReceipt> step(StepRequest request);
-
-        PhysicsResult<BatchReceipt> applyBatch(CommandBatch batch);
-
-        PhysicsResult<Snapshot> snapshot(SnapshotRequest request);
-
-        PhysicsResult<ContactBatch> contacts(ContactRequest request);
-
-        @Override void close();
-    }
-
     record StepRequest(long epoch, long sequence, double durationSeconds, int substeps) {
         public StepRequest {
             requireEpoch(epoch);
@@ -156,10 +215,6 @@ public interface PhysicsProvider {
         }
     }
 
-    sealed interface ObjectSpec permits RigidSpec, SoftSpec, FluidSpec {
-        PhysicsObjectRef reference();
-    }
-
     record RigidSpec(PhysicsObjectRef reference, StructurePose pose, Geometry geometry, double density,
                      Vec3 linearVelocity, Vec3 angularVelocity, boolean ccd) implements ObjectSpec {
         public RigidSpec {
@@ -180,8 +235,6 @@ public interface PhysicsProvider {
             positive(mass, "mass");
         }
     }
-
-    enum SoftSolver { MASS_SPRING, XPBD }
 
     record DistanceLink(int first, int second, double restLength, double stiffness,
                         double compliance, double damping) {
@@ -247,7 +300,8 @@ public interface PhysicsProvider {
             }
             var ids = new HashSet<UUID>();
             for (var object : objects) {
-                if (!ids.add(object.reference().objectId())) throw new IllegalArgumentException("Duplicate object identity");
+                if (!ids.add(object.reference().objectId()))
+                    throw new IllegalArgumentException("Duplicate object identity");
             }
         }
     }
@@ -267,8 +321,6 @@ public interface PhysicsProvider {
             }
         }
     }
-
-    enum QueryKind { OVERLAP, SWEEP }
 
     record ShapeQuery(long epoch, QueryKind kind, Geometry geometry, StructurePose from,
                       StructurePose to, Set<PhysicsObjectRef.Kind> objectKinds, boolean terrain,
@@ -328,7 +380,8 @@ public interface PhysicsProvider {
             Objects.requireNonNull(object, "object");
             requiredSections = Set.copyOf(requiredSections);
             requiredSections.forEach(key -> requireText(key, "required section"));
-            if (requiredSections.isEmpty()) throw new IllegalArgumentException("Coverage must be explicit, including empty sections");
+            if (requiredSections.isEmpty())
+                throw new IllegalArgumentException("Coverage must be explicit, including empty sections");
         }
     }
 
@@ -374,10 +427,6 @@ public interface PhysicsProvider {
         }
     }
 
-    sealed interface Command permits Impulse, Velocity, Pause {
-        PhysicsObjectRef target();
-    }
-
     record Impulse(PhysicsObjectRef target, Vec3 worldImpulse, Vec3 worldPoint) implements Command {
         public Impulse {
             Objects.requireNonNull(target, "target");
@@ -395,7 +444,9 @@ public interface PhysicsProvider {
     }
 
     record Pause(PhysicsObjectRef target, boolean paused) implements Command {
-        public Pause { Objects.requireNonNull(target, "target"); }
+        public Pause {
+            Objects.requireNonNull(target, "target");
+        }
     }
 
     record CommandBatch(long epoch, UUID operationId, List<Command> commands) {
@@ -436,10 +487,6 @@ public interface PhysicsProvider {
                 }
             }
         }
-    }
-
-    sealed interface ObjectState permits RigidState, ParticleState {
-        PhysicsObjectRef reference();
     }
 
     record RigidState(PhysicsObjectRef reference, StructurePose pose, Vec3 linearVelocity,
@@ -491,10 +538,12 @@ public interface PhysicsProvider {
         }
     }
 
-    sealed interface ContactTarget permits ObjectTarget, TerrainTarget {}
     record ObjectTarget(PhysicsObjectRef reference) implements ContactTarget {
-        public ObjectTarget { Objects.requireNonNull(reference, "reference"); }
+        public ObjectTarget {
+            Objects.requireNonNull(reference, "reference");
+        }
     }
+
     record TerrainTarget(String sectionKey, long revision) implements ContactTarget {
         public TerrainTarget {
             requireText(sectionKey, "sectionKey");
@@ -537,39 +586,5 @@ public interface PhysicsProvider {
                 }
             }
         }
-    }
-
-    private static void requireEpoch(long epoch) {
-        if (epoch < 1) throw new IllegalArgumentException("World epoch must be positive");
-    }
-
-    private static boolean differentWorlds(PhysicsObjectRef first, PhysicsObjectRef second) {
-        return !first.providerId().equals(second.providerId()) || !first.worldId().equals(second.worldId())
-                || first.worldEpoch() != second.worldEpoch();
-    }
-
-    private static void requireKind(PhysicsObjectRef reference, PhysicsObjectRef.Kind kind) {
-        if (Objects.requireNonNull(reference, "reference").kind() != kind) {
-            throw new IllegalArgumentException("Wrong physics object kind");
-        }
-    }
-
-    private static void requireText(String value, String name) {
-        if (Objects.requireNonNull(value, name).isBlank()) throw new IllegalArgumentException(name + " is blank");
-    }
-
-    private static void finite(Vec3 value, String name) {
-        Objects.requireNonNull(value, name);
-        if (!Double.isFinite(value.x) || !Double.isFinite(value.y) || !Double.isFinite(value.z)) {
-            throw new IllegalArgumentException(name + " must be finite");
-        }
-    }
-
-    private static void positive(double value, String name) {
-        if (!Double.isFinite(value) || value <= 0) throw new IllegalArgumentException(name + " must be positive and finite");
-    }
-
-    private static void nonnegative(double value, String name) {
-        if (!Double.isFinite(value) || value < 0) throw new IllegalArgumentException(name + " must be nonnegative and finite");
     }
 }

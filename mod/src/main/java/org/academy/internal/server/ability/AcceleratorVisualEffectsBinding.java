@@ -15,6 +15,21 @@ public final class AcceleratorVisualEffectsBinding implements AcceleratorVisualE
     public AcceleratorVisualEffectsBinding() {
     }
 
+    private static void separation(LivingEntity actor, LivingEntity target, Kind kind, int durationTicks) {
+        var origin = target.getBoundingBox().getCenter();
+        var direction = origin.subtract(actor.getBoundingBox().getCenter());
+        if (direction.lengthSqr() < 1.0e-8) direction = UP;
+        emit(actor, target, kind, origin, direction, target.getBbWidth(), durationTicks);
+    }
+
+    private static void emit(LivingEntity actor, @Nullable LivingEntity target, Kind kind,
+                             Vec3 origin, Vec3 direction, float scale, int durationTicks) {
+        if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
+                || target != null && target.level() != level) return;
+        AbilityVisualBroadcast.send(level, origin, new AcceleratorVisualPacket(level.dimension().identifier(),
+                kind, actor.getId(), target == null ? -1 : target.getId(), origin, direction, scale, durationTicks));
+    }
+
     @Override
     public void vectorAccelBurst(LivingEntity actor, Vec3 origin, Vec3 direction) {
         emit(actor, null, Kind.VECTOR_ACCEL_BURST, origin, direction, 1.0f, 8);
@@ -33,20 +48,5 @@ public final class AcceleratorVisualEffectsBinding implements AcceleratorVisualE
     @Override
     public void abyssSeparateFinish(LivingEntity actor, LivingEntity target) {
         separation(actor, target, Kind.ABYSS_SEPARATE_FINISH, 12);
-    }
-
-    private static void separation(LivingEntity actor, LivingEntity target, Kind kind, int durationTicks) {
-        var origin = target.getBoundingBox().getCenter();
-        var direction = origin.subtract(actor.getBoundingBox().getCenter());
-        if (direction.lengthSqr() < 1.0e-8) direction = UP;
-        emit(actor, target, kind, origin, direction, target.getBbWidth(), durationTicks);
-    }
-
-    private static void emit(LivingEntity actor, @Nullable LivingEntity target, Kind kind,
-                             Vec3 origin, Vec3 direction, float scale, int durationTicks) {
-        if (!(actor.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
-                || target != null && target.level() != level) return;
-        AbilityVisualBroadcast.send(level, origin, new AcceleratorVisualPacket(level.dimension().identifier(),
-                kind, actor.getId(), target == null ? -1 : target.getId(), origin, direction, scale, durationTicks));
     }
 }

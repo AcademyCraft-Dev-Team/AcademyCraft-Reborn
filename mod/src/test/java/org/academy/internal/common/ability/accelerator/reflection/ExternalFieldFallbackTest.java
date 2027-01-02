@@ -11,7 +11,8 @@ import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Map;
 
-import static org.academy.internal.common.ability.accelerator.reflection.ExternalAttachmentFields.RestoreOutcome.*;
+import static org.academy.internal.common.ability.accelerator.reflection.ExternalAttachmentFields.RestoreOutcome.RESTORED;
+import static org.academy.internal.common.ability.accelerator.reflection.ExternalAttachmentFields.RestoreOutcome.UNCHANGED;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ExternalFieldFallbackTest {
@@ -146,8 +147,15 @@ class ExternalFieldFallbackTest {
         int stamina = 100;
         private @Nullable Object binding;
 
-        @Override public @Nullable Object academy$getExternalBinding() { return binding; }
-        @Override public void academy$setExternalBinding(Object binding) { this.binding = binding; }
+        @Override
+        public @Nullable Object academy$getExternalBinding() {
+            return binding;
+        }
+
+        @Override
+        public void academy$setExternalBinding(Object binding) {
+            this.binding = binding;
+        }
     }
 
     private static final class Holder implements IAttachmentHolder {
@@ -165,15 +173,37 @@ class ExternalFieldFallbackTest {
             });
         }
 
-        @Override public boolean hasAttachments() { return true; }
-        @Override public boolean hasData(AttachmentType<?> type) { return this.type == type; }
-        @Override public <T> T getData(AttachmentType<T> type) { throw new AssertionError(); }
-        @Override public <T> T setData(AttachmentType<T> type, T data) { throw new AssertionError(); }
-        @Override public <T> T removeData(AttachmentType<T> type) { throw new AssertionError(); }
-        @Override public void syncData(AttachmentType<?> type) {
+        @Override
+        public boolean hasAttachments() {
+            return true;
+        }
+
+        @Override
+        public boolean hasData(AttachmentType<?> type) {
+            return this.type == type;
+        }
+
+        @Override
+        public <T> T getData(AttachmentType<T> type) {
+            throw new AssertionError();
+        }
+
+        @Override
+        public <T> T setData(AttachmentType<T> type, T data) {
+            throw new AssertionError();
+        }
+
+        @Override
+        public <T> T removeData(AttachmentType<T> type) {
+            throw new AssertionError();
+        }
+
+        @Override
+        public void syncData(AttachmentType<?> type) {
             if (brokenSync) throw new IllegalStateException();
             syncs++;
         }
+
         @Override
         @SuppressWarnings("unchecked")
         public <T> @Nullable T getExistingDataOrNull(AttachmentType<T> type) {

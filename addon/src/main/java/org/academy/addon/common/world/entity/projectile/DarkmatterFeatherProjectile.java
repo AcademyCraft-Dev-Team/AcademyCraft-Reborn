@@ -45,13 +45,30 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
         setNoGravity(true);
     }
 
+    private static boolean hurtTarget(
+            ServerLevel level,
+            LivingEntity target,
+            SkillDamageSource source,
+            float damage,
+            float exposureBurstDamage
+    ) {
+        var hit = damage > 0.0f && DarkmatterTargeting.hurt(level, target, source, damage);
+        if (exposureBurstDamage > 0.0f && target.isAlive()) {
+            target.damageCooldownTime = 0;
+            hit |= DarkmatterLawMark.damageDetonation(target, source, exposureBurstDamage);
+        }
+        return hit;
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(PASSED_TARGET, false);
     }
 
-    public boolean hasPassedTarget() { return entityData.get(PASSED_TARGET); }
+    public boolean hasPassedTarget() {
+        return entityData.get(PASSED_TARGET);
+    }
 
     @Override
     protected boolean canHitEntity(Entity entity) {
@@ -62,7 +79,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     public void configure(
             ServerPlayer owner,
             @Nullable LivingEntity target,
-            Vec3 direction,
+            @Nullable Vec3 direction,
             float damage,
             float exposureBurstDamage
     ) {
@@ -72,7 +89,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     public void configure(
             ServerPlayer owner,
             @Nullable LivingEntity target,
-            Vec3 direction,
+            @Nullable Vec3 direction,
             float damage,
             float exposureBurstDamage,
             boolean outputAdjustmentBypassed
@@ -83,7 +100,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     public void configure(
             LivingEntity owner,
             @Nullable LivingEntity target,
-            Vec3 direction,
+            @Nullable Vec3 direction,
             float damage,
             float exposureBurstDamage,
             boolean outputAdjustmentBypassed
@@ -162,7 +179,10 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
             DarkmatterGraphEffects.lightContact(target);
         }
         var velocity = getDeltaMovement();
-        if (!hit || velocity.lengthSqr() < 1.0e-8) { discard(); return; }
+        if (!hit || velocity.lengthSqr() < 1.0e-8) {
+            discard();
+            return;
+        }
         var forward = velocity.normalize();
         var farSide = result.getLocation().add(forward.scale(target.getBbWidth() + target.getBbHeight() + 2));
         var exit = target.getBoundingBox().inflate(0.1).clip(farSide, result.getLocation()).orElse(target.position());
@@ -170,21 +190,6 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
         entityData.set(PASSED_TARGET, true);
         targetId = null;
         setDeltaMovement(forward.scale(1.65));
-    }
-
-    private static boolean hurtTarget(
-            ServerLevel level,
-            LivingEntity target,
-            SkillDamageSource source,
-            float damage,
-            float exposureBurstDamage
-    ) {
-        var hit = damage > 0.0f && DarkmatterTargeting.hurt(level, target, source, damage);
-        if (exposureBurstDamage > 0.0f && target.isAlive()) {
-            target.damageCooldownTime = 0;
-            hit |= DarkmatterLawMark.damageDetonation(target, source, exposureBurstDamage);
-        }
-        return hit;
     }
 
     @Override

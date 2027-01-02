@@ -31,6 +31,16 @@ public record AbilityFactorProfile(
         }
     }
 
+    private static void requireFiniteNonNegative(double value, String name) {
+        if (!Double.isFinite(value) || value < 0.0) {
+            throw new IllegalArgumentException(name + " must be finite and non-negative");
+        }
+    }
+
+    private static double finiteNonNegative(double value) {
+        return Double.isFinite(value) ? Math.max(0.0, value) : 0.0;
+    }
+
     public double weight(AbilityFactor factor) {
         return switch (factor) {
             case MUSCLE_STRENGTH -> muscleStrength;
@@ -59,15 +69,5 @@ public record AbilityFactorProfile(
             score += finiteNonNegative(factorValues.applyAsDouble(factor)) * normalizedWeight(factor);
         }
         return score;
-    }
-
-    private static void requireFiniteNonNegative(double value, String name) {
-        if (!Double.isFinite(value) || value < 0.0) {
-            throw new IllegalArgumentException(name + " must be finite and non-negative");
-        }
-    }
-
-    private static double finiteNonNegative(double value) {
-        return Double.isFinite(value) ? Math.max(0.0, value) : 0.0;
     }
 }

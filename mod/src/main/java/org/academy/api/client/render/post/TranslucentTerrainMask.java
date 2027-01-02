@@ -40,19 +40,12 @@ import java.util.function.Consumer;
 
 @EventBusSubscriber(Dist.CLIENT)
 final class TranslucentTerrainMask {
-    private record Mesh(@Nullable GpuBuffer vertices, int indices) {
-        void close() {
-            if (vertices != null) vertices.close();
-        }
-    }
-
     private static final float MASK_DEPTH_SCALE = 0.9999f;
     private static final Mesh EMPTY = new Mesh(null, 0);
     private static final Map<SectionPos, Mesh> MESHES = new HashMap<>();
     private static final Set<SectionPos> DIRTY = new HashSet<>();
     private static @Nullable ClientLevel cachedLevel;
     private static @Nullable BlockStateModelSet cachedModels;
-
     private TranslucentTerrainMask() {
     }
 
@@ -92,7 +85,8 @@ final class TranslucentTerrainMask {
         var level = mc.level;
         if (level == null) {
             clear();
-            return pass -> {};
+            return pass -> {
+            };
         }
         var camera = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
         var models = mc.getModelManager().getBlockStateModelSet();
@@ -114,7 +108,8 @@ final class TranslucentTerrainMask {
             MESHES.put(pos, build(level, section, pos.origin(), models));
         }
         int count = MESHES.values().stream().mapToInt(Mesh::indices).max().orElse(0);
-        if (count == 0) return pass -> {};
+        if (count == 0) return pass -> {
+        };
         var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         var indexBuffer = indices.getBuffer(count);
         return pass -> {
@@ -138,9 +133,9 @@ final class TranslucentTerrainMask {
             int maxY = Math.min(level.getMaxSectionY(), SectionPos.blockToSectionCoord(bounds.maxY));
             if (minY > maxY) continue;
             SectionPos.betweenClosedStream(
-                    SectionPos.blockToSectionCoord(bounds.minX), minY, SectionPos.blockToSectionCoord(bounds.minZ),
-                    SectionPos.blockToSectionCoord(bounds.maxX), maxY, SectionPos.blockToSectionCoord(bounds.maxZ)
-            ).filter(section -> camera.cullFrustum.isVisible(new AABB(section.origin()).expandTowards(15, 15, 15)))
+                            SectionPos.blockToSectionCoord(bounds.minX), minY, SectionPos.blockToSectionCoord(bounds.minZ),
+                            SectionPos.blockToSectionCoord(bounds.maxX), maxY, SectionPos.blockToSectionCoord(bounds.maxZ)
+                    ).filter(section -> camera.cullFrustum.isVisible(new AABB(section.origin()).expandTowards(15, 15, 15)))
                     .forEach(visible::add);
         }
         return visible;
@@ -204,6 +199,12 @@ final class TranslucentTerrainMask {
                         GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
                 return new Mesh(buffer, mesh.drawState().indexCount());
             }
+        }
+    }
+
+    private record Mesh(@Nullable GpuBuffer vertices, int indices) {
+        void close() {
+            if (vertices != null) vertices.close();
         }
     }
 }

@@ -10,23 +10,11 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 public final class PlayerExtensionData {
-    public record Key<T>(
-            Identifier id,
-            Class<T> type,
-            Supplier<T> defaultFactory,
-            Predicate<T> repairer
-    ) {
-        public Key {
-            Objects.requireNonNull(id, "id");
-            Objects.requireNonNull(type, "type");
-            Objects.requireNonNull(defaultFactory, "defaultFactory");
-            Objects.requireNonNull(repairer, "repairer");
-        }
-    }
-
     private static final Map<Identifier, Key<?>> REGISTERED = new ConcurrentHashMap<>();
     private static final Map<String, String> SKILL_ALIASES = new ConcurrentHashMap<>();
     private static final Map<String, String> INHERITED_PROFICIENCIES = new ConcurrentHashMap<>();
+    private PlayerExtensionData() {
+    }
 
     public static void registerSkillAlias(String oldPath, String newPath) {
         SKILL_ALIASES.put(oldPath, newPath);
@@ -42,9 +30,6 @@ public final class PlayerExtensionData {
 
     public static Map<String, String> inheritedProficiencies() {
         return Map.copyOf(INHERITED_PROFICIENCIES);
-    }
-
-    private PlayerExtensionData() {
     }
 
     public static <T> Key<T> register(
@@ -68,5 +53,19 @@ public final class PlayerExtensionData {
 
     public static Collection<Key<?>> all() {
         return REGISTERED.values();
+    }
+
+    public record Key<T>(
+            Identifier id,
+            Class<T> type,
+            Supplier<T> defaultFactory,
+            Predicate<T> repairer
+    ) {
+        public Key {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(type, "type");
+            Objects.requireNonNull(defaultFactory, "defaultFactory");
+            Objects.requireNonNull(repairer, "repairer");
+        }
     }
 }

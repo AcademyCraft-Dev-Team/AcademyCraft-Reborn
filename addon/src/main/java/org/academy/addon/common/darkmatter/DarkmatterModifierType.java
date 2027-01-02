@@ -20,12 +20,6 @@ public record DarkmatterModifierType(
         conflicts = Set.copyOf(conflicts);
     }
 
-    public DarkmatterModifierType(String id, int maxLevel, int pointCost,
-                                  Set<DarkmatterShape> compatibleShapes,
-                                  Set<String> conflicts) {
-        this(id, maxLevel, pointCost, 1, compatibleShapes, conflicts);
-    }
-
     public boolean supports(@Nullable DarkmatterShape shape) {
         return compatibleShapes.contains(shape);
     }

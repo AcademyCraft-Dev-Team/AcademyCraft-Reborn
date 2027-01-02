@@ -27,5 +27,7 @@ final class ExtractionHoverClock {
         return elapsedTicks;
     }
 
-    int elapsedTicks() { return elapsedTicks; }
+    int elapsedTicks() {
+        return elapsedTicks;
+    }
 }

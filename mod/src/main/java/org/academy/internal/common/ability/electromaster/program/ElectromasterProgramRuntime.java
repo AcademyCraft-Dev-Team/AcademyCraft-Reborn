@@ -97,6 +97,17 @@ public interface ElectromasterProgramRuntime extends ProgramTargetResolver,
             @Nullable ProgramBlockPosition target
     );
 
+    default ProgramActionTransaction.ProgramAction rechargeBlocks(List<ProgramBlockPosition> blocks,
+                                                                  boolean redstone, int parameter) {
+        throw new UnsupportedOperationException("Batch recharge is unavailable");
+    }
+
+    default ProgramActionTransaction.ProgramAction rechargeProjectedBlocks(
+            List<ProgramProjection> blocks,
+            boolean redstone, int parameter) {
+        throw new UnsupportedOperationException("Projected recharge is unavailable");
+    }
+
     record StructureOperation(
             @Nullable ProgramStructureReference structure,
             @Nullable ProgramStructureControl control,
@@ -131,15 +142,5 @@ public interface ElectromasterProgramRuntime extends ProgramTargetResolver,
         public static StructureOperation unavailable(String detail) {
             return result(ProgramStructureOperationResult.unavailable(detail));
         }
-    }
-    default ProgramActionTransaction.ProgramAction rechargeBlocks(List<ProgramBlockPosition> blocks,
-                                                                  boolean redstone, int parameter) {
-        throw new UnsupportedOperationException("Batch recharge is unavailable");
-    }
-
-    default ProgramActionTransaction.ProgramAction rechargeProjectedBlocks(
-            List<ProgramProjection> blocks,
-            boolean redstone, int parameter) {
-        throw new UnsupportedOperationException("Projected recharge is unavailable");
     }
 }

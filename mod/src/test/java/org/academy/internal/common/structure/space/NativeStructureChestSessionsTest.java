@@ -36,7 +36,7 @@ class NativeStructureChestSessionsTest {
     @Test
     void invalidInteractionRangesAndEyesFailClosed() {
         var pose = StructurePose.identity(Vec3.ZERO);
-        for (double range : new double[] {-1, Double.NaN, Double.POSITIVE_INFINITY, 256.01}) {
+        for (double range : new double[]{-1, Double.NaN, Double.POSITIVE_INFINITY, 256.01}) {
             assertFalse(NativeStructureChestSessions.withinReach(pose, BlockPos.ZERO, Vec3.ZERO, range));
         }
         assertFalse(NativeStructureChestSessions.withinReach(pose, BlockPos.ZERO,

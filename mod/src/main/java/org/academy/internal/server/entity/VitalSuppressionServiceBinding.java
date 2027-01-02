@@ -24,7 +24,7 @@ public final class VitalSuppressionServiceBinding implements Provider {
 
     @Override
     public VitalSuppressionLease acquireCommitted(LivingEntity subject, Identifier source,
-                                                         int durationTicks, float committedHealth) {
+                                                  int durationTicks, float committedHealth) {
         var lease = VitalSuppressionRuntime.acquireCommitted(subject, source, durationTicks, committedHealth);
         BossBarSuppressionBridge.syncBossBars(subject);
         return lease;
@@ -32,7 +32,7 @@ public final class VitalSuppressionServiceBinding implements Provider {
 
     @Override
     public VitalSuppressionLease acquireExpected(LivingEntity subject, Identifier source,
-                                                        int durationTicks, float remainingHealth) {
+                                                 int durationTicks, float remainingHealth) {
         if ("calibrated_storage".equals(EntityControlApi.describeTrueHealthLocator(subject))
                 && Float.isFinite(remainingHealth) && remainingHealth >= 0.0f) {
             float current = EntityControlApi.getAuthoritativeHealth(subject);

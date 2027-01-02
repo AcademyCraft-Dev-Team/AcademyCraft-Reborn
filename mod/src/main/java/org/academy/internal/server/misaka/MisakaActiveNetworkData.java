@@ -1,11 +1,11 @@
 package org.academy.internal.server.misaka;
 
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
 import org.academy.AcademyCraft;
 import org.academy.internal.server.config.GenericConfig;
 import org.academy.internal.server.world.level.storage.MisakaSavedDataCodecs;
@@ -49,6 +49,18 @@ public final class MisakaActiveNetworkData extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(SAVED_DATA_TYPE);
     }
 
+    private static int switchCooldownTicks(@Nullable MinecraftServer server) {
+        if (server == null) {
+            return DEFAULT_SWITCH_COOLDOWN_TICKS;
+        }
+        var academy = server.getAcademyCraftServer();
+        GenericConfig config = academy.getGenericConfig();
+        if (config.misakaActiveNetworkCooldownTicks > 0) {
+            return config.misakaActiveNetworkCooldownTicks;
+        }
+        return DEFAULT_SWITCH_COOLDOWN_TICKS;
+    }
+
     public Optional<UUID> getActive(UUID playerUuid) {
         return Optional.ofNullable(activeByPlayer.get(playerUuid));
     }
@@ -85,17 +97,5 @@ public final class MisakaActiveNetworkData extends SavedData {
         if (activeByPlayer.remove(playerUuid) != null || lastSwitchGameTime.remove(playerUuid) != null) {
             setDirty();
         }
-    }
-
-    private static int switchCooldownTicks(@Nullable MinecraftServer server) {
-        if (server == null) {
-            return DEFAULT_SWITCH_COOLDOWN_TICKS;
-        }
-        var academy = server.getAcademyCraftServer();
-        GenericConfig config = academy.getGenericConfig();
-        if (config.misakaActiveNetworkCooldownTicks > 0) {
-            return config.misakaActiveNetworkCooldownTicks;
-        }
-        return DEFAULT_SWITCH_COOLDOWN_TICKS;
     }
 }

@@ -26,7 +26,8 @@ public final class SovereigntyRecheck {
     private static final ThreadLocal<@Nullable SovereigntyRecheck> CURRENT = new ThreadLocal<>();
     private boolean reached;
 
-    private SovereigntyRecheck() {}
+    private SovereigntyRecheck() {
+    }
 
     public static void reached() {
         var probe = CURRENT.get();
@@ -176,7 +177,9 @@ public final class SovereigntyRecheck {
                     mode.delayedTickStart = mode.destroyProgressStart;
                 }
             }
-            default -> { return InteractionResult.FAIL; }
+            default -> {
+                return InteractionResult.FAIL;
+            }
         }
         return InteractionResult.PASS;
     }

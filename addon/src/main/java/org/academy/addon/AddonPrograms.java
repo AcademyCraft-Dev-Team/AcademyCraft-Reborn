@@ -44,16 +44,6 @@ final class AddonPrograms {
         nodes.register(bus);
     }
 
-    private static final class Definitions {
-        static final List<ProgramCatalogs.Definition> ALL = definitions();
-
-        private static List<ProgramCatalogs.Definition> definitions() {
-            AbilityProgramSpatialRanges.register(DarkmatterProgramNodeCatalog.DARKMATTER, ProgramSpatialLimits.uniform(48));
-            AbilityProgramSpatialRanges.register(PrecisionProgramNodeCatalog.CONTROL, ProgramSpatialLimits.uniform(64));
-            return List.of(DarkmatterProgramDefinition.create(), MentaloutProgramDefinition.create());
-        }
-    }
-
     static void setup() {
         ProgramCategoryHooks.registerInputAliases(AcademyCraft.academy("program/core/action/darkmatter_construct"),
                 Map.of("disguise_name", "jade_disguise"));
@@ -116,5 +106,15 @@ final class AddonPrograms {
                 null,
                 null
         );
+    }
+
+    private static final class Definitions {
+        static final List<ProgramCatalogs.Definition> ALL = definitions();
+
+        private static List<ProgramCatalogs.Definition> definitions() {
+            AbilityProgramSpatialRanges.register(DarkmatterProgramNodeCatalog.DARKMATTER, ProgramSpatialLimits.uniform(48));
+            AbilityProgramSpatialRanges.register(PrecisionProgramNodeCatalog.CONTROL, ProgramSpatialLimits.uniform(64));
+            return List.of(DarkmatterProgramDefinition.create(), MentaloutProgramDefinition.create());
+        }
     }
 }

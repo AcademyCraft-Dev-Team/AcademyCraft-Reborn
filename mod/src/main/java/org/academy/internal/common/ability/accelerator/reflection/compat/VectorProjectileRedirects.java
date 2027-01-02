@@ -19,6 +19,9 @@ public final class VectorProjectileRedirects {
     private static final long HISTORY_TICKS = 100;
     private static final WeakHashMap<ServerLevel, LinkedHashMap<UUID, Reflection>> RECENT = new WeakHashMap<>();
 
+    private VectorProjectileRedirects() {
+    }
+
     public static List<UUID> recentBy(ServerPlayer player) {
         var level = player.level();
         var history = RECENT.get(level);
@@ -27,12 +30,6 @@ public final class VectorProjectileRedirects {
         history.values().removeIf(reflection -> reflection.tick() < cutoff);
         return history.entrySet().stream().filter(entry -> entry.getValue().actor().equals(player.getUUID()))
                 .map(Map.Entry::getKey).toList();
-    }
-
-    private record Reflection(UUID actor, long tick) {
-    }
-
-    private VectorProjectileRedirects() {
     }
 
     public static VectorProjectileRedirectData get(Projectile projectile) {
@@ -104,5 +101,8 @@ public final class VectorProjectileRedirects {
 
     public static void clearPersistentDataForNewProjectile(CompoundTag data) {
         data.remove(ORIGINAL_OWNER_PICKUP_TAG);
+    }
+
+    private record Reflection(UUID actor, long tick) {
     }
 }

@@ -54,7 +54,8 @@ public final class MisakaProtectionGameTests {
     private static final Identifier TYPE = AcademyCraft.academy("misaka_protection_function");
     private static @Nullable MisakaSisterEntity attackedDuringEvent;
 
-    private MisakaProtectionGameTests() {}
+    private MisakaProtectionGameTests() {
+    }
 
     @SubscribeEvent
     private static void registerType(RegisterEvent event) {
@@ -140,7 +141,8 @@ public final class MisakaProtectionGameTests {
                 Objects.requireNonNull(cow.getAttribute(Attributes.MOVEMENT_SPEED)),
                 Objects.requireNonNull(cow.getAttribute(Attributes.MAX_HEALTH)),
                 Objects.requireNonNull(sister.getAttribute(Attributes.MOVEMENT_SPEED)),
-                new AttributeInstance(Attributes.MAX_HEALTH, ignored -> {}));
+                new AttributeInstance(Attributes.MAX_HEALTH, ignored -> {
+                }));
         for (var attribute : attributes) {
             helper.assertTrue(MisakaVitalState.beforeAttributeMutation(attribute),
                     "Unprotected attributes need no authenticated caller");
@@ -324,7 +326,10 @@ public final class MisakaProtectionGameTests {
 
     private static Field declaredField(Class<?> owner, String name) throws NoSuchFieldException {
         for (var type = owner; type != null; type = type.getSuperclass()) {
-            try { return type.getDeclaredField(name); } catch (NoSuchFieldException ignored) {}
+            try {
+                return type.getDeclaredField(name);
+            } catch (NoSuchFieldException ignored) {
+            }
         }
         throw new NoSuchFieldException(owner.getName() + "." + name);
     }
@@ -337,7 +342,9 @@ public final class MisakaProtectionGameTests {
     private static final class Instance extends GameTestInstance {
         private static final MapCodec<Instance> CODEC = TestData.CODEC.xmap(Instance::new, Instance::info);
 
-        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) { super(info); }
+        private Instance(TestData<Holder<TestEnvironmentDefinition<?>>> info) {
+            super(info);
+        }
 
         @Override
         public void run(GameTestHelper helper) {
@@ -356,7 +363,14 @@ public final class MisakaProtectionGameTests {
             });
         }
 
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() { return Component.literal("Misaka survival protection"); }
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
+            return Component.literal("Misaka survival protection");
+        }
     }
 }

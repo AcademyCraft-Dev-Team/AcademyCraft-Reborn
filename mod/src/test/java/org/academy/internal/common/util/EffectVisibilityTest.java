@@ -1,5 +1,4 @@
 package org.academy.internal.common.util;
-import org.academy.internal.common.util.EffectVisibility;
 
 import org.junit.jupiter.api.Test;
 

@@ -1,11 +1,11 @@
 package org.academy.internal.server.ability;
 
-import org.academy.api.server.ability.AbilitySubsystem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.server.ability.AbilityResourceUsage;
+import org.academy.api.server.ability.AbilitySubsystem;
 import org.academy.api.server.world.WaterSuppression;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.aeromanip.Aeromanip;
@@ -37,6 +37,27 @@ public final class AeromanipResourceManager implements AbilitySubsystem, Aeroman
         this.playerDataManager = playerDataManager;
         this.playerCPManager = playerCPManager;
         this.syncManager = syncManager;
+    }
+
+    static float capacity(int configuredCapacity, float powerMultiplier) {
+        return normalizeCapacity(configuredCapacity) * powerMultiplier;
+    }
+
+    static int normalizeCapacity(int capacity) {
+        return Math.clamp(capacity, 0, MAX_CONFIGURED_CAPACITY);
+    }
+
+    static float normalizeRecovery(float recovery) {
+        if (!Float.isFinite(recovery)) return Aeromanip.DEFAULT_COMPRESSED_AIR_RECOVERY_PER_TICK;
+        return Math.clamp(recovery, 0.0f, MAX_CONFIGURED_RECOVERY);
+    }
+
+    static float recover(float current, float capacity, float recovery, boolean allowed) {
+        if (!Float.isFinite(current) || !Float.isFinite(capacity) || !Float.isFinite(recovery)) return 0.0f;
+        var safeCapacity = Math.max(0.0f, capacity);
+        var safeCurrent = Math.clamp(current, 0.0f, safeCapacity);
+        if (!allowed || recovery <= 0.0f) return safeCurrent;
+        return Math.min(safeCapacity, safeCurrent + recovery);
     }
 
     @Override
@@ -182,29 +203,8 @@ public final class AeromanipResourceManager implements AbilitySubsystem, Aeroman
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.CP_DATA);
     }
 
-    static float capacity(int configuredCapacity, float powerMultiplier) {
-        return normalizeCapacity(configuredCapacity) * powerMultiplier;
-    }
-
     private float configuredRecovery(ServerPlayer player) {
         return normalizeRecovery(AeromanipConfig.settings(player).compressedAirRecoveryPerTick);
-    }
-
-    static int normalizeCapacity(int capacity) {
-        return Math.clamp(capacity, 0, MAX_CONFIGURED_CAPACITY);
-    }
-
-    static float normalizeRecovery(float recovery) {
-        if (!Float.isFinite(recovery)) return Aeromanip.DEFAULT_COMPRESSED_AIR_RECOVERY_PER_TICK;
-        return Math.clamp(recovery, 0.0f, MAX_CONFIGURED_RECOVERY);
-    }
-
-    static float recover(float current, float capacity, float recovery, boolean allowed) {
-        if (!Float.isFinite(current) || !Float.isFinite(capacity) || !Float.isFinite(recovery)) return 0.0f;
-        var safeCapacity = Math.max(0.0f, capacity);
-        var safeCurrent = Math.clamp(current, 0.0f, safeCapacity);
-        if (!allowed || recovery <= 0.0f) return safeCurrent;
-        return Math.min(safeCapacity, safeCurrent + recovery);
     }
 
     private void endUse(UUID uuid) {

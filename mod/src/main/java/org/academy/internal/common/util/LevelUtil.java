@@ -28,11 +28,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
-import org.academy.api.common.structure.upgrade.StructureDamage;
-import org.academy.api.common.structure.upgrade.StructureDamages;
-import org.academy.api.common.structure.upgrade.StructureDropHandler;
-import org.academy.api.common.structure.upgrade.StructureOperation;
-import org.academy.api.common.structure.upgrade.StructurePathDamage;
+import org.academy.api.common.structure.upgrade.*;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.entity.ShieldSuppressionService;
@@ -42,7 +38,9 @@ import org.academy.internal.server.storage.SpatialStorageService;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -212,14 +210,9 @@ public class LevelUtil {
                                                BooleanSupplier stillCurrent,
                                                BiPredicate<BlockPos, BlockState> admission) {
         return destroyBlockSilently(level, pos, dropBlock, breaker,
-                new BreakGuard(stillCurrent, admission, ignored -> true, () -> true, ignored -> {}));
+                new BreakGuard(stillCurrent, admission, ignored -> true, () -> true, ignored -> {
+                }));
     }
-
-    public record BreakGuard(BooleanSupplier stillCurrent,
-                             BiPredicate<BlockPos, BlockState> admission,
-                             Predicate<BlockPos> scanNeighbor,
-                             BooleanSupplier spaceCurrent,
-                             Consumer<BlockPos> removed) {}
 
     public static boolean destroyBlockSilently(Level level, BlockPos pos, boolean dropBlock,
                                                @Nullable ServerPlayer breaker, BreakGuard guard) {
@@ -227,19 +220,19 @@ public class LevelUtil {
     }
 
     public static boolean destroyBlockForAbility(Level level, BlockPos pos, boolean dropBlock,
-            @Nullable ServerPlayer breaker, BreakGuard guard, @Nullable BlockDropHandler loot,
-            boolean silentNeighbors) {
+                                                 @Nullable ServerPlayer breaker, BreakGuard guard, @Nullable BlockDropHandler loot,
+                                                 boolean silentNeighbors) {
         return destroyBlockForAuthorizedAbility(level, pos, dropBlock, breaker, guard, loot, silentNeighbors);
     }
 
     public static boolean destroyBlockForAuthorizedAbility(Level level, BlockPos pos, boolean dropBlock,
-            @Nullable Entity source, BreakGuard guard, @Nullable BlockDropHandler loot, boolean silentNeighbors) {
+                                                           @Nullable Entity source, BreakGuard guard, @Nullable BlockDropHandler loot, boolean silentNeighbors) {
         return destroyBlockForAuthorizedAbility(level, pos, dropBlock, source, guard, loot, silentNeighbors, false);
     }
 
     public static boolean destroyBlockForAuthorizedAbility(Level level, BlockPos pos, boolean dropBlock,
-            @Nullable Entity source, BreakGuard guard, @Nullable BlockDropHandler loot, boolean silentNeighbors,
-            boolean retainFluid) {
+                                                           @Nullable Entity source, BreakGuard guard, @Nullable BlockDropHandler loot, boolean silentNeighbors,
+                                                           boolean retainFluid) {
         var breaker = source instanceof ServerPlayer player ? player : null;
         var state = level.getBlockState(pos);
         if (state.isAir() || !guard.stillCurrent.getAsBoolean()
@@ -479,7 +472,8 @@ public class LevelUtil {
                         var handled = breaker != null && level instanceof ServerLevel serverLevel
                                 && dropHandler != null
                                 && dropHandler.drop(serverLevel, pos, blockState, blockEntity, breaker);
-                        if (!handled) Block.dropResources(blockState, level, pos, blockEntity, breaker, ItemStack.EMPTY);
+                        if (!handled)
+                            Block.dropResources(blockState, level, pos, blockEntity, breaker, ItemStack.EMPTY);
                     }
                     if (removeUnsupportedBlocksSilently) {
                         removeBlockAndUnsupportedNeighbors(level, pos, blockState, air, breaker, dropBlock);
@@ -503,14 +497,15 @@ public class LevelUtil {
             boolean dropNeighbors
     ) {
         removeBlockAndUnsupportedNeighbors(level, pos, state, air, breaker, dropNeighbors,
-                (position, candidate) -> canAbilityBreak(level, position, candidate, breaker), ignored -> true, () -> true, ignored -> {});
+                (position, candidate) -> canAbilityBreak(level, position, candidate, breaker), ignored -> true, () -> true, ignored -> {
+                });
     }
 
     private static void removeBlockAndUnsupportedNeighbors(Level level, BlockPos pos, BlockState state,
-            BlockState replacement, @Nullable Entity source, boolean dropNeighbors,
-            BiPredicate<BlockPos, BlockState> admission,
-            Predicate<BlockPos> scanNeighbor, BooleanSupplier spaceCurrent,
-            Consumer<BlockPos> onRemoved) {
+                                                           BlockState replacement, @Nullable Entity source, boolean dropNeighbors,
+                                                           BiPredicate<BlockPos, BlockState> admission,
+                                                           Predicate<BlockPos> scanNeighbor, BooleanSupplier spaceCurrent,
+                                                           Consumer<BlockPos> onRemoved) {
         var breaker = source instanceof ServerPlayer player ? player : null;
         var removedBlocks = new ArrayList<RemovedBlock>();
         var pending = new ArrayDeque<BlockPos>();
@@ -529,7 +524,8 @@ public class LevelUtil {
             if (candidateState.isAir() || candidateState.canSurvive(level, candidate)) continue;
             var candidateEntity = level.getBlockEntity(candidate);
             if (!admission.test(candidate, candidateState)
-                    || !spaceCurrent.getAsBoolean() || level.getBlockState(candidate) != candidateState || level.getBlockEntity(candidate) != candidateEntity) continue;
+                    || !spaceCurrent.getAsBoolean() || level.getBlockState(candidate) != candidateState || level.getBlockEntity(candidate) != candidateEntity)
+                continue;
             if (dropNeighbors || breaker != null && SpatialStorageService.hasEnabledUnit(breaker)) {
                 Block.dropResources(candidateState, level, candidate, level.getBlockEntity(candidate), source, ItemStack.EMPTY);
             }
@@ -667,6 +663,17 @@ public class LevelUtil {
         return Math.max((min - start) * invDir, (max - start) * invDir);
     }
 
+    @FunctionalInterface
+    public interface BlockDropHandler extends StructureDropHandler {
+    }
+
+    public record BreakGuard(BooleanSupplier stillCurrent,
+                             BiPredicate<BlockPos, BlockState> admission,
+                             Predicate<BlockPos> scanNeighbor,
+                             BooleanSupplier spaceCurrent,
+                             Consumer<BlockPos> removed) {
+    }
+
     private record BlockCollectionContext(
             Level level, Vec3 start, Vec3 end, float radius, int miningLevel, boolean canBlock,
             boolean includeFluids,
@@ -677,7 +684,4 @@ public class LevelUtil {
 
     private record RemovedBlock(BlockPos pos, Block block) {
     }
-
-    @FunctionalInterface
-    public interface BlockDropHandler extends StructureDropHandler {}
 }

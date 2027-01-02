@@ -39,7 +39,6 @@ public final class PvpCooldownData extends SavedData {
             PvpCooldownData::new,
             CODEC
     );
-
     private final Map<UUID, Integer> remainingTicks;
 
     public PvpCooldownData() {

@@ -17,16 +17,11 @@ import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 final class ChunkStructureSwap {
-    private ChunkStructureSwap() {}
-
-    static final class Refusal extends IllegalArgumentException {
-        private final String translationKey;
-        Refusal(String translationKey) { super(translationKey); this.translationKey = translationKey; }
-        String translationKey() { return translationKey; }
+    private ChunkStructureSwap() {
     }
 
     static List<StructureTeleports.Request> plan(ServerLevel levelA, ChunkPos chunkA,
-            ServerLevel levelB, ChunkPos chunkB, ChunkVerticalBand band, Vec3 offset) {
+                                                 ServerLevel levelB, ChunkPos chunkB, ChunkVerticalBand band, Vec3 offset) {
         var result = new ArrayList<StructureTeleports.Request>();
         collect(levelA, chunkA, band, offset, result);
         collect(levelB, chunkB, band, offset.scale(-1), result);
@@ -66,12 +61,14 @@ final class ChunkStructureSwap {
             var min = BlockPos.containing(bounds.minX, bounds.minY, bounds.minZ);
             var max = BlockPos.containing(bounds.maxX, bounds.maxY, bounds.maxZ);
             long cells = (long) (max.getX() - min.getX() + 1) * (max.getY() - min.getY() + 1) * (max.getZ() - min.getZ() + 1);
-            if (cells > LiveStructureTeleport.MAX_CELLS) throw new IllegalArgumentException("Carried contact observation exceeds budget");
+            if (cells > LiveStructureTeleport.MAX_CELLS)
+                throw new IllegalArgumentException("Carried contact observation exceeds budget");
             for (var pos : BlockPos.betweenClosed(min, max)) {
                 if (host.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
                     throw new IllegalArgumentException("Carried terrain observation is not loaded");
                 }
-                for (var box : host.getBlockState(pos).getCollisionShape(host, pos).toAabbs()) shapes.add(box.move(pos).move(offset));
+                for (var box : host.getBlockState(pos).getCollisionShape(host, pos).toAabbs())
+                    shapes.add(box.move(pos).move(offset));
             }
             result.put(request.reference(), new LiveStructureTeleport.CarriedTerrain(body.runtimeId(), body.motion().pose(), offset, shapes));
         }
@@ -81,9 +78,24 @@ final class ChunkStructureSwap {
     static void move(ServerLevel host, @Nullable ServerPlayer actor, List<StructureTeleports.Request> moves,
                      Map<StructureRef, LiveStructureTeleport.CarriedTerrain> terrain) {
         if (moves.isEmpty()) return;
-        if (actor == null || actor.level() != host) throw new IllegalArgumentException("Physical structure chunk actor unavailable");
+        if (actor == null || actor.level() != host)
+            throw new IllegalArgumentException("Physical structure chunk actor unavailable");
         var result = LiveStructureTeleport.teleportCarryingTerrain(host, actor, moves, terrain);
-        if (result != StructureTeleports.Result.TELEPORTED) throw new Refusal(result == StructureTeleports.Result.BUDGET_EXCEEDED
-                ? "chunk_leap.reason.structure_budget" : "chunk_leap.reason.structure_unsafe");
+        if (result != StructureTeleports.Result.TELEPORTED)
+            throw new Refusal(result == StructureTeleports.Result.BUDGET_EXCEEDED
+                    ? "chunk_leap.reason.structure_budget" : "chunk_leap.reason.structure_unsafe");
+    }
+
+    static final class Refusal extends IllegalArgumentException {
+        private final String translationKey;
+
+        Refusal(String translationKey) {
+            super(translationKey);
+            this.translationKey = translationKey;
+        }
+
+        String translationKey() {
+            return translationKey;
+        }
     }
 }

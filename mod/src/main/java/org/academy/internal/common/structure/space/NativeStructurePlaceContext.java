@@ -40,11 +40,28 @@ public final class NativeStructurePlaceContext extends BlockPlaceContext {
                 Vec3.atLowerCornerOf(actor.getDirection().getUnitVec3i()));
     }
 
-    @Override public Direction getHorizontalDirection() { return directions.horizontal(); }
-    @Override public float getRotation() { return directions.rotation(); }
-    @Override public Direction getNearestLookingDirection() { return directions.nearest()[0]; }
-    @Override public Direction getNearestLookingVerticalDirection() { return directions.vertical(); }
-    @Override public Direction[] getNearestLookingDirections() {
+    @Override
+    public Direction getHorizontalDirection() {
+        return directions.horizontal();
+    }
+
+    @Override
+    public float getRotation() {
+        return directions.rotation();
+    }
+
+    @Override
+    public Direction getNearestLookingDirection() {
+        return directions.nearest()[0];
+    }
+
+    @Override
+    public Direction getNearestLookingVerticalDirection() {
+        return directions.vertical();
+    }
+
+    @Override
+    public Direction[] getNearestLookingDirections() {
         return directions.placementOrder(getClickedFace(), replacingClickedOnBlock());
     }
 
@@ -79,8 +96,13 @@ public final class NativeStructurePlaceContext extends BlockPlaceContext {
         }
     }
 
-    public boolean hasWritten() { return written; }
-    public boolean hasAttemptedWrite() { return writeAttempted; }
+    public boolean hasWritten() {
+        return written;
+    }
+
+    public boolean hasAttemptedWrite() {
+        return writeAttempted;
+    }
 
     public void captureSound(BlockPos position, SoundEvent event, SoundSource source, float volume, float pitch) {
         sound = new PlacementSound(position.immutable(), event, source, volume, pitch);
@@ -93,5 +115,6 @@ public final class NativeStructurePlaceContext extends BlockPlaceContext {
         host.playSound(null, point.x, point.y, point.z, sound.event, sound.source, sound.volume, sound.pitch);
     }
 
-    private record PlacementSound(BlockPos position, SoundEvent event, SoundSource source, float volume, float pitch) {}
+    private record PlacementSound(BlockPos position, SoundEvent event, SoundSource source, float volume, float pitch) {
+    }
 }

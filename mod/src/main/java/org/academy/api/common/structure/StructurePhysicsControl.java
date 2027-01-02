@@ -9,6 +9,26 @@ public sealed interface StructurePhysicsControl permits StructurePhysicsControl.
     double MAX_TARGET_SPEED = 100;
     double MAX_GAIN = 10_000;
 
+    private static void requireComponents(Vec3 value, double maximum, String name) {
+        StructurePose.requireFinite(value, name);
+        if (Math.abs(value.x) > maximum || Math.abs(value.y) > maximum || Math.abs(value.z) > maximum) {
+            throw new IllegalArgumentException(name + " components exceed " + maximum);
+        }
+    }
+
+    private static void requireNorm(Vec3 value, double maximum, String name) {
+        StructurePose.requireFinite(value, name);
+        if (Math.hypot(Math.hypot(value.x, value.y), value.z) > maximum) {
+            throw new IllegalArgumentException(name + " norm exceeds " + maximum);
+        }
+    }
+
+    private static void requireRange(double value, double maximum, boolean zeroAllowed, String name) {
+        if (!Double.isFinite(value) || value < 0 || !zeroAllowed && value == 0 || value > maximum) {
+            throw new IllegalArgumentException(name + " must be " + (zeroAllowed ? "in [0, " : "in (0, ") + maximum + "]");
+        }
+    }
+
     Vec3 localPoint();
 
     record Force(Vec3 localPoint, Vec3 force) implements StructurePhysicsControl {
@@ -27,26 +47,6 @@ public sealed interface StructurePhysicsControl permits StructurePhysicsControl.
             requireRange(stiffness, MAX_GAIN, false, "stiffness");
             requireRange(damping, MAX_GAIN, true, "damping");
             requireRange(maxForce, MAX_FORCE, false, "maxForce");
-        }
-    }
-
-    private static void requireComponents(Vec3 value, double maximum, String name) {
-        StructurePose.requireFinite(value, name);
-        if (Math.abs(value.x) > maximum || Math.abs(value.y) > maximum || Math.abs(value.z) > maximum) {
-            throw new IllegalArgumentException(name + " components exceed " + maximum);
-        }
-    }
-
-    private static void requireNorm(Vec3 value, double maximum, String name) {
-        StructurePose.requireFinite(value, name);
-        if (Math.hypot(Math.hypot(value.x, value.y), value.z) > maximum) {
-            throw new IllegalArgumentException(name + " norm exceeds " + maximum);
-        }
-    }
-
-    private static void requireRange(double value, double maximum, boolean zeroAllowed, String name) {
-        if (!Double.isFinite(value) || value < 0 || !zeroAllowed && value == 0 || value > maximum) {
-            throw new IllegalArgumentException(name + " must be " + (zeroAllowed ? "in [0, " : "in (0, ") + maximum + "]");
         }
     }
 }

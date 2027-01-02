@@ -19,6 +19,76 @@ public abstract class KeyBindingConfig {
     @SerializedName("defaultMigrations")
     private Map<String, String> defaultMigrations = new LinkedHashMap<>();
 
+    private static String migrationFingerprint(
+            InputSystem.KeyCombination defaultConfig,
+            InputSystem.KeyCombination[] obsoleteDefaults
+    ) {
+        var values = new ArrayList<InputSystem.KeyCombination>();
+        values.add(defaultConfig);
+        Collections.addAll(values, obsoleteDefaults);
+        return GSON.toJson(values);
+    }
+
+    private static boolean isCurrentKeyBinding(@Nullable JsonElement element) {
+        if (element == null || !element.isJsonObject()) return false;
+        var object = element.getAsJsonObject();
+        if (!object.has("type") || !object.has("keys")) return false;
+        return !object.get("type").isJsonNull() && !object.get("keys").isJsonNull();
+    }
+
+    private static InputSystem.@Nullable KeyCombination decodeKeyBinding(@Nullable JsonElement element) {
+        if (element == null || !element.isJsonObject()) return null;
+        try {
+            if (isCurrentKeyBinding(element)) {
+                return GSON.fromJson(element, InputSystem.KeyCombination.class);
+            }
+            return decodeLegacyKeyBinding(element.getAsJsonObject());
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private static InputSystem.@Nullable KeyCombination decodeLegacyKeyBinding(JsonObject object) {
+        if (!object.has("inputType") || !object.has("keyInfo") || !object.get("keyInfo").isJsonObject()) {
+            return null;
+        }
+
+        var type = InputSystem.InputType.valueOf(object.get("inputType").getAsString());
+        var keyInfo = object.getAsJsonObject("keyInfo");
+        if (!keyInfo.has("inputs") || !keyInfo.get("inputs").isJsonArray() || !keyInfo.has("action")) {
+            return null;
+        }
+
+        var keys = new LinkedHashSet<Integer>();
+        for (var key : keyInfo.getAsJsonArray("inputs")) {
+            keys.add(key.getAsInt());
+        }
+
+        var modifiers = InputSystem.ANY_MODIFIER;
+        if (keyInfo.has("modifiers") && keyInfo.get("modifiers").isJsonArray()) {
+            modifiers = 0;
+            for (var modifier : keyInfo.getAsJsonArray("modifiers")) {
+                var value = modifier.getAsInt();
+                if (value == InputSystem.ANY_MODIFIER) {
+                    modifiers = InputSystem.ANY_MODIFIER;
+                    break;
+                }
+                modifiers |= value;
+            }
+        }
+
+        var availableWhenScreen = object.has("availableWhenScreen")
+                && object.get("availableWhenScreen").getAsBoolean();
+        return new InputSystem.KeyCombination(
+                type,
+                keys,
+                keyInfo.get("action").getAsInt(),
+                modifiers,
+                availableWhenScreen,
+                false
+        );
+    }
+
     public InputSystem.KeyCombination getKeyBinding(String name, InputSystem.KeyCombination defaultConfig) {
         InputSystem.rememberDefaultKeyBinding(name, defaultConfig);
         var keyBinding = decodeKeyBinding(keyBindingMap().get(name));
@@ -134,80 +204,10 @@ public abstract class KeyBindingConfig {
         return defaultMigrations;
     }
 
-    private static String migrationFingerprint(
-            InputSystem.KeyCombination defaultConfig,
-            InputSystem.KeyCombination[] obsoleteDefaults
-    ) {
-        var values = new ArrayList<InputSystem.KeyCombination>();
-        values.add(defaultConfig);
-        Collections.addAll(values, obsoleteDefaults);
-        return GSON.toJson(values);
-    }
-
     private void migrateStoredKeyBinding(String name, InputSystem.KeyCombination keyBinding) {
         var stored = keyBindingMap().get(name);
         if (!isCurrentKeyBinding(stored)) {
             setKeyBinding(name, keyBinding);
         }
-    }
-
-    private static boolean isCurrentKeyBinding(@Nullable JsonElement element) {
-        if (element == null || !element.isJsonObject()) return false;
-        var object = element.getAsJsonObject();
-        if (!object.has("type") || !object.has("keys")) return false;
-        return !object.get("type").isJsonNull() && !object.get("keys").isJsonNull();
-    }
-
-    private static InputSystem.@Nullable KeyCombination decodeKeyBinding(@Nullable JsonElement element) {
-        if (element == null || !element.isJsonObject()) return null;
-        try {
-            if (isCurrentKeyBinding(element)) {
-                return GSON.fromJson(element, InputSystem.KeyCombination.class);
-            }
-            return decodeLegacyKeyBinding(element.getAsJsonObject());
-        } catch (RuntimeException ignored) {
-            return null;
-        }
-    }
-
-    private static InputSystem.@Nullable KeyCombination decodeLegacyKeyBinding(JsonObject object) {
-        if (!object.has("inputType") || !object.has("keyInfo") || !object.get("keyInfo").isJsonObject()) {
-            return null;
-        }
-
-        var type = InputSystem.InputType.valueOf(object.get("inputType").getAsString());
-        var keyInfo = object.getAsJsonObject("keyInfo");
-        if (!keyInfo.has("inputs") || !keyInfo.get("inputs").isJsonArray() || !keyInfo.has("action")) {
-            return null;
-        }
-
-        var keys = new LinkedHashSet<Integer>();
-        for (var key : keyInfo.getAsJsonArray("inputs")) {
-            keys.add(key.getAsInt());
-        }
-
-        var modifiers = InputSystem.ANY_MODIFIER;
-        if (keyInfo.has("modifiers") && keyInfo.get("modifiers").isJsonArray()) {
-            modifiers = 0;
-            for (var modifier : keyInfo.getAsJsonArray("modifiers")) {
-                var value = modifier.getAsInt();
-                if (value == InputSystem.ANY_MODIFIER) {
-                    modifiers = InputSystem.ANY_MODIFIER;
-                    break;
-                }
-                modifiers |= value;
-            }
-        }
-
-        var availableWhenScreen = object.has("availableWhenScreen")
-                && object.get("availableWhenScreen").getAsBoolean();
-        return new InputSystem.KeyCombination(
-                type,
-                keys,
-                keyInfo.get("action").getAsInt(),
-                modifiers,
-                availableWhenScreen,
-                false
-        );
     }
 }

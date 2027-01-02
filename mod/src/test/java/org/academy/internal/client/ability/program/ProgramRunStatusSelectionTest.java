@@ -10,14 +10,18 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramRunStatusSelectionTest {
     private static final UUID TOKEN = UUID.randomUUID(), PROGRAM = UUID.randomUUID();
+
     private static ProgramRunStatus.Target target(String dimension, int slot, long revision) {
         return new ProgramRunStatus.Target(Identifier.parse(dimension), Identifier.parse("academy:accelerator"), slot, PROGRAM, revision);
     }
+
     private static ProgramRunStatus value(UUID token, ProgramRunStatus.Target target, long run, long update, ProgramRunStatus.Phase phase) {
         return new ProgramRunStatus(token, target, run, update, phase, ProgramRunStatus.WaitKind.NONE,
                 -1, -1, null, -1, -1, -1, 100, "", "", "", false);
     }
-    @Test void olderRunAndDuplicateUpdateCannotOverwriteCurrentProgress() {
+
+    @Test
+    void olderRunAndDuplicateUpdateCannotOverwriteCurrentProgress() {
         var target = target("minecraft:overworld", 0, 3);
         var selection = new ProgramRunStatusSelection(TOKEN, target);
         assertTrue(selection.accept(value(TOKEN, target, 10, 1, ProgramRunStatus.Phase.WAITING)));
@@ -26,7 +30,9 @@ class ProgramRunStatusSelectionTest {
         assertFalse(selection.accept(value(TOKEN, target, 11, 3, ProgramRunStatus.Phase.COMPLETED)));
         assertTrue(selection.accept(value(TOKEN, target, 11, 4, ProgramRunStatus.Phase.COMPLETED)));
     }
-    @Test void oldScreenRevisionSlotAndDimensionAreIsolated() {
+
+    @Test
+    void oldScreenRevisionSlotAndDimensionAreIsolated() {
         var target = target("minecraft:overworld", 0, 3);
         var selection = new ProgramRunStatusSelection(TOKEN, target);
         assertFalse(selection.accept(value(UUID.randomUUID(), target, 1, 1, ProgramRunStatus.Phase.COMPLETED)));

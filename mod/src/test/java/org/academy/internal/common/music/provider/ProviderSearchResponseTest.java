@@ -6,12 +6,13 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ProviderSearchResponseTest {
+    private static JsonObject json(String value) {
+        return JsonParser.parseString(value).getAsJsonObject();
+    }
+
     @Test
     void qqDesktopSearchPreservesQueryAndRequiredParameters() {
         var query = "某科学的超电磁炮 \"only my railgun\" \\";
@@ -121,9 +122,5 @@ class ProviderSearchResponseTest {
                 """)));
 
         assertTrue(failure.getMessage().contains("code=500"));
-    }
-
-    private static JsonObject json(String value) {
-        return JsonParser.parseString(value).getAsJsonObject();
     }
 }

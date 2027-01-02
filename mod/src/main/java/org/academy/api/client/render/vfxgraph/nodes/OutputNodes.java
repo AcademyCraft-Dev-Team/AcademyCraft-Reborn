@@ -2,6 +2,7 @@ package org.academy.api.client.render.vfxgraph.nodes;
 
 import org.academy.api.client.render.graph.model.GraphNode;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
+import org.academy.api.client.render.vfxgraph.sim.TrailSampler;
 
 final class OutputNodes {
     private OutputNodes() {
@@ -12,11 +13,7 @@ final class OutputNodes {
         };
     }
 
-    static SimNode trail(GraphNode ignoredNode) {
-        return (buf, ctx) -> {
-            for (var i = 0; i < buf.count(); i++) {
-                buf.pushTrail(i, buf.positionX(i), buf.positionY(i), buf.positionZ(i));
-            }
-        };
+    static SimNode trail(GraphNode node) {
+        return new TrailSampler(BlockSim.layerFilter(node.properties()));
     }
 }

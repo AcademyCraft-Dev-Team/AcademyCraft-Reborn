@@ -1,11 +1,10 @@
 package org.academy.mixin.common;
 
-import org.academy.api.common.entitycontrol.MobGoalAccess;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
+import org.academy.api.common.entitycontrol.MobGoalAccess;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.teleport.effect.NeedleDamage;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +16,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Mob.class)
 public abstract class MixinMob implements MobGoalAccess {
+    @Shadow
+    protected GoalSelector goalSelector;
+    @Shadow
+    protected GoalSelector targetSelector;
+
     @Inject(method = "doHurtTarget", at = @At("HEAD"), cancellable = true)
     private void academy$blockElectricalAttack(ServerLevel ignoredLevel, Entity ignoredTarget,
                                                CallbackInfoReturnable<Boolean> cir) {
@@ -37,11 +41,6 @@ public abstract class MixinMob implements MobGoalAccess {
         mob.setDeltaMovement(0.0, verticalVelocity, 0.0);
         ci.cancel();
     }
-
-    @Shadow
-    protected GoalSelector goalSelector;
-    @Shadow
-    protected GoalSelector targetSelector;
 
     @Override
     public void academy$stopAutonomousGoals() {

@@ -1,6 +1,6 @@
 package org.academy.internal.client.render.vfxgraph.arc;
-import org.academy.api.client.render.vfxgraph.curve.SurfaceDistributor;
 
+import org.academy.api.client.render.vfxgraph.curve.SurfaceDistributor;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

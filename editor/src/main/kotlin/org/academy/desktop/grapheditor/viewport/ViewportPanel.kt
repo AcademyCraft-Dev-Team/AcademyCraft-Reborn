@@ -1,8 +1,7 @@
 package org.academy.desktop.grapheditor.viewport
 
-import com.mojang.blaze3d.pipeline.TextureTarget
+import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.textures.AddressMode
 import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuSampler
@@ -28,7 +27,10 @@ class ViewportPanel(
     private val modelRef: GraphEditorModelRef,
 ) {
     private val model: GraphEditorModel get() = modelRef.model
-    private var target: TextureTarget? = null
+    private var target: RenderTarget? = null
+    private var targetWidth = 1280
+    private var targetHeight = 720
+    private var closed = false
     private var textureId = 0L
     private var registeredView: GpuTextureView? = null
     private var sampler: GpuSampler? = null
@@ -61,11 +63,15 @@ class ViewportPanel(
         private set
 
     /** 渲染预览的离屏目标（GraphEditorApp.renderBackground 调用）。带深度缓冲（useDepth=true）供粒子深度测试。 */
-    fun renderTarget(): TextureTarget {
-        if (target == null) {
-            target = TextureTarget("Graph Viewport", 1280, 720, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT)
+    fun renderTarget(): RenderTarget {
+        check(!closed)
+        val current = target ?: PreviewTarget("Graph Viewport", true)
+        if (current.width != targetWidth || current.height != targetHeight) {
+            unregister()
+            current.resize(targetWidth, targetHeight)
+            target = current
         }
-        return target!!
+        return current
     }
 
     /** 视口 ImGui 窗口：显示纹理 + 输入 + 网格/gizmo/统计。 */
@@ -81,8 +87,7 @@ class ViewportPanel(
         val winH = ImGui.getWindowSizeY()
         interactive = ImGui.isWindowHovered()
 
-        resizeTarget(winW, winH)
-        val texId = ensureTexture()
+        val texId = updateTexture(winW, winH)
 
         handleOrbitInput(winH)
         if (texId != 0L) {
@@ -96,18 +101,30 @@ class ViewportPanel(
         ImGui.end()
     }
 
-    private fun resizeTarget(winW: Float, winH: Float) {
-        val t = renderTarget()
-        val w = (winW * resolutionScale).toInt().coerceAtLeast(64)
-        val h = (winH * resolutionScale).toInt().coerceAtLeast(64)
-        if (t.width != w || t.height != h) {
-            t.resize(w, h)
+    private fun unregister() {
+        val id = textureId
+        textureId = 0L
+        registeredView = null
+        if (id != 0L) environment.imguiBackend?.unregisterTexture(id)
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        com.google.common.io.Closer.create().use { resources ->
+            target?.let { resources.register(java.io.Closeable(it::destroyBuffers)) }
+            sampler?.let { resources.register(java.io.Closeable(it::close)) }
+            target = null
+            sampler = null
+            unregister()
         }
     }
 
-    private fun ensureTexture(): Long {
+    internal fun updateTexture(winW: Float, winH: Float): Long {
+        targetWidth = (winW * resolutionScale).toInt().coerceAtLeast(64)
+        targetHeight = (winH * resolutionScale).toInt().coerceAtLeast(64)
+        val t = renderTarget()
         val backend = environment.imguiBackend ?: return 0L
-        val t = target ?: return 0L
         val view = t.getColorTextureView() ?: return 0L
         if (sampler == null) {
             sampler = RenderSystem.getDevice().createSampler(
@@ -116,7 +133,7 @@ class ViewportPanel(
             )
         }
         if (view !== registeredView) {
-            if (textureId != 0L) backend.unregisterTexture(textureId)
+            unregister()
             textureId = backend.registerTexture(view, sampler!!)
             registeredView = view
         }

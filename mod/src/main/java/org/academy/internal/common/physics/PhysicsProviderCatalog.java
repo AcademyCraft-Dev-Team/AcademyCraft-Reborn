@@ -42,9 +42,13 @@ public final class PhysicsProviderCatalog {
                         Capability.ATOMIC_COMMAND_BATCH, Capability.BATCH_SNAPSHOT, Capability.CONTACT_EVENTS),
                 "existing_native_path_unchanged;provider_adapter_unimplemented");
 
-        @Override public Descriptor descriptor() { return DESCRIPTOR; }
+        @Override
+        public Descriptor descriptor() {
+            return DESCRIPTOR;
+        }
 
-        @Override public PhysicsResult<World> openWorld(WorldRequest request) {
+        @Override
+        public PhysicsResult<World> openWorld(WorldRequest request) {
             Objects.requireNonNull(request, "request");
             return PhysicsResult.rejected(PhysicsResult.Status.UNSUPPORTED, "rapier_provider_adapter_unimplemented");
         }

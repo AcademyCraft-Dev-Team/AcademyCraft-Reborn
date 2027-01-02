@@ -16,50 +16,50 @@ class AlignOpsTest {
     @Test
     fun alignLeft() {
         val result = AlignOps.align(nodes, AlignOps.Align.LEFT)
-        assertEquals(0f, result["a"]!!.first)
-        assertEquals(0f, result["b"]!!.first)
-        assertEquals(0f, result["c"]!!.first)
-        assertEquals(100f, result["c"]!!.second)
+        assertEquals(0f, result.getValue("a").first)
+        assertEquals(0f, result.getValue("b").first)
+        assertEquals(0f, result.getValue("c").first)
+        assertEquals(100f, result.getValue("c").second)
     }
 
     @Test
     fun alignCenterH() {
         val result = AlignOps.align(nodes, AlignOps.Align.CENTER_H)
-        assertEquals(50f, result["a"]!!.first)
-        assertEquals(50f, result["b"]!!.first)
-        assertEquals(50f, result["c"]!!.first)
+        assertEquals(50f, result.getValue("a").first)
+        assertEquals(50f, result.getValue("b").first)
+        assertEquals(50f, result.getValue("c").first)
     }
 
     @Test
     fun alignRight() {
         val result = AlignOps.align(nodes, AlignOps.Align.RIGHT)
-        assertEquals(100f, result["a"]!!.first)
-        assertEquals(100f, result["b"]!!.first)
-        assertEquals(100f, result["c"]!!.first)
+        assertEquals(100f, result.getValue("a").first)
+        assertEquals(100f, result.getValue("b").first)
+        assertEquals(100f, result.getValue("c").first)
     }
 
     @Test
     fun alignTop() {
         val result = AlignOps.align(nodes, AlignOps.Align.TOP)
-        assertEquals(0f, result["a"]!!.second)
-        assertEquals(0f, result["b"]!!.second)
-        assertEquals(0f, result["c"]!!.second)
+        assertEquals(0f, result.getValue("a").second)
+        assertEquals(0f, result.getValue("b").second)
+        assertEquals(0f, result.getValue("c").second)
     }
 
     @Test
     fun alignMiddleV() {
         val result = AlignOps.align(nodes, AlignOps.Align.MIDDLE_V)
-        assertEquals(50f, result["a"]!!.second)
-        assertEquals(50f, result["b"]!!.second)
-        assertEquals(50f, result["c"]!!.second)
+        assertEquals(50f, result.getValue("a").second)
+        assertEquals(50f, result.getValue("b").second)
+        assertEquals(50f, result.getValue("c").second)
     }
 
     @Test
     fun alignBottom() {
         val result = AlignOps.align(nodes, AlignOps.Align.BOTTOM)
-        assertEquals(100f, result["a"]!!.second)
-        assertEquals(100f, result["b"]!!.second)
-        assertEquals(100f, result["c"]!!.second)
+        assertEquals(100f, result.getValue("a").second)
+        assertEquals(100f, result.getValue("b").second)
+        assertEquals(100f, result.getValue("c").second)
     }
 
     @Test
@@ -71,18 +71,18 @@ class AlignOpsTest {
     fun distributeHorizontal() {
         val result = AlignOps.distribute(nodes, AlignOps.Distribute.HORIZONTAL)
         // 按 x 排序：a(0) c(50) b(100) → t=0/0.5/1
-        assertEquals(0f, result["a"]!!.first)
-        assertEquals(50f, result["c"]!!.first)
-        assertEquals(100f, result["b"]!!.first)
+        assertEquals(0f, result.getValue("a").first)
+        assertEquals(50f, result.getValue("c").first)
+        assertEquals(100f, result.getValue("b").first)
     }
 
     @Test
     fun distributeVertical() {
         val result = AlignOps.distribute(nodes, AlignOps.Distribute.VERTICAL)
         // 按 y 排序：a(0) b(0) c(100) → t=0/0.5/1
-        assertEquals(0f, result["a"]!!.second)
-        assertEquals(50f, result["b"]!!.second)
-        assertEquals(100f, result["c"]!!.second)
+        assertEquals(0f, result.getValue("a").second)
+        assertEquals(50f, result.getValue("b").second)
+        assertEquals(100f, result.getValue("c").second)
     }
 
     @Test

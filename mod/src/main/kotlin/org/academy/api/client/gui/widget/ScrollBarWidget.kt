@@ -21,19 +21,10 @@ open class ScrollBarWidget(orientation: Orientation) :
         this.panel = panel
     }
 
-    override fun render(context: Canvas) {
-        if (!isVisible()) return
-
-        // Accumulated alpha already includes every ancestor; multiply only the
-        // widget's own alpha (getAbsoluteAlpha() would double-count ancestors).
-        val finalAlpha = alpha * context.accumulatedAlpha
-
-        context.pose().pushPose()
-        run {
-            if (isShowBackground) renderTrack(context, finalAlpha)
-            renderThumb(context, finalAlpha)
-        }
-        context.pose().popPose()
+    override fun renderInternal(context: Canvas) {
+        val finalAlpha = context.accumulatedAlpha
+        if (isShowBackground) renderTrack(context, finalAlpha)
+        renderThumb(context, finalAlpha)
     }
 
     private fun renderTrack(context: Canvas, finalAlpha: Float) {
@@ -88,7 +79,7 @@ open class ScrollBarWidget(orientation: Orientation) :
             if (maxScroll <= 0.0f) return 0.0f
 
             val track = trackSize - thumbSize
-            val ratio = p.scrollY / maxScroll
+            val ratio = (if (orientation == Orientation.HORIZONTAL) p.scrollX else p.scrollY) / maxScroll
             return Math.clamp(ratio * track, 0f, track)
         }
 

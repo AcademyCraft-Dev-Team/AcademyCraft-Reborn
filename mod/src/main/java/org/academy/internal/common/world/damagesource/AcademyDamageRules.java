@@ -55,6 +55,9 @@ public final class AcademyDamageRules {
             VectorExternalInterceptionService::onIncomingDamage
     );
 
+    private AcademyDamageRules() {
+    }
+
     private static void runIncomingExtensions(
             DamageRuleExtensions.IncomingStage stage,
             LivingIncomingDamageEvent event
@@ -63,9 +66,6 @@ public final class AcademyDamageRules {
             if (event.isCanceled() || event.getEntity().isDeadOrDying()) break;
             rule.accept(event);
         }
-    }
-
-    private AcademyDamageRules() {
     }
 
     public static boolean incoming(LivingEntity target, DamageContainer container) {

@@ -19,9 +19,66 @@ import static org.academy.internal.common.ability.program.registry.DeclaredProgr
 import static org.junit.jupiter.api.Assertions.*;
 
 class TeleportProgramExecutionBridgeTest {
+    private static ProgramGraph.Node node(
+            int id,
+            Identifier type,
+            JsonObject configuration
+    ) {
+        var nodeType = DeclaredProgramDefinitionFixture.require(
+                TeleportProgramNodeCatalog.TELEPORT).nodeLookup().find(type);
+        assertNotNull(nodeType, type.toString());
+        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
+    }
+
+    private static ProgramGraph.Node powerNode(
+            int id,
+            Identifier type,
+            int power
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("power", power);
+        return node(id, type, configuration);
+    }
+
+    private static ProgramGraph.Node worldPositionNode(
+            int id,
+            double x,
+            double y,
+            double z
+    ) {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", x);
+        configuration.addProperty("y", y);
+        configuration.addProperty("z", z);
+        return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
+    }
+
+    private static ProgramGraph.Node blockPositionNode(int id) {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", 4);
+        configuration.addProperty("y", 65);
+        configuration.addProperty("z", -2);
+        return node(id, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, configuration);
+    }
+
+    private static ProgramGraph.Edge edge(
+            int fromNode,
+            String fromPort,
+            int toNode,
+            String toPort
+    ) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(fromNode, fromPort),
+                new ProgramGraph.Endpoint(toNode, toPort)
+        );
+    }
+
     @Test
     void archivedEntityTeleportWithoutTargetTypeRetainsItsOriginalEntityPort() {
-        var oldConfiguration = new JsonObject(); oldConfiguration.addProperty("power", 1);
+        var oldConfiguration = new JsonObject();
+        oldConfiguration.addProperty("power", 1);
         var decoded = TeleportProgramNodeCatalog.TargetTeleportConfiguration.CODEC.parse(
                 JsonOps.INSTANCE, oldConfiguration).getOrThrow();
         assertEquals(TeleportProgramNodeCatalog.TargetType.ENTITY, decoded.targetType());
@@ -225,65 +282,13 @@ class TeleportProgramExecutionBridgeTest {
         transaction.release();
     }
 
-    private static ProgramGraph.Node node(
-            int id,
-            Identifier type,
-            JsonObject configuration
-    ) {
-        var nodeType = DeclaredProgramDefinitionFixture.require(
-                TeleportProgramNodeCatalog.TELEPORT).nodeLookup().find(type);
-        assertNotNull(nodeType, type.toString());
-        return new ProgramGraph.Node(id, type, nodeType.schemaVersion(), configuration);
-    }
-
-    private static ProgramGraph.Node powerNode(
-            int id,
-            Identifier type,
-            int power
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("power", power);
-        return node(id, type, configuration);
-    }
-
-    private static ProgramGraph.Node worldPositionNode(
-            int id,
-            double x,
-            double y,
-            double z
-    ) {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", x);
-        configuration.addProperty("y", y);
-        configuration.addProperty("z", z);
-        return node(id, CommonProgramNodeIds.WORLD_POSITION_CONSTANT, configuration);
-    }
-
-    private static ProgramGraph.Node blockPositionNode(int id) {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", 4);
-        configuration.addProperty("y", 65);
-        configuration.addProperty("z", -2);
-        return node(id, CommonProgramNodeIds.BLOCK_POSITION_CONSTANT, configuration);
-    }
-
-    private static ProgramGraph.Edge edge(
-            int fromNode,
-            String fromPort,
-            int toNode,
-            String toPort
-    ) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(fromNode, fromPort),
-                new ProgramGraph.Endpoint(toNode, toPort)
-        );
-    }
-
     private static final class FakeRuntime implements TeleportProgramRuntime {
         private final List<String> applied = new ArrayList<>();
         private @Nullable ProgramDirection placementDirection;
+
+        private static String position(ProgramWorldPosition value) {
+            return value.x() + "," + value.y() + "," + value.z();
+        }
 
         @Override
         public Object caster() {
@@ -363,10 +368,6 @@ class TeleportProgramExecutionBridgeTest {
                 applied.add(description);
                 return () -> applied.remove(description);
             };
-        }
-
-        private static String position(ProgramWorldPosition value) {
-            return value.x() + "," + value.y() + "," + value.z();
         }
     }
 }

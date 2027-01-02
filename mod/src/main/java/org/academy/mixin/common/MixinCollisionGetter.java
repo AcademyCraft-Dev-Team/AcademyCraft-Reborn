@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public interface MixinCollisionGetter {
     @ModifyReturnValue(method = "getBlockCollisionsFromContext", at = @At("RETURN"))
     private Iterable<VoxelShape> academy$appendSubLevelNavigation(Iterable<VoxelShape> original,
-                                                                   CollisionContext source, AABB bounds) {
+                                                                  CollisionContext source, AABB bounds) {
         if (bounds.getSize() < 1.0e-7) return original;
         if (this instanceof PathNavigationRegion) {
             var level = ((PathNavigationRegion) this).level;

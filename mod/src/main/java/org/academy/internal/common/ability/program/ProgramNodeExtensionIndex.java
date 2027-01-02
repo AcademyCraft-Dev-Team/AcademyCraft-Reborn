@@ -1,11 +1,5 @@
 package org.academy.internal.common.ability.program;
 
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
-import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
-import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
-
-import org.academy.internal.common.ability.program.ExtensionExecutionView;
-
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -17,20 +11,15 @@ import org.academy.api.common.ability.program.ProgramNodeExtension;
 import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.ability.program.ProgramPortDefinition;
 import org.academy.api.common.registries.Registries;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
+import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
+import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 public final class ProgramNodeExtensionIndex {
     private static volatile @Nullable Map<Identifier, Snapshot> frozenSnapshots;
@@ -45,10 +34,12 @@ public final class ProgramNodeExtensionIndex {
         candidates.forEach((id, type) -> {
             if (!(type instanceof ProgramNodeExtension<?> extension)) return;
             for (var category : extension.scope().allowedCategories()) {
-                if (AbilityProgramDefinitions.find(category) == null) declarationFailures.add(id + " has no program category " + category);
+                if (AbilityProgramDefinitions.find(category) == null)
+                    declarationFailures.add(id + " has no program category " + category);
             }
             for (var skill : extension.scope().requiredCapabilities()) {
-                if (Registries.SKILLS.get(skill).isEmpty()) declarationFailures.add(id + " requires missing skill " + skill);
+                if (Registries.SKILLS.get(skill).isEmpty())
+                    declarationFailures.add(id + " requires missing skill " + skill);
             }
         });
         if (!declarationFailures.isEmpty()) throw new IllegalStateException(String.join("; ", declarationFailures));
@@ -138,7 +129,8 @@ public final class ProgramNodeExtensionIndex {
         if (!extension.scope().allowsCategory(category)) {
             throw new IllegalArgumentException("Extension scope rejects category " + category);
         }
-        if (extension.schemaVersion() < 1) throw new IllegalArgumentException("Extension schema version must be positive");
+        if (extension.schemaVersion() < 1)
+            throw new IllegalArgumentException("Extension schema version must be positive");
         if (extension.compatibilityVersion() < 1) {
             throw new IllegalArgumentException("Extension compatibility version must be positive");
         }
@@ -208,7 +200,7 @@ public final class ProgramNodeExtensionIndex {
     }
 
     private static <C> void updateSchema(MessageDigest digest, ProgramNodeExtension<C> extension,
-                                          ProgramNodeEditorMetadata metadata) {
+                                         ProgramNodeEditorMetadata metadata) {
         var configuration = extension.configurationCodec().parse(JsonOps.INSTANCE, metadata.defaultConfiguration()).getOrThrow();
         var schema = extension.resolvedSchema(configuration);
         updatePorts(digest, "input", schema.inputs());
@@ -277,19 +269,19 @@ public final class ProgramNodeExtensionIndex {
             registrations = List.copyOf(registrations);
         }
 
-        public @Nullable Registration find(Identifier id) {
-            return registrations.stream()
-                    .filter(registration -> registration.id().equals(id))
-                    .findFirst()
-                    .orElse(null);
-        }
-
         private static Snapshot empty(Identifier category) {
             return new Snapshot(
                     category,
                     List.of(),
                     ProgramNodeExtensionIndex.fingerprint(category, List.of())
             );
+        }
+
+        public @Nullable Registration find(Identifier id) {
+            return registrations.stream()
+                    .filter(registration -> registration.id().equals(id))
+                    .findFirst()
+                    .orElse(null);
         }
     }
 }

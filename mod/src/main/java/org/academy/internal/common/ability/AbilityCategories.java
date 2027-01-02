@@ -1,10 +1,10 @@
 package org.academy.internal.common.ability;
 
-import org.academy.api.common.ability.AbilityCategoryNames;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityCategory;
+import org.academy.api.common.ability.AbilityCategoryNames;
 import org.academy.api.common.registries.Registries;
 import org.academy.internal.common.ability.accelerator.Accelerator;
 import org.academy.internal.common.ability.aeromanip.Aeromanip;

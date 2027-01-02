@@ -1,12 +1,10 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4;
 
-import org.academy.api.common.ability.WingPose;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
@@ -21,11 +19,8 @@ import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.common.ability.*;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.util.ServerPlayerUtil;
@@ -42,19 +37,15 @@ import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.BlackWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.team.TeamRelations;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.*;
 
@@ -122,8 +113,8 @@ public final class StormWing extends Skill {
         );
 
         public static final String KEY_NAME_TOGGLE = SkillNames.STORM_WING + "_toggle";
-        public static Config CONFIG = new Config();
         private static final WingControlIntent.Sender CONTROL_SENDER = new WingControlIntent.Sender();
+        public static Config CONFIG = new Config();
 
         @SubscribeEvent
         public static void tick(ClientTickEvent.Post ignored) {
@@ -170,8 +161,8 @@ public final class StormWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.STORM_WING.get();
             if (!skill.isEnabled(player)) {
                 if (!skill.enableReplacingMaintenance(player, List.of(
@@ -196,8 +187,8 @@ public final class StormWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleControl(ControlPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleControl(ControlPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (isActive(player)) WingFlightRuntime.accept(player, Skills.STORM_WING.get(), packet.input);
         }
 
@@ -215,11 +206,11 @@ public final class StormWing extends Skill {
                 player.setData(type, active);
                 player.syncData(type);
                 if (active) SkillSounds.STORM_WING_OPEN.play(player);
-                    else {
-                        SkillSounds.STORM_WING_FLY.stop(player);
-                        SkillSounds.STORM_WING_BOOST.stop(player);
-                        SkillSounds.STORM_WING_FOLD.play(player);
-                    }
+                else {
+                    SkillSounds.STORM_WING_FLY.stop(player);
+                    SkillSounds.STORM_WING_BOOST.stop(player);
+                    SkillSounds.STORM_WING_FOLD.play(player);
+                }
             }
             if (!active) {
                 // This path runs for every player tick. Never clear fall distance here.
@@ -248,7 +239,7 @@ public final class StormWing extends Skill {
             var now = player.level().getGameTime();
             var boosting = player.getData(AttachmentTypes.WING_FLIGHT_POSE.get()) == WingPose.FAST;
             (boosting ? SkillSounds.STORM_WING_FLY : SkillSounds.STORM_WING_BOOST).stop(player);
-                (boosting ? SkillSounds.STORM_WING_BOOST : SkillSounds.STORM_WING_FLY).loop(player);
+            (boosting ? SkillSounds.STORM_WING_BOOST : SkillSounds.STORM_WING_FLY).loop(player);
             tickTurbulence(player, now, boosting);
         }
 
@@ -316,8 +307,7 @@ public final class StormWing extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ControlPacket extends Packet<ServerGamePacketListenerImpl, ControlPacket> {
+    public static final class ControlPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ControlPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> WingControlIntent.CODEC.encode(buf, packet.input),
                 buf -> new ControlPacket(WingControlIntent.CODEC.decode(buf)));
@@ -326,24 +316,13 @@ public final class StormWing extends Skill {
         public ControlPacket(WingControlIntent input) {
             this.input = input;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ControlPacket> getPacketType() {
-            return PacketTypes.STORM_WING_CONTROL.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.STORM_WING_TOGGLE.get();
         }
     }
 }

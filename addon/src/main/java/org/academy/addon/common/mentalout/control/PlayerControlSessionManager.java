@@ -1,7 +1,6 @@
 package org.academy.addon.common.mentalout.control;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.NbtAccounter;
@@ -15,12 +14,12 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -34,7 +33,6 @@ import org.academy.addon.client.mentalout.PlayerControlClientState;
 import org.academy.addon.common.mentalout.config.MentaloutConfig;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.skills.lv4.MentalTakeover;
-import org.academy.addon.registry.AddonPacketTypes;
 import org.academy.addon.registry.AddonSkillSounds;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.registry.AddonSoundEvents;
@@ -47,21 +45,23 @@ import org.academy.api.server.util.ServerPlayerUtil;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
+import org.misaka.api.client.network.ClientReceiveContext;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import org.slf4j.Logger;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.COMBAT;
 
 public final class PlayerControlSessionManager {
-    private static final Logger LOGGER = AcademyCraft.getLogger();
     public static final int DIRECT_CONTROL_PRIORITY = 300;
+    private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final int READY_TIMEOUT_TICKS = 20;
     private static final int NEUTRAL_AFTER_TICKS = 5;
     private static final int SERVER_FALLBACK_AFTER_TICKS = 2;
@@ -139,45 +139,7 @@ public final class PlayerControlSessionManager {
             return StartResult.CONTROL_CYCLE;
         }
         if (subjectSession != null) stop(subjectSession, EndReason.LIFECYCLE, true, false);
-        var system = ABILITIES.system(controller);
-        if (!system.replacePermanentOccupation(
-                controller.getUUID(), skill.adjustProficiencyCost(
-                        controller, SkillProficiencyProfile.CostKind.MAINTENANCE,
-                        MentaloutConfig.mentalTakeoverOccupation(controller)), skill)) {
-            return StartResult.INSUFFICIENT_CP;
-        }
-
-        ControlHandle handle;
-        try {
-            handle = MentalControlApi.apply(ControlRequest.permanent(
-                    controller,
-                    subject,
-                    skill.getKey(),
-                    DIRECT_CONTROL_PRIORITY,
-                    List.of(new ControlDirective.DirectControl())
-            ));
-        } catch (RuntimeException exception) {
-            system.releaseMaintenanceOccupation(controller.getUUID(), skill.getKeyString());
-            if (MentalControlRuntime.isProtectedTarget(subject)) {
-                return StartResult.PROTECTED;
-            }
-            return StartResult.INVALID_TARGET;
-        }
-
-        var now = controller.level().getGameTime();
-        var revision = nextSessionRevision(controller.getUUID(), subject.getUUID());
-        var session = new Session(
-                UUID.randomUUID(), revision, Kind.DIRECT, controller, subject, handle,
-                now + READY_TIMEOUT_TICKS, now,
-                new Anchor(controller.position(), controller.getYRot(), controller.getXRot()),
-                subject.position()
-        );
-        BY_CONTROLLER.put(controller.getUUID(), session);
-        BY_SUBJECT.put(subject.getUUID(), session);
-        sendBegin(session, controller, Role.CONTROLLER);
-        sendBegin(session, subject, Role.SUBJECT);
-        playTakeoverSound(controller);
-        return StartResult.STARTED;
+        return startDirect(controller, subject);
     }
 
     private static StartResult startMob(
@@ -195,6 +157,10 @@ public final class PlayerControlSessionManager {
             return StartResult.PROTECTED;
         }
         if (MOB_BY_SUBJECT.containsKey(subject.getUUID())) return StartResult.CONTROL_CYCLE;
+        return startDirect(controller, subject);
+    }
+
+    private static StartResult startDirect(ServerPlayer controller, LivingEntity subject) {
         var skill = AddonSkills.MENTAL_TAKEOVER.get();
         var system = ABILITIES.system(controller);
         if (!system.replacePermanentOccupation(
@@ -203,20 +169,53 @@ public final class PlayerControlSessionManager {
                         MentaloutConfig.mentalTakeoverOccupation(controller)), skill)) {
             return StartResult.INSUFFICIENT_CP;
         }
-        ControlHandle handle;
-        try {
-            handle = MentalControlApi.apply(ControlRequest.permanent(
-                    controller,
-                    subject,
-                    skill.getKey(),
-                    DIRECT_CONTROL_PRIORITY,
-                    List.of(new ControlDirective.DirectControl())
-            ));
-        } catch (RuntimeException exception) {
+
+        var handle = acquireDirectControl(controller, subject);
+        if (handle == null) {
             system.releaseMaintenanceOccupation(controller.getUUID(), skill.getKeyString());
-            if (MentalControlRuntime.isProtectedTarget(subject)) return StartResult.PROTECTED;
+            if (MentalControlRuntime.isProtectedTarget(subject)) {
+                return StartResult.PROTECTED;
+            }
             return StartResult.INVALID_TARGET;
         }
+
+        try {
+            if (subject instanceof ServerPlayer player) {
+                beginPlayerControl(controller, player, handle);
+            } else {
+                beginMobControl(controller, (Mob) subject, handle);
+            }
+        } catch (RuntimeException failure) {
+            handle.close();
+            system.releaseMaintenanceOccupation(controller.getUUID(), skill.getKeyString());
+            throw failure;
+        }
+        playTakeoverSound(controller);
+        return StartResult.STARTED;
+    }
+
+    private static void beginPlayerControl(ServerPlayer controller, ServerPlayer subject, DirectControlLease handle) {
+        var now = controller.level().getGameTime();
+        var revision = nextSessionRevision(controller.getUUID(), subject.getUUID());
+        var session = new Session(
+                UUID.randomUUID(), revision, Kind.DIRECT, controller, subject, handle,
+                now + READY_TIMEOUT_TICKS, now,
+                new Anchor(controller.position(), controller.getYRot(), controller.getXRot()),
+                subject.position()
+        );
+        BY_CONTROLLER.put(controller.getUUID(), session);
+        BY_SUBJECT.put(subject.getUUID(), session);
+        try {
+            sendBegin(session, controller, Role.CONTROLLER);
+            sendBegin(session, subject, Role.SUBJECT);
+        } catch (RuntimeException failure) {
+            BY_CONTROLLER.remove(controller.getUUID(), session);
+            BY_SUBJECT.remove(subject.getUUID(), session);
+            throw failure;
+        }
+    }
+
+    private static void beginMobControl(ServerPlayer controller, Mob subject, DirectControlLease handle) {
         var now = controller.level().getGameTime();
         var session = new MobSession(
                 UUID.randomUUID(),
@@ -230,9 +229,26 @@ public final class PlayerControlSessionManager {
         );
         MOB_BY_CONTROLLER.put(controller.getUUID(), session);
         MOB_BY_SUBJECT.put(subject.getUUID(), session);
-        sendBegin(session, controller);
-        playTakeoverSound(controller);
-        return StartResult.STARTED;
+        try {
+            sendBegin(session, controller);
+        } catch (RuntimeException failure) {
+            MOB_BY_CONTROLLER.remove(controller.getUUID(), session);
+            MOB_BY_SUBJECT.remove(subject.getUUID(), session);
+            throw failure;
+        }
+    }
+
+    private static @Nullable DirectControlLease acquireDirectControl(ServerPlayer controller, LivingEntity subject) {
+        try {
+            var handle = MentalControlApi.apply(ControlRequest.permanent(
+                    controller, subject, AddonSkills.MENTAL_TAKEOVER.get().getKey(),
+                    DIRECT_CONTROL_PRIORITY, new ControlDirective.DirectControl()
+            ));
+            return DirectControlLease.acquire(handle, () -> MentaloutConfig.allowMentalTakeover(controller));
+        } catch (RuntimeException exception) {
+            LOGGER.debug("Direct control request failed", exception);
+            return null;
+        }
     }
 
     private static void playTakeoverSound(ServerPlayer controller) {
@@ -262,6 +278,15 @@ public final class PlayerControlSessionManager {
         return new PathSessionToken(session.id, session.revision, subject.getUUID());
     }
 
+    public static PlayerMovementMode movementMode(Player player) {
+        if (player.isPassenger()) return PlayerMovementMode.MOUNT;
+        if (player.isFallFlying()) return PlayerMovementMode.GLIDE;
+        if (player.getAbilities().flying) return PlayerMovementMode.FLY;
+        if (player.isInWater()) return PlayerMovementMode.SWIM;
+        if (player.onClimbable()) return PlayerMovementMode.CLIMB;
+        return PlayerMovementMode.WALK;
+    }
+
     public static boolean isPathActive(PathSessionToken token) {
         var session = pathSession(token);
         return session != null && session.state == State.ACTIVE;
@@ -287,7 +312,7 @@ public final class PlayerControlSessionManager {
         authorize(session, normalizePathFrame(requested), ++session.authorizedSequence);
     }
 
-    public static void closePath(PathSessionToken token, boolean applyResistance) {
+    public static void closePath(@Nullable PathSessionToken token, boolean applyResistance) {
         var session = pathSession(token);
         if (session != null) stop(session, EndReason.LIFECYCLE, true, applyResistance);
         if (token != null) CLOSED_PATH_REASONS.remove(token.sessionId);
@@ -305,18 +330,12 @@ public final class PlayerControlSessionManager {
             return player == null || !MentalControlRuntime.isFrozen(player);
         });
         for (var session : List.copyOf(new HashSet<>(BY_SUBJECT.values()))) {
-            if (!isRetained(session)) {
-                if (MentalControlRuntime.isProtectedTarget(session.subject)) {
-                    MentalControlRuntime.notifyProtectionBlocked(session.controller, session.subject);
-                }
-                stop(session, MentalControlRuntime.isProtectedTarget(session.subject)
-                        ? EndReason.PROTECTED : EndReason.LIFECYCLE, true);
+            if (!session.hasInputAuthority()) {
+                stop(session, EndReason.LIFECYCLE, true, false);
                 continue;
             }
-            if (session.state == State.HANDSHAKE) {
-                if (now >= session.readyDeadline) stop(session, EndReason.CLIENT_TIMEOUT, true);
-                continue;
-            }
+            if (skipSessionTick(session.controller, session.subject, isRetained(session),
+                    session.state, session.readyDeadline, now, reason -> stop(session, reason, true))) continue;
             if (session.kind == Kind.DIRECT) {
                 AddonSkills.MENTAL_TAKEOVER.get().reportActivity(session.controller, true);
                 if (now - session.lastIntentTick >= NEUTRAL_AFTER_TICKS
@@ -328,21 +347,13 @@ public final class PlayerControlSessionManager {
             applyServerFallback(session, now);
             if (session.kind == Kind.PATH) continue;
             if (now % 5L == 0L) sendStatus(session);
-            if (now - session.lastViewSnapshotTick >= 2L) sendTargetViewState(session, now);
+            if (now < session.lastViewSnapshotTick || now - session.lastViewSnapshotTick >= 2L) {
+                sendTargetViewState(session, now, false);
+            }
         }
         for (var session : List.copyOf(MOB_BY_SUBJECT.values())) {
-            if (!isRetained(session)) {
-                if (MentalControlRuntime.isProtectedTarget(session.subject)) {
-                    MentalControlRuntime.notifyProtectionBlocked(session.controller, session.subject);
-                }
-                stop(session, MentalControlRuntime.isProtectedTarget(session.subject)
-                        ? EndReason.PROTECTED : EndReason.LIFECYCLE, true);
-                continue;
-            }
-            if (session.state == State.HANDSHAKE) {
-                if (now >= session.readyDeadline) stop(session, EndReason.CLIENT_TIMEOUT, true);
-                continue;
-            }
+            if (skipSessionTick(session.controller, session.subject, isRetained(session),
+                    session.state, session.readyDeadline, now, reason -> stop(session, reason, true))) continue;
             AddonSkills.MENTAL_TAKEOVER.get().reportActivity(session.controller, true);
             if (now - session.lastIntentTick >= NEUTRAL_AFTER_TICKS) {
                 session.frame = PlayerControlFrame.NEUTRAL;
@@ -422,7 +433,8 @@ public final class PlayerControlSessionManager {
     public static boolean validateMovePlayer(ServerPlayer player, ServerboundMovePlayerPacket packet) {
         if (ImpressionRidingManager.validateControlledPlayerMovement(player)) return true;
         var controlled = BY_SUBJECT.get(player.getUUID());
-        if (controlled != null && controlled.state == State.ACTIVE) {
+        if (controlled != null && controlled.subject == player && controlled.state == State.ACTIVE
+                && controlled.hasInputAuthority()) {
             return validateControlledMovement(controlled, packet);
         }
         var controlling = BY_CONTROLLER.get(player.getUUID());
@@ -531,17 +543,29 @@ public final class PlayerControlSessionManager {
         player.syncVelocity = true;
     }
 
+    private static boolean skipSessionTick(
+            ServerPlayer controller, LivingEntity subject, boolean retained, State state, long deadline, long now,
+            Consumer<EndReason> stopSession
+    ) {
+        if (!retained) {
+            var protectedTarget = MentalControlRuntime.isProtectedTarget(subject);
+            if (protectedTarget) MentalControlRuntime.notifyProtectionBlocked(controller, subject);
+            stopSession.accept(protectedTarget ? EndReason.PROTECTED : EndReason.LIFECYCLE);
+            return true;
+        }
+        if (state != State.HANDSHAKE) return false;
+        if (now >= deadline) stopSession.accept(EndReason.CLIENT_TIMEOUT);
+        return true;
+    }
+
     private static boolean isRetained(Session session) {
         var controller = session.controller;
         var subject = session.subject;
-        var maxDistance = AddonSkills.MENTAL_INTRUSION.get().hasProficiencyMilestone(controller, 2)
-                ? Math.max(128.0, MentaloutConfig.intrusionMaximumDistance(controller))
-                : MentaloutConfig.intrusionMaximumDistance(controller);
+        var maxDistance = MentalIntrusionManager.maximumDistance(controller);
         return controller.isAlive() && !controller.hasDisconnected()
                 && subject.isAlive() && !subject.hasDisconnected() && !subject.isSpectator()
                 && controller.level() == subject.level()
                 && (session.kind == Kind.PATH || AddonSkills.MENTAL_TAKEOVER.get().isEnabled(controller))
-                && (session.handle == null || !session.handle.isClosed())
                 && (controller == subject || !COMBAT.preventsPvp(controller, subject))
                 && (controller == subject || !MentalControlRuntime.isProtectedTarget(subject))
                 && (session.kind == Kind.PATH
@@ -551,14 +575,12 @@ public final class PlayerControlSessionManager {
     private static boolean isRetained(MobSession session) {
         var controller = session.controller;
         var subject = session.subject;
-        var maxDistance = AddonSkills.MENTAL_INTRUSION.get().hasProficiencyMilestone(controller, 2)
-                ? Math.max(128.0, MentaloutConfig.intrusionMaximumDistance(controller))
-                : MentaloutConfig.intrusionMaximumDistance(controller);
+        var maxDistance = MentalIntrusionManager.maximumDistance(controller);
         return controller.isAlive() && !controller.hasDisconnected()
                 && subject.isAlive() && !subject.isRemoved()
                 && controller.level() == subject.level()
                 && AddonSkills.MENTAL_TAKEOVER.get().isEnabled(controller)
-                && !session.handle.isClosed()
+                && session.handle.isEffective()
                 && !MentalControlRuntime.isProtectedTarget(subject)
                 && controller.distanceToSqr(subject) <= maxDistance * maxDistance;
     }
@@ -569,8 +591,7 @@ public final class PlayerControlSessionManager {
             ready(sender, packet, MOB_BY_CONTROLLER.get(sender.getUUID()));
             return;
         }
-        if (!matches(session, packet.sessionId, packet.revision)
-                || session.state == State.CLOSED) return;
+        if (!matches(session, packet.sessionId, packet.revision) || session.state == State.CLOSED) return;
         if (!packet.ready) {
             if (sender == session.controller && session.kind == Kind.DIRECT) {
                 stop(session, EndReason.CLIENT_REJECTED, true);
@@ -580,6 +601,7 @@ public final class PlayerControlSessionManager {
             }
             return;
         }
+        if (!session.hasInputAuthority()) return;
         if (sender == session.controller) session.controllerReady = true;
         if (sender == session.subject) {
             session.subjectReady = true;
@@ -611,6 +633,7 @@ public final class PlayerControlSessionManager {
             stop(session, EndReason.CLIENT_REJECTED, true);
             return;
         }
+        if (!session.handle.isEffective()) return;
         session.state = State.ACTIVE;
         session.lastIntentTick = sender.level().getGameTime();
         setTakeoverPose(session.controller, true);
@@ -624,24 +647,24 @@ public final class PlayerControlSessionManager {
             return;
         }
         if (!matches(session, packet.sessionId, packet.revision) || session.state != State.ACTIVE
-                || packet.sequence <= session.lastControllerSequence) return;
+                || sender != session.controller || packet.sequence <= session.lastControllerSequence) return;
         var now = sender.level().getGameTime();
-        if (session.lastIntentAcceptedTick == now) return;
+        if (session.lastIntentAcceptedTick == now || !session.hasInputAuthority()) return;
         session.lastControllerSequence = packet.sequence;
         session.lastIntentAcceptedTick = now;
         session.lastIntentTick = now;
         var frame = normalizeDirectFrame(session.subject, packet.frame);
         authorize(session, frame, ++session.authorizedSequence);
         if (frame.attack()) attack(session, frame);
-        if (frame.use()) useCurrentItem(session, frame, InteractionHand.MAIN_HAND);
+        if (frame.use() && session.hasInputAuthority()) useCurrentItem(session, frame, InteractionHand.MAIN_HAND);
     }
 
     private static void intent(ServerPlayer sender, IntentPacket packet, @Nullable MobSession session) {
         if (!matches(session, packet.sessionId, packet.revision)
-                || session.state != State.ACTIVE
+                || session.state != State.ACTIVE || sender != session.controller
                 || packet.sequence <= session.lastControllerSequence) return;
         var now = sender.level().getGameTime();
-        if (session.lastIntentAcceptedTick == now) return;
+        if (session.lastIntentAcceptedTick == now || !session.handle.isEffective()) return;
         session.lastControllerSequence = packet.sequence;
         session.lastIntentAcceptedTick = now;
         session.lastIntentTick = now;
@@ -653,9 +676,10 @@ public final class PlayerControlSessionManager {
         var session = BY_CONTROLLER.get(sender.getUUID());
         if (!matches(session, packet.sessionId, packet.revision)
                 || session.state != State.ACTIVE || session.kind != Kind.DIRECT
-                || packet.sequence <= session.lastInventoryActionSequence
+                || sender != session.controller || packet.sequence <= session.lastInventoryActionSequence
                 || !AddonSkills.MENTAL_TAKEOVER.get().hasProficiencyMilestone(sender, 3)
-                || !ABILITIES.serverPolicy(sender).allowMentalTakeoverExtendedControls()) {
+                || !ABILITIES.serverPolicy(sender).allowMentalTakeoverExtendedControls()
+                || !session.hasInputAuthority()) {
             return;
         }
         session.lastInventoryActionSequence = packet.sequence;
@@ -693,14 +717,16 @@ public final class PlayerControlSessionManager {
     public static Optional<MobDirectInput> mobDirectInput(@Nullable Mob subject) {
         if (subject == null) return Optional.empty();
         var session = MOB_BY_SUBJECT.get(subject.getUUID());
-        if (session == null || session.state != State.ACTIVE) return Optional.empty();
+        if (session == null || session.subject != subject || session.state != State.ACTIVE
+                || !session.handle.isEffective()) return Optional.empty();
         return Optional.of(new MobDirectInput(session.frameSequence, session.frame));
     }
 
     private static void applied(ServerPlayer sender, AppliedFramePacket packet) {
         var session = BY_SUBJECT.get(sender.getUUID());
         if (!matches(session, packet.sessionId, packet.revision) || session.state != State.ACTIVE
-                || packet.sequence < session.lastAppliedSequence) return;
+                || sender != session.subject || packet.sequence < session.lastAppliedSequence
+                || !session.hasInputAuthority()) return;
         var authorized = session.authorizedFrames.stream()
                 .filter(frame -> frame.sequence == packet.sequence)
                 .findFirst().orElse(null);
@@ -718,7 +744,7 @@ public final class PlayerControlSessionManager {
     private static void struggle(ServerPlayer sender, StrugglePacket packet) {
         var session = BY_SUBJECT.get(sender.getUUID());
         if (!matches(session, packet.sessionId, packet.revision) || session.state != State.ACTIVE
-                || packet.sequence <= session.lastSubjectSequence) return;
+                || sender != session.subject || packet.sequence <= session.lastSubjectSequence) return;
         var now = sender.level().getGameTime();
         if (session.lastStruggleAcceptedTick == now) return;
         session.lastSubjectSequence = packet.sequence;
@@ -765,47 +791,53 @@ public final class PlayerControlSessionManager {
         );
     }
 
+    static Vec3 movePlayer(
+            ServerPlayer controller, ServerPlayer subject, PlayerControlFrame frame, boolean sneak, double verticalInput
+    ) {
+        var oldPosition = subject.position();
+        var oldYaw = subject.getYRot();
+        var oldPitch = subject.getXRot();
+        subject.setYRot(frame.yaw());
+        subject.setXRot(frame.pitch());
+        subject.setYHeadRot(frame.yaw());
+        subject.setYBodyRot(frame.yaw());
+        subject.setShiftKeyDown(sneak);
+        subject.setSprinting(frame.sprint()
+                && (Math.abs(frame.forward()) > 0.01f || Math.abs(frame.strafe()) > 0.01f));
+
+        COMBAT.runWithMotionSource(controller, () -> {
+            if (frame.jump() && subject.onGround()
+                    && frame.mode() != PlayerMovementMode.SWIM
+                    && frame.mode() != PlayerMovementMode.FLY) {
+                var velocity = subject.getDeltaMovement();
+                subject.setDeltaMovement(velocity.x, Math.max(0.42, velocity.y), velocity.z);
+            }
+            subject.travel(new Vec3(frame.strafe(), verticalInput, frame.forward()));
+        });
+        var position = subject.position();
+        subject.syncVelocity = true;
+
+        if (oldPosition.distanceToSqr(subject.position()) > 1.0e-8
+                || Math.abs(Mth.wrapDegrees(oldYaw - frame.yaw())) > 0.01f
+                || Math.abs(oldPitch - frame.pitch()) > 0.01f) {
+            COMBAT.runInternalCorrection(subject, () -> subject.connection.teleport(
+                    position.x, position.y, position.z, frame.yaw(), frame.pitch()
+            ));
+        }
+        return position;
+    }
+
     private static void applyServerFallback(Session session, long now) {
         if (!shouldUseServerFallback(session.subjectReady, now, session.lastAppliedTick)) return;
         notifyServerFallback(session);
         var subject = session.subject;
         var frame = session.authorizedFrame;
-        var oldPosition = subject.position();
-        var oldYaw = subject.getYRot();
-        var oldPitch = subject.getXRot();
         try {
-            subject.setYRot(frame.yaw());
-            subject.setXRot(frame.pitch());
-            subject.setYHeadRot(frame.yaw());
-            subject.setYBodyRot(frame.yaw());
-            subject.setShiftKeyDown(frame.sneak());
-            subject.setSprinting(frame.sprint()
-                    && (Math.abs(frame.forward()) > 0.01f || Math.abs(frame.strafe()) > 0.01f));
-
             var verticalInput = switch (frame.mode()) {
                 case CLIMB, SWIM, FLY -> frame.jump() ? 1.0 : frame.sneak() ? -1.0 : 0.0;
                 default -> 0.0;
             };
-            COMBAT.runWithMotionSource(session.controller, () -> {
-                if (frame.jump() && subject.onGround()
-                        && frame.mode() != PlayerMovementMode.SWIM
-                        && frame.mode() != PlayerMovementMode.FLY) {
-                    var velocity = subject.getDeltaMovement();
-                    subject.setDeltaMovement(velocity.x, Math.max(0.42, velocity.y), velocity.z);
-                }
-                subject.travel(new Vec3(frame.strafe(), verticalInput, frame.forward()));
-            });
-            session.lastGoodPosition = subject.position();
-            subject.syncVelocity = true;
-
-            if (oldPosition.distanceToSqr(subject.position()) > 1.0e-8
-                    || Math.abs(Mth.wrapDegrees(oldYaw - frame.yaw())) > 0.01f
-                    || Math.abs(oldPitch - frame.pitch()) > 0.01f) {
-                var position = subject.position();
-                COMBAT.runInternalCorrection(subject, () -> subject.connection.teleport(
-                        position.x, position.y, position.z, frame.yaw(), frame.pitch()
-                ));
-            }
+            session.lastGoodPosition = movePlayer(session.controller, subject, frame, frame.sneak(), verticalInput);
         } catch (RuntimeException exception) {
             LOGGER.error(
                     "Failed to apply server-side controlled-player frame to {}",
@@ -896,8 +928,8 @@ public final class PlayerControlSessionManager {
         if (subject.containerMenu != subject.inventoryMenu) subject.closeContainer();
     }
 
-    private static @Nullable LivingEntity raycastEntity(
-            ServerPlayer subject,
+    static @Nullable LivingEntity raycastEntity(
+            LivingEntity subject,
             double range,
             float yaw,
             float pitch
@@ -923,12 +955,14 @@ public final class PlayerControlSessionManager {
     private static void stop(@Nullable Session session, EndReason reason, boolean notify, boolean applyResistance) {
         if (session == null || session.state == State.CLOSED) return;
         var wasActive = session.state == State.ACTIVE;
+        var shouldGrantResistance = wasActive && applyResistance && session.hasInputAuthority();
         session.state = State.CLOSED;
         if (session.kind == Kind.PATH) CLOSED_PATH_REASONS.put(session.id, reason);
         if (session.kind == Kind.DIRECT) {
             BY_CONTROLLER.remove(session.controller.getUUID(), session);
             if (wasActive) setTakeoverPose(session.controller, false);
-            if (wasActive) (reason == EndReason.STRUGGLE ? AddonSkillSounds.MENTAL_TAKEOVER_ESCAPE : AddonSkillSounds.MENTAL_TAKEOVER_CLEAR).play(session.controller);
+            if (wasActive)
+                (reason == EndReason.STRUGGLE ? AddonSkillSounds.MENTAL_TAKEOVER_ESCAPE : AddonSkillSounds.MENTAL_TAKEOVER_CLEAR).play(session.controller);
         }
         BY_SUBJECT.remove(session.subject.getUUID(), session);
         if (session.handle != null) session.handle.close();
@@ -936,7 +970,7 @@ public final class PlayerControlSessionManager {
             ABILITIES.system(session.controller).releaseMaintenanceOccupation(
                     session.controller.getUUID(), AddonSkills.MENTAL_TAKEOVER.get().getKeyString());
         }
-        if (wasActive && applyResistance) grantResistance(session.subject);
+        if (shouldGrantResistance) grantResistance(session.subject);
         if (notify) {
             var end = new EndPacket(session.id, session.revision, reason);
             if (session.kind == Kind.DIRECT) MisakaNetworkServer.send(session.controller, end);
@@ -952,7 +986,8 @@ public final class PlayerControlSessionManager {
         session.state = State.CLOSED;
         MOB_BY_CONTROLLER.remove(session.controller.getUUID(), session);
         if (wasActive) setTakeoverPose(session.controller, false);
-        if (wasActive) (reason == EndReason.STRUGGLE ? AddonSkillSounds.MENTAL_TAKEOVER_ESCAPE : AddonSkillSounds.MENTAL_TAKEOVER_CLEAR).play(session.controller);
+        if (wasActive)
+            (reason == EndReason.STRUGGLE ? AddonSkillSounds.MENTAL_TAKEOVER_ESCAPE : AddonSkillSounds.MENTAL_TAKEOVER_CLEAR).play(session.controller);
         MOB_BY_SUBJECT.remove(session.subject.getUUID(), session);
         session.handle.close();
         ABILITIES.system(session.controller).releaseMaintenanceOccupation(
@@ -994,8 +1029,7 @@ public final class PlayerControlSessionManager {
                 system.getPlayerAvailableCP(session.controller.getUUID()),
                 system.getPlayerMaxCP(session.controller.getUUID())
         );
-        MisakaNetworkServer.send(session.controller, status);
-        MisakaNetworkServer.send(session.subject, status);
+        MisakaNetworkServer.broadcast(List.of(session.controller, session.subject), _ -> true, status);
     }
 
     private static void sendStatus(MobSession session) {
@@ -1010,15 +1044,19 @@ public final class PlayerControlSessionManager {
     }
 
     private static void sendTargetViewState(Session session, long now) {
+        sendTargetViewState(session, now, true);
+    }
+
+    private static void sendTargetViewState(Session session, long now, boolean requested) {
         if (session.kind != Kind.DIRECT || session.state != State.ACTIVE) return;
         var subject = session.subject;
         var inventory = subject.getInventory();
         var hotbar = new ArrayList<ItemStack>(9);
-        for (var slot = 0; slot < 9; slot++) hotbar.add(inventory.getItem(slot).copy());
+        for (var slot = 0; slot < 9; slot++) hotbar.add(inventory.getItem(slot));
         var state = new TargetViewState(
                 hotbar,
                 inventory.getSelectedSlot(),
-                subject.getOffhandItem().copy(),
+                subject.getOffhandItem(),
                 subject.getHealth(),
                 subject.getMaxHealth(),
                 subject.getAbsorptionAmount(),
@@ -1036,13 +1074,13 @@ public final class PlayerControlSessionManager {
         );
         session.lastViewSnapshotTick = now;
         try {
+            if (!requested && session.lastView != null && now >= session.lastViewSentTick
+                    && now - session.lastViewSentTick < 100 && session.lastView.sameContent(state)) return;
             MisakaNetworkServer.send(session.controller, new TargetViewStatePacket(
-                    session.id,
-                    session.revision,
-                    ++session.viewSnapshotSequence,
-                    state,
-                    subject.registryAccess()
-            ));
+                    session.id, session.revision, session.viewSnapshotSequence + 1, state, subject.registryAccess()));
+            session.viewSnapshotSequence++;
+            session.lastView = state;
+            session.lastViewSentTick = now;
         } catch (RuntimeException exception) {
             LOGGER.error(
                     "Failed to send controlled-player view snapshot from {} to {}",
@@ -1056,7 +1094,9 @@ public final class PlayerControlSessionManager {
 
     private static @Nullable Session findSession(ServerPlayer player) {
         var session = BY_CONTROLLER.get(player.getUUID());
-        return session != null ? session : BY_SUBJECT.get(player.getUUID());
+        if (session != null && session.controller == player) return session;
+        session = BY_SUBJECT.get(player.getUUID());
+        return session != null && session.subject == player ? session : null;
     }
 
     private static @Nullable Session pathSession(@Nullable PathSessionToken token) {
@@ -1272,6 +1312,11 @@ public final class PlayerControlSessionManager {
         PATH
     }
 
+    public enum InventoryAction {
+        SELECT_HOTBAR,
+        USE_OFFHAND
+    }
+
     public record PathSessionToken(UUID sessionId, long revision, UUID subjectId) {
     }
 
@@ -1283,11 +1328,11 @@ public final class PlayerControlSessionManager {
         }
 
         @SubscribePacket
-        public static void toggle(TogglePacket packet) {
+        public static void toggle(TogglePacket packet, ServerReceiveContext received) {
             if (!MentaloutRequestGuard.acceptSkillUse(
-                    packet.getPacketListener(), MentaloutRequestGuard.SkillUse.MENTAL_TAKEOVER,
+                    received.listener(), MentaloutRequestGuard.SkillUse.MENTAL_TAKEOVER,
                     packet.sequence)) return;
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             AddonSkillSounds.MENTAL_TAKEOVER_KEY.play(player);
             switch (PlayerControlSessionManager.toggle(player)) {
                 case STARTED -> feedback(player, "message.academy.mentalout.takeover.started");
@@ -1304,34 +1349,35 @@ public final class PlayerControlSessionManager {
         }
 
         @SubscribePacket
-        public static void ready(ReadyPacket packet) {
-            PlayerControlSessionManager.ready(packet.getPacketListener().getPlayer(), packet);
+        public static void ready(ReadyPacket packet, ServerReceiveContext received) {
+            PlayerControlSessionManager.ready(received.player(), packet);
         }
 
         @SubscribePacket
-        public static void intent(IntentPacket packet) {
-            PlayerControlSessionManager.intent(packet.getPacketListener().getPlayer(), packet);
+        public static void intent(IntentPacket packet, ServerReceiveContext received) {
+            PlayerControlSessionManager.intent(received.player(), packet);
         }
 
         @SubscribePacket
-        public static void inventoryAction(InventoryActionPacket packet) {
+        public static void inventoryAction(InventoryActionPacket packet, ServerReceiveContext received) {
             PlayerControlSessionManager.inventoryAction(
-                    packet.getPacketListener().getPlayer(), packet);
+                    received.player(), packet);
         }
 
         @SubscribePacket
-        public static void struggle(StrugglePacket packet) {
-            PlayerControlSessionManager.struggle(packet.getPacketListener().getPlayer(), packet);
+        public static void struggle(StrugglePacket packet, ServerReceiveContext received) {
+            PlayerControlSessionManager.struggle(received.player(), packet);
         }
 
         @SubscribePacket
-        public static void applied(AppliedFramePacket packet) {
-            PlayerControlSessionManager.applied(packet.getPacketListener().getPlayer(), packet);
+        public static void applied(AppliedFramePacket packet, ServerReceiveContext received) {
+            PlayerControlSessionManager.applied(received.player(), packet);
         }
 
         @SubscribePacket
-        public static void stop(StopRequestPacket packet) {
-            var session = findSession(packet.getPacketListener().getPlayer());
+        public static void stop(StopRequestPacket packet, ServerReceiveContext received) {
+            var sender = received.player();
+            var session = findSession(sender);
             if (matches(session, packet.sessionId, packet.revision)) {
                 PlayerControlSessionManager.stop(
                         session,
@@ -1341,9 +1387,8 @@ public final class PlayerControlSessionManager {
                 );
                 return;
             }
-            var mobSession = MOB_BY_CONTROLLER.get(
-                    packet.getPacketListener().getPlayer().getUUID());
-            if (matches(mobSession, packet.sessionId, packet.revision)) {
+            var mobSession = MOB_BY_CONTROLLER.get(sender.getUUID());
+            if (matches(mobSession, packet.sessionId, packet.revision) && mobSession.controller == sender) {
                 PlayerControlSessionManager.stop(mobSession, EndReason.CONTROLLER_STOPPED, true);
             }
         }
@@ -1372,12 +1417,12 @@ public final class PlayerControlSessionManager {
         }
 
         @SubscribePacket
-        public static void targetView(TargetViewStatePacket packet) {
+        public static void targetView(TargetViewStatePacket packet, ClientReceiveContext received) {
             PlayerControlClientState.targetViewState(
                     packet.sessionId,
                     packet.revision,
                     packet.sequence,
-                    packet.decodeState(packet.getPacketListener().registryAccess())
+                    packet.decodeState(received.listener().registryAccess())
             );
         }
 
@@ -1387,8 +1432,7 @@ public final class PlayerControlSessionManager {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = ByteBufCodecs.LONG.map(
                 TogglePacket::new, packet -> packet.sequence);
         private final long sequence;
@@ -1396,15 +1440,9 @@ public final class PlayerControlSessionManager {
         public TogglePacket(long sequence) {
             this.sequence = sequence;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ReadyPacket extends Packet<ServerGamePacketListenerImpl, ReadyPacket> {
+    public static final class ReadyPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ReadyPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1421,15 +1459,14 @@ public final class PlayerControlSessionManager {
             this.revision = revision;
             this.ready = ready;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ReadyPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_READY.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class IntentPacket extends Packet<ServerGamePacketListenerImpl, IntentPacket> {
+    public record IntentPacket(
+            UUID sessionId,
+            long revision,
+            long sequence,
+            PlayerControlFrame frame
+    ) implements Serverbound {
         public static final StreamCodec<ByteBuf, IntentPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1438,47 +1475,15 @@ public final class PlayerControlSessionManager {
                     writeFrame(buf, packet.frame);
                 },
                 buf -> new IntentPacket(readUuid(buf), buf.readLong(), buf.readLong(), readFrame(buf)));
-        private final UUID sessionId;
-        private final long revision;
-        private final long sequence;
-        private final PlayerControlFrame frame;
-
-        public IntentPacket(UUID sessionId, long revision, long sequence, PlayerControlFrame frame) {
-            this.sessionId = sessionId;
-            this.revision = revision;
-            this.sequence = sequence;
-            this.frame = frame;
-        }
-
-        public UUID sessionId() {
-            return sessionId;
-        }
-
-        public long revision() {
-            return revision;
-        }
-
-        public long sequence() {
-            return sequence;
-        }
-
-        public PlayerControlFrame frame() {
-            return frame;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, IntentPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_INTENT.get();
-        }
     }
 
-    public enum InventoryAction {
-        SELECT_HOTBAR,
-        USE_OFFHAND
-    }
-
-    @PacketTarget(ThreadType.SERVER)
-    public static final class InventoryActionPacket extends Packet<ServerGamePacketListenerImpl, InventoryActionPacket> {
+    public record InventoryActionPacket(
+            UUID sessionId,
+            long revision,
+            long sequence,
+            InventoryAction action,
+            int value
+    ) implements Serverbound {
         public static final StreamCodec<ByteBuf, InventoryActionPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1495,54 +1500,15 @@ public final class PlayerControlSessionManager {
                                 buf.readUnsignedByte(), 0, InventoryAction.values().length - 1)],
                         buf.readByte()
                 ));
-        private final UUID sessionId;
-        private final long revision;
-        private final long sequence;
-        private final InventoryAction action;
-        private final int value;
-
-        public InventoryActionPacket(
-                UUID sessionId,
-                long revision,
-                long sequence,
-                InventoryAction action,
-                int value
-        ) {
-            this.sessionId = sessionId;
-            this.revision = revision;
-            this.sequence = sequence;
-            this.action = action;
-            this.value = value;
-        }
-
-        public UUID sessionId() {
-            return sessionId;
-        }
-
-        public long revision() {
-            return revision;
-        }
-
-        public long sequence() {
-            return sequence;
-        }
-
-        public InventoryAction action() {
-            return action;
-        }
-
-        public int value() {
-            return value;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, InventoryActionPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_INVENTORY_ACTION.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StrugglePacket extends Packet<ServerGamePacketListenerImpl, StrugglePacket> {
+    public record StrugglePacket(
+            UUID sessionId,
+            long revision,
+            long sequence,
+            int directionMask,
+            int edgeMask
+    ) implements Serverbound {
         public static final StreamCodec<ByteBuf, StrugglePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1553,36 +1519,9 @@ public final class PlayerControlSessionManager {
                 },
                 buf -> new StrugglePacket(readUuid(buf), buf.readLong(), buf.readLong(),
                         buf.readUnsignedByte(), buf.readUnsignedByte()));
-        private final UUID sessionId;
-        private final long revision;
-        private final long sequence;
-        private final int directionMask;
-        private final int edgeMask;
-
-        public StrugglePacket(UUID sessionId, long revision, long sequence, int directionMask, int edgeMask) {
-            this.sessionId = sessionId;
-            this.revision = revision;
-            this.sequence = sequence;
-            this.directionMask = directionMask;
-            this.edgeMask = edgeMask;
-        }
-
-        public int directionMask() {
-            return directionMask;
-        }
-
-        public int edgeMask() {
-            return edgeMask;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StrugglePacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_STRUGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class AppliedFramePacket extends Packet<ServerGamePacketListenerImpl, AppliedFramePacket> {
+    public record AppliedFramePacket(UUID sessionId, long revision, long sequence) implements Serverbound {
         public static final StreamCodec<ByteBuf, AppliedFramePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1590,36 +1529,9 @@ public final class PlayerControlSessionManager {
                     buf.writeLong(packet.sequence);
                 },
                 buf -> new AppliedFramePacket(readUuid(buf), buf.readLong(), buf.readLong()));
-        private final UUID sessionId;
-        private final long revision;
-        private final long sequence;
-
-        public AppliedFramePacket(UUID sessionId, long revision, long sequence) {
-            this.sessionId = sessionId;
-            this.revision = revision;
-            this.sequence = sequence;
-        }
-
-        public UUID sessionId() {
-            return sessionId;
-        }
-
-        public long revision() {
-            return revision;
-        }
-
-        public long sequence() {
-            return sequence;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, AppliedFramePacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_APPLIED.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StopRequestPacket extends Packet<ServerGamePacketListenerImpl, StopRequestPacket> {
+    public static final class StopRequestPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, StopRequestPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1633,15 +1545,9 @@ public final class PlayerControlSessionManager {
             this.sessionId = sessionId;
             this.revision = revision;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StopRequestPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_STOP.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class BeginPacket extends Packet<ClientPacketListener, BeginPacket> {
+    public static final class BeginPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, BeginPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1670,15 +1576,9 @@ public final class PlayerControlSessionManager {
         public Role role() {
             return role;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, BeginPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_BEGIN.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class AuthorizedFramePacket extends Packet<ClientPacketListener, AuthorizedFramePacket> {
+    public static final class AuthorizedFramePacket implements Clientbound {
         public static final StreamCodec<ByteBuf, AuthorizedFramePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1699,15 +1599,9 @@ public final class PlayerControlSessionManager {
             this.sequence = sequence;
             this.frame = frame;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, AuthorizedFramePacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_FRAME.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class StatusPacket extends Packet<ClientPacketListener, StatusPacket> {
+    public static final class StatusPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, StatusPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1731,15 +1625,9 @@ public final class PlayerControlSessionManager {
             this.cp = cp;
             this.maxCp = maxCp;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, StatusPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_STATUS.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class TargetViewStatePacket extends Packet<ClientPacketListener, TargetViewStatePacket> {
+    public static final class TargetViewStatePacket implements Clientbound {
         public static final StreamCodec<ByteBuf, TargetViewStatePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1792,15 +1680,9 @@ public final class PlayerControlSessionManager {
         public TargetViewState decodeState(HolderLookup.Provider registries) {
             return state.decode(registries);
         }
-
-        @Override
-        public PacketType<ClientPacketListener, TargetViewStatePacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_TARGET_VIEW.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class EndPacket extends Packet<ClientPacketListener, EndPacket> {
+    public static final class EndPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, EndPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -1817,11 +1699,6 @@ public final class PlayerControlSessionManager {
             this.sessionId = sessionId;
             this.revision = revision;
             this.reason = reason;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, EndPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_TAKEOVER_END.get();
         }
     }
 
@@ -1959,12 +1836,62 @@ public final class PlayerControlSessionManager {
             useRemainingTicks = Math.max(0, useRemainingTicks);
         }
 
+        private static float finiteAtLeast(float value, float minimum, float fallback) {
+            return Float.isFinite(value) ? Math.max(minimum, value) : fallback;
+        }
+
+        boolean sameContent(TargetViewState other) {
+            if (selectedSlot != other.selectedSlot || health != other.health || maxHealth != other.maxHealth
+                    || absorption != other.absorption || armor != other.armor || food != other.food
+                    || saturation != other.saturation || air != other.air || maxAir != other.maxAir
+                    || experienceProgress != other.experienceProgress || experienceLevel != other.experienceLevel
+                    || attackStrength != other.attackStrength || usingItem != other.usingItem
+                    || useHand != other.useHand || useRemainingTicks != other.useRemainingTicks
+                    || !ItemStack.matches(offhand, other.offhand)) return false;
+            for (int slot = 0; slot < 9; slot++) {
+                if (!ItemStack.matches(hotbar.get(slot), other.hotbar.get(slot))) return false;
+            }
+            return true;
+        }
+
         public ItemStack selectedItem() {
             return hotbar.get(selectedSlot);
         }
+    }
 
-        private static float finiteAtLeast(float value, float minimum, float fallback) {
-            return Float.isFinite(value) ? Math.max(minimum, value) : fallback;
+    static final class DirectControlLease implements AutoCloseable {
+        private final BooleanSupplier allowed;
+        private @Nullable ControlHandle handle;
+        private boolean revoked;
+
+        private DirectControlLease(ControlHandle handle, BooleanSupplier allowed) {
+            this.handle = handle;
+            this.allowed = allowed;
+        }
+
+        static @Nullable DirectControlLease acquire(ControlHandle handle, BooleanSupplier allowed) {
+            var lease = new DirectControlLease(handle, allowed);
+            if (lease.isEffective()) return lease;
+            lease.close();
+            return null;
+        }
+
+        boolean isEffective() {
+            if (handle == null || revoked) return false;
+            try {
+                revoked = !allowed.getAsBoolean() || !handle.isEffective();
+            } catch (RuntimeException exception) {
+                revoked = true;
+                LOGGER.warn("Unable to verify direct control, ending the session", exception);
+            }
+            return !revoked;
+        }
+
+        @Override
+        public void close() {
+            var current = handle;
+            handle = null;
+            if (current != null) current.close();
         }
     }
 
@@ -1974,7 +1901,7 @@ public final class PlayerControlSessionManager {
         private final Kind kind;
         private final ServerPlayer controller;
         private final ServerPlayer subject;
-        private final @Nullable ControlHandle handle;
+        private final @Nullable DirectControlLease handle;
         private final long readyDeadline;
         private final @Nullable Anchor controllerAnchor;
         private final ArrayDeque<AuthorizedFrame> authorizedFrames = new ArrayDeque<>();
@@ -1997,6 +1924,8 @@ public final class PlayerControlSessionManager {
         private long lastAppliedTick;
         private long lastViewSnapshotTick = Long.MIN_VALUE;
         private long viewSnapshotSequence;
+        private long lastViewSentTick;
+        private @Nullable TargetViewState lastView;
         private long lastActionFeedbackTick = Long.MIN_VALUE;
         private String lastActionFeedbackKey = "";
         private int invalidMoves;
@@ -2009,7 +1938,7 @@ public final class PlayerControlSessionManager {
                 Kind kind,
                 ServerPlayer controller,
                 ServerPlayer subject,
-                @Nullable ControlHandle handle,
+                @Nullable DirectControlLease handle,
                 long readyDeadline,
                 long now,
                 @Nullable Anchor controllerAnchor,
@@ -2028,6 +1957,10 @@ public final class PlayerControlSessionManager {
             this.lastGoodPosition = lastGoodPosition;
             this.authorizedFrame = neutralFrame(subject);
         }
+
+        private boolean hasInputAuthority() {
+            return state != State.CLOSED && (kind == Kind.PATH || handle != null && handle.isEffective());
+        }
     }
 
     private static final class MobSession {
@@ -2035,7 +1968,7 @@ public final class PlayerControlSessionManager {
         private final long revision;
         private final ServerPlayer controller;
         private final Mob subject;
-        private final ControlHandle handle;
+        private final DirectControlLease handle;
         private final long readyDeadline;
         private final Anchor controllerAnchor;
         private State state = State.HANDSHAKE;
@@ -2050,7 +1983,7 @@ public final class PlayerControlSessionManager {
                 long revision,
                 ServerPlayer controller,
                 Mob subject,
-                ControlHandle handle,
+                DirectControlLease handle,
                 long readyDeadline,
                 long now,
                 Anchor controllerAnchor

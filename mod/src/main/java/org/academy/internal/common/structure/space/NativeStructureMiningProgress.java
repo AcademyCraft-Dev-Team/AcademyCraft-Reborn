@@ -7,15 +7,43 @@ final class NativeStructureMiningProgress {
     private double progress;
     private boolean stopRequested;
 
-    NativeStructureMiningProgress(long tick) { lastHold = tick; }
+    NativeStructureMiningProgress(long tick) {
+        lastHold = tick;
+    }
 
-    void hold(long tick) { if (tick >= lastHold) lastHold = tick; }
-    void stop() { stopRequested = true; }
-    boolean expired(long tick) { return tick < lastHold || tick - lastHold > LEASE_TICKS; }
-    boolean ready() { return progress >= 1; }
-    double value() { return progress; }
-    boolean shouldFinish() { return stopRequested && ready(); }
-    int stage() { return Math.min(9, (int) (progress * 10)); }
+    static double increment(float hardness, float speed, boolean harvest) {
+        if (!Float.isFinite(hardness) || hardness < 0 || !Float.isFinite(speed) || speed < 0) return 0;
+        if (hardness == 0) return 1;
+        return (double) speed / hardness / (harvest ? 30 : 100);
+    }
+
+    void hold(long tick) {
+        if (tick >= lastHold) lastHold = tick;
+    }
+
+    void stop() {
+        stopRequested = true;
+    }
+
+    boolean expired(long tick) {
+        return tick < lastHold || tick - lastHold > LEASE_TICKS;
+    }
+
+    boolean ready() {
+        return progress >= 1;
+    }
+
+    double value() {
+        return progress;
+    }
+
+    boolean shouldFinish() {
+        return stopRequested && ready();
+    }
+
+    int stage() {
+        return Math.min(9, (int) (progress * 10));
+    }
 
     boolean advance(long tick, boolean actionTick, double delta) {
         if (tick <= lastTick) return false;
@@ -23,11 +51,5 @@ final class NativeStructureMiningProgress {
         if (!actionTick || !Double.isFinite(delta) || delta <= 0 || ready()) return false;
         progress = Math.min(1, progress + delta);
         return true;
-    }
-
-    static double increment(float hardness, float speed, boolean harvest) {
-        if (!Float.isFinite(hardness) || hardness < 0 || !Float.isFinite(speed) || speed < 0) return 0;
-        if (hardness == 0) return 1;
-        return (double) speed / hardness / (harvest ? 30 : 100);
     }
 }

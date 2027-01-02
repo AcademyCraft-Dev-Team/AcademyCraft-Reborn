@@ -1,13 +1,13 @@
 package org.academy.api.common.ability.program.migration;
 
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
-import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
 import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
+import org.academy.api.common.ability.program.registry.PrecisionProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -160,6 +160,14 @@ public final class PrecisionProgramAliases {
             outputPorts = Map.copyOf(outputPorts);
         }
 
+        private static String reverse(Map<String, String> ports, String canonicalPort) {
+            return ports.entrySet().stream()
+                    .filter(entry -> entry.getValue().equals(canonicalPort))
+                    .map(Map.Entry::getKey)
+                    .findFirst()
+                    .orElse(canonicalPort);
+        }
+
         public String canonicalInput(String legacyPort) {
             return inputPorts.getOrDefault(legacyPort, legacyPort);
         }
@@ -174,14 +182,6 @@ public final class PrecisionProgramAliases {
 
         public String legacyOutput(String canonicalPort) {
             return reverse(outputPorts, canonicalPort);
-        }
-
-        private static String reverse(Map<String, String> ports, String canonicalPort) {
-            return ports.entrySet().stream()
-                    .filter(entry -> entry.getValue().equals(canonicalPort))
-                    .map(Map.Entry::getKey)
-                    .findFirst()
-                    .orElse(canonicalPort);
         }
     }
 }

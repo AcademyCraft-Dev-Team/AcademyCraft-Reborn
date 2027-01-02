@@ -9,11 +9,20 @@ import java.util.function.Predicate;
 
 public interface AbilitySkillExecutor {
     Skill skill();
+
     int minimumLevel();
+
     int cooldownTicks();
+
     double range();
-    default boolean requiresTarget() { return true; }
-    default boolean permanent() { return false; }
+
+    default boolean requiresTarget() {
+        return true;
+    }
+
+    default boolean permanent() {
+        return false;
+    }
 
     default AbilityCastResult tryAction(AbilityActorContext actor, Identifier action,
                                         AbilityCastRequest request, Predicate<LivingEntity> permittedTarget) {
@@ -21,5 +30,5 @@ public interface AbilitySkillExecutor {
     }
 
     @Nullable AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
-                                 Predicate<LivingEntity> permittedTarget);
+                                           Predicate<LivingEntity> permittedTarget);
 }

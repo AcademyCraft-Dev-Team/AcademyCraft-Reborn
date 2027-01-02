@@ -133,7 +133,8 @@ class ProgramSpacePolicyTest {
         var budget = new ProgramProjectionIndex.Budget();
         for (int i = 0; i < ProgramProjectionIndex.SERVER_VISITS / ProgramProjectionIndex.PLAYER_VISITS; i++) {
             var player = new UUID(i, 1);
-            for (int candidate = 0; candidate < ProgramProjectionIndex.PLAYER_VISITS; candidate++) assertTrue(budget.take(player, 1));
+            for (int candidate = 0; candidate < ProgramProjectionIndex.PLAYER_VISITS; candidate++)
+                assertTrue(budget.take(player, 1));
             assertFalse(budget.take(player, 1));
         }
         var next = UUID.randomUUID();

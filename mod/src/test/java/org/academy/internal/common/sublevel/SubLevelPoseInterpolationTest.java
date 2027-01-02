@@ -5,21 +5,28 @@ import org.academy.api.common.structure.StructurePose;
 import org.joml.Quaterniond;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SubLevelPoseInterpolationTest {
-    @Test void teleportClearsTheEntireInterpolatedAndContactPath() {
+    private static StructurePose pose(double x) {
+        return StructurePose.identity(new Vec3(x, 0, 0));
+    }
+
+    @Test
+    void teleportClearsTheEntireInterpolatedAndContactPath() {
         var interpolation = new SubLevelPoseInterpolation();
         interpolation.accept(pose(0));
         interpolation.accept(pose(10));
         interpolation.advance();
         interpolation.reset(pose(64));
-        for (double fraction : new double[] {0, 0.25, 0.5, 1}) assertEquals(pose(64), interpolation.sample(fraction));
+        for (double fraction : new double[]{0, 0.25, 0.5, 1}) assertEquals(pose(64), interpolation.sample(fraction));
         assertEquals(pose(64), interpolation.advance());
         interpolation.accept(pose(65));
         interpolation.advance();
         assertEquals(pose(64).lerp(pose(65), 0.5), interpolation.sample(0.5));
     }
+
     @Test
     void matchesEntityPreviousCurrentPhaseIndependentlyOfFrameRate() {
         var interpolation = new SubLevelPoseInterpolation();
@@ -76,9 +83,5 @@ class SubLevelPoseInterpolationTest {
         assertEquals(pose(42), interpolation.sample(1));
         assertThrows(IllegalArgumentException.class, () -> interpolation.sample(Double.NaN));
         assertThrows(IllegalArgumentException.class, () -> interpolation.sample(Double.POSITIVE_INFINITY));
-    }
-
-    private static StructurePose pose(double x) {
-        return StructurePose.identity(new Vec3(x, 0, 0));
     }
 }

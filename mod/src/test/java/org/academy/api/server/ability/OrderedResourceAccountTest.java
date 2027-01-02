@@ -76,19 +76,34 @@ class OrderedResourceAccountTest {
     }
 
     private static final class Pool implements AbilityResourceAccount {
-        double value;
         final double maximum;
+        double value;
         boolean reject;
 
-        Pool(double value, double maximum) { this.value = value; this.maximum = maximum; }
-        @Override public double current() { return value; }
-        @Override public double capacity() { return maximum; }
-        @Override public boolean tryConsume(double amount) {
+        Pool(double value, double maximum) {
+            this.value = value;
+            this.maximum = maximum;
+        }
+
+        @Override
+        public double current() {
+            return value;
+        }
+
+        @Override
+        public double capacity() {
+            return maximum;
+        }
+
+        @Override
+        public boolean tryConsume(double amount) {
             if (reject || amount > value) return false;
             value -= amount;
             return true;
         }
-        @Override public double recover(double amount) {
+
+        @Override
+        public double recover(double amount) {
             double recovered = Math.min(amount, maximum - value);
             value += recovered;
             return recovered;

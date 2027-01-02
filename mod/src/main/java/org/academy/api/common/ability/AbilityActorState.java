@@ -4,11 +4,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.Identifier;
 import org.academy.api.server.ability.AbilityCpAccount;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+
+import java.util.*;
 
 public final class AbilityActorState {
     public static final Codec<AbilityActorState> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -33,6 +30,7 @@ public final class AbilityActorState {
     public AbilityActorState(AbilityActorProfile profile) {
         this(1, profile, new AbilityCpAccount(profile.capacity()), Map.of(), List.of(), Map.of(), 0);
     }
+
     private AbilityActorState(int version, AbilityActorProfile profile, AbilityCpAccount cp,
                               Map<Identifier, Integer> cooldowns, List<Identifier> disabled,
                               Map<Identifier, Integer> milestones, int globalCooldown) {
@@ -46,25 +44,51 @@ public final class AbilityActorState {
 
         cp.releasePermanent();
     }
-    public AbilityActorProfile profile() { return profile; }
-    public AbilityCpAccount cp() { return cp; }
-    public boolean knows(Identifier skill) { return profile.skills().contains(skill); }
-    public boolean enabled(Identifier skill) { return knows(skill) && !disabled.contains(skill); }
+
+    public AbilityActorProfile profile() {
+        return profile;
+    }
+
+    public AbilityCpAccount cp() {
+        return cp;
+    }
+
+    public boolean knows(Identifier skill) {
+        return profile.skills().contains(skill);
+    }
+
+    public boolean enabled(Identifier skill) {
+        return knows(skill) && !disabled.contains(skill);
+    }
+
     public void setEnabled(Identifier skill, boolean enabled) {
         if (!knows(skill)) throw new IllegalArgumentException("Unknown actor skill " + skill);
-        if (enabled) disabled.remove(skill); else disabled.add(skill);
+        if (enabled) disabled.remove(skill);
+        else disabled.add(skill);
     }
-    public int milestone(Identifier skill) { return milestones.getOrDefault(skill, 0); }
+
+    public int milestone(Identifier skill) {
+        return milestones.getOrDefault(skill, 0);
+    }
+
     public void setMilestone(Identifier skill, int milestone) {
         if (!knows(skill) || milestone < 0 || milestone > 3) throw new IllegalArgumentException("milestone");
         milestones.put(skill, milestone);
     }
-    public int cooldown(Identifier skill) { return cooldowns.getOrDefault(skill, 0); }
-    public int globalCooldown() { return globalCooldown; }
+
+    public int cooldown(Identifier skill) {
+        return cooldowns.getOrDefault(skill, 0);
+    }
+
+    public int globalCooldown() {
+        return globalCooldown;
+    }
+
     public void cast(Identifier skill, int cooldown) {
         cooldowns.put(skill, Math.max(0, cooldown));
         globalCooldown = 20;
     }
+
     public boolean tick(boolean recover) {
         boolean changed = globalCooldown > 0 || !cooldowns.isEmpty();
         if (globalCooldown > 0) globalCooldown--;

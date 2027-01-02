@@ -11,23 +11,21 @@ public interface TemporalTimeline extends AutoCloseable {
     double MIN_SPEED = 0.25;
     double MAX_SPEED = 4;
 
-    enum Mode { RECORDING, REWINDING, PAUSED, CLOSED }
-
-    enum Profile {
-
-        MOTION,
-
-        WORLD
-    }
-
     UUID id();
+
     TemporalScope scope();
+
     Mode mode();
+
     int availableTicks();
 
-    default Profile profile() { return Profile.MOTION; }
+    default Profile profile() {
+        return Profile.MOTION;
+    }
 
-    default int skippedChanges() { return 0; }
+    default int skippedChanges() {
+        return 0;
+    }
 
     int rewind(int ticks, double speed);
 
@@ -37,4 +35,13 @@ public interface TemporalTimeline extends AutoCloseable {
 
     @Override
     void close();
+
+    enum Mode {RECORDING, REWINDING, PAUSED, CLOSED}
+
+    enum Profile {
+
+        MOTION,
+
+        WORLD
+    }
 }

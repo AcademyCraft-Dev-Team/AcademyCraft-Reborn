@@ -62,10 +62,6 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
     private final float costMultiplier;
     private final ServerProgramTargetResolver targets;
     private final ProgramReach actionReach;
-    @Override
-    public ProgramTargetResolver targetResolver() {
-        return targets;
-    }
 
     public ServerMeltdownerProgramRuntime(ServerPlayer player) {
         this(player, 1.0f);
@@ -76,6 +72,81 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         this.costMultiplier = requireCostMultiplier(costMultiplier);
         targets = new ServerProgramTargetResolver(player, MeltdownerProgramNodeCatalog.MELTDOWNER, MAX_QUERY_RESULTS);
         actionReach = ProgramReach.action(player, MeltdownerProgramNodeCatalog.MELTDOWNER);
+    }
+
+    private static EntitySpatialTransfers.Address address(ProgramWorldPosition position) {
+        return new EntitySpatialTransfers.Address(ResourceKey.create(Registries.DIMENSION, position.dimension()),
+                new Vec3(position.x(), position.y(), position.z()));
+    }
+
+    private static Vec3 normalize(ProgramDirection direction) {
+        Objects.requireNonNull(direction, "direction");
+        var value = new Vec3(direction.x(), direction.y(), direction.z());
+        if (!Double.isFinite(value.x)
+                || !Double.isFinite(value.y)
+                || !Double.isFinite(value.z)
+                || value.lengthSqr() < 1.0e-12) {
+            throw new IllegalArgumentException("Beam direction is invalid");
+        }
+        return value.normalize();
+    }
+
+    private static Vec3 normalize(Vec3 value) {
+        if (value == null
+                || !Double.isFinite(value.x)
+                || !Double.isFinite(value.y)
+                || !Double.isFinite(value.z)
+                || value.lengthSqr() < 1.0e-12) {
+            throw new IllegalArgumentException("Beam direction is invalid");
+        }
+        return value.normalize();
+    }
+
+    private static void setVelocity(ServerPlayer controller, Entity entity, Vec3 velocity) {
+        EntityMotionGuard.runWithMotionSource(
+                controller, () -> entity.setDeltaMovement(velocity));
+        entity.syncVelocity = true;
+        entity.resetFallDistance();
+        if (entity instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
+            targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
+        }
+    }
+
+    private static float damageScale(float power) {
+        return ProgramPowerScale.damageMultiplier(power);
+    }
+
+    private static float electronBeamCost(float power) {
+        return ProgramPowerScale.cost(15.0f, power);
+    }
+
+    private static double miningBeamRange(float power) {
+        return ProgramPowerScale.interpolate(power, 12.0, 28.0, 48.0);
+    }
+
+    private static float miningBeamCost(float power) {
+        return ProgramPowerScale.cost(20.0f, power);
+    }
+
+    private static float electronBeamScale(float power) {
+        ProgramPowerScale.require(power);
+        return 1.0f;
+    }
+
+    private static float miningBeamScale(float power) {
+        return ProgramPowerScale.interpolate(power, 0.75f, 1.0f, 1.25f);
+    }
+
+    private static float requireCostMultiplier(float multiplier) {
+        if (!Float.isFinite(multiplier) || multiplier <= 0.0f) {
+            throw new IllegalArgumentException("Program cost multiplier must be positive");
+        }
+        return multiplier;
+    }
+
+    @Override
+    public ProgramTargetResolver targetResolver() {
+        return targets;
     }
 
     @Override
@@ -97,7 +168,8 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
             case REMOTE -> settings.remote();
             case FIRST_CORNER -> settings.first();
             case SECOND_CORNER -> settings.second();
-            case BOOKMARK -> index >= 1 && index <= profile.marks().size() ? profile.marks().get(index - 1).point() : null;
+            case BOOKMARK ->
+                    index >= 1 && index <= profile.marks().size() ? profile.marks().get(index - 1).point() : null;
             case LANDING -> Point.of(ZeroDimensionTransferServer.landingAddress(player, settings));
         };
         return Optional.ofNullable(address).map(p -> new ProgramWorldPosition(Identifier.parse(p.dimension()), p.x(), p.y(), p.z()));
@@ -110,7 +182,7 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
 
     @Override
     public ProgramActionTransaction.ProgramAction dimensionCut(ProgramDirection direction,
-            @Nullable ProgramDirection planeNormal, float power) {
+                                                               @Nullable ProgramDirection planeNormal, float power) {
         var forward = normalize(direction);
         var normal = planeNormal == null ? null : normalize(planeNormal);
         var damageScale = ProgramPowerScale.damageMultiplier(power);
@@ -126,9 +198,9 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
 
     @Override
     public SpatialTransferOperations.@Nullable Handle prepareTransfer(boolean blocks, ProgramWorldPosition source,
-            ProgramWorldPosition destination, @Nullable Object entityReference,
-            @Nullable ProgramWorldPosition secondCorner,
-            MeltdownerProgramNodeCatalog.TransferConfiguration configuration, BooleanSupplier active) {
+                                                                      ProgramWorldPosition destination, @Nullable Object entityReference,
+                                                                      @Nullable ProgramWorldPosition secondCorner,
+                                                                      MeltdownerProgramNodeCatalog.TransferConfiguration configuration, BooleanSupplier active) {
         requireCasterReady(Skills.ZERO_DIMENSION_POINT.get());
         if (ProgramSpacePolicy.canProject(player)) {
             var from = ProgramProjection.requirePoint(player, source);
@@ -169,11 +241,6 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
                 blocks ? SpatialTransferOperations.Kind.BLOCKS : SpatialTransferOperations.Kind.ENTITY,
                 sourceAddress, destinationAddress, target, cells, Rotation.values()[configuration.rotation()],
                 configuration.fetch(), false, false), active, costMultiplier);
-    }
-
-    private static EntitySpatialTransfers.Address address(ProgramWorldPosition position) {
-        return new EntitySpatialTransfers.Address(ResourceKey.create(Registries.DIMENSION, position.dimension()),
-                new Vec3(position.x(), position.y(), position.z()));
     }
 
     @Override
@@ -586,29 +653,6 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         }
     }
 
-    private static Vec3 normalize(ProgramDirection direction) {
-        Objects.requireNonNull(direction, "direction");
-        var value = new Vec3(direction.x(), direction.y(), direction.z());
-        if (!Double.isFinite(value.x)
-                || !Double.isFinite(value.y)
-                || !Double.isFinite(value.z)
-                || value.lengthSqr() < 1.0e-12) {
-            throw new IllegalArgumentException("Beam direction is invalid");
-        }
-        return value.normalize();
-    }
-
-    private static Vec3 normalize(Vec3 value) {
-        if (value == null
-                || !Double.isFinite(value.x)
-                || !Double.isFinite(value.y)
-                || !Double.isFinite(value.z)
-                || value.lengthSqr() < 1.0e-12) {
-            throw new IllegalArgumentException("Beam direction is invalid");
-        }
-        return value.normalize();
-    }
-
     private Entity requireEntity(Object value) {
         if (!(value instanceof Entity entity) || !targets.sameUsableLevel(entity)) {
             throw new IllegalArgumentException("Atomic Jet entity target is invalid");
@@ -619,52 +663,10 @@ public final class ServerMeltdownerProgramRuntime implements MeltdownerProgramRu
         return entity;
     }
 
-    private static void setVelocity(ServerPlayer controller, Entity entity, Vec3 velocity) {
-        EntityMotionGuard.runWithMotionSource(
-                controller, () -> entity.setDeltaMovement(velocity));
-        entity.syncVelocity = true;
-        entity.resetFallDistance();
-        if (entity instanceof ServerPlayer targetPlayer && targetPlayer.connection != null) {
-            targetPlayer.connection.send(new ClientboundSetEntityMotionPacket(targetPlayer));
-        }
-    }
-
     private double electronBeamLength(float power) {
         ProgramPowerScale.require(power);
         var skill = Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get();
         return skill.scaledRange(player, skill.getEffectiveProficiencyMilestone(player) >= 2 ? 60.0f : 50.0f);
-    }
-
-    private static float damageScale(float power) {
-        return ProgramPowerScale.damageMultiplier(power);
-    }
-
-    private static float electronBeamCost(float power) {
-        return ProgramPowerScale.cost(15.0f, power);
-    }
-
-    private static double miningBeamRange(float power) {
-        return ProgramPowerScale.interpolate(power, 12.0, 28.0, 48.0);
-    }
-
-    private static float miningBeamCost(float power) {
-        return ProgramPowerScale.cost(20.0f, power);
-    }
-
-    private static float electronBeamScale(float power) {
-        ProgramPowerScale.require(power);
-        return 1.0f;
-    }
-
-    private static float miningBeamScale(float power) {
-        return ProgramPowerScale.interpolate(power, 0.75f, 1.0f, 1.25f);
-    }
-
-    private static float requireCostMultiplier(float multiplier) {
-        if (!Float.isFinite(multiplier) || multiplier <= 0.0f) {
-            throw new IllegalArgumentException("Program cost multiplier must be positive");
-        }
-        return multiplier;
     }
 
     private int configuredBeamAttackDelayTicks() {

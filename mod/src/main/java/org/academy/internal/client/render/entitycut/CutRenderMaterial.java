@@ -6,7 +6,8 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import org.jspecify.annotations.Nullable;
 
 final class CutRenderMaterial {
-    private CutRenderMaterial() {}
+    private CutRenderMaterial() {
+    }
 
     static @Nullable RenderType forReplay(RenderType source) {
         var namespace = source.nonOitPipeline.getLocation().getNamespace();

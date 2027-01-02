@@ -12,18 +12,8 @@ import java.util.UUID;
 import static org.academy.AcademyCraft.STRUCTURES;
 
 public final class StructureTeleports {
-    private StructureTeleports() {}
-
-    public record Request(StructureRef reference, UUID runtimeId, Vec3 destinationCenter,
-                          @Nullable StructurePose rotation) {
-        public Request {
-            Objects.requireNonNull(reference, "reference");
-            Objects.requireNonNull(runtimeId, "runtimeId");
-            StructurePose.requireFinite(destinationCenter, "destinationCenter");
-        }
+    private StructureTeleports() {
     }
-
-    public enum Result { TELEPORTED, READY, UNAVAILABLE, OCCUPIED, DENIED, BLOCKED, BUDGET_EXCEEDED }
 
     public static Result check(ServerLevel host, Entity actor, Request request) {
         return STRUCTURES.world().check(host, actor, request);
@@ -35,5 +25,16 @@ public final class StructureTeleports {
 
     public static Result teleportBatch(ServerLevel host, Entity actor, List<Request> requests) {
         return STRUCTURES.world().teleportBatch(host, actor, requests);
+    }
+
+    public enum Result {TELEPORTED, READY, UNAVAILABLE, OCCUPIED, DENIED, BLOCKED, BUDGET_EXCEEDED}
+
+    public record Request(StructureRef reference, UUID runtimeId, Vec3 destinationCenter,
+                          @Nullable StructurePose rotation) {
+        public Request {
+            Objects.requireNonNull(reference, "reference");
+            Objects.requireNonNull(runtimeId, "runtimeId");
+            StructurePose.requireFinite(destinationCenter, "destinationCenter");
+        }
     }
 }

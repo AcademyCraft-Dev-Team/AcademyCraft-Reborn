@@ -32,6 +32,13 @@ public record ChunkVerticalBand(int minBlockY, int maxBlockY) {
     }
 
     /**
+     * Section index of {@code sectionY} inside {@code level}'s section array.
+     */
+    public static int sectionIndex(ServerLevel level, int sectionY) {
+        return sectionY - (level.getMinY() >> 4);
+    }
+
+    /**
      * True when the levels share no vertical range at all, so nothing could be exchanged.
      */
     public boolean isEmpty() {
@@ -52,12 +59,5 @@ public record ChunkVerticalBand(int minBlockY, int maxBlockY) {
 
     public int maxSectionY() {
         return maxBlockY >> 4;
-    }
-
-    /**
-     * Section index of {@code sectionY} inside {@code level}'s section array.
-     */
-    public static int sectionIndex(ServerLevel level, int sectionY) {
-        return sectionY - (level.getMinY() >> 4);
     }
 }

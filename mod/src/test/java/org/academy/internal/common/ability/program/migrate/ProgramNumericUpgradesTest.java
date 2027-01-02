@@ -30,6 +30,105 @@ class ProgramNumericUpgradesTest {
     private static final AbilityProgramDefinition DEFINITION = AbilityProgramDefinitions.require(AcademyCraft.academy("accelerator"));
     private static final Identifier CUSTOM = Identifier.parse("example:logic/integer/add");
 
+    private static AbilityProgram allOperations() {
+        var nodes = new ArrayList<>(List.of(entry(), stop()));
+        var edges = new ArrayList<>(List.of(edge(1, "flow", 2, "flow")));
+        int id = 10;
+        for (var kind : List.of("integer", "big_integer", "float")) {
+            int left = id++, right = id++;
+            nodes.add(scalar(left, kind, "7"));
+            nodes.add(scalar(right, kind, "3"));
+            for (var operation : List.of("add", "subtract", "multiply", "divide", "modulo",
+                    "equal", "less", "less_equal", "greater", "greater_equal")) {
+                nodes.add(new ProgramGraph.Node(id, legacy(kind, operation), 1, new JsonObject()));
+                edges.add(edge(left, "value", id, "left"));
+                edges.add(edge(right, "value", id, "right"));
+                id++;
+            }
+        }
+        return program(new ProgramGraph(nodes, edges));
+    }
+
+    private static AbilityProgram singleOperation(Identifier id, JsonElement raw, int version) {
+        var nodes = List.of(entry(), stop(), scalar(3, "integer", "7"), scalar(4, "integer", "3"),
+                new ProgramGraph.Node(5, id, version, raw));
+        return program(new ProgramGraph(nodes, List.of(edge(1, "flow", 2, "flow"),
+                edge(3, "value", 5, "left"), edge(4, "value", 5, "right"))));
+    }
+
+    private static ProgramGraph.Node entry() {
+        return new ProgramGraph.Node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator")), 1, new JsonObject());
+    }
+
+    private static ProgramGraph.Node stop() {
+        return new ProgramGraph.Node(2, CommonProgramNodeIds.STOP, 1, new JsonObject());
+    }
+
+    private static ProgramGraph.Node scalar(int id, String kind, String value) {
+        var json = new JsonObject();
+        json.addProperty("type", kind);
+        json.addProperty("value", value);
+        return new ProgramGraph.Node(id, CommonProgramNodeIds.SCALAR_CONSTANT, 1, json);
+    }
+
+    private static AbilityProgram program(ProgramGraph graph) {
+        var positions = new LinkedHashMap<Integer, ProgramEditorLayout.NodePosition>();
+        graph.nodes().forEach(node -> positions.put(node.id(), new ProgramEditorLayout.NodePosition(node.id() * 13.5, -node.id() * 2.25)));
+        return new AbilityProgram(1, UUID.randomUUID(), "Keep numeric graph", DEFINITION.category(), graph, new ProgramEditorLayout(positions));
+    }
+
+    private static ProgramGraph.Node find(AbilityProgram program, int id) {
+        return program.graph().nodes().stream().filter(node -> node.id() == id).findFirst().orElseThrow();
+    }
+
+    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
+        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
+    }
+
+    private static Identifier legacy(String kind, String operation) {
+        return AcademyCraft.academy("program/core/logic/" + kind + "/" + operation);
+    }
+
+    private static JsonObject configuration(String kind, String operation) {
+        var json = new JsonObject();
+        json.addProperty("type", kind);
+        json.addProperty("operator", operation);
+        return json;
+    }
+
+    private static ProgramNodeSchema resolved(ProgramGraph.Node node) {
+        return resolved(typed(node.type()), node.configuration());
+    }
+
+    private static ProgramNodeType<?> typed(Identifier id) {
+        return Objects.requireNonNull(CommonProgramNodeCatalog.INSTANCE.find(id));
+    }
+
+    private static <C> ProgramNodeSchema resolved(ProgramNodeType<C> type, JsonElement json) {
+        return type.resolvedSchema(type.configurationCodec().parse(JsonOps.INSTANCE, json).getOrThrow());
+    }
+
+    private static <C> List<ProgramConfigurationPort> configurationPorts(ProgramNodeType<C> type, JsonElement json) {
+        return type.configurationPorts(type.configurationCodec().parse(JsonOps.INSTANCE, json).getOrThrow());
+    }
+
+    private static AbilityProgramDefinition customDefinition(@Nullable Identifier override, AtomicInteger executions) {
+        var extension = new UnrelatedExtension();
+        var entryId = BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"));
+        var entryType = DEFINITION.nodeLookup().find(entryId);
+        assertNotNull(entryType);
+        var editor = ProgramEditorNodeCatalog.builder(DEFINITION.category()).includeCommonNodes()
+                .add(entryId, entryType, new JsonObject(), ProgramCatalogs.Group.FLOW,
+                        "test.entry", "test.port.", null)
+                .add(CUSTOM, extension, new JsonObject(), ProgramCatalogs.Group.VALUE,
+                        "test.extension", "test.port.", null).build();
+        return new AbilityProgramDefinition(DEFINITION.category(), Map.of(entryId, entryType, CUSTOM, extension),
+                id -> id.equals(CUSTOM) || Objects.equals(id, override) ? (_, _, _) -> {
+                    executions.incrementAndGet();
+                    return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(ProgramValueTypes.INTEGER, 1)));
+                } : null, editor, ProgramLimits.DEFAULT);
+    }
+
     @Test
     void previewsAllTwentyNineExactMappingsWithoutChangingTheOriginalGraphOrRegistrations() {
         var source = allOperations();
@@ -84,7 +183,7 @@ class ProgramNumericUpgradesTest {
                 var expectedInputs = operator == CommonProgramNodeCatalog.ArithmeticOperator.ABSOLUTE
                         ? List.of(ProgramPortDefinition.requiredInput("value", kind.type()))
                         : List.of(ProgramPortDefinition.requiredInput("left", kind.type()),
-                                ProgramPortDefinition.requiredInput("right", kind.type()));
+                        ProgramPortDefinition.requiredInput("right", kind.type()));
                 assertEquals(expectedInputs, schema.inputs());
                 assertEquals(List.of(ProgramPortDefinition.output("result", kind.type())), schema.outputs());
                 assertEquals(List.of(), configurationPorts(type, json));
@@ -131,7 +230,8 @@ class ProgramNumericUpgradesTest {
 
     @Test
     void unknownFieldsFutureVersionsAndInvalidConfigurationsStayUntouched() {
-        var unknown = new JsonObject(); unknown.addProperty("future_note", "must survive");
+        var unknown = new JsonObject();
+        unknown.addProperty("future_note", "must survive");
         var cases = List.of(
                 new Rejection(singleOperation(CommonProgramNodeIds.INTEGER_ADD, unknown, 1),
                         ProgramNumericUpgrades.Reason.NONEMPTY_CONFIGURATION),
@@ -191,7 +291,9 @@ class ProgramNumericUpgradesTest {
         var mutable = new AtomicInteger(7);
         var extensionConfig = new JsonObject();
         extensionConfig.addProperty("number", mutable);
-        var nested = new JsonObject(); nested.addProperty("value", "preserve"); extensionConfig.add("nested", nested);
+        var nested = new JsonObject();
+        nested.addProperty("value", "preserve");
+        extensionConfig.add("nested", nested);
         var source = singleOperation(CommonProgramNodeIds.INTEGER_ADD, new JsonObject(), 1);
         var nodes = new ArrayList<>(source.graph().nodes());
         nodes.add(new ProgramGraph.Node(99, CUSTOM, 1, extensionConfig));
@@ -232,111 +334,47 @@ class ProgramNumericUpgradesTest {
         assertArrayEquals(ProgramBookCodec.encodeProgram(plan.candidate()), ProgramBookCodec.encodeProgram(next.candidate()));
     }
 
-    private record Rejection(AbilityProgram program, ProgramNumericUpgrades.Reason reason) {}
-
-    private static AbilityProgram allOperations() {
-        var nodes = new ArrayList<>(List.of(entry(), stop()));
-        var edges = new ArrayList<>(List.of(edge(1, "flow", 2, "flow")));
-        int id = 10;
-        for (var kind : List.of("integer", "big_integer", "float")) {
-            int left = id++, right = id++;
-            nodes.add(scalar(left, kind, "7")); nodes.add(scalar(right, kind, "3"));
-            for (var operation : List.of("add", "subtract", "multiply", "divide", "modulo",
-                    "equal", "less", "less_equal", "greater", "greater_equal")) {
-                nodes.add(new ProgramGraph.Node(id, legacy(kind, operation), 1, new JsonObject()));
-                edges.add(edge(left, "value", id, "left")); edges.add(edge(right, "value", id, "right"));
-                id++;
-            }
-        }
-        return program(new ProgramGraph(nodes, edges));
-    }
-
-    private static AbilityProgram singleOperation(Identifier id, JsonElement raw, int version) {
-        var nodes = List.of(entry(), stop(), scalar(3, "integer", "7"), scalar(4, "integer", "3"),
-                new ProgramGraph.Node(5, id, version, raw));
-        return program(new ProgramGraph(nodes, List.of(edge(1, "flow", 2, "flow"),
-                edge(3, "value", 5, "left"), edge(4, "value", 5, "right"))));
-    }
-
-    private static ProgramGraph.Node entry() {
-        return new ProgramGraph.Node(1, BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator")), 1, new JsonObject());
-    }
-
-    private static ProgramGraph.Node stop() {
-        return new ProgramGraph.Node(2, CommonProgramNodeIds.STOP, 1, new JsonObject());
-    }
-
-    private static ProgramGraph.Node scalar(int id, String kind, String value) {
-        var json = new JsonObject(); json.addProperty("type", kind); json.addProperty("value", value);
-        return new ProgramGraph.Node(id, CommonProgramNodeIds.SCALAR_CONSTANT, 1, json);
-    }
-
-    private static AbilityProgram program(ProgramGraph graph) {
-        var positions = new LinkedHashMap<Integer, ProgramEditorLayout.NodePosition>();
-        graph.nodes().forEach(node -> positions.put(node.id(), new ProgramEditorLayout.NodePosition(node.id() * 13.5, -node.id() * 2.25)));
-        return new AbilityProgram(1, UUID.randomUUID(), "Keep numeric graph", DEFINITION.category(), graph, new ProgramEditorLayout(positions));
-    }
-
-    private static ProgramGraph.Node find(AbilityProgram program, int id) {
-        return program.graph().nodes().stream().filter(node -> node.id() == id).findFirst().orElseThrow();
-    }
-
-    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
-        return new ProgramGraph.Edge(new ProgramGraph.Endpoint(from, output), new ProgramGraph.Endpoint(to, input));
-    }
-
-    private static Identifier legacy(String kind, String operation) {
-        return AcademyCraft.academy("program/core/logic/" + kind + "/" + operation);
-    }
-
-    private static JsonObject configuration(String kind, String operation) {
-        var json = new JsonObject(); json.addProperty("type", kind); json.addProperty("operator", operation); return json;
-    }
-
-    private static ProgramNodeSchema resolved(ProgramGraph.Node node) {
-        return resolved(typed(node.type()), node.configuration());
-    }
-
-    private static ProgramNodeType<?> typed(Identifier id) {
-        return Objects.requireNonNull(CommonProgramNodeCatalog.INSTANCE.find(id));
-    }
-
-    private static <C> ProgramNodeSchema resolved(ProgramNodeType<C> type, JsonElement json) {
-        return type.resolvedSchema(type.configurationCodec().parse(JsonOps.INSTANCE, json).getOrThrow());
-    }
-
-    private static <C> List<ProgramConfigurationPort> configurationPorts(ProgramNodeType<C> type, JsonElement json) {
-        return type.configurationPorts(type.configurationCodec().parse(JsonOps.INSTANCE, json).getOrThrow());
-    }
-
-    private static AbilityProgramDefinition customDefinition(@Nullable Identifier override, AtomicInteger executions) {
-        var extension = new UnrelatedExtension();
-        var entryId = BaseAbilityProgramDefinition.entryId(AcademyCraft.academy("accelerator"));
-        var entryType = DEFINITION.nodeLookup().find(entryId);
-        assertNotNull(entryType);
-        var editor = ProgramEditorNodeCatalog.builder(DEFINITION.category()).includeCommonNodes()
-                .add(entryId, entryType, new JsonObject(), ProgramCatalogs.Group.FLOW,
-                        "test.entry", "test.port.", null)
-                .add(CUSTOM, extension, new JsonObject(), ProgramCatalogs.Group.VALUE,
-                        "test.extension", "test.port.", null).build();
-        return new AbilityProgramDefinition(DEFINITION.category(), Map.of(entryId, entryType, CUSTOM, extension),
-                id -> id.equals(CUSTOM) || Objects.equals(id, override) ? (_, _, _) -> {
-                    executions.incrementAndGet();
-                    return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(ProgramValueTypes.INTEGER, 1)));
-                } : null, editor, ProgramLimits.DEFAULT);
+    private record Rejection(AbilityProgram program, ProgramNumericUpgrades.Reason reason) {
     }
 
     private static final class UnrelatedExtension implements ProgramNodeExtension<Boolean> {
-        @Override public Codec<Boolean> configurationCodec() { return MapCodec.unit(false).codec(); }
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeRole role() { return ProgramNodeRole.VALUE; }
-        @Override public ProgramNodePurity purity() { return ProgramNodePurity.PURE; }
-        @Override public ProgramNodeScope scope() { return ProgramNodeScope.COMMON; }
-        @Override public ProgramNodeSchema schema(Boolean configuration) {
+        @Override
+        public Codec<Boolean> configurationCodec() {
+            return MapCodec.unit(false).codec();
+        }
+
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeRole role() {
+            return ProgramNodeRole.VALUE;
+        }
+
+        @Override
+        public ProgramNodePurity purity() {
+            return ProgramNodePurity.PURE;
+        }
+
+        @Override
+        public ProgramNodeScope scope() {
+            return ProgramNodeScope.COMMON;
+        }
+
+        @Override
+        public ProgramNodeSchema schema(Boolean configuration) {
             return new ProgramNodeSchema(List.of(), List.of(ProgramPortDefinition.output("value", ProgramValueTypes.INTEGER)));
         }
-        @Override public ProgramNodeExecution<Boolean> execution() { return (_, _, _) -> ProgramNodeStep.data(Map.of()); }
-        @Override public ProgramNodeEditorMetadata editorMetadata() {
+
+        @Override
+        public ProgramNodeExecution<Boolean> execution() {
+            return (_, _, _) -> ProgramNodeStep.data(Map.of());
+        }
+
+        @Override
+        public ProgramNodeEditorMetadata editorMetadata() {
             return new ProgramNodeEditorMetadata(new JsonObject(), ProgramNodeEditorMetadata.Group.VALUE, "test.extension", "test.port.");
         }
     }

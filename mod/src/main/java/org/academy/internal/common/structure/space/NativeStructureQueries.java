@@ -13,33 +13,20 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
-import org.academy.api.common.structure.SpaceBlockRef;
-import org.academy.api.common.structure.StructureContexts;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructureHit;
-import org.academy.api.common.structure.StructureHitValidation;
-import org.academy.api.common.structure.StructureLifecycle;
-import org.academy.api.common.structure.StructurePose;
-import org.academy.api.common.structure.StructureQueries;
-import org.academy.api.common.structure.StructureRef;
+import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.NativeStructureRuntime;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class NativeStructureQueries {
+    public static final double MAX_INTERACTION_DISPLACEMENT = 0.75;
     private static final double HIT_POINT_TOLERANCE_SQUARED = 1.0 / (64.0 * 64.0);
     private static final double POSE_TOLERANCE = 1.0E-10;
     private static final double DISTANCE_TOLERANCE = 1.0E-7;
     private static final int MAX_HOST_READS = 16_384;
-    public static final double MAX_INTERACTION_DISPLACEMENT = 0.75;
 
     private NativeStructureQueries() {
     }
@@ -57,10 +44,6 @@ public final class NativeStructureQueries {
         return observation.complete && observation.hostClear && observation.hit.isEmpty();
     }
 
-    private record RayObservation(boolean complete, boolean hostClear, Optional<StructureHit> hit) {
-        private static RayObservation unavailable() { return new RayObservation(false, false, Optional.empty()); }
-    }
-
     private static Optional<StructureHit> raycast(ServerLevel host, Vec3 worldFrom, Vec3 worldTo,
                                                   @Nullable StructureRef rewind, @Nullable StructurePose oldPose,
                                                   HostObservations observations) {
@@ -68,8 +51,8 @@ public final class NativeStructureQueries {
     }
 
     private static RayObservation observe(ServerLevel host, Vec3 worldFrom, Vec3 worldTo,
-                                                  @Nullable StructureRef rewind, @Nullable StructurePose oldPose,
-                                                  HostObservations observations, ClipContext.Block shape) {
+                                          @Nullable StructureRef rewind, @Nullable StructurePose oldPose,
+                                          HostObservations observations, ClipContext.Block shape) {
         validateRay(host, worldFrom, worldTo);
         var backend = NativeStructureRuntime.backend(host.getServer());
         try {
@@ -177,7 +160,7 @@ public final class NativeStructureQueries {
     }
 
     public static StructureHitValidation validateMoving(ServerLevel host, Vec3 trustedWorldFrom,
-                                                         Vec3 trustedWorldTo, StructureHit proposed) {
+                                                        Vec3 trustedWorldTo, StructureHit proposed) {
         validateRay(host, trustedWorldFrom, trustedWorldTo);
         Objects.requireNonNull(proposed, "proposed");
         var runtime = NativeStructureRuntime.backend(host.getServer());
@@ -261,7 +244,8 @@ public final class NativeStructureQueries {
 
     private static void validateRay(ServerLevel host, Vec3 from, Vec3 to) {
         Objects.requireNonNull(host, "host");
-        if (!host.getServer().isSameThread()) throw new IllegalStateException("Structure rays require the server thread");
+        if (!host.getServer().isSameThread())
+            throw new IllegalStateException("Structure rays require the server thread");
         if (host.getServer().getLevel(host.dimension()) != host
                 || NativeStructureDimensions.isStorageLevel(host.dimension())) {
             throw new IllegalArgumentException("Structure rays require a live host level");
@@ -282,6 +266,12 @@ public final class NativeStructureQueries {
                 || Math.abs(point.y) > Integer.MAX_VALUE - StructureQueries.MAX_RAY_LENGTH
                 || Math.abs(point.z) > Integer.MAX_VALUE - StructureQueries.MAX_RAY_LENGTH) {
             throw new IllegalArgumentException("Structure ray coordinates must be finite and representable as blocks");
+        }
+    }
+
+    private record RayObservation(boolean complete, boolean hostClear, Optional<StructureHit> hit) {
+        private static RayObservation unavailable() {
+            return new RayObservation(false, false, Optional.empty());
         }
     }
 
@@ -331,8 +321,15 @@ public final class NativeStructureQueries {
             return getBlockState(position).getFluidState();
         }
 
-        @Override public int getHeight() { return level.getHeight(); }
-        @Override public int getMinY() { return level.getMinY(); }
+        @Override
+        public int getHeight() {
+            return level.getHeight();
+        }
+
+        @Override
+        public int getMinY() {
+            return level.getMinY();
+        }
     }
 
     private static final class HostObservations {
@@ -366,7 +363,8 @@ public final class NativeStructureQueries {
         private @Nullable BlockEntity blockEntity(BlockPos position) {
             state(position);
             var entity = chunk(position).getBlockEntity(position);
-            if (blockEntities.containsKey(position) && blockEntities.get(position) != entity) throw new UnavailableRay();
+            if (blockEntities.containsKey(position) && blockEntities.get(position) != entity)
+                throw new UnavailableRay();
             blockEntities.put(position.immutable(), entity);
             return entity;
         }
@@ -391,5 +389,6 @@ public final class NativeStructureQueries {
         }
     }
 
-    private record ChunkKey(int x, int z) {}
+    private record ChunkKey(int x, int z) {
+    }
 }

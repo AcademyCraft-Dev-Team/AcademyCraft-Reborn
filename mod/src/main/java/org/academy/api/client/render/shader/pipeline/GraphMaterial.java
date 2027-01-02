@@ -25,6 +25,33 @@ public final class GraphMaterial {
         }
     }
 
+    private static boolean isUniformType(ValueType type) {
+        return switch (type) {
+            case FLOAT, INT, VEC2, VEC3, VEC4, COLOR -> true;
+            default -> false;
+        };
+    }
+
+    private static void writeValue(Std140Builder builder, Value value) {
+        switch (value.type()) {
+            case FLOAT -> builder.putFloat(value.asFloat());
+            case INT -> builder.putInt(value.asInt());
+            case VEC2 -> {
+                var v = value.asVec2();
+                builder.putVec2(v.x, v.y);
+            }
+            case VEC3 -> {
+                var v = value.asVec3();
+                builder.putVec3(v.x, v.y, v.z);
+            }
+            case VEC4, COLOR -> {
+                var v = value.asVec4();
+                builder.putVec4(v.x, v.y, v.z, v.w);
+            }
+            default -> throw new IllegalArgumentException("not a uniform value type: " + value.type());
+        }
+    }
+
     public void set(String parameterId, Value value) {
         if (!values.containsKey(parameterId)) {
             throw new IllegalArgumentException("unknown parameter: " + parameterId);
@@ -64,33 +91,6 @@ public final class GraphMaterial {
         for (var parameter : parameters) {
             if (!isUniformType(parameter.type())) continue; // sampler/curve/gradient 不走 UBO
             writeValue(builder, values.get(parameter.id()));
-        }
-    }
-
-    private static boolean isUniformType(ValueType type) {
-        return switch (type) {
-            case FLOAT, INT, VEC2, VEC3, VEC4, COLOR -> true;
-            default -> false;
-        };
-    }
-
-    private static void writeValue(Std140Builder builder, Value value) {
-        switch (value.type()) {
-            case FLOAT -> builder.putFloat(value.asFloat());
-            case INT -> builder.putInt(value.asInt());
-            case VEC2 -> {
-                var v = value.asVec2();
-                builder.putVec2(v.x, v.y);
-            }
-            case VEC3 -> {
-                var v = value.asVec3();
-                builder.putVec3(v.x, v.y, v.z);
-            }
-            case VEC4, COLOR -> {
-                var v = value.asVec4();
-                builder.putVec4(v.x, v.y, v.z, v.w);
-            }
-            default -> throw new IllegalArgumentException("not a uniform value type: " + value.type());
         }
     }
 }

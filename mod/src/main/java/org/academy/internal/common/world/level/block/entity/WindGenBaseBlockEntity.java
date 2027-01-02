@@ -26,12 +26,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public final class WindGenBaseBlockEntity extends MultiBlockEntity implements Container, WirelessUser {
-    private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
-    public final EnergyRate generation = new EnergyRate();
     private static final String NBT_COMPLETENESS = "Completeness";
     private static final int OUTPUT_TRANSFER_RATE = 1_000;
+    public final EnergyRate generation = new EnergyRate();
     public final AnimationState setupState = new AnimationState();
     public final AnimationState shutdownState = new AnimationState();
+    private final EnergyUpdateThrottle energyUpdates = new EnergyUpdateThrottle();
     public int ticks;
     public int energyStored;
     @Nullable

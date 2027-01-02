@@ -3,9 +3,8 @@ package org.academy.api.client.render.vfxgraph.shape;
 import org.joml.Vector3f;
 
 public final class SurfaceLaminaGeometry {
-    public enum Motion { DISASSEMBLE, REPAIR, FRAGMENT }
-
-    private SurfaceLaminaGeometry() { }
+    private SurfaceLaminaGeometry() {
+    }
 
     public static void sample(float u, float v, float length, float widthRatio, float lift,
                               float progress, Motion motion, float phase, Vector3f out) {
@@ -48,4 +47,6 @@ public final class SurfaceLaminaGeometry {
             case FRAGMENT -> 2 + lift;
         };
     }
+
+    public enum Motion {DISASSEMBLE, REPAIR, FRAGMENT}
 }

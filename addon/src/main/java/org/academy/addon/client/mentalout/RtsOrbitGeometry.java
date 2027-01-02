@@ -3,7 +3,8 @@ package org.academy.addon.client.mentalout;
 import net.minecraft.world.phys.Vec3;
 
 public final class RtsOrbitGeometry {
-    private RtsOrbitGeometry() {}
+    private RtsOrbitGeometry() {
+    }
 
     static double zoom(double distance, double steps) {
         return Math.clamp(distance * Math.exp(steps * 0.15), 0.15, 16384);
@@ -26,6 +27,7 @@ public final class RtsOrbitGeometry {
         var up = right.cross(forward).normalize();
         return forward.add(right.scale(rightOffset)).add(up.scale(upOffset)).normalize();
     }
+
     public static Vec3 cameraPosition(Vec3 pivot, double distance, float pitch, float yaw,
                                       double rightOffset, double upOffset) {
         return pivot.subtract(centerRay(pitch, yaw, rightOffset, upOffset).scale(distance));

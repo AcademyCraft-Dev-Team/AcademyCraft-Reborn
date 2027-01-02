@@ -33,13 +33,154 @@ public final class LiveStructureExtraction implements StructureExtraction {
     private LiveStructureExtraction() {
     }
 
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        REGISTRIES.remove(event.getServer());
+        LiveExtractionMotion.stopped(event.getServer());
+    }
+
+    @SubscribeEvent
+    public static void afterTick(ServerTickEvent.Post event) {
+        LiveExtractionMotion.afterTick(event.getServer());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void beforeTick(ServerTickEvent.Pre event) {
+        LiveExtractionMotion.beforeTerrain(event.getServer());
+    }
+
+    public static boolean hasActive(ServerLevel host) {
+        return LiveExtractionMotion.hasActive(host);
+    }
+
+    public static boolean controls(ServerLevel host, StructureRef reference) {
+        return LiveExtractionMotion.controls(host, reference);
+    }
+
+    public static boolean controls(ServerLevel host, StructureRef reference, UUID control) {
+        return LiveExtractionMotion.controls(host, reference, control);
+    }
+
+    public static AABB terrainBounds(ServerLevel host, StructureRef reference, AABB bounds, double duration) {
+        return LiveExtractionMotion.terrainBounds(host, reference, bounds, duration);
+    }
+
+    public static void beforeSubstep(ServerLevel host, double seconds) {
+        requireThread(host);
+        LiveExtractionMotion.beforeSubstep(host, seconds);
+    }
+
+    public static void cancel(ServerLevel host, StructureRef reference, UUID control) {
+        requireThread(host);
+        LiveExtractionMotion.cancel(host, reference, control);
+    }
+
+    public static void cancel(StructureRef reference, UUID control) {
+        LiveExtractionMotion.cancel(reference, control);
+    }
+
+    public static void launched(ServerLevel host, StructureRef reference) {
+        requireThread(host);
+        LiveExtractionMotion.launched(host, reference);
+    }
+
+    private static ExtractionPlanBuilder.Outcome replan(ServerLevel host, PlanRequest request, OrientationBackendAccess.Body body) {
+        var geometry = new ExtractionPlanBuilder.Geometry(request.sourcePose(), body.motion().pose(),
+                body.motion().localCenterOfMass(), body.localBoxes(), body.contentRevision(), body.poseRevision());
+        return plan(host, request.limits(), request.liftHeight(), request.hoverTicks(), geometry, List.of(),
+                body.localBoxes(), body.motion().pose(), request.limits().maxRetreatDistance(), body.reference());
+    }
+
+    private static StructureOperation.Status verifySourceContent(MinecraftServer server,
+                                                                 StructureOperation.Context context,
+                                                                 CapturePlanRegistry.Entry entry) {
+        var handle = StructureSpaces.resolve(server, context.reference()).orElse(null);
+        if (handle == null) return StructureOperation.Status.TERRAIN_PENDING;
+        StructureWorldAccess access = handle.world();
+        var expected = entry.source().localize(entry.source().origin());
+        var actual = new ArrayList<CaptureSourceSnapshot.Cell>(expected.cells().size());
+        try {
+            for (var cell : expected.cells()) {
+                var data = access.read(cell.position());
+                actual.add(new CaptureSourceSnapshot.Cell(cell.position(), data.state().toString(), StructureCellPayload.digest(data)));
+            }
+        } catch (IllegalStateException | IllegalArgumentException unavailable) {
+            return StructureOperation.Status.TERRAIN_PENDING;
+        }
+        return CaptureSourceSnapshot.of(actual).digest().equals(expected.digest())
+                ? StructureOperation.Status.READY : StructureOperation.Status.DENIED;
+    }
+
+    static ExtractionPlanBuilder.Outcome plan(ServerLevel host, Limits limits, double liftHeight,
+                                              int hoverTicks, ExtractionPlanBuilder.Geometry geometry,
+                                              List<BlockPos> excluded, List<AABB> localBoxes,
+                                              StructurePose pose, double retreat,
+                                              @Nullable StructureRef controlled) {
+        var offset = pose.worldOrigin();
+        AABB envelope = null;
+        for (var box : localBoxes) {
+            var world = TranslationSweep.Box.of(box, pose).bounds();
+            envelope = envelope == null ? world : envelope.minmax(world);
+        }
+        if (envelope == null) envelope = new AABB(offset, offset.add(1.0, 1.0, 1.0));
+        envelope = envelope.inflate(retreat + 0.5).expandTowards(0.0, liftHeight + 1.0, 0.0);
+        var obstacles = new LevelExtractionObstacles(host, excluded, envelope, UNVERSIONED_TERRAIN, controlled);
+        var result = ExtractionPlanBuilder.plan(limits, liftHeight, hoverTicks, UNVERSIONED_TERRAIN, geometry, obstacles);
+        return result.status() == StructureOperation.Status.READY && !obstacles.current()
+                ? new ExtractionPlanBuilder.Outcome(StructureOperation.Status.STALE, "capture_terrain_changed_during_preview",
+                List.of(), List.of(), UNVERSIONED_TERRAIN) : result;
+    }
+
+    private static <T> StructureOperation.@Nullable Result<T> permissionFailure(ServerLevel host, Entity actor,
+                                                                                StructureCaptureRequest request) {
+        if (actor instanceof ServerPlayer player && (player.isSpectator() || !player.getAbilities().mayBuild)) {
+            return failure(StructureOperation.Status.DENIED, "capture_actor_cannot_build");
+        }
+        for (var position : request.positions()) {
+            if (!host.isInWorldBounds(position) || !host.getWorldBorder().isWithinBounds(position)) {
+                return failure(StructureOperation.Status.DENIED, "capture_source_out_of_world");
+            }
+            if (host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) == null) {
+                return failure(StructureOperation.Status.TERRAIN_PENDING, "capture_source_chunk_unloaded");
+            }
+            try {
+                if (!actor.mayInteract(host, position) || !host.mayInteract(actor, position)
+                        || !request.permission().test(host, position)) {
+                    return failure(StructureOperation.Status.DENIED, "capture_source_permission_denied");
+                }
+            } catch (RuntimeException denied) {
+                return failure(StructureOperation.Status.DENIED, "capture_source_permission_unavailable");
+            }
+        }
+        return null;
+    }
+
+    private static CapturePlanRegistry registry(MinecraftServer server) {
+        return REGISTRIES.computeIfAbsent(server, ignored -> new CapturePlanRegistry());
+    }
+
+    private static boolean actorUnavailable(ServerLevel host, @Nullable Entity actor) {
+        return actor == null || !actor.isAlive() || actor.isRemoved() || actor.level() != host
+                || (actor instanceof ServerPlayer player && player.hasDisconnected());
+    }
+
+    private static void requireThread(ServerLevel host) {
+        Objects.requireNonNull(host, "host");
+        if (!host.getServer().isSameThread()) throw new IllegalStateException("Extraction requires the server thread");
+    }
+
+    private static <T> StructureOperation.Result<T> failure(StructureOperation.Status status, String detail) {
+        return new StructureOperation.Result<>(status, detail, Optional.empty(), Optional.empty());
+    }
+
     @Override
     public StructureOperation.Result<CapturePlan> planCapture(StructureOperation.ActorContext context,
                                                               CaptureRequest request) {
         requireThread(context.host());
         var host = context.host();
         var actor = context.actor();
-        if (actorUnavailable(host, actor)) return failure(StructureOperation.Status.DENIED, "capture_actor_unavailable");
+        if (actorUnavailable(host, actor))
+            return failure(StructureOperation.Status.DENIED, "capture_actor_unavailable");
         if (host.getServer().getLevel(host.dimension()) != host) {
             return failure(StructureOperation.Status.DENIED, "capture_host_dimension_mismatch");
         }
@@ -91,7 +232,8 @@ public final class LiveStructureExtraction implements StructureExtraction {
         requireThread(context.host());
         var host = context.host();
         var actor = context.actor();
-        if (actorUnavailable(host, actor)) return failure(StructureOperation.Status.DENIED, "capture_actor_unavailable");
+        if (actorUnavailable(host, actor))
+            return failure(StructureOperation.Status.DENIED, "capture_actor_unavailable");
         if (!context.reference().dimension().equals(host.dimension().identifier())) {
             return failure(StructureOperation.Status.DENIED, "capture_reference_dimension_mismatch");
         }
@@ -241,7 +383,8 @@ public final class LiveStructureExtraction implements StructureExtraction {
         var linear = LiveExtractionMotion.authorized(context, request.controlId()).orElse(null);
         if (linear == null) return failure(StructureOperation.Status.DENIED, "extraction_authority_unavailable");
         var body = linear.body();
-        if (!body.terrainReady()) return failure(StructureOperation.Status.TERRAIN_PENDING, "extraction_terrain_pending");
+        if (!body.terrainReady())
+            return failure(StructureOperation.Status.TERRAIN_PENDING, "extraction_terrain_pending");
         if (!request.sourcePose().equals(body.motion().pose())
                 || !request.localCenterOfMass().equals(body.motion().localCenterOfMass())) {
             return failure(StructureOperation.Status.STALE, "extraction_source_observation_stale");
@@ -280,7 +423,8 @@ public final class LiveStructureExtraction implements StructureExtraction {
 
         var outcome = replan(host, plan.request(), body);
         if (outcome.status() != StructureOperation.Status.READY) return failure(outcome.status(), outcome.detail());
-        if (!outcome.worldPath().equals(plan.worldPath())) return failure(StructureOperation.Status.STALE, "extraction_path_changed");
+        if (!outcome.worldPath().equals(plan.worldPath()))
+            return failure(StructureOperation.Status.STALE, "extraction_path_changed");
         return LiveExtractionMotion.begin(context, plan);
     }
 
@@ -294,128 +438,5 @@ public final class LiveStructureExtraction implements StructureExtraction {
     public StructureOperation.Result<Snapshot> cancel(StructureOperation.Context context, CancelRequest request) {
         requireThread(context.host());
         return LiveExtractionMotion.cancel(context, request.controlId(), request.operationId());
-    }
-
-    @SubscribeEvent
-    public static void stopped(ServerStoppedEvent event) {
-        REGISTRIES.remove(event.getServer());
-        LiveExtractionMotion.stopped(event.getServer());
-    }
-
-    @SubscribeEvent
-    public static void afterTick(ServerTickEvent.Post event) { LiveExtractionMotion.afterTick(event.getServer()); }
-
-    @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void beforeTick(ServerTickEvent.Pre event) { LiveExtractionMotion.beforeTerrain(event.getServer()); }
-
-    public static boolean hasActive(ServerLevel host) { return LiveExtractionMotion.hasActive(host); }
-    public static boolean controls(ServerLevel host, StructureRef reference) { return LiveExtractionMotion.controls(host, reference); }
-    public static boolean controls(ServerLevel host, StructureRef reference, UUID control) {
-        return LiveExtractionMotion.controls(host, reference, control);
-    }
-    public static AABB terrainBounds(ServerLevel host, StructureRef reference, AABB bounds, double duration) {
-        return LiveExtractionMotion.terrainBounds(host, reference, bounds, duration);
-    }
-    public static void beforeSubstep(ServerLevel host, double seconds) {
-        requireThread(host);
-        LiveExtractionMotion.beforeSubstep(host, seconds);
-    }
-    public static void cancel(ServerLevel host, StructureRef reference, UUID control) {
-        requireThread(host);
-        LiveExtractionMotion.cancel(host, reference, control);
-    }
-    public static void cancel(StructureRef reference, UUID control) { LiveExtractionMotion.cancel(reference, control); }
-    public static void launched(ServerLevel host, StructureRef reference) {
-        requireThread(host);
-        LiveExtractionMotion.launched(host, reference);
-    }
-
-    private static ExtractionPlanBuilder.Outcome replan(ServerLevel host, PlanRequest request, OrientationBackendAccess.Body body) {
-        var geometry = new ExtractionPlanBuilder.Geometry(request.sourcePose(), body.motion().pose(),
-                body.motion().localCenterOfMass(), body.localBoxes(), body.contentRevision(), body.poseRevision());
-        return plan(host, request.limits(), request.liftHeight(), request.hoverTicks(), geometry, List.of(),
-                body.localBoxes(), body.motion().pose(), request.limits().maxRetreatDistance(), body.reference());
-    }
-
-    private static StructureOperation.Status verifySourceContent(MinecraftServer server,
-                                                                 StructureOperation.Context context,
-                                                                 CapturePlanRegistry.Entry entry) {
-        var handle = StructureSpaces.resolve(server, context.reference()).orElse(null);
-        if (handle == null) return StructureOperation.Status.TERRAIN_PENDING;
-        StructureWorldAccess access = handle.world();
-        var expected = entry.source().localize(entry.source().origin());
-        var actual = new ArrayList<CaptureSourceSnapshot.Cell>(expected.cells().size());
-        try {
-            for (var cell : expected.cells()) {
-                var data = access.read(cell.position());
-                actual.add(new CaptureSourceSnapshot.Cell(cell.position(), data.state().toString(), StructureCellPayload.digest(data)));
-            }
-        } catch (IllegalStateException | IllegalArgumentException unavailable) {
-            return StructureOperation.Status.TERRAIN_PENDING;
-        }
-        return CaptureSourceSnapshot.of(actual).digest().equals(expected.digest())
-                ? StructureOperation.Status.READY : StructureOperation.Status.DENIED;
-    }
-
-    static ExtractionPlanBuilder.Outcome plan(ServerLevel host, Limits limits, double liftHeight,
-                                                      int hoverTicks, ExtractionPlanBuilder.Geometry geometry,
-                                                      List<BlockPos> excluded, List<AABB> localBoxes,
-                                                      StructurePose pose, double retreat,
-                                                      @Nullable StructureRef controlled) {
-        var offset = pose.worldOrigin();
-        AABB envelope = null;
-        for (var box : localBoxes) {
-            var world = TranslationSweep.Box.of(box, pose).bounds();
-            envelope = envelope == null ? world : envelope.minmax(world);
-        }
-        if (envelope == null) envelope = new AABB(offset, offset.add(1.0, 1.0, 1.0));
-        envelope = envelope.inflate(retreat + 0.5).expandTowards(0.0, liftHeight + 1.0, 0.0);
-        var obstacles = new LevelExtractionObstacles(host, excluded, envelope, UNVERSIONED_TERRAIN, controlled);
-        var result = ExtractionPlanBuilder.plan(limits, liftHeight, hoverTicks, UNVERSIONED_TERRAIN, geometry, obstacles);
-        return result.status() == StructureOperation.Status.READY && !obstacles.current()
-                ? new ExtractionPlanBuilder.Outcome(StructureOperation.Status.STALE, "capture_terrain_changed_during_preview",
-                        List.of(), List.of(), UNVERSIONED_TERRAIN) : result;
-    }
-
-    private static <T> StructureOperation.@Nullable Result<T> permissionFailure(ServerLevel host, Entity actor,
-                                                                              StructureCaptureRequest request) {
-        if (actor instanceof ServerPlayer player && (player.isSpectator() || !player.getAbilities().mayBuild)) {
-            return failure(StructureOperation.Status.DENIED, "capture_actor_cannot_build");
-        }
-        for (var position : request.positions()) {
-            if (!host.isInWorldBounds(position) || !host.getWorldBorder().isWithinBounds(position)) {
-                return failure(StructureOperation.Status.DENIED, "capture_source_out_of_world");
-            }
-            if (host.getChunkSource().getChunkNow(position.getX() >> 4, position.getZ() >> 4) == null) {
-                return failure(StructureOperation.Status.TERRAIN_PENDING, "capture_source_chunk_unloaded");
-            }
-            try {
-                if (!actor.mayInteract(host, position) || !host.mayInteract(actor, position)
-                        || !request.permission().test(host, position)) {
-                    return failure(StructureOperation.Status.DENIED, "capture_source_permission_denied");
-                }
-            } catch (RuntimeException denied) {
-                return failure(StructureOperation.Status.DENIED, "capture_source_permission_unavailable");
-            }
-        }
-        return null;
-    }
-
-    private static CapturePlanRegistry registry(MinecraftServer server) {
-        return REGISTRIES.computeIfAbsent(server, ignored -> new CapturePlanRegistry());
-    }
-
-    private static boolean actorUnavailable(ServerLevel host, @Nullable Entity actor) {
-        return actor == null || !actor.isAlive() || actor.isRemoved() || actor.level() != host
-                || (actor instanceof ServerPlayer player && player.hasDisconnected());
-    }
-
-    private static void requireThread(ServerLevel host) {
-        Objects.requireNonNull(host, "host");
-        if (!host.getServer().isSameThread()) throw new IllegalStateException("Extraction requires the server thread");
-    }
-
-    private static <T> StructureOperation.Result<T> failure(StructureOperation.Status status, String detail) {
-        return new StructureOperation.Result<>(status, detail, Optional.empty(), Optional.empty());
     }
 }

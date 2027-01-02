@@ -41,80 +41,26 @@ import java.util.*;
 public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
         implements WirelessUser, GeoBlockEntity, OwnedDevice {
     private static final RawAnimation SPINNING = RawAnimation.begin().thenLoop("spinning");
-    private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private static final int MAX_ENERGY = 50_000;
     private static final String OPS_MANAGED_SATS = "ops_managed_sats";
     private static final String OPS_RETARGET_NETS = "ops_retarget_nets";
     private static final String OPS_REBIND_LASERS = "ops_rebind_lasers";
-
-    public record ManagedSatRow(
-            int index,
-            String dimPath,
-            String phase,
-            boolean powered,
-            boolean hyper,
-            String id8,
-            boolean laserBound,
-            int unpoweredTicks,
-            int crashTimeout,
-            int forceCrashTicks,
-            String strikeMode,
-            int strikeCooldownTicks
-    ) {
-    }
-
-    public record RetargetNetRow(String nodeName, String displayName, boolean isCurrentSatNetwork) {
-    }
-
+    private final AnimatableInstanceCache geoCache = GeckoLibUtil.createInstanceCache(this);
     private @Nullable BlockPos connectedNodePos;
     private @Nullable UUID ownerUuid;
     private int energyStored;
     private int selectedSatelliteIndex;
-
     private int selectableLaserCount;
-
     private int managedSatelliteCount;
-
     private String opsFeedbackKey = "";
-
     private List<ManagedSatRow> managedSatelliteList = List.of();
-
     private List<RetargetNetRow> retargetNetworkList = List.of();
-
     private List<MisakaNetworkLasers.LaserRow> rebindLaserList = List.of();
-
     private String selectedSatNetworkName = "";
-
     private boolean subjectsEnsured;
 
     public AerospaceSignalCabinBlockEntity(BlockPos pos, BlockState state) {
         super(BlockEntityTypes.AEROSPACE_SIGNAL_CABIN.get(), pos, state);
-    }
-
-    @Override
-    public void onLoad() {
-        super.onLoad();
-        if (!subjectsEnsured && level instanceof ServerLevel serverLevel && isMain()) {
-            ensureSubjectPresent(serverLevel);
-            subjectsEnsured = true;
-        }
-    }
-
-    public @Nullable AerospaceSignalCabinBlockEntity mainEntity() {
-        MultiBlockEntity main = getMain();
-        return main instanceof AerospaceSignalCabinBlockEntity cabin ? cabin : null;
-    }
-
-    public AABB getRenderBoundingBox() {
-        BlockPos base = isMain() ? worldPosition : (mainPos != null ? mainPos : worldPosition);
-        return new AABB(
-                base.getX() - 0.5,
-                base.getY() - 0.5,
-                base.getZ() - 0.5,
-                base.getX() + 1.5,
-                base.getY() + AerospaceSignalCabinBlock.HEIGHT + 0.5,
-                base.getZ() + 1.5
-        );
     }
 
     public static void tick(Level level, BlockPos ignoredPos, BlockState ignoredState, AerospaceSignalCabinBlockEntity be) {
@@ -142,6 +88,32 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
                 || !Objects.equals(beforeNetName, be.selectedSatNetworkName)) {
             be.markAndSync();
         }
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (!subjectsEnsured && level instanceof ServerLevel serverLevel && isMain()) {
+            ensureSubjectPresent(serverLevel);
+            subjectsEnsured = true;
+        }
+    }
+
+    public @Nullable AerospaceSignalCabinBlockEntity mainEntity() {
+        MultiBlockEntity main = getMain();
+        return main instanceof AerospaceSignalCabinBlockEntity cabin ? cabin : null;
+    }
+
+    public AABB getRenderBoundingBox() {
+        BlockPos base = isMain() ? worldPosition : (mainPos != null ? mainPos : worldPosition);
+        return new AABB(
+                base.getX() - 0.5,
+                base.getY() - 0.5,
+                base.getZ() - 0.5,
+                base.getX() + 1.5,
+                base.getY() + AerospaceSignalCabinBlock.HEIGHT + 0.5,
+                base.getZ() + 1.5
+        );
     }
 
     private boolean hasMenuOpen(ServerLevel serverLevel) {
@@ -798,5 +770,24 @@ public final class AerospaceSignalCabinBlockEntity extends MultiBlockEntity
     @Override
     public Packet<ClientGamePacketListener> getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    public record ManagedSatRow(
+            int index,
+            String dimPath,
+            String phase,
+            boolean powered,
+            boolean hyper,
+            String id8,
+            boolean laserBound,
+            int unpoweredTicks,
+            int crashTimeout,
+            int forceCrashTicks,
+            String strikeMode,
+            int strikeCooldownTicks
+    ) {
+    }
+
+    public record RetargetNetRow(String nodeName, String displayName, boolean isCurrentSatNetwork) {
     }
 }

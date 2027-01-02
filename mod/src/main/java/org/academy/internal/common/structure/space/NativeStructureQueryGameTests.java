@@ -77,8 +77,8 @@ public final class NativeStructureQueryGameTests {
         private final ServerLevel host;
         private final StructureBackend backend;
         private final Vec3 center;
+        private final StructureHandle b;
         private StructureHandle a;
-        private StructureHandle b;
         private @Nullable BlockPos hostBlocker;
         private boolean finished;
 
@@ -88,16 +88,25 @@ public final class NativeStructureQueryGameTests {
             backend = StructureSpaces.backend(host.getServer());
             var origin = helper.absolutePos(new BlockPos(4, 0, 4));
             center = new Vec3(origin.getX() + 0.5, host.getMaxY() - 20.5, origin.getZ() + 0.5);
+            var fixtures = host.getServer().overworld().getDataStorage().computeIfAbsent(FixtureIndex.TYPE);
+            a = fixture(fixtures, 0);
+            try {
+                b = fixture(fixtures, 1);
+            } catch (RuntimeException | Error failure) {
+                unloadFixture(a);
+                throw failure;
+            }
+        }
+
+        private static BlockPos bulkPosition(int index) {
+            return new BlockPos(index % 64 - 32, 32 + index / 4096, index / 64 % 64 - 32);
         }
 
         private void start() {
-            helper.runAtTickTime(990, () -> guarded(() -> {
-                throw new AssertionError("Native structure query did not finish before its deadline");
-            }));
             guarded(() -> {
-                var fixtures = host.getServer().overworld().getDataStorage().computeIfAbsent(FixtureIndex.TYPE);
-                a = fixture(fixtures, 0);
-                b = fixture(fixtures, 1);
+                helper.runAtTickTime(990, () -> guarded(() -> {
+                    throw new AssertionError("Native structure query did not finish before its deadline");
+                }));
                 await(() -> active(a) && active(b), 200, this::verifyShapesAndRevisions);
             });
         }
@@ -381,10 +390,6 @@ public final class NativeStructureQueryGameTests {
             return NativeStructureRuntime.backend(host.getServer());
         }
 
-        private static BlockPos bulkPosition(int index) {
-            return new BlockPos(index % 64 - 32, 32 + index / 4096, index / 64 % 64 - 32);
-        }
-
         private void clearPresentationFixture() {
             var level = storage(a);
             var fluidCell = CELL.east();
@@ -439,8 +444,11 @@ public final class NativeStructureQueryGameTests {
                 second.writeByte(0);
                 second.writeVarInt(Integer.MAX_VALUE);
                 var rejected = false;
-                try { NativeStructureView.STREAM_CODEC.decode(second); }
-                catch (DecoderException expected) { rejected = true; }
+                try {
+                    NativeStructureView.STREAM_CODEC.decode(second);
+                } catch (DecoderException expected) {
+                    rejected = true;
+                }
                 check(rejected, "The decoder must reject unknown state IDs instead of silently converting to air");
             } finally {
                 first.release();
@@ -477,8 +485,11 @@ public final class NativeStructureQueryGameTests {
 
         private void rejectView(Runnable action, String message) {
             var rejected = false;
-            try { action.run(); }
-            catch (IllegalArgumentException expected) { rejected = true; }
+            try {
+                action.run();
+            } catch (IllegalArgumentException expected) {
+                rejected = true;
+            }
             check(rejected, message);
         }
 
@@ -550,13 +561,15 @@ public final class NativeStructureQueryGameTests {
 
         private void cleanup() {
             if (hostBlocker != null) host.setBlock(hostBlocker, Blocks.AIR.defaultBlockState(), QUIET_FLAGS);
-            for (var handle : new StructureHandle[]{a, b}) {
-                if (handle == null) continue;
-                try {
-                    backend.unload(handle.reference());
-                } catch (RuntimeException failure) {
-                    AcademyCraft.LOGGER.error("Cannot unload query fixture {}", handle.reference(), failure);
-                }
+            unloadFixture(a);
+            unloadFixture(b);
+        }
+
+        private void unloadFixture(StructureHandle handle) {
+            try {
+                backend.unload(handle.reference());
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.error("Cannot unload query fixture {}", handle.reference(), failure);
             }
         }
 
@@ -601,9 +614,18 @@ public final class NativeStructureQueryGameTests {
             super(info);
         }
 
-        @Override public void run(GameTestHelper helper) { new Scenario(helper).start(); }
-        @Override public MapCodec<? extends GameTestInstance> codec() { return CODEC; }
-        @Override protected MutableComponent typeDescription() {
+        @Override
+        public void run(GameTestHelper helper) {
+            new Scenario(helper).start();
+        }
+
+        @Override
+        public MapCodec<? extends GameTestInstance> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected MutableComponent typeDescription() {
             return Component.literal("Native structure host rays, real shapes, occlusion and stale-hit rejection");
         }
     }

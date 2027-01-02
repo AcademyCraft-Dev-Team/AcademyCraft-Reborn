@@ -26,6 +26,15 @@ public final class DarkmatterBlockItem extends BlockItem implements DarkmatterSh
                         DarkmatterBlockProfile.DEFAULT));
     }
 
+    public static DarkmatterBlockProfile profile(ItemStack stack) {
+        return stack.getOrDefault(AddonItemDataComponents.DARKMATTER_BLOCK_PROFILE.get(),
+                DarkmatterBlockProfile.DEFAULT);
+    }
+
+    public static void setProfile(ItemStack stack, DarkmatterBlockProfile profile) {
+        stack.set(AddonItemDataComponents.DARKMATTER_BLOCK_PROFILE.get(), profile);
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
         var stack = context.getItemInHand();
@@ -49,15 +58,6 @@ public final class DarkmatterBlockItem extends BlockItem implements DarkmatterSh
     @Override
     public boolean usesDarkmatterIntegrity() {
         return false;
-    }
-
-    public static DarkmatterBlockProfile profile(ItemStack stack) {
-        return stack.getOrDefault(AddonItemDataComponents.DARKMATTER_BLOCK_PROFILE.get(),
-                DarkmatterBlockProfile.DEFAULT);
-    }
-
-    public static void setProfile(ItemStack stack, DarkmatterBlockProfile profile) {
-        stack.set(AddonItemDataComponents.DARKMATTER_BLOCK_PROFILE.get(), profile);
     }
 
     @Override

@@ -32,6 +32,16 @@ public class DevelopData {
         this.playerId = playerId;
     }
 
+    static int targetEnergy(int totalCost, int totalTicks, int elapsedTicks) {
+        if (totalCost <= 0 || totalTicks <= 0 || elapsedTicks <= 0) return 0;
+        return (int) ((long) totalCost * Math.min(elapsedTicks, totalTicks) / totalTicks);
+    }
+
+    static String targetIdOf(@Nullable DevelopAction action) {
+        if (action == null) return "";
+        return Objects.toString(action.getTargetId(), "");
+    }
+
     public UUID getPlayerId() {
         return playerId;
     }
@@ -136,16 +146,6 @@ public class DevelopData {
         } else {
             fail("Conditions changed");
         }
-    }
-
-    static int targetEnergy(int totalCost, int totalTicks, int elapsedTicks) {
-        if (totalCost <= 0 || totalTicks <= 0 || elapsedTicks <= 0) return 0;
-        return (int) ((long) totalCost * Math.min(elapsedTicks, totalTicks) / totalTicks);
-    }
-
-    static String targetIdOf(@Nullable DevelopAction action) {
-        if (action == null) return "";
-        return Objects.toString(action.getTargetId(), "");
     }
 
     private @Nullable WirelessUser resolveDeveloper(ServerPlayer player) {

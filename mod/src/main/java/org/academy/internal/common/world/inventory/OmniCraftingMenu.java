@@ -14,6 +14,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.BedBlock;
+import net.neoforged.neoforge.common.Tags;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.OmniCraftingTableBlockEntity;
@@ -74,6 +75,11 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
         this(id, playerInventory, ContainerLevelAccess.NULL, new SimpleContainer(1));
     }
 
+    private static boolean isBed(ItemStack stack) {
+        return stack.getItem() instanceof BlockItem blockItem
+                && blockItem.getBlock() instanceof BedBlock;
+    }
+
     @Override
     public void slotsChanged(Container container) {
         access.execute((level, _) -> {
@@ -104,8 +110,8 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
     }
 
     private boolean matchesAbilityDeveloperRecipe() {
-        return is(0, net.minecraft.world.item.Items.STAINED_GLASS_PANE.blue())
-                && is(1, net.minecraft.world.item.Items.STAINED_GLASS_PANE.blue())
+        return craftSlots.getItem(0).is(Tags.BlockItems.GLASS_PANES.item())
+                && craftSlots.getItem(1).is(Tags.BlockItems.GLASS_PANES.item())
                 && is(2, Items.ABILITY_CONTROL_TABLET.get())
                 && is(3, Items.WIND_GEN_BASE_SCREEN.get())
                 && isBed(craftSlots.getItem(4))
@@ -117,11 +123,6 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
 
     private boolean is(int slot, Item item) {
         return craftSlots.getItem(slot).is(item);
-    }
-
-    private static boolean isBed(ItemStack stack) {
-        return stack.getItem() instanceof BlockItem blockItem
-                && blockItem.getBlock() instanceof BedBlock;
     }
 
     private boolean hasSpecialRecipeResources() {

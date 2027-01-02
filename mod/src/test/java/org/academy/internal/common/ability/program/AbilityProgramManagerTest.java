@@ -3,11 +3,11 @@ package org.academy.internal.common.ability.program;
 import io.netty.buffer.Unpooled;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.AbilityCategoryNames;
-import org.academy.internal.common.ability.SkillNames;
-import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.ProgramBookCodec;
+import org.academy.api.common.ability.program.precision.PrecisionGraph;
+import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.server.world.level.storage.PlayerData;
 import org.academy.internal.server.world.level.storage.WorldData;
@@ -20,6 +20,25 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AbilityProgramManagerTest {
+    private static void assertDiagnostic(
+            ProgramVmDiagnostic expected,
+            String message
+    ) {
+        assertEquals(expected, AbilityProgramManager.actionDiagnostic(
+                new IllegalStateException(message)));
+    }
+
+    private static AbilityProgram program(Identifier category) {
+        return new AbilityProgram(
+                AbilityProgram.CURRENT_SCHEMA_VERSION,
+                UUID.fromString("10000000-0000-0000-0000-000000000001"),
+                "Server program",
+                category,
+                ProgramGraph.EMPTY,
+                ProgramEditorLayout.EMPTY
+        );
+    }
+
     @Test
     void precisionFeedbackRetainsItsSpecificReason() {
         assertEquals(ProgramVmDiagnostic.CONTROL_RESISTANCE, AbilityProgramManager.precisionDiagnostic(
@@ -273,25 +292,6 @@ class AbilityProgramManagerTest {
         assertEquals(
                 "message.academy.program.execution.diagnostic.block_unbreakable",
                 ProgramVmDiagnostic.BLOCK_UNBREAKABLE.translationKey()
-        );
-    }
-
-    private static void assertDiagnostic(
-            ProgramVmDiagnostic expected,
-            String message
-    ) {
-        assertEquals(expected, AbilityProgramManager.actionDiagnostic(
-                new IllegalStateException(message)));
-    }
-
-    private static AbilityProgram program(Identifier category) {
-        return new AbilityProgram(
-                AbilityProgram.CURRENT_SCHEMA_VERSION,
-                UUID.fromString("10000000-0000-0000-0000-000000000001"),
-                "Server program",
-                category,
-                ProgramGraph.EMPTY,
-                ProgramEditorLayout.EMPTY
         );
     }
 }

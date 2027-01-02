@@ -66,6 +66,34 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
                 .setValue(WEATHER_COVER, false));
     }
 
+    private static void fire(Level level, BlockPos pos, Trigger trigger, @Nullable Entity actor) {
+        if (level instanceof ServerLevel server && level.getBlockEntity(pos) instanceof DarkmatterBlockEntity block) {
+            DarkmatterBlocks.fire(server, pos, block, trigger, actor, null);
+        }
+    }
+
+    public static Optional<BlockState> resolveTemplate(Identifier id) {
+        return BuiltInRegistries.BLOCK.getOptional(id)
+                .filter(block -> !(block instanceof DarkmatterConfigurableBlock))
+                .map(Block::defaultBlockState)
+                .filter(state -> !state.isAir() && state.getFluidState().isEmpty());
+    }
+
+    private static Optional<BlockState> template(BlockGetter level, BlockPos pos) {
+        return profile(level, pos).behavior().template().flatMap(DarkmatterConfigurableBlock::resolveTemplate);
+    }
+
+    public static DarkmatterBlockProfile profile(BlockGetter level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof DarkmatterBlockEntity blockEntity
+                ? blockEntity.profile() : DarkmatterBlockProfile.DEFAULT;
+    }
+
+    private static ItemStack configuredStack(DarkmatterBlockProfile profile) {
+        var stack = new ItemStack(AddonItems.DARKMATTER_BLOCK.get());
+        DarkmatterBlockItem.setProfile(stack, profile);
+        return stack;
+    }
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(GRAVITY, CUSTOM_APPEARANCE, WEATHER_COVER);
@@ -75,10 +103,6 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
         var profile = DarkmatterBlockItem.profile(context.getItemInHand());
         return DarkmatterBlocks.validProfile(profile) ? stateForProfile(profile, context.getLevel(), context.getClickedPos()) : null;
-    }
-
-    public BlockState stateForProfile(DarkmatterBlockProfile profile) {
-        return stateForProfile(profile, EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 
     public BlockState stateForProfile(DarkmatterBlockProfile profile, BlockGetter level, BlockPos pos) {
@@ -140,9 +164,9 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
 
     @Override
     public <T extends BlockEntity> @Nullable BlockEntityTicker<T> getTicker(Level level, BlockState state,
-                                                                           BlockEntityType<T> type) {
+                                                                            BlockEntityType<T> type) {
         if (!(level instanceof ServerLevel server)) return null;
-        return (world, pos, current, entity) -> {
+        return (_, pos, _, entity) -> {
             if (!(entity instanceof DarkmatterBlockEntity block)) return;
             var gameTime = level.getGameTime();
             if (block.delayUntil() >= 0 && block.delayUntil() <= gameTime) {
@@ -151,7 +175,8 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
                 if (block.isRemoved()) return;
             }
             if (block.updateSignal(gameTime)) level.updateNeighborsAt(pos, this);
-            if (gameTime % DarkmatterEntanglement.PRODUCTION_INTERVAL_TICKS == 0) DarkmatterEntanglement.tick(server, block);
+            if (gameTime % DarkmatterEntanglement.PRODUCTION_INTERVAL_TICKS == 0)
+                DarkmatterEntanglement.tick(server, block);
         };
     }
 
@@ -170,13 +195,14 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
                                    @Nullable Orientation orientation, boolean isMoving) {
         if (level instanceof ServerLevel server && level.getBlockEntity(pos) instanceof DarkmatterBlockEntity block) {
             var powered = level.hasNeighborSignal(pos);
-            if (block.powerChanged(powered) && powered) DarkmatterBlocks.fire(server, pos, block, Trigger.REDSTONE, null, null);
+            if (block.powerChanged(powered) && powered)
+                DarkmatterBlocks.fire(server, pos, block, Trigger.REDSTONE, null, null);
         }
     }
 
     @Override
     protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
-                                         Player player, InteractionHand hand, BlockHitResult hit) {
+                                          Player player, InteractionHand hand, BlockHitResult hit) {
         if (hand == InteractionHand.MAIN_HAND) fire(level, pos, Trigger.INTERACT, player);
         return super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
@@ -219,16 +245,11 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
         }
     }
 
-    private static void fire(Level level, BlockPos pos, Trigger trigger, @Nullable Entity actor) {
-        if (level instanceof ServerLevel server && level.getBlockEntity(pos) instanceof DarkmatterBlockEntity block) {
-            DarkmatterBlocks.fire(server, pos, block, trigger, actor, null);
-        }
-    }
-
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         if (context instanceof EntityCollisionContext entityContext && entityContext.getEntity() != null
-                && profile(level, pos).behavior().passage().permits(entityContext.getEntity().getUUID())) return Shapes.empty();
+                && profile(level, pos).behavior().passage().permits(entityContext.getEntity().getUUID()))
+            return Shapes.empty();
         return template(level, pos).map(template -> template.getCollisionShape(level, pos, context))
                 .orElseGet(() -> super.getCollisionShape(state, level, pos, context));
     }
@@ -237,17 +258,6 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return template(level, pos).map(template -> template.getShape(level, pos, context))
                 .orElseGet(() -> super.getShape(state, level, pos, context));
-    }
-
-    public static Optional<BlockState> resolveTemplate(Identifier id) {
-        return BuiltInRegistries.BLOCK.getOptional(id)
-                .filter(block -> !(block instanceof DarkmatterConfigurableBlock))
-                .map(Block::defaultBlockState)
-                .filter(state -> !state.isAir() && state.getFluidState().isEmpty());
-    }
-
-    private static Optional<BlockState> template(BlockGetter level, BlockPos pos) {
-        return profile(level, pos).behavior().template().flatMap(DarkmatterConfigurableBlock::resolveTemplate);
     }
 
     @Override
@@ -304,21 +314,9 @@ public final class DarkmatterConfigurableBlock extends FallingBlock implements E
     }
 
     @Override
-    @Deprecated
-    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state,
-                                          boolean includeData) {
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state,
+                                       boolean includeData, Player player) {
         return configuredStack(profile(level, pos));
-    }
-
-    public static DarkmatterBlockProfile profile(BlockGetter level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof DarkmatterBlockEntity blockEntity
-                ? blockEntity.profile() : DarkmatterBlockProfile.DEFAULT;
-    }
-
-    private static ItemStack configuredStack(DarkmatterBlockProfile profile) {
-        var stack = new ItemStack(AddonItems.DARKMATTER_BLOCK.get());
-        DarkmatterBlockItem.setProfile(stack, profile);
-        return stack;
     }
 
     @Override

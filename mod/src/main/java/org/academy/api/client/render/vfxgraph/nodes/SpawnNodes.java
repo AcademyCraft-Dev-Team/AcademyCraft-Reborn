@@ -27,8 +27,10 @@ final class SpawnNodes {
             acc[0] -= n;
             ctx.spawnStart = buf.count();
             if (n == 0) return;
+            int admitted = Math.min(n, buf.remainingSpawns());
+            if (admitted <= 0) return;
             var p = new float[3];
-            for (var k = 0; k < n; k++) {
+            for (var k = 0; k < admitted; k++) {
                 shape.sample(ctx.random(), p);
                 var i = buf.spawn();
                 BlockSim.writeParticle(buf, i, p[0], p[1], p[2], vx, vy, vz, size, color, lifetime, layer);
@@ -56,8 +58,10 @@ final class SpawnNodes {
             }
             fired[0] = true;
             ctx.spawnStart = buf.count();
+            int admitted = Math.min(count, buf.remainingSpawns());
+            if (admitted <= 0) return;
             var p = new float[3];
-            for (var k = 0; k < count; k++) {
+            for (var k = 0; k < admitted; k++) {
                 shape.sample(ctx.random(), p);
                 var i = buf.spawn();
                 BlockSim.writeParticle(buf, i, p[0], p[1], p[2], vx, vy, vz, size, color, lifetime, layer);
@@ -84,8 +88,10 @@ final class SpawnNodes {
             ctx.spawnStart = buf.count();
             if (acc[0] < interval) return;
             acc[0] = 0f;
+            int admitted = Math.min(count, buf.remainingSpawns());
+            if (admitted <= 0) return;
             var p = new float[3];
-            for (var k = 0; k < count; k++) {
+            for (var k = 0; k < admitted; k++) {
                 shape.sample(ctx.random(), p);
                 var i = buf.spawn();
                 BlockSim.writeParticle(buf, i, p[0], p[1], p[2], vx, vy, vz, size, color, lifetime, layer);

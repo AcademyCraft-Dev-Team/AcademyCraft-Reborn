@@ -11,22 +11,8 @@ public final class FeatheredWingGeometry {
     private static final Vector3fc WRIST = new Vector3f(2.95f, 1.95f, .18f);
     private static final Vector3fc HAND = new Vector3f(3.65f, 1.72f, .28f);
 
-    private FeatheredWingGeometry() {}
-
-    public enum Row { PRIMARY, SECONDARY, LOWER_COVERT, UPPER_COVERT }
-    public record Pose(float deploy, float flap, float guard, float dash, float flightBlend) {
-        public Pose {
-            if (!Float.isFinite(deploy + flap + guard + dash + flightBlend)) throw new IllegalArgumentException("Non-finite wing pose");
-            deploy = Math.clamp(deploy, 0, 1);
-            flap = Math.clamp(flap, -.5f, .5f);
-            guard = Math.clamp(guard, 0, 1);
-            dash = Math.clamp(dash, 0, 1);
-            flightBlend = Math.clamp(flightBlend, 0, 1);
-        }
-        public Pose(float deploy, float flap, float guard, float dash) { this(deploy, flap, guard, dash, 0); }
+    private FeatheredWingGeometry() {
     }
-    public record Skeleton(Vector3f shoulder, Vector3f elbow, Vector3f wrist, Vector3f hand) {}
-    public record Feather(Vector3f root, Vector3f control, Vector3f tip, float halfWidth) {}
 
     public static float flightBlend(float bodyPitchRadians) {
         return Float.isFinite(bodyPitchRadians)
@@ -97,7 +83,11 @@ public final class FeatheredWingGeometry {
         float sinWrap = (float) Math.sin(wrap);
         float cosWrap = (float) Math.cos(wrap);
         for (var row : Row.values()) {
-            int count = switch (row) { case PRIMARY -> primaries; case SECONDARY -> secondaries; default -> coverts; };
+            int count = switch (row) {
+                case PRIMARY -> primaries;
+                case SECONDARY -> secondaries;
+                default -> coverts;
+            };
             for (int side : new int[]{-1, 1}) {
                 wingNormal.set(-side * sinWrap, 0, cosWrap).normalize();
                 for (int i = 0; i < count; i++) {
@@ -152,5 +142,29 @@ public final class FeatheredWingGeometry {
 
     private static void requireSide(int side) {
         if (side != -1 && side != 1) throw new IllegalArgumentException("Wing side must be -1 or 1");
+    }
+
+    public enum Row {PRIMARY, SECONDARY, LOWER_COVERT, UPPER_COVERT}
+
+    public record Pose(float deploy, float flap, float guard, float dash, float flightBlend) {
+        public Pose {
+            if (!Float.isFinite(deploy + flap + guard + dash + flightBlend))
+                throw new IllegalArgumentException("Non-finite wing pose");
+            deploy = Math.clamp(deploy, 0, 1);
+            flap = Math.clamp(flap, -.5f, .5f);
+            guard = Math.clamp(guard, 0, 1);
+            dash = Math.clamp(dash, 0, 1);
+            flightBlend = Math.clamp(flightBlend, 0, 1);
+        }
+
+        public Pose(float deploy, float flap, float guard, float dash) {
+            this(deploy, flap, guard, dash, 0);
+        }
+    }
+
+    public record Skeleton(Vector3f shoulder, Vector3f elbow, Vector3f wrist, Vector3f hand) {
+    }
+
+    public record Feather(Vector3f root, Vector3f control, Vector3f tip, float halfWidth) {
     }
 }

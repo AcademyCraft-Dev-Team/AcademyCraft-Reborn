@@ -24,7 +24,9 @@ public final class BeamErosion {
     private static final MaterialGrid BOTTOM = MaterialGrid.box(0, 0, 0, 16, 8, 16);
     private static final MaterialGrid TOP = MaterialGrid.box(0, 8, 0, 16, 16, 16);
     private static final ConcurrentHashMap<VoxelShape, MaterialGrid> STAIR_GRIDS = new ConcurrentHashMap<>();
-    private BeamErosion() {}
+
+    private BeamErosion() {
+    }
 
     static boolean standardSlab(BlockState state) {
         return state.getBlock().getClass() == SlabBlock.class;
@@ -56,10 +58,6 @@ public final class BeamErosion {
         return hasMaterialModel(state) && state.getDestroySpeed(level, pos) >= 0
                 && (standardSlab(state) || standardStair(state)
                 || Block.isShapeFullBlock(state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)));
-    }
-
-    public record Edit(ErodedBlocks.@Nullable Cell previous, ErodedBlocks.Cell next) {
-        public boolean collapses() { return next.collapses(); }
     }
 
     public static @Nullable Edit plan(ServerLevel level, BlockPos pos, BlockState state, Vec3 start, Vec3 end, double radius) {
@@ -107,5 +105,11 @@ public final class BeamErosion {
             if (Shapes.joinIsNotEmpty(contact, shape.getFaceShape(face.getOpposite()), BooleanOp.AND)) return true;
         }
         return false;
+    }
+
+    public record Edit(ErodedBlocks.@Nullable Cell previous, ErodedBlocks.Cell next) {
+        public boolean collapses() {
+            return next.collapses();
+        }
     }
 }

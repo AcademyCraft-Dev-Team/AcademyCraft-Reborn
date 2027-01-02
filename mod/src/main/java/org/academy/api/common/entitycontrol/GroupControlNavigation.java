@@ -9,14 +9,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+
 import java.util.*;
 import java.util.stream.Stream;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class GroupControlNavigation {
-    public enum Status { READY, DEFERRED, NO_PATH, UNLOADED, INVALID }
-    public record Result(Status status, @Nullable Vec3 position, @Nullable Path path) {}
     private static final int[][] SEARCH_OFFSETS = {
             {0, 0, 0}, {0, 1, 0}, {0, 2, 0}, {0, -1, 0},
             {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1},
@@ -28,8 +27,8 @@ public final class GroupControlNavigation {
     private static final Map<MinecraftServer, QueueState> QUEUES = new WeakHashMap<>();
     private static final Map<LivingEntity, PreparedPath> PREPARED = new WeakHashMap<>();
     private static final Map<LivingEntity, Search> LEGACY = new WeakHashMap<>();
-    private record PreparedPath(Vec3 destination, Path path, long tick) {}
-    private GroupControlNavigation() {}
+    private GroupControlNavigation() {
+    }
 
     public static Optional<Vec3> findNearestOccupablePosition(LivingEntity subject, Vec3 preferred) {
         if (!isFinite(preferred)) return Optional.empty();
@@ -62,7 +61,8 @@ public final class GroupControlNavigation {
     public static @Nullable Path takePreparedPath(Mob subject, Vec3 destination) {
         var prepared = PREPARED.remove(subject);
         if (prepared == null || subject.level().getGameTime() - prepared.tick > 20
-                || prepared.destination.distanceToSqr(destination) > 0.01 || !canOccupy(subject, destination)) return null;
+                || prepared.destination.distanceToSqr(destination) > 0.01 || !canOccupy(subject, destination))
+            return null;
         return prepared.path;
     }
 
@@ -121,13 +121,22 @@ public final class GroupControlNavigation {
         if (!isFinite(candidate)) return false;
         var level = subject.level();
         var block = BlockPos.containing(candidate);
-        if (block.getY() < level.getMinY() || block.getY() >= level.getMaxY() || !hasChunkAt(level, block)) return false;
+        if (block.getY() < level.getMinY() || block.getY() >= level.getMaxY() || !hasChunkAt(level, block))
+            return false;
         var moved = subject.getBoundingBox().move(candidate.subtract(subject.position()));
         return level.getWorldBorder().isWithinBounds(moved) && level.noCollision(subject, moved);
     }
 
     private static boolean isFinite(Vec3 value) {
         return Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
+    }
+
+    public enum Status {READY, DEFERRED, NO_PATH, UNLOADED, INVALID}
+
+    public record Result(Status status, @Nullable Vec3 position, @Nullable Path path) {
+    }
+
+    private record PreparedPath(Vec3 destination, Path path, long tick) {
     }
 
     public static final class Search implements AutoCloseable {
@@ -157,7 +166,8 @@ public final class GroupControlNavigation {
             if (closed) return new Result(Status.INVALID, null, null);
             if (result.status != Status.DEFERRED) return result;
             if (!(level instanceof ServerLevel serverLevel) || subject.level() != level || subject.isRemoved()) {
-                close(); return new Result(Status.INVALID, null, null);
+                close();
+                return new Result(Status.INVALID, null, null);
             }
             var queue = QUEUES.computeIfAbsent(serverLevel.getServer(), ignored -> new QueueState());
             requestedTick = Integer.toUnsignedLong(serverLevel.getServer().getTickCount());
@@ -170,9 +180,19 @@ public final class GroupControlNavigation {
         private void attempt(WorkBudget budget) {
             while (cursor < candidates.size()) {
                 var candidate = candidates.get(cursor);
-                if (!hasChunkAt(level, BlockPos.containing(candidate))) { unloaded = true; cursor++; continue; }
-                if (requireReachable && !canOccupy(subject, candidate)) { cursor++; continue; }
-                if (!(subject instanceof Mob mob)) { result = new Result(Status.READY, candidate, null); return; }
+                if (!hasChunkAt(level, BlockPos.containing(candidate))) {
+                    unloaded = true;
+                    cursor++;
+                    continue;
+                }
+                if (requireReachable && !canOccupy(subject, candidate)) {
+                    cursor++;
+                    continue;
+                }
+                if (!(subject instanceof Mob mob)) {
+                    result = new Result(Status.READY, candidate, null);
+                    return;
+                }
                 if (!budget.spend(WorkBudget.Operation.PATH)) return;
                 cursor++;
                 var path = mob.getNavigation().createPath(BlockPos.containing(candidate), reachRange);
@@ -184,10 +204,12 @@ public final class GroupControlNavigation {
 
                 break;
             }
-            if (cursor == candidates.size()) result = new Result(unloaded ? Status.UNLOADED : Status.NO_PATH, null, null);
+            if (cursor == candidates.size())
+                result = new Result(unloaded ? Status.UNLOADED : Status.NO_PATH, null, null);
         }
 
-        @Override public void close() {
+        @Override
+        public void close() {
             closed = true;
             if (level instanceof ServerLevel serverLevel) {
                 var queue = QUEUES.get(serverLevel.getServer());
@@ -202,28 +224,41 @@ public final class GroupControlNavigation {
         private final Map<Level, Integer> levelAttempts = new HashMap<>();
         private long tick = Long.MIN_VALUE;
         private int inspections;
+
         private void remove(Search search) {
             if (pending.remove(search)) pendingSubjects.computeIfPresent(search.subject.getUUID(),
                     (id, count) -> count == 1 ? null : count - 1);
         }
+
         private void drain(MinecraftServer server) {
             long now = Integer.toUnsignedLong(server.getTickCount());
-            if (tick != now) { tick = now; levelAttempts.clear(); inspections = 0; }
+            if (tick != now) {
+                tick = now;
+                levelAttempts.clear();
+                inspections = 0;
+            }
             var budget = WorkScheduling.budget(server);
             int remaining = pending.size();
             while (remaining-- > 0 && inspections < 256 && !pending.isEmpty() && budget.available(WorkBudget.Operation.PATH)) {
                 inspections++;
                 var search = pending.getFirst();
-                if (search.closed || search.subject.isRemoved() || search.subject.level() != search.level) { search.close(); continue; }
+                if (search.closed || search.subject.isRemoved() || search.subject.level() != search.level) {
+                    search.close();
+                    continue;
+                }
 
-                if (now - search.requestedTick > 200) { remove(search); continue; }
+                if (now - search.requestedTick > 200) {
+                    remove(search);
+                    continue;
+                }
                 pending.remove(search);
                 pending.add(search);
                 if (search.attemptedTick == now || levelAttempts.getOrDefault(search.level, 0) >= 4) continue;
                 search.attemptedTick = now;
                 levelAttempts.merge(search.level, 1, Integer::sum);
-                try (var ignored = budget.measure()) { search.attempt(budget); }
-                catch (RuntimeException failure) {
+                try (var ignored = budget.measure()) {
+                    search.attempt(budget);
+                } catch (RuntimeException failure) {
                     search.failure = failure;
                     search.result = new Result(Status.INVALID, null, null);
                 }

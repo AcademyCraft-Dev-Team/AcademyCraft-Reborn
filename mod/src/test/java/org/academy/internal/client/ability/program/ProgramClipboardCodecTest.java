@@ -5,10 +5,10 @@ import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
+import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeCatalog;
 import org.academy.internal.common.ability.aeromanip.program.AeromanipProgramNodeIds;
 import org.academy.internal.common.ability.program.registry.BaseAbilityProgramDefinition;
-import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -17,14 +17,75 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class ProgramClipboardCodecTest {
     private static final Identifier CATEGORY = Identifier.parse("academy:precision");
+
+    private static ProgramGraph.@Nullable Node find(AbilityProgram program, Identifier type) {
+        return program.graph().nodes().stream()
+                .filter(node -> node.type().equals(type)).findFirst().orElse(null);
+    }
+
+    private static boolean hasEdge(
+            AbilityProgram program, int fromNode, String fromPort, int toNode, String toPort
+    ) {
+        return program.graph().edges().stream().anyMatch(edge ->
+                edge.from().nodeId() == fromNode && edge.from().port().equals(fromPort)
+                        && edge.to().nodeId() == toNode && edge.to().port().equals(toPort));
+    }
+
+    private static JsonObject blockPosition() {
+        var configuration = new JsonObject();
+        configuration.addProperty("dimension", "minecraft:overworld");
+        configuration.addProperty("x", 10);
+        configuration.addProperty("y", 64);
+        configuration.addProperty("z", 10);
+        return configuration;
+    }
+
+    private static JsonObject upwardDirection() {
+        var configuration = new JsonObject();
+        configuration.addProperty("x", 0.0);
+        configuration.addProperty("y", 1.0);
+        configuration.addProperty("z", 0.0);
+        return configuration;
+    }
+
+    private static AbilityProgram program() {
+        var nodes = List.of(
+                node(1, "entry"),
+                node(2, "value/scalar"),
+                node(3, "state/variable_set")
+        );
+        var edges = List.of(
+                edge(1, "flow", 3, "flow"),
+                edge(2, "value", 3, "value")
+        );
+        return new AbilityProgram(
+                AbilityProgram.CURRENT_SCHEMA_VERSION,
+                UUID.randomUUID(),
+                "Clipboard test",
+                CATEGORY,
+                new ProgramGraph(nodes, edges),
+                new ProgramEditorLayout(Map.of(
+                        1, new ProgramEditorLayout.NodePosition(0, 0),
+                        2, new ProgramEditorLayout.NodePosition(20, 30),
+                        3, new ProgramEditorLayout.NodePosition(80, 30)
+                ))
+        );
+    }
+
+    private static ProgramGraph.Node node(int id, String path) {
+        return new ProgramGraph.Node(
+                id, Identifier.parse("academy:program/core/" + path), 1, new JsonObject());
+    }
+
+    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
+        return new ProgramGraph.Edge(
+                new ProgramGraph.Endpoint(from, output),
+                new ProgramGraph.Endpoint(to, input));
+    }
 
     @Test
     void fragmentKeepsAllSelectedNodesInternalEdgesAndLayout() {
@@ -108,70 +169,5 @@ class ProgramClipboardCodecTest {
         assertEquals(6.0f, launch.configuration().getAsJsonObject().get("duration_seconds").getAsFloat());
         assertFalse(launch.configuration().getAsJsonObject()
                 .get("restore_when_settled").getAsBoolean());
-    }
-
-    private static ProgramGraph.@Nullable Node find(AbilityProgram program, Identifier type) {
-        return program.graph().nodes().stream()
-                .filter(node -> node.type().equals(type)).findFirst().orElse(null);
-    }
-
-    private static boolean hasEdge(
-            AbilityProgram program, int fromNode, String fromPort, int toNode, String toPort
-    ) {
-        return program.graph().edges().stream().anyMatch(edge ->
-                edge.from().nodeId() == fromNode && edge.from().port().equals(fromPort)
-                        && edge.to().nodeId() == toNode && edge.to().port().equals(toPort));
-    }
-
-    private static JsonObject blockPosition() {
-        var configuration = new JsonObject();
-        configuration.addProperty("dimension", "minecraft:overworld");
-        configuration.addProperty("x", 10);
-        configuration.addProperty("y", 64);
-        configuration.addProperty("z", 10);
-        return configuration;
-    }
-
-    private static JsonObject upwardDirection() {
-        var configuration = new JsonObject();
-        configuration.addProperty("x", 0.0);
-        configuration.addProperty("y", 1.0);
-        configuration.addProperty("z", 0.0);
-        return configuration;
-    }
-
-    private static AbilityProgram program() {
-        var nodes = List.of(
-                node(1, "entry"),
-                node(2, "value/scalar"),
-                node(3, "state/variable_set")
-        );
-        var edges = List.of(
-                edge(1, "flow", 3, "flow"),
-                edge(2, "value", 3, "value")
-        );
-        return new AbilityProgram(
-                AbilityProgram.CURRENT_SCHEMA_VERSION,
-                UUID.randomUUID(),
-                "Clipboard test",
-                CATEGORY,
-                new ProgramGraph(nodes, edges),
-                new ProgramEditorLayout(Map.of(
-                        1, new ProgramEditorLayout.NodePosition(0, 0),
-                        2, new ProgramEditorLayout.NodePosition(20, 30),
-                        3, new ProgramEditorLayout.NodePosition(80, 30)
-                ))
-        );
-    }
-
-    private static ProgramGraph.Node node(int id, String path) {
-        return new ProgramGraph.Node(
-                id, Identifier.parse("academy:program/core/" + path), 1, new JsonObject());
-    }
-
-    private static ProgramGraph.Edge edge(int from, String output, int to, String input) {
-        return new ProgramGraph.Edge(
-                new ProgramGraph.Endpoint(from, output),
-                new ProgramGraph.Endpoint(to, input));
     }
 }

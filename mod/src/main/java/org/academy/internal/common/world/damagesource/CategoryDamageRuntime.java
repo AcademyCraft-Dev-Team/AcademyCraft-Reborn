@@ -43,7 +43,8 @@ public final class CategoryDamageRuntime {
     }
 
     public static long now(LivingEntity target) {
-        return target.level().getServer().getTickCount();
+        if (!(target.level() instanceof ServerLevel level)) throw new IllegalStateException("Expected a server level");
+        return level.getServer().getTickCount();
     }
 
     public static int equipmentWear(float fixedDamage) {

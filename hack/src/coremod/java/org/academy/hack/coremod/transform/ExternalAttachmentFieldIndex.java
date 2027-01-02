@@ -15,10 +15,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 final class ExternalAttachmentFieldIndex {
+    static final Set<String> NUMERIC = Set.of("B", "S", "I", "J", "F", "D");
     private static final String ATTACHMENT = "net/neoforged/neoforge/attachment/AttachmentType";
     private static final Pattern STORAGE = Pattern.compile(ATTACHMENT + "<L([^;<]+);>");
-    static final Set<String> NUMERIC = Set.of("B", "S", "I", "J", "F", "D");
-
     private final Set<String> storage = new HashSet<>();
     private final Map<String, Set<String>> accesses = new HashMap<>();
 
@@ -35,11 +34,12 @@ final class ExternalAttachmentFieldIndex {
         }
         if (!constants.contains("/")) return;
         var reader = new ClassReader(bytes);
-        if (reader.getClassName().startsWith("org/academy/") || reader.getClassName().startsWith("net/minecraft/")) return;
+        if (reader.getClassName().startsWith("org/academy/") || reader.getClassName().startsWith("net/minecraft/"))
+            return;
         reader.accept(new ClassVisitor(Opcodes.ASM9) {
             @Override
             public @Nullable MethodVisitor visitMethod(int access, String name, String descriptor,
-                                                               String signature, String[] exceptions) {
+                                                       String signature, String[] exceptions) {
                 if (name.startsWith("<")) return null;
                 return new MethodVisitor(Opcodes.ASM9) {
                     @Override

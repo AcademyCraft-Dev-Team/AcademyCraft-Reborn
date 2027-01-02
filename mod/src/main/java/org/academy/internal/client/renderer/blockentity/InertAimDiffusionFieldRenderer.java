@@ -1,7 +1,5 @@
 package org.academy.internal.client.renderer.blockentity;
 
-import org.academy.api.client.render.Render;
-import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -12,6 +10,8 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.client.render.Render;
+import org.academy.internal.client.render.overlay.WorldLineOverlayPass;
 import org.academy.internal.common.world.level.block.ImaginaryDistrictPhase;
 import org.academy.internal.common.world.level.block.entity.InertAimDiffusionFieldBlockEntity;
 import org.joml.Matrix4f;
@@ -24,6 +24,17 @@ final class InertAimDiffusionFieldRenderer
     private static final float BOTTOM = -0.39F;
     private static final float TOP = 0.39F;
     private static final int[] SIDES = {0xFFFFAD2A, 0xFFE27816, 0xFFFFCA52};
+
+    private static void cap(VertexConsumer vertices, Matrix4f matrix, float y, int color, int second, int third) {
+        vertex(vertices, matrix, 0, y, color);
+        vertex(vertices, matrix, second, y, color);
+        vertex(vertices, matrix, third, y, color);
+        vertex(vertices, matrix, third, y, color);
+    }
+
+    private static void vertex(VertexConsumer vertices, Matrix4f matrix, int corner, float y, int color) {
+        vertices.addVertex(matrix, X[corner], y, Z[corner]).setColor(color);
+    }
 
     @Override
     public State createRenderState() {
@@ -58,17 +69,6 @@ final class InertAimDiffusionFieldRenderer
             cap(vertices, matrix, BOTTOM, 0xFFDA761C, 2, 1);
         });
         pose.popPose();
-    }
-
-    private static void cap(VertexConsumer vertices, Matrix4f matrix, float y, int color, int second, int third) {
-        vertex(vertices, matrix, 0, y, color);
-        vertex(vertices, matrix, second, y, color);
-        vertex(vertices, matrix, third, y, color);
-        vertex(vertices, matrix, third, y, color);
-    }
-
-    private static void vertex(VertexConsumer vertices, Matrix4f matrix, int corner, float y, int color) {
-        vertices.addVertex(matrix, X[corner], y, Z[corner]).setColor(color);
     }
 
     static final class State extends BlockEntityRenderState {

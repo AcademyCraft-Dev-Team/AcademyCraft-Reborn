@@ -1,10 +1,6 @@
 package org.academy.internal.common.sublevel;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 public final class SubLevelActivationRegistry {
     private static final Map<SubLevelId, Activation> ACTIVATIONS = new HashMap<>();

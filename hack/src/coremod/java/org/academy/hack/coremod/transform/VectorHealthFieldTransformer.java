@@ -3,15 +3,7 @@ package org.academy.hack.coremod.transform;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.FieldInsnNode;
-import org.objectweb.asm.tree.InsnList;
-import org.objectweb.asm.tree.MethodInsnNode;
-import org.objectweb.asm.tree.VarInsnNode;
-import org.objectweb.asm.tree.LdcInsnNode;
-import org.objectweb.asm.tree.MethodNode;
-import org.objectweb.asm.tree.IincInsnNode;
-import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.*;
 
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
@@ -19,7 +11,8 @@ import java.util.function.ToIntFunction;
 final class VectorHealthFieldTransformer {
     private static final String GUARD = "org/academy/internal/common/ability/accelerator/reflection/VectorHealthFields";
 
-    private VectorHealthFieldTransformer() {}
+    private VectorHealthFieldTransformer() {
+    }
 
     static int apply(ClassNode owner, Predicate<FieldInsnNode> selected, ToIntFunction<FieldInsnNode> direction) {
         int changed = 0;

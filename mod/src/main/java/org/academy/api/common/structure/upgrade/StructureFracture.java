@@ -3,14 +3,11 @@ package org.academy.api.common.structure.upgrade;
 import net.minecraft.core.BlockPos;
 import org.academy.api.common.structure.StructureRef;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
 public interface StructureFracture {
     StructureOperation.Result<Plan> plan(StructureImpactFeed.LaunchAccess access, Request request);
+
     StructureOperation.Result<Reservation> reserve(StructureImpactFeed.LaunchAccess access, Plan plan);
 
     StructureOperation.Result<Receipt> commit(StructureImpactFeed.LaunchAccess access, Reservation reservation);
@@ -19,7 +16,7 @@ public interface StructureFracture {
 
     StructureOperation.Result<Progress> abort(StructureImpactFeed.LaunchAuthority authority, UUID operationId);
 
-    enum Phase { PLANNING, READY, RESERVING, RESERVED, COMMITTING, CLEANING_SOURCE, COMPLETED, ABORTED, RECOVERY_REQUIRED }
+    enum Phase {PLANNING, READY, RESERVING, RESERVED, COMMITTING, CLEANING_SOURCE, COMPLETED, ABORTED, RECOVERY_REQUIRED}
 
     record Request(UUID launchId, StructureImpactFeed.Contact contact, double energy, int maxFragments) {
         public Request {
@@ -45,11 +42,14 @@ public interface StructureFracture {
             Objects.requireNonNull(planId, "planId");
             Objects.requireNonNull(launchId, "launchId");
             fragments = List.copyOf(fragments);
-            if (fragments.isEmpty() || fragments.size() > 64) throw new IllegalArgumentException("Invalid fragment count");
+            if (fragments.isEmpty() || fragments.size() > 64)
+                throw new IllegalArgumentException("Invalid fragment count");
             var owned = new HashSet<BlockPos>();
-            for (var fragment : fragments) for (var cell : fragment.cells()) {
-                if (!owned.add(cell) || owned.size() > 65_536) throw new IllegalArgumentException("Duplicate/oversized ownership");
-            }
+            for (var fragment : fragments)
+                for (var cell : fragment.cells()) {
+                    if (!owned.add(cell) || owned.size() > 65_536)
+                        throw new IllegalArgumentException("Duplicate/oversized ownership");
+                }
         }
     }
 
@@ -61,7 +61,9 @@ public interface StructureFracture {
     }
 
     record Receipt(List<StructureRef> children) {
-        public Receipt { children = List.copyOf(children); }
+        public Receipt {
+            children = List.copyOf(children);
+        }
     }
 
     record Progress(UUID operationId, UUID planId, Phase phase, Optional<Plan> preparedPlan,

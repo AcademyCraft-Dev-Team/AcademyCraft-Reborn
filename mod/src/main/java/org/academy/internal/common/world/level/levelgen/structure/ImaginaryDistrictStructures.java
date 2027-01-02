@@ -11,11 +11,10 @@ import org.academy.AcademyCraft;
 public final class ImaginaryDistrictStructures {
     private static final DeferredRegister<StructureType<?>> TYPES =
             DeferredRegister.create(Registries.STRUCTURE_TYPE, AcademyCraft.MOD_ID);
-    private static final DeferredRegister<StructurePieceType> PIECES =
-            DeferredRegister.create(Registries.STRUCTURE_PIECE, AcademyCraft.MOD_ID);
-
     static final DeferredHolder<StructureType<?>, StructureType<ImaginaryDistrictFragmentStructure>> FRAGMENT =
             TYPES.register("imaginary_district_fragment", () -> () -> ImaginaryDistrictFragmentStructure.CODEC);
+    private static final DeferredRegister<StructurePieceType> PIECES =
+            DeferredRegister.create(Registries.STRUCTURE_PIECE, AcademyCraft.MOD_ID);
     static final DeferredHolder<StructurePieceType, StructurePieceType> FRAGMENT_PIECE =
             PIECES.register("imaginary_district_fragment", () -> (context, tag) -> new ImaginaryDistrictFragmentPiece(tag));
     static final DeferredHolder<StructurePieceType, StructurePieceType> COMPLEX_PIECE =

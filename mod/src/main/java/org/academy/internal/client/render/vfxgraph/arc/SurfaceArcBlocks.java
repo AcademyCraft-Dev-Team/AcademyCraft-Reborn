@@ -1,6 +1,7 @@
 package org.academy.internal.client.render.vfxgraph.arc;
 
-import org.academy.api.client.render.vfxgraph.curve.*;
+import org.academy.api.client.render.vfxgraph.curve.MeshDistance;
+import org.academy.api.client.render.vfxgraph.curve.SurfaceDistributor;
 import org.academy.api.client.render.vfxgraph.model.VfxBlock;
 import org.academy.api.client.render.vfxgraph.nodes.BlockProps;
 import org.academy.api.client.render.vfxgraph.nodes.OutputBlocks;

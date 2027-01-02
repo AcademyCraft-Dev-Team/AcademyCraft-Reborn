@@ -13,20 +13,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AddonExtensionApisTest {
-    private static final class SampleAddonState {
-        int points;
-        boolean repaired;
-
-        boolean repair() {
-            if (points < 0) {
-                points = 0;
-                repaired = true;
-                return true;
-            }
-            return false;
-        }
-    }
-
     @Test
     void playerExtensionDataRoundTripsAndPreservesUnknownAddonJson() {
         var key = PlayerExtensionData.register(
@@ -63,5 +49,19 @@ class AddonExtensionApisTest {
 
         assertNotNull(DamageRuleExtensions.incomingRules(DamageRuleExtensions.IncomingStage.BEFORE_VECTOR_BOUNDARY));
         assertNotNull(CommandExtensions.debugSubcommands());
+    }
+
+    private static final class SampleAddonState {
+        int points;
+        boolean repaired;
+
+        boolean repair() {
+            if (points < 0) {
+                points = 0;
+                repaired = true;
+                return true;
+            }
+            return false;
+        }
     }
 }

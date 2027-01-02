@@ -6,6 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VectorDefenseProficiencyTest {
+    private static void assertCost(int milestone, float expectedCost) {
+        var result = VectorDefenseProficiency.calculate(
+                10.0f, 100.0f, 1_000.0f, 1.0f, milestone, 0.0f, false);
+        assertTrue(result.isFull());
+        assertEquals(expectedCost, result.baseCpCost(), 1.0E-6f);
+    }
+
     @Test
     void tenDamageUsesTheFourDiscreteCostTiers() {
         assertCost(0, 20.0f);
@@ -94,12 +101,5 @@ class VectorDefenseProficiencyTest {
         assertTrue(result.isFull());
         assertEquals(Float.MAX_VALUE, result.processedDamage());
         assertEquals(250.0f, result.baseCpCost(), 1.0E-6f);
-    }
-
-    private static void assertCost(int milestone, float expectedCost) {
-        var result = VectorDefenseProficiency.calculate(
-                10.0f, 100.0f, 1_000.0f, 1.0f, milestone, 0.0f, false);
-        assertTrue(result.isFull());
-        assertEquals(expectedCost, result.baseCpCost(), 1.0E-6f);
     }
 }

@@ -5,4 +5,8 @@ import org.jspecify.annotations.Nullable;
 @FunctionalInterface
 public interface EffectBlockGeometrySource {
     @Nullable BlockGeometryFrame sample(float timeSeconds);
+
+    default boolean ownsTimeline() {
+        return false;
+    }
 }

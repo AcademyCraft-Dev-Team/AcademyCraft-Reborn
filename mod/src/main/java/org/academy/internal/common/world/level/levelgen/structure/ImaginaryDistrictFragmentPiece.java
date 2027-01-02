@@ -42,6 +42,16 @@ final class ImaginaryDistrictFragmentPiece extends StructurePiece {
         layoutVersion = tag.getIntOr("layout_version", LAYOUT_VERSION);
     }
 
+    private static boolean isColumnBlocked(
+            WorldGenLevel level, BlockPos.MutableBlockPos cursor, int x, int z, int minY, int maxY
+    ) {
+        for (int y = minY; y <= maxY; y++) {
+            var state = level.getBlockState(cursor.set(x, y, z));
+            if (state.hasBlockEntity() || state.is(Blocks.BEDROCK) || !state.getFluidState().isEmpty()) return true;
+        }
+        return false;
+    }
+
     @Override
     protected void addAdditionalSaveData(StructurePieceSerializationContext context, CompoundTag tag) {
         tag.store("origin", BlockPos.CODEC, origin);
@@ -116,15 +126,5 @@ final class ImaginaryDistrictFragmentPiece extends StructurePiece {
         }
         chunk.setData(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT,
                 Optional.of(new ImaginaryDistrictFragmentChunk(origin, Set.copyOf(poolCells))));
-    }
-
-    private static boolean isColumnBlocked(
-            WorldGenLevel level, BlockPos.MutableBlockPos cursor, int x, int z, int minY, int maxY
-    ) {
-        for (int y = minY; y <= maxY; y++) {
-            var state = level.getBlockState(cursor.set(x, y, z));
-            if (state.hasBlockEntity() || state.is(Blocks.BEDROCK) || !state.getFluidState().isEmpty()) return true;
-        }
-        return false;
     }
 }

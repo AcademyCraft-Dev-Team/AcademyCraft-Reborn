@@ -1,6 +1,5 @@
 package org.academy.addon.client.renderer.entity;
 
-import org.academy.addon.client.AddonResources;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -12,6 +11,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import org.academy.addon.client.AddonResources;
 import org.academy.addon.client.renderer.entity.state.DarkmatterCutSlashRenderState;
 import org.academy.addon.common.world.entity.skill.DarkmatterCutSlash;
 import org.joml.Matrix4f;

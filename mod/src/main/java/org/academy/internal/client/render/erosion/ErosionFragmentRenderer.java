@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -36,39 +37,48 @@ import java.util.WeakHashMap;
 
 public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragment, ErosionFragmentRenderer.State> {
     private static final Identifier SKIN = Identifier.withDefaultNamespace("textures/entity/zombie/zombie.png");
-    record Surface(ErosionFragment.Piece piece, @Nullable TextureAtlasSprite sprite, @Nullable TextureAtlasSprite charred, @Nullable TextureAtlasSprite molten) {}
-    private static final class FrozenBody {
-        final List<MaterialSurface.FrozenFace> faces;
-        final EntityVisualSnapshot original;
-        @Nullable EntityVisualSnapshot cold;
-        FrozenBody(List<MaterialSurface.FrozenFace> faces, EntityVisualSnapshot original) {
-            this.faces = faces;
-            this.original = original;
-        }
-        EntityVisualSnapshot at(ErosionFragment.Piece piece, double now) {
-            if (cold != null) return cold;
-            var mesh = MaterialSurface.shade(faces, piece.grid(), now);
-            var result = new EntityVisualSnapshot(mesh, original.materials(), Vec3.ZERO, 0);
-            if (now >= piece.grid().heat().lastTick() + MaterialHeat.LIFETIME) cold = result;
-            return result;
+    private final WeakHashMap<ErosionFragment.Piece, FrozenBody> frozen = new WeakHashMap<>();
+
+    public ErosionFragmentRenderer(EntityRendererProvider.Context context) {
+        super(context);
+    }
+
+    static void drawBlock(Surface surface, double now, VoxelLighting lighting, Vec3 origin, PoseStack.Pose pose,
+                          VertexConsumer buffer) {
+        var piece = surface.piece();
+        for (var face : VoxelFaces.of(piece.grid(), BeamErosion.original(piece.material()))) {
+            var dir = face.normal();
+            var heat = VoxelFaces.temperature(piece.grid().heat(), face, now);
+            var skin = face.finish() == MaterialGrid.Finish.ORIGINAL
+                    ? surface.sprite() : heat > .06f ? surface.molten() : surface.charred();
+            if (skin == null) continue;
+            var normal = Vec3.atLowerCornerOf(dir.getUnitVec3i());
+            int color = ThermalFinish.tint(face.finish(), -1, heat);
+            int emission = Math.max(piece.material().getLightEmission(), ThermalFinish.emission(face.finish(), heat));
+            for (var v : face.vertices()) {
+                var sample = lighting.piece(origin, piece, v, normal).emitting(emission);
+                float u = (float) (dir.getStepX() != 0 ? v.z : v.x);
+                float t = (float) (dir.getStepY() != 0 ? v.z : 1 - v.y);
+                buffer.addVertex(pose, (float) v.x, (float) v.y, (float) v.z).setColor(sample.color(color)).setUv(skin.getU(u), skin.getV(t))
+                        .setLight(sample.light()).setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setNormal(pose, dir.getStepX(), dir.getStepY(), dir.getStepZ());
+            }
         }
     }
-    private final WeakHashMap<ErosionFragment.Piece,FrozenBody> frozen = new WeakHashMap<>();
-    private record Body(ErosionFragment.Piece piece, EntityVisualSnapshot mesh) {}
-    public static final class State extends EntityRenderState {
-        private final List<Surface> surfaces = new ArrayList<>();
-        private final List<Body> bodies = new ArrayList<>();
-        private double now;
+
+    @Override
+    public State createRenderState() {
+        return new State();
     }
-    public ErosionFragmentRenderer(EntityRendererProvider.Context context) { super(context); }
-    @Override public State createRenderState() { return new State(); }
-    @Override public void extractRenderState(ErosionFragment entity, State state, float partialTick) {
+
+    @Override
+    public void extractRenderState(ErosionFragment entity, State state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
         state.surfaces.clear();
         state.bodies.clear();
         var level = Minecraft.getInstance().level;
         if (level == null) return;
-        state.now = (double)level.getGameTime() + partialTick;
+        state.now = (double) level.getGameTime() + partialTick;
         var models = Minecraft.getInstance().getModelManager().getBlockStateModelSet();
         for (var p : entity.pieces()) {
             if (p.source().isPresent()) {
@@ -85,17 +95,17 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
                         }
                     }
                     if (actor instanceof LivingEntity living) {
-                        var snap = EntitySnapshotCapture.custom(living,partialTick)
-                                .or(() -> new VanillaEntitySnapshot().capture(living,partialTick,false));
+                        var snap = EntitySnapshotCapture.custom(living, partialTick)
+                                .or(() -> new VanillaEntitySnapshot().capture(living, partialTick, false));
                         if (snap.isPresent()) {
-                            var frame = LivingErosion.Frame.of(living,partialTick);
-                            var mesh = MaterialSurface.freeze(snap.get().mesh(),frame,p.grid(),EntityMaterialProfiles.original(living));
+                            var frame = LivingErosion.Frame.of(living, partialTick);
+                            var mesh = MaterialSurface.freeze(snap.get().mesh(), frame, p.grid(), EntityMaterialProfiles.original(living));
                             surface = new FrozenBody(mesh, snap.get());
-                            frozen.put(p,surface);
+                            frozen.put(p, surface);
                         }
                     }
                 }
-                if (surface != null) state.bodies.add(new Body(p,surface.at(p,state.now)));
+                if (surface != null) state.bodies.add(new Body(p, surface.at(p, state.now)));
                 continue;
             }
             var sprite = p.bodyPart() < 0 ? models.getParticleMaterial(p.material(), level, entity.blockPosition()).sprite() : null;
@@ -104,14 +114,20 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
                     sprite == null ? null : ThermalFinish.sprite(MaterialGrid.Finish.MOLTEN, level, entity.blockPosition())));
         }
     }
-    @Override public void submit(State state, PoseStack poses, SubmitNodeCollector output, CameraRenderState camera) {
+
+    @Override
+    public void submit(State state, PoseStack poses, SubmitNodeCollector output, CameraRenderState camera) {
+        var origin = new Vec3(state.x, state.y, state.z);
+        var lighting = VoxelLighting.current();
+        double now = state.now;
         for (var body : state.bodies) {
             var piece = body.piece();
             poses.pushPose();
-            poses.translate(piece.offset().x,piece.offset().y,piece.offset().z);
+            poses.translate(piece.offset().x, piece.offset().y, piece.offset().z);
             poses.rotate(new Quaternionf(piece.rotation()));
-            poses.scale((float)piece.size().x,(float)piece.size().y,(float)piece.size().z);
-            MaterialSurface.submit(body.mesh(), poses, output);
+            poses.scale((float) piece.size().x, (float) piece.size().y, (float) piece.size().z);
+            MaterialSurface.submit(body.mesh(), poses, output, v -> lighting.piece(origin, piece, v.position(), v.normal())
+                    .emitting(LightCoordsUtil.block(v.light())));
             poses.popPose();
         }
         for (var surface : state.surfaces) {
@@ -119,34 +135,48 @@ public final class ErosionFragmentRenderer extends EntityRenderer<ErosionFragmen
             poses.pushPose();
             poses.translate(piece.offset().x, piece.offset().y, piece.offset().z);
             poses.rotate(new Quaternionf(piece.rotation()));
-            poses.scale((float)piece.size().x,(float)piece.size().y,(float)piece.size().z);
+            poses.scale((float) piece.size().x, (float) piece.size().y, (float) piece.size().z);
             var sprite = surface.sprite;
             output.submitCustomGeometry(poses, RenderTypes.entityCutout(sprite == null ? SKIN : Sheets.BLOCKS_MAPPER.sheet()), (pose, buffer) -> {
                 if (sprite == null) {
-                    ErodedZombieModel.fragment(ZombieErosion.PARTS.get(piece.bodyPart()), piece.grid(), pose, buffer, state.lightCoords);
+                    ErodedZombieModel.fragment(ZombieErosion.PARTS.get(piece.bodyPart()), piece, pose, buffer, lighting, origin);
                     return;
                 }
-                drawBlock(surface, state.now, state.lightCoords, pose, buffer);
+                drawBlock(surface, now, lighting, origin, pose, buffer);
             });
             poses.popPose();
         }
     }
 
-    static void drawBlock(Surface surface, double now, int light, PoseStack.Pose pose,
-                          VertexConsumer buffer) {
-        var piece = surface.piece();
-        for (var face : piece.grid().thermalFaces(BeamErosion.original(piece.material()))) {
-            var dir = face.normal();
-            var heat = piece.grid().heat().at(face.a().lerp(face.c(), .5), now);
-            var skin = face.finish() == MaterialGrid.Finish.ORIGINAL
-                    ? surface.sprite() : heat > .06f ? surface.molten() : surface.charred();
-            for (var v : face.vertices()) {
-                float u = (float)(dir.getStepX() != 0 ? v.z : v.x);
-                float t = (float)(dir.getStepY() != 0 ? v.z : 1-v.y);
-                buffer.addVertex(pose,(float)v.x,(float)v.y,(float)v.z).setColor(ThermalFinish.tint(face.finish(), -1, heat)).setUv(skin.getU(u), skin.getV(t))
-                        .setLight(ThermalFinish.light(face.finish(), light, heat)).setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setNormal(pose,dir.getStepX(),dir.getStepY(),dir.getStepZ());
-            }
+    record Surface(ErosionFragment.Piece piece, @Nullable TextureAtlasSprite sprite,
+                   @Nullable TextureAtlasSprite charred, @Nullable TextureAtlasSprite molten) {
+    }
+
+    private static final class FrozenBody {
+        final List<MaterialSurface.FrozenFace> faces;
+        final EntityVisualSnapshot original;
+        @Nullable EntityVisualSnapshot cold;
+
+        FrozenBody(List<MaterialSurface.FrozenFace> faces, EntityVisualSnapshot original) {
+            this.faces = faces;
+            this.original = original;
         }
+
+        EntityVisualSnapshot at(ErosionFragment.Piece piece, double now) {
+            if (cold != null) return cold;
+            var mesh = MaterialSurface.shade(faces, piece.grid(), now);
+            var result = new EntityVisualSnapshot(mesh, original.materials(), Vec3.ZERO, 0);
+            if (now >= piece.grid().heat().lastTick() + MaterialHeat.LIFETIME) cold = result;
+            return result;
+        }
+    }
+
+    private record Body(ErosionFragment.Piece piece, EntityVisualSnapshot mesh) {
+    }
+
+    public static final class State extends EntityRenderState {
+        private final List<Surface> surfaces = new ArrayList<>();
+        private final List<Body> bodies = new ArrayList<>();
+        private double now;
     }
 }

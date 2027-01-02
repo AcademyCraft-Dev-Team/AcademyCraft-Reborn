@@ -16,9 +16,6 @@ import net.neoforged.neoforge.common.DataMapHooks;
 import java.util.List;
 
 public final class DarkmatterBlockTransformer {
-    private DarkmatterBlockTransformer() {
-    }
-
     public static final BlockTransformer BLOCK_TRANSFORMER = new BlockTransformer(
             ImmutableList.<BlockTransformer.BlockTransformData>builder()
                     .addAll(axeTransforms())
@@ -26,6 +23,9 @@ public final class DarkmatterBlockTransformer {
                     .addAll(hoeTransforms())
                     .build()
     );
+
+    private DarkmatterBlockTransformer() {
+    }
 
     private static List<BlockTransformer.BlockTransformData> axeTransforms() {
         var scrape = RuleBasedStateProvider.builder();
@@ -41,7 +41,6 @@ public final class DarkmatterBlockTransformer {
         var logs = RuleBasedStateProvider.builder();
         for (var log : BuiltInRegistries.BLOCK) {
             var key = BuiltInRegistries.BLOCK.getKey(log);
-            if (key == null) continue;
             var path = key.getPath();
             if (!path.endsWith("_log") && !path.endsWith("_wood")) continue;
             var stripped = BuiltInRegistries.BLOCK.getOptional(

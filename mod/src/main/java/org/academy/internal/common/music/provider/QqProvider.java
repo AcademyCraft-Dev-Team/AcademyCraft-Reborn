@@ -18,43 +18,6 @@ public final class QqProvider implements MusicProviderApi {
     private static final String DEFAULT_SIP = "http://ws.stream.qqmusic.qq.com/";
     private static final int CODE_NO_PERMISSION = 104009;
 
-    @Override
-    public String name() {
-        return NAME;
-    }
-
-    @Override
-    public String referer() {
-        return "https://y.qq.com/";
-    }
-
-    private Map<String, String> headers(ProviderCredential credential) {
-        Map<String, String> headers = new HashMap<>();
-        headers.put("User-Agent", userAgent());
-        headers.put("Accept", "application/json, text/plain, */*");
-        headers.put("Accept-Language", "zh-CN,zh;q=0.8,en-US;q=0.3,en;q=0.2");
-        headers.put("Content-Type", "application/json;charset=utf-8");
-        headers.put("Referer", "https://y.qq.com/");
-        headers.put("Origin", "https://y.qq.com");
-        var cookie = credential.qqCookieString();
-        if (!cookie.isBlank()) {
-            headers.put("Cookie", cookie);
-        }
-        return headers;
-    }
-
-    @Override
-    public List<ProviderSearchResult> search(@Nullable String query, ProviderCredential credential) throws IOException {
-        if (query == null || query.isBlank()) {
-            return Collections.emptyList();
-        }
-        var request = buildSearchRequest(query);
-        var payload = request.toString();
-        var url = MUSICS_URL + "?sign=" + QqRequestSigner.sign(payload);
-        var root = HttpUtil.postJson(url, payload, headers(credential)).json();
-        return parseSearchResponse(root);
-    }
-
     static JsonObject buildSearchRequest(String query) {
         var comm = new JsonObject();
         comm.addProperty("ct", "19");
@@ -115,6 +78,191 @@ public final class QqProvider implements MusicProviderApi {
             ));
         }
         return results;
+    }
+
+    private static @Nullable JsonObject requireReqData(JsonObject root, String moduleKey) throws IOException {
+        if (root == null) {
+            throw new IOException("QQ 音乐接口响应为空");
+        }
+        var rootCode = getInt(root, "code");
+        if (rootCode != 0) {
+            throw new IOException("QQ 音乐接口返回错误（code=" + rootCode + "）");
+        }
+        if (!root.has(moduleKey) || !root.get(moduleKey).isJsonObject()) {
+            throw new IOException("QQ 音乐接口响应缺少 " + moduleKey + " 字段");
+        }
+        var module = root.getAsJsonObject(moduleKey);
+        var moduleCode = getInt(module, "code");
+        if (moduleCode != 0) {
+            if (moduleCode == 2001) {
+                throw new IOException("QQ 音乐请求被拒绝（code=2001），请稍后重试或登录后再试");
+            }
+            if (moduleCode == CODE_NO_PERMISSION) {
+                var permissionData = new JsonObject();
+                permissionData.addProperty("code", moduleCode);
+                return permissionData;
+            }
+            throw new IOException("QQ 音乐接口返回错误（code=" + moduleCode + "）");
+        }
+        if (!module.has("data") || !module.get("data").isJsonObject()) {
+            return null;
+        }
+        return module.getAsJsonObject("data");
+    }
+
+    private static List<String> resolveStreamUrls(@Nullable JsonObject data) {
+        if (data == null || !data.has("midurlinfo")) return Collections.emptyList();
+        var baseUrls = resolveBaseUrls(data);
+        var result = new LinkedHashSet<String>();
+        for (var element : data.getAsJsonArray("midurlinfo")) {
+            var info = element.getAsJsonObject();
+            if (info == null || !info.has("purl")) continue;
+            var purl = info.get("purl").getAsString();
+            if (purl == null || purl.isBlank()) continue;
+            for (var baseUrl : baseUrls) result.add(baseUrl + purl);
+        }
+        return List.copyOf(result);
+    }
+
+    private static List<String> resolveBaseUrls(@Nullable JsonObject data) {
+        var result = new LinkedHashSet<String>();
+        if (data != null && data.has("sip")) {
+            var sip = data.getAsJsonArray("sip");
+            if (sip != null) {
+                for (var element : sip) {
+                    var value = element.getAsString();
+                    if (value == null || value.isBlank()) continue;
+                    var normalized = value.endsWith("/") ? value : value + "/";
+                    result.add(normalized);
+                    if (normalized.startsWith("http://")) {
+                        result.add("https://" + normalized.substring("http://".length()));
+                    }
+                }
+            }
+        }
+        if (result.isEmpty()) result.add(DEFAULT_SIP);
+        return List.copyOf(result);
+    }
+
+    public static List<String> buildSupportedFilenames(
+            @Nullable String mediaMid,
+            long size128Mp3,
+            long size320Mp3,
+            long sizeFlac
+    ) {
+        if (mediaMid == null || mediaMid.isBlank()) return Collections.emptyList();
+        var filenames = new ArrayList<String>();
+        if (size320Mp3 > 0) filenames.add("M800" + mediaMid + ".mp3");
+        if (size128Mp3 > 0) filenames.add("M500" + mediaMid + ".mp3");
+        if (sizeFlac > 0) filenames.add("F000" + mediaMid + ".flac");
+        if (filenames.isEmpty()) filenames.add("M500" + mediaMid + ".mp3");
+        return List.copyOf(filenames);
+    }
+
+    private static String effectiveUin(ProviderCredential credential) {
+        return credential.hasQqCredential() ? credential.qqMusicId() : "0";
+    }
+
+    public static String diagnoseNoSource(boolean vip, ProviderCredential credential, int apiCode) {
+        if (apiCode == CODE_NO_PERMISSION) {
+            if (vip) {
+                return diagnoseVipWithoutSource(credential);
+            }
+            return "该歌曲为付费/VIP 曲目，当前账号无播放权限";
+        }
+        if (vip) {
+            return diagnoseVipWithoutSource(credential);
+        }
+        if (apiCode != 0) {
+            return "QQ 音乐未返回可播放的音频源（code=" + apiCode + "）";
+        }
+        return "QQ 音乐未返回可播放的音频源";
+    }
+
+    private static String diagnoseVipWithoutSource(ProviderCredential credential) {
+        if (!credential.hasQqCredential()) {
+            return "付费歌曲需登录 QQ 音乐账号（VIP）后才能播放";
+        }
+        if (credential.isQqExpired()) {
+            return "QQ 音乐登录已过期，请重新登录后再播放付费歌曲";
+        }
+        return "付费歌曲暂时无法播放，请确认账号具备 VIP 权限";
+    }
+
+    private static boolean isVipSong(JsonObject song) {
+        return song.has("pay") && song.getAsJsonObject("pay").has("pay_play")
+                && song.getAsJsonObject("pay").get("pay_play").getAsInt() == 1;
+    }
+
+    private static String joinSingers(JsonObject song) {
+        List<String> singers = new ArrayList<>();
+        if (song.has("singer")) {
+            for (var singerElement : song.getAsJsonArray("singer")) {
+                singers.add(getString(singerElement.getAsJsonObject(), "name"));
+            }
+        }
+        return String.join("/", singers);
+    }
+
+    private static long getLong(@Nullable JsonObject object, String key) {
+        if (object == null || !object.has(key) || object.get(key).isJsonNull()) return 0L;
+        try {
+            return object.get(key).getAsLong();
+        } catch (RuntimeException ignored) {
+            return 0L;
+        }
+    }
+
+    private static int getInt(@Nullable JsonObject object, String key) {
+        if (object == null || !object.has(key) || object.get(key).isJsonNull()) return 0;
+        try {
+            return object.get(key).getAsInt();
+        } catch (RuntimeException ignored) {
+            return 0;
+        }
+    }
+
+    private static String getString(@Nullable JsonObject object, String key) {
+        return object != null && object.has(key) && !object.get(key).isJsonNull()
+                ? object.get(key).getAsString()
+                : "";
+    }
+
+    @Override
+    public String name() {
+        return NAME;
+    }
+
+    @Override
+    public String referer() {
+        return "https://y.qq.com/";
+    }
+
+    private Map<String, String> headers(ProviderCredential credential) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("User-Agent", userAgent());
+        headers.put("Accept", "application/json, text/plain, */*");
+        headers.put("Accept-Language", "zh-CN,zh;q=0.8,en-US;q=0.3,en;q=0.2");
+        headers.put("Content-Type", "application/json;charset=utf-8");
+        headers.put("Referer", "https://y.qq.com/");
+        headers.put("Origin", "https://y.qq.com");
+        var cookie = credential.qqCookieString();
+        if (!cookie.isBlank()) {
+            headers.put("Cookie", cookie);
+        }
+        return headers;
+    }
+
+    @Override
+    public List<ProviderSearchResult> search(@Nullable String query, ProviderCredential credential) throws IOException {
+        if (query == null || query.isBlank()) {
+            return Collections.emptyList();
+        }
+        var request = buildSearchRequest(query);
+        var payload = request.toString();
+        var url = MUSICS_URL + "?sign=" + QqRequestSigner.sign(payload);
+        var root = HttpUtil.postJson(url, payload, headers(credential)).json();
+        return parseSearchResponse(root);
     }
 
     @Override
@@ -301,154 +449,6 @@ public final class QqProvider implements MusicProviderApi {
             throw new IOException("QQ 音乐接口返回错误（code=" + dataCode + "）");
         }
         return data;
-    }
-
-    private static @Nullable JsonObject requireReqData(JsonObject root, String moduleKey) throws IOException {
-        if (root == null) {
-            throw new IOException("QQ 音乐接口响应为空");
-        }
-        var rootCode = getInt(root, "code");
-        if (rootCode != 0) {
-            throw new IOException("QQ 音乐接口返回错误（code=" + rootCode + "）");
-        }
-        if (!root.has(moduleKey) || !root.get(moduleKey).isJsonObject()) {
-            throw new IOException("QQ 音乐接口响应缺少 " + moduleKey + " 字段");
-        }
-        var module = root.getAsJsonObject(moduleKey);
-        var moduleCode = getInt(module, "code");
-        if (moduleCode != 0) {
-            if (moduleCode == 2001) {
-                throw new IOException("QQ 音乐请求被拒绝（code=2001），请稍后重试或登录后再试");
-            }
-            if (moduleCode == CODE_NO_PERMISSION) {
-                var permissionData = new JsonObject();
-                permissionData.addProperty("code", moduleCode);
-                return permissionData;
-            }
-            throw new IOException("QQ 音乐接口返回错误（code=" + moduleCode + "）");
-        }
-        if (!module.has("data") || !module.get("data").isJsonObject()) {
-            return null;
-        }
-        return module.getAsJsonObject("data");
-    }
-
-    private static List<String> resolveStreamUrls(@Nullable JsonObject data) {
-        if (data == null || !data.has("midurlinfo")) return Collections.emptyList();
-        var baseUrls = resolveBaseUrls(data);
-        var result = new LinkedHashSet<String>();
-        for (var element : data.getAsJsonArray("midurlinfo")) {
-            var info = element.getAsJsonObject();
-            if (info == null || !info.has("purl")) continue;
-            var purl = info.get("purl").getAsString();
-            if (purl == null || purl.isBlank()) continue;
-            for (var baseUrl : baseUrls) result.add(baseUrl + purl);
-        }
-        return List.copyOf(result);
-    }
-
-    private static List<String> resolveBaseUrls(@Nullable JsonObject data) {
-        var result = new LinkedHashSet<String>();
-        if (data != null && data.has("sip")) {
-            var sip = data.getAsJsonArray("sip");
-            if (sip != null) {
-                for (var element : sip) {
-                    var value = element.getAsString();
-                    if (value == null || value.isBlank()) continue;
-                    var normalized = value.endsWith("/") ? value : value + "/";
-                    result.add(normalized);
-                    if (normalized.startsWith("http://")) {
-                        result.add("https://" + normalized.substring("http://".length()));
-                    }
-                }
-            }
-        }
-        if (result.isEmpty()) result.add(DEFAULT_SIP);
-        return List.copyOf(result);
-    }
-
-    public static List<String> buildSupportedFilenames(
-            @Nullable String mediaMid,
-            long size128Mp3,
-            long size320Mp3,
-            long sizeFlac
-    ) {
-        if (mediaMid == null || mediaMid.isBlank()) return Collections.emptyList();
-        var filenames = new ArrayList<String>();
-        if (size320Mp3 > 0) filenames.add("M800" + mediaMid + ".mp3");
-        if (size128Mp3 > 0) filenames.add("M500" + mediaMid + ".mp3");
-        if (sizeFlac > 0) filenames.add("F000" + mediaMid + ".flac");
-        if (filenames.isEmpty()) filenames.add("M500" + mediaMid + ".mp3");
-        return List.copyOf(filenames);
-    }
-
-    private static String effectiveUin(ProviderCredential credential) {
-        return credential.hasQqCredential() ? credential.qqMusicId() : "0";
-    }
-
-    public static String diagnoseNoSource(boolean vip, ProviderCredential credential, int apiCode) {
-        if (apiCode == CODE_NO_PERMISSION) {
-            if (vip) {
-                return diagnoseVipWithoutSource(credential);
-            }
-            return "该歌曲为付费/VIP 曲目，当前账号无播放权限";
-        }
-        if (vip) {
-            return diagnoseVipWithoutSource(credential);
-        }
-        if (apiCode != 0) {
-            return "QQ 音乐未返回可播放的音频源（code=" + apiCode + "）";
-        }
-        return "QQ 音乐未返回可播放的音频源";
-    }
-
-    private static String diagnoseVipWithoutSource(ProviderCredential credential) {
-        if (!credential.hasQqCredential()) {
-            return "付费歌曲需登录 QQ 音乐账号（VIP）后才能播放";
-        }
-        if (credential.isQqExpired()) {
-            return "QQ 音乐登录已过期，请重新登录后再播放付费歌曲";
-        }
-        return "付费歌曲暂时无法播放，请确认账号具备 VIP 权限";
-    }
-
-    private static boolean isVipSong(JsonObject song) {
-        return song.has("pay") && song.getAsJsonObject("pay").has("pay_play")
-                && song.getAsJsonObject("pay").get("pay_play").getAsInt() == 1;
-    }
-
-    private static String joinSingers(JsonObject song) {
-        List<String> singers = new ArrayList<>();
-        if (song.has("singer")) {
-            for (var singerElement : song.getAsJsonArray("singer")) {
-                singers.add(getString(singerElement.getAsJsonObject(), "name"));
-            }
-        }
-        return String.join("/", singers);
-    }
-
-    private static long getLong(@Nullable JsonObject object, String key) {
-        if (object == null || !object.has(key) || object.get(key).isJsonNull()) return 0L;
-        try {
-            return object.get(key).getAsLong();
-        } catch (RuntimeException ignored) {
-            return 0L;
-        }
-    }
-
-    private static int getInt(@Nullable JsonObject object, String key) {
-        if (object == null || !object.has(key) || object.get(key).isJsonNull()) return 0;
-        try {
-            return object.get(key).getAsInt();
-        } catch (RuntimeException ignored) {
-            return 0;
-        }
-    }
-
-    private static String getString(@Nullable JsonObject object, String key) {
-        return object != null && object.has(key) && !object.get(key).isJsonNull()
-                ? object.get(key).getAsString()
-                : "";
     }
 
     public record TrackInfo(

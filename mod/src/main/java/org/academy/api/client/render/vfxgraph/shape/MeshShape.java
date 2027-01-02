@@ -11,7 +11,15 @@ import java.util.Random;
  */
 public final class MeshShape implements EmitterShape {
     private static final int FLOATS_PER_TRIANGLE = 9;
-
+    // 单位立方体 6 面（每面 4 顶点，逆时针）
+    private static final float[][][] CUBE_FACES = {
+            {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}}, // -Z
+            {{0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}}, // +Z
+            {{0, 0, 0}, {0, 1, 0}, {0, 1, 1}, {0, 0, 1}}, // -X
+            {{1, 0, 0}, {1, 0, 1}, {1, 1, 1}, {1, 1, 0}}, // +X
+            {{0, 0, 0}, {1, 0, 0}, {1, 0, 1}, {0, 0, 1}}, // -Y
+            {{0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}}, // +Y
+    };
     private final float ox;
     private final float oy;
     private final float oz;
@@ -114,14 +122,4 @@ public final class MeshShape implements EmitterShape {
         var nz = abx * acy - aby * acx;
         return 0.5f * (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
     }
-
-    // 单位立方体 6 面（每面 4 顶点，逆时针）
-    private static final float[][][] CUBE_FACES = {
-            {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}}, // -Z
-            {{0, 0, 1}, {0, 1, 1}, {1, 1, 1}, {1, 0, 1}}, // +Z
-            {{0, 0, 0}, {0, 1, 0}, {0, 1, 1}, {0, 0, 1}}, // -X
-            {{1, 0, 0}, {1, 0, 1}, {1, 1, 1}, {1, 1, 0}}, // +X
-            {{0, 0, 0}, {1, 0, 0}, {1, 0, 1}, {0, 0, 1}}, // -Y
-            {{0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}}, // +Y
-    };
 }

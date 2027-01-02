@@ -7,14 +7,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TemporalUiCancellationTest {
-    @Test void unusedMixinCallbackRemainsNullWithOrWithoutImmunity() {
+    @Test
+    void unusedMixinCallbackRemainsNullWithOrWithoutImmunity() {
         assertNull(TemporalBoundaryProtection.protectCallback(null, true));
         assertNull(TemporalBoundaryProtection.protectCallback(null, false));
         UiInputContext.run(() -> assertNull(
                 TemporalBoundaryProtection.protectCallback(null, true, UiInputContext::isActive)));
     }
 
-    @Test void guiHudScopeForwardsCancellationAndRestoresNestedScopeAfterFailure() {
+    @Test
+    void guiHudScopeForwardsCancellationAndRestoresNestedScopeAfterFailure() {
         var original = new CallbackInfo("keyPress", true);
         var proxy = TemporalBoundaryProtection.protectCallback(original, true, UiInputContext::isActive);
         assertNotNull(proxy);

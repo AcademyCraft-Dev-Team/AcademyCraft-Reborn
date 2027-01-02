@@ -21,6 +21,66 @@ final class NativePhysicsEngineIntegrationTest {
     private static final PhysicsVector GRAVITY = vector(0, -9.81, 0);
     private NativePhysicsLibrary library;
 
+    private static NativePhysicsBody floor(NativePhysicsWorld world) {
+        return body(world, BodyType.FIXED, pose(0, -0.5, 0), boxes(10, 0.5, 10), 0, false);
+    }
+
+    private static NativePhysicsBody cube(NativePhysicsWorld world, BodyType type,
+                                          double x, double y, double z, double halfExtent, boolean ccd) {
+        return body(world, type, pose(x, y, z), boxes(halfExtent, halfExtent, halfExtent), 0, ccd);
+    }
+
+    private static NativePhysicsBody body(NativePhysicsWorld world, BodyType type, PhysicsPose pose,
+                                          List<PhysicsBox> boxes, double restitution, boolean ccd) {
+        return world.createBody(type, pose, boxes, 1, 0.6, restitution, ccd);
+    }
+
+    private static PhysicsPose pose(double x, double y, double z) {
+        return new PhysicsPose(vector(x, y, z), PhysicsQuaternion.IDENTITY);
+    }
+
+    private static PhysicsVector vector(double x, double y, double z) {
+        return new PhysicsVector(x, y, z);
+    }
+
+    private static PhysicsBox box(PhysicsVector center, PhysicsVector halfExtents) {
+        return new PhysicsBox(center, PhysicsQuaternion.IDENTITY, halfExtents);
+    }
+
+    private static List<PhysicsBox> boxes(double x, double y, double z) {
+        return List.of(box(PhysicsVector.ZERO, vector(x, y, z)));
+    }
+
+    private static void steps(NativePhysicsWorld world, int count) {
+        for (int index = 0; index < count; index++) world.step(DT, 1);
+    }
+
+    private static void assertRange(double actual, double minimum, double maximum) {
+        assertTrue(Double.isFinite(actual) && actual >= minimum && actual <= maximum,
+                () -> "Expected " + actual + " in [" + minimum + ", " + maximum + "]");
+    }
+
+    private static void assertVectorEquals(PhysicsVector expected, PhysicsVector actual, double tolerance) {
+        assertEquals(expected.x(), actual.x(), tolerance);
+        assertEquals(expected.y(), actual.y(), tolerance);
+        assertEquals(expected.z(), actual.z(), tolerance);
+    }
+
+    private static void assertSameRotation(PhysicsQuaternion expected, PhysicsQuaternion actual) {
+        double dot = expected.x() * actual.x() + expected.y() * actual.y()
+                + expected.z() * actual.z() + expected.w() * actual.w();
+        assertEquals(1, Math.abs(dot), 1.0E-9, "Expected the same orientation (quaternion sign is immaterial)");
+    }
+
+    private static void assertFinite(PhysicsBodyState state) {
+        for (var vector : List.of(state.pose().position(), state.linearVelocity(), state.angularVelocity(),
+                state.localCenterOfMass(), state.principalInertia())) {
+            assertTrue(Double.isFinite(vector.x()) && Double.isFinite(vector.y()) && Double.isFinite(vector.z()));
+        }
+        var q = state.pose().rotation();
+        assertEquals(1, q.x() * q.x() + q.y() * q.y() + q.z() * q.z() + q.w() * q.w(), 1.0E-8);
+    }
+
     @BeforeEach
     void loadRealEngine() throws IOException {
         library = NativePhysicsLibrary.openConfigured();
@@ -423,7 +483,8 @@ final class NativePhysicsEngineIntegrationTest {
             assertThrows(RuntimeException.class, () -> world.createBody(BodyType.DYNAMIC, pose(0, 0, 0),
                     Collections.nCopies(257, box(PhysicsVector.ZERO, vector(0.1, 0.1, 0.1))), 1, 0, 0, false));
             assertEquals(original, body.state(), "Rejected calls must not advance or rewrite a live body");
-            for (int index = 1; index < NativePhysicsWorld.MAX_BODIES; index++) cube(world, BodyType.FIXED, index * 2, 0, 0, 0.25, false);
+            for (int index = 1; index < NativePhysicsWorld.MAX_BODIES; index++)
+                cube(world, BodyType.FIXED, index * 2, 0, 0, 0.25, false);
             assertThrows(RuntimeException.class, () -> cube(world, BodyType.FIXED, 300, 0, 0, 0.25, false));
             body.applyImpulse(vector(1, 0, 0), PhysicsVector.ZERO);
             world.step(DT, 1);
@@ -536,65 +597,6 @@ final class NativePhysicsEngineIntegrationTest {
         }
     }
 
-    private record ThinWallResult(double projectileX, double projectileVx, double wallX, double wallVx) {}
-
-    private static NativePhysicsBody floor(NativePhysicsWorld world) {
-        return body(world, BodyType.FIXED, pose(0, -0.5, 0), boxes(10, 0.5, 10), 0, false);
-    }
-
-    private static NativePhysicsBody cube(NativePhysicsWorld world, BodyType type,
-                                          double x, double y, double z, double halfExtent, boolean ccd) {
-        return body(world, type, pose(x, y, z), boxes(halfExtent, halfExtent, halfExtent), 0, ccd);
-    }
-
-    private static NativePhysicsBody body(NativePhysicsWorld world, BodyType type, PhysicsPose pose,
-                                          List<PhysicsBox> boxes, double restitution, boolean ccd) {
-        return world.createBody(type, pose, boxes, 1, 0.6, restitution, ccd);
-    }
-
-    private static PhysicsPose pose(double x, double y, double z) {
-        return new PhysicsPose(vector(x, y, z), PhysicsQuaternion.IDENTITY);
-    }
-
-    private static PhysicsVector vector(double x, double y, double z) {
-        return new PhysicsVector(x, y, z);
-    }
-
-    private static PhysicsBox box(PhysicsVector center, PhysicsVector halfExtents) {
-        return new PhysicsBox(center, PhysicsQuaternion.IDENTITY, halfExtents);
-    }
-
-    private static List<PhysicsBox> boxes(double x, double y, double z) {
-        return List.of(box(PhysicsVector.ZERO, vector(x, y, z)));
-    }
-
-    private static void steps(NativePhysicsWorld world, int count) {
-        for (int index = 0; index < count; index++) world.step(DT, 1);
-    }
-
-    private static void assertRange(double actual, double minimum, double maximum) {
-        assertTrue(Double.isFinite(actual) && actual >= minimum && actual <= maximum,
-                () -> "Expected " + actual + " in [" + minimum + ", " + maximum + "]");
-    }
-
-    private static void assertVectorEquals(PhysicsVector expected, PhysicsVector actual, double tolerance) {
-        assertEquals(expected.x(), actual.x(), tolerance);
-        assertEquals(expected.y(), actual.y(), tolerance);
-        assertEquals(expected.z(), actual.z(), tolerance);
-    }
-
-    private static void assertSameRotation(PhysicsQuaternion expected, PhysicsQuaternion actual) {
-        double dot = expected.x() * actual.x() + expected.y() * actual.y()
-                + expected.z() * actual.z() + expected.w() * actual.w();
-        assertEquals(1, Math.abs(dot), 1.0E-9, "Expected the same orientation (quaternion sign is immaterial)");
-    }
-
-    private static void assertFinite(PhysicsBodyState state) {
-        for (var vector : List.of(state.pose().position(), state.linearVelocity(), state.angularVelocity(),
-                state.localCenterOfMass(), state.principalInertia())) {
-            assertTrue(Double.isFinite(vector.x()) && Double.isFinite(vector.y()) && Double.isFinite(vector.z()));
-        }
-        var q = state.pose().rotation();
-        assertEquals(1, q.x() * q.x() + q.y() * q.y() + q.z() * q.z() + q.w() * q.w(), 1.0E-8);
+    private record ThinWallResult(double projectileX, double projectileVx, double wallX, double wallVx) {
     }
 }

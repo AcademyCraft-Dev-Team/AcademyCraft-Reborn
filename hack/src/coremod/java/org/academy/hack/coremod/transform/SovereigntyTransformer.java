@@ -20,7 +20,8 @@ final class SovereigntyTransformer {
     private static final String LIVING = "net/minecraft/world/entity/LivingEntity";
     private static final Logger LOGGER = LoggerFactory.getLogger(SovereigntyTransformer.class);
 
-    private SovereigntyTransformer() {}
+    private SovereigntyTransformer() {
+    }
 
     static int apply(ClassNode owner, SovereigntySettings settings, InputFieldOwnership fields) {
         if (owner.name.startsWith("org/academy/")) return 0;
@@ -97,10 +98,13 @@ final class SovereigntyTransformer {
     private static int guardField(ClassNode owner, MethodNode method, FieldInsnNode field, InputFieldOwnership fields) {
         String target;
         switch (field.name + ":" + field.desc) {
-            case "keyPresses:Lnet/minecraft/world/entity/player/Input;", "moveVector:Lnet/minecraft/world/phys/Vec2;" -> target = CLIENT_INPUT;
+            case "keyPresses:Lnet/minecraft/world/entity/player/Input;", "moveVector:Lnet/minecraft/world/phys/Vec2;" ->
+                    target = CLIENT_INPUT;
             case "clickCount:I", "isDown:Z" -> target = KEY;
             case "hurtTime:I" -> target = LIVING;
-            default -> { return 0; }
+            default -> {
+                return 0;
+            }
         }
         if (!fields.inherits(owner, field.owner, target, field.name, field.desc)) return 0;
         var before = field.getPrevious();

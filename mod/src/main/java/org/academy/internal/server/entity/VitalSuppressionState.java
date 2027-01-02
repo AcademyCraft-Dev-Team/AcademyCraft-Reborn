@@ -10,9 +10,15 @@ final class VitalSuppressionState {
     private final Map<Identifier, Contribution> sources = new HashMap<>();
     private long generation;
 
+    private static long deadline(long now, int durationTicks) {
+        return durationTicks == VitalSuppressionService.UNTIL_RELEASED
+                ? Long.MAX_VALUE : now + durationTicks;
+    }
+
     synchronized void rebaseClock(long delta) {
         for (var contribution : sources.values()) {
-            if (contribution.expires != Long.MAX_VALUE) contribution.expires = Math.addExact(contribution.expires, delta);
+            if (contribution.expires != Long.MAX_VALUE)
+                contribution.expires = Math.addExact(contribution.expires, delta);
         }
     }
 
@@ -40,11 +46,6 @@ final class VitalSuppressionState {
     synchronized void release(Identifier source, long token) {
         var contribution = sources.get(source);
         if (contribution != null && contribution.token == token) sources.remove(source);
-    }
-
-    private static long deadline(long now, int durationTicks) {
-        return durationTicks == VitalSuppressionService.UNTIL_RELEASED
-                ? Long.MAX_VALUE : now + durationTicks;
     }
 
     synchronized float ceiling(long now) {

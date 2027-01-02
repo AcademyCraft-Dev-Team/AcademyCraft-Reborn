@@ -56,7 +56,8 @@ public final class MisakaCallProvenance {
             Map.entry("MixinMisakaClientLevel", "net.minecraft.client.multiplayer.ClientLevel"),
             Map.entry("MixinMisakaClientPacketListener", "net.minecraft.client.multiplayer.ClientPacketListener"));
     private static final ClassValue<Map<String, Origin>> ORIGINS = new ClassValue<>() {
-        @Override protected Map<String, Origin> computeValue(Class<?> type) {
+        @Override
+        protected Map<String, Origin> computeValue(Class<?> type) {
             var result = new HashMap<String, Origin>();
             for (var method : type.getDeclaredMethods()) {
                 var merged = method.getDeclaredAnnotation(MixinMerged.class);
@@ -90,7 +91,8 @@ public final class MisakaCallProvenance {
 
     public static boolean repairPath(List<StackWalker.StackFrame> frames) {
         for (var frame : frames) {
-            if (frame.getDeclaringClass() == MisakaLifecycleGuard.class && frame.getMethodName().equals("repair")) return true;
+            if (frame.getDeclaringClass() == MisakaLifecycleGuard.class && frame.getMethodName().equals("repair"))
+                return true;
             if (!infrastructure(frame) && !engine(frame)) return false;
         }
         return false;
@@ -115,8 +117,8 @@ public final class MisakaCallProvenance {
     public static boolean ownCaller(Class<?> expected, String method) {
         return WALKER.walk(frames -> frames.filter(frame -> frame.getDeclaringClass() != MisakaCallProvenance.class
                         && frame.getDeclaringClass() != MisakaLifecycleGuard.class)
-                .findFirst().map(frame -> frame.getDeclaringClass() == expected
-                        && frame.getMethodName().equals(method)).orElse(false));
+                .limit(1).anyMatch(frame -> frame.getDeclaringClass() == expected
+                        && frame.getMethodName().equals(method)));
     }
 
     private static boolean infrastructure(StackWalker.StackFrame frame) {
@@ -125,7 +127,8 @@ public final class MisakaCallProvenance {
                 || type.getNestHost() == MisakaGuardedCollections.class
                 || type.getNestHost() == MisakaLifecycleGuard.class) return true;
         if (type == MisakaSisterEntity.class
-                && Set.of("onAddedToLevel", "remove", "onSyncedDataUpdated").contains(frame.getMethodName())) return true;
+                && Set.of("onAddedToLevel", "remove", "onSyncedDataUpdated").contains(frame.getMethodName()))
+            return true;
         if (type == MisakaLoadedSisterIndex.class
                 && (Set.of("remove", "scrubInstance").contains(frame.getMethodName())
                 || frame.getMethodName().equals("clearRuntime") && frame.getDescriptor().equals("()V")
@@ -134,9 +137,12 @@ public final class MisakaCallProvenance {
                 && vanillaSynthetic(frame))) return true;
         if (type == MisakaTrackingProtocol.class
                 && Set.of("start", "stop").contains(frame.getMethodName())
-                && frame.getDescriptor().equals("(Lnet/minecraft/server/level/ServerEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/Packet;)Lnet/minecraft/network/protocol/Packet;")) return true;
-        if (type == MisakaClientVitalAccess.class && Set.of("isAuthenticEntityData", "isAuthenticAttributeUpdate", "isAuthenticSerial").contains(frame.getMethodName())) return true;
-        if (type == MisakaVitalState.class && Set.of("writeHealthData", "beforeAttributeMutation", "trustedAttributeOperation", "clientSerialUpdated").contains(frame.getMethodName())) return true;
+                && frame.getDescriptor().equals("(Lnet/minecraft/server/level/ServerEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/protocol/Packet;)Lnet/minecraft/network/protocol/Packet;"))
+            return true;
+        if (type == MisakaClientVitalAccess.class && Set.of("isAuthenticEntityData", "isAuthenticAttributeUpdate", "isAuthenticSerial").contains(frame.getMethodName()))
+            return true;
+        if (type == MisakaVitalState.class && Set.of("writeHealthData", "beforeAttributeMutation", "trustedAttributeOperation", "clientSerialUpdated").contains(frame.getMethodName()))
+            return true;
         var origin = ORIGINS.get(type).get(frame.getMethodName() + frame.getDescriptor());
         if (origin != null && origin.mixin != null) {
             if (!OWN_MIXINS.contains(origin.mixin)) return false;

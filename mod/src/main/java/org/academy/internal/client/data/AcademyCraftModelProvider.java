@@ -30,6 +30,15 @@ public final class AcademyCraftModelProvider extends ModelProvider {
         super(output);
     }
 
+    private static void registerTrivialBlockWithItem(
+            BlockModelGenerators blockModels,
+            Block block,
+            TexturedModel.Provider modelProvider
+    ) {
+        blockModels.createTrivialBlock(block, modelProvider);
+        blockModels.registerSimpleItemModel(block, ModelLocationUtils.getModelLocation(block));
+    }
+
     @Override
     protected Stream<? extends Holder<Block>> getKnownBlocks() {
         var manual = Set.of(
@@ -316,14 +325,5 @@ public final class AcademyCraftModelProvider extends ModelProvider {
                         SolarGenSpecialRenderer.Unbaked.INSTANCE
                 )
         );
-    }
-
-    private static void registerTrivialBlockWithItem(
-            BlockModelGenerators blockModels,
-            Block block,
-            TexturedModel.Provider modelProvider
-    ) {
-        blockModels.createTrivialBlock(block, modelProvider);
-        blockModels.registerSimpleItemModel(block, ModelLocationUtils.getModelLocation(block));
     }
 }

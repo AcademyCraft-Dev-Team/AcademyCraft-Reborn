@@ -5,8 +5,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import org.academy.api.common.attribute.PlayerAttributes;
 import org.academy.AcademyAbilityEffects;
+import org.academy.api.common.attribute.PlayerAttributes;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
@@ -37,6 +37,7 @@ public final class EquipmentEffects {
         var previous = attribute.getModifier(source);
         if (previous != null && Double.compare(previous.amount(), safe) == 0) return;
         attribute.removeModifier(source);
-        if (safe > 0) attribute.addTransientModifier(new AttributeModifier(source, safe, AttributeModifier.Operation.ADD_VALUE));
+        if (safe > 0)
+            attribute.addTransientModifier(new AttributeModifier(source, safe, AttributeModifier.Operation.ADD_VALUE));
     }
 }

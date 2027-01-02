@@ -15,11 +15,6 @@ public final class ProgramBlockProperties {
     private ProgramBlockProperties() {
     }
 
-    @FunctionalInterface
-    public interface ExplosionResistanceResolver {
-        @Nullable Float resolve(ServerLevel level, BlockPos pos, BlockState state);
-    }
-
     public static void registerExplosionResistance(ExplosionResistanceResolver resolver) {
         Objects.requireNonNull(resolver, "resolver");
         if (!EXPLOSION_RESISTANCE_RESOLVERS.contains(resolver)) {
@@ -35,5 +30,10 @@ public final class ProgramBlockProperties {
             }
         }
         return state.getBlock().getExplosionResistance();
+    }
+
+    @FunctionalInterface
+    public interface ExplosionResistanceResolver {
+        @Nullable Float resolve(ServerLevel level, BlockPos pos, BlockState state);
     }
 }

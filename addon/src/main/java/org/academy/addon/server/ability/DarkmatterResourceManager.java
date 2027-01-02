@@ -16,11 +16,7 @@ import org.academy.api.common.ability.AbilityResourceSpec;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.common.data.AbilityData;
-import org.academy.api.server.ability.AbilityCapacity;
-import org.academy.api.server.ability.AbilityPlayerData;
-import org.academy.api.server.ability.AbilityPlayers;
-import org.academy.api.server.ability.AbilitySubsystem;
-import org.academy.api.server.ability.AbilitySync;
+import org.academy.api.server.ability.*;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
@@ -45,6 +41,90 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         this.playerDataManager = playerDataManager;
         this.playerCPManager = playerCPManager;
         this.syncManager = syncManager;
+    }
+
+    private static float matterOccupation(AbilityPlayerData data) {
+        return (float) data.getCpOccupations().stream()
+                .filter(AbilityData.CpOccupationData::isPermanent)
+                .filter(occupation -> GENERATION_SKILL_ID.equals(occupation.getSkillId()))
+                .mapToDouble(AbilityData.CpOccupationData::getAmount)
+                .sum();
+    }
+
+    static float baseCapacity(int abilityLevel, float powerMultiplier) {
+        var level = Math.clamp(abilityLevel, 0, 5);
+        return (BASE_MATTER + level * level * MATTER_PER_LEVEL_SQUARED) * powerMultiplier;
+    }
+
+    static float creationUnitCost(float cpPerUnit, float powerMultiplier) {
+        var base = Math.max(MIN_CREATED_CP_PER_UNIT,
+                normalizePositive(cpPerUnit, RESOURCE.occupiedCpPerUnit()));
+        return base / Math.max(1.0f, normalizePositive(powerMultiplier, 1.0f));
+    }
+
+    static float creatableUnits(float availableCp, float requestedUnits, @Nullable AbilityResourceSpec resource) {
+        if (!Float.isFinite(availableCp) || !Float.isFinite(requestedUnits)
+                || requestedUnits <= 0.0f || resource == null) return 0.0f;
+        var usableCp = Math.max(0.0f, availableCp - EPSILON);
+        return Math.min(requestedUnits, usableCp / resource.occupiedCpPerUnit());
+    }
+
+    static float recoverNaturalTotal(float current, float created, float baseCapacity) {
+        if (!Float.isFinite(current) || !Float.isFinite(created) || !Float.isFinite(baseCapacity)) return 0.0f;
+        var safeCurrent = Math.max(0.0f, current);
+        var safeCreated = Math.clamp(created, 0.0f, safeCurrent);
+        var natural = safeCurrent - safeCreated;
+        return safeCurrent + Math.clamp(Math.max(0.0f, baseCapacity) - natural, 0.0f, NATURAL_RECOVERY_PER_SECOND);
+    }
+
+    static float recoverNaturalMatter(float naturalMatter, float effectiveCapacity) {
+        if (!Float.isFinite(naturalMatter) || !Float.isFinite(effectiveCapacity)) return 0.0f;
+        var natural = Math.max(0.0f, naturalMatter);
+        var capacity = Math.max(0.0f, effectiveCapacity);
+        if (natural >= capacity) return natural;
+        return Math.min(capacity, natural + NATURAL_RECOVERY_PER_SECOND);
+    }
+
+    static @Nullable ConsumptionPlan planConsumption(float naturalMatter, float createdMatter,
+                                                     float createdCpDebt, float requestedUnits) {
+        if (!Float.isFinite(naturalMatter) || !Float.isFinite(createdMatter)
+                || !Float.isFinite(createdCpDebt) || !Float.isFinite(requestedUnits)
+                || naturalMatter < 0.0f || createdMatter < 0.0f
+                || createdCpDebt < 0.0f || requestedUnits <= 0.0f
+                || naturalMatter + createdMatter + EPSILON < requestedUnits) return null;
+        var consumedCreated = Math.min(requestedUnits, createdMatter);
+        var consumedNatural = Math.min(naturalMatter, requestedUnits - consumedCreated);
+        var releasedDebt = createdMatter <= EPSILON
+                ? 0.0f : createdCpDebt * (consumedCreated / createdMatter);
+        return new ConsumptionPlan(
+                Math.max(0.0f, naturalMatter - consumedNatural),
+                Math.max(0.0f, createdMatter - consumedCreated),
+                Math.max(0.0f, createdCpDebt - releasedDebt),
+                Math.max(0.0f, releasedDebt),
+                consumedCreated,
+                consumedNatural
+        );
+    }
+
+    static float affordableUnits(float availableCp, float releasedCp, float currentUnits,
+                                 @Nullable AbilityResourceSpec resource) {
+        if (!Float.isFinite(availableCp) || !Float.isFinite(releasedCp)
+                || !Float.isFinite(currentUnits) || resource == null) return 0.0f;
+        var budget = Math.max(0.0f, availableCp) + Math.max(0.0f, releasedCp);
+        return Math.clamp(currentUnits, 0.0f, budget / resource.occupiedCpPerUnit());
+    }
+
+    private static float unitsForOccupation(float occupiedCp) {
+        if (!Float.isFinite(occupiedCp) || occupiedCp <= 0.0f) return 0.0f;
+        return occupiedCp / RESOURCE.occupiedCpPerUnit();
+    }
+
+    private static float normalizeUnits(float value) {
+        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
+    }
+
+    private static float normalizePositive(float value, float fallback) {
+        return Float.isFinite(value) && value > 0.0f ? value : fallback;
     }
 
     @Override
@@ -144,16 +224,16 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         return tuneAlphaPoints(player, -delta * total * 0.5f);
     }
 
-    public boolean create(ServerPlayer player, float requestedUnits) {
-        return create(player, requestedUnits, RESOURCE.occupiedCpPerUnit());
+    private @Nullable AbilityPlayerData prepareMatterChange(ServerPlayer player, float units) {
+        if (units <= 0.0f || lacksMatterAccess(player)) return null;
+        reconcile(player);
+        return playerDataManager.getData(player.getUUID());
     }
 
     public boolean create(ServerPlayer player, float requestedUnits, float cpPerUnit) {
         var units = normalizeUnits(requestedUnits);
         var unitCost = creationUnitCost(cpPerUnit, playerCPManager.getAbilityPowerMultiplier(player.getUUID()));
-        if (units <= 0.0f || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, units);
         if (data == null) return false;
         var state = DarkmatterStateStore.get(data);
         var creatable = Math.min(units,
@@ -173,9 +253,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
 
     public boolean consume(ServerPlayer player, float requestedUnits, Skill consumer, int iterationTicks) {
         var units = normalizeUnits(requestedUnits);
-        if (units <= 0.0f || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, units);
         if (data == null) return false;
         var state = DarkmatterStateStore.get(data);
         var plan = planConsumption(state.getNaturalMatter(), state.getCreatedMatter(),
@@ -204,9 +282,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     @Override
     public boolean creditEarnedMatter(ServerPlayer player, float units) {
         var amount = normalizeUnits(units);
-        if (amount <= 0.0f || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, amount);
         if (data == null) return false;
         var state = DarkmatterStateStore.get(data);
         var next = state.getNaturalMatter() + amount;
@@ -218,9 +294,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
 
     public boolean reserve(ServerPlayer player, float units, Skill consumer, int iterationTicks) {
         var amount = normalizeUnits(units);
-        if (amount <= 0.0f || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, amount);
         if (data == null) return false;
         var state = DarkmatterStateStore.get(data);
         if (state.getReservedMatter() + amount > getBaseCapacity(player) + EPSILON) return false;
@@ -331,7 +405,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         if (state.isResourceInitialized()) return false;
         var current = data.getCpData().getCurrMP();
         var debt = matterOccupation(data);
-        var created = Math.min(current, unitsForOccupation(debt, RESOURCE));
+        var created = Math.min(current, unitsForOccupation(debt));
         state.initializeResource(Math.max(0.0f, current - created), created, debt);
         if (current > EPSILON || debt > EPSILON) {
             AcademyCraft.LOGGER.info(
@@ -387,93 +461,9 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         replaceMatterOccupation(player, 0.0f, null, 0.0f, 0);
     }
 
-    private static float matterOccupation(AbilityPlayerData data) {
-        return (float) data.getCpOccupations().stream()
-                .filter(AbilityData.CpOccupationData::isPermanent)
-                .filter(occupation -> GENERATION_SKILL_ID.equals(occupation.getSkillId()))
-                .mapToDouble(AbilityData.CpOccupationData::getAmount)
-                .sum();
-    }
-
-    static float baseCapacity(int abilityLevel, float powerMultiplier) {
-        var level = Math.clamp(abilityLevel, 0, 5);
-        return (BASE_MATTER + level * level * MATTER_PER_LEVEL_SQUARED) * powerMultiplier;
-    }
-
     private float minimumDebt(ServerPlayer player, float created) {
         return created * creationUnitCost(MIN_CREATED_CP_PER_UNIT,
                 playerCPManager.getAbilityPowerMultiplier(player.getUUID()));
-    }
-
-    static float creationUnitCost(float cpPerUnit, float powerMultiplier) {
-        var base = Math.max(MIN_CREATED_CP_PER_UNIT,
-                normalizePositive(cpPerUnit, RESOURCE.occupiedCpPerUnit()));
-        return base / Math.max(1.0f, normalizePositive(powerMultiplier, 1.0f));
-    }
-
-    static float creatableUnits(float availableCp, float requestedUnits, @Nullable AbilityResourceSpec resource) {
-        if (!Float.isFinite(availableCp) || !Float.isFinite(requestedUnits)
-                || requestedUnits <= 0.0f || resource == null) return 0.0f;
-        var usableCp = Math.max(0.0f, availableCp - EPSILON);
-        return Math.min(requestedUnits, usableCp / resource.occupiedCpPerUnit());
-    }
-
-    static float recoverNaturalTotal(float current, float created, float baseCapacity) {
-        if (!Float.isFinite(current) || !Float.isFinite(created) || !Float.isFinite(baseCapacity)) return 0.0f;
-        var safeCurrent = Math.max(0.0f, current);
-        var safeCreated = Math.clamp(created, 0.0f, safeCurrent);
-        var natural = safeCurrent - safeCreated;
-        return safeCurrent + Math.clamp(Math.max(0.0f, baseCapacity) - natural, 0.0f, NATURAL_RECOVERY_PER_SECOND);
-    }
-
-    static float recoverNaturalMatter(float naturalMatter, float effectiveCapacity) {
-        if (!Float.isFinite(naturalMatter) || !Float.isFinite(effectiveCapacity)) return 0.0f;
-        var natural = Math.max(0.0f, naturalMatter);
-        var capacity = Math.max(0.0f, effectiveCapacity);
-        if (natural >= capacity) return natural;
-        return Math.min(capacity, natural + NATURAL_RECOVERY_PER_SECOND);
-    }
-
-    static @Nullable ConsumptionPlan planConsumption(float naturalMatter, float createdMatter,
-                                                     float createdCpDebt, float requestedUnits) {
-        if (!Float.isFinite(naturalMatter) || !Float.isFinite(createdMatter)
-                || !Float.isFinite(createdCpDebt) || !Float.isFinite(requestedUnits)
-                || naturalMatter < 0.0f || createdMatter < 0.0f
-                || createdCpDebt < 0.0f || requestedUnits <= 0.0f
-                || naturalMatter + createdMatter + EPSILON < requestedUnits) return null;
-        var consumedCreated = Math.min(requestedUnits, createdMatter);
-        var consumedNatural = Math.min(naturalMatter, requestedUnits - consumedCreated);
-        var releasedDebt = createdMatter <= EPSILON
-                ? 0.0f : createdCpDebt * (consumedCreated / createdMatter);
-        return new ConsumptionPlan(
-                Math.max(0.0f, naturalMatter - consumedNatural),
-                Math.max(0.0f, createdMatter - consumedCreated),
-                Math.max(0.0f, createdCpDebt - releasedDebt),
-                Math.max(0.0f, releasedDebt),
-                consumedCreated,
-                consumedNatural
-        );
-    }
-
-    static float affordableUnits(float availableCp, float releasedCp, float currentUnits,
-                                 @Nullable AbilityResourceSpec resource) {
-        if (!Float.isFinite(availableCp) || !Float.isFinite(releasedCp)
-                || !Float.isFinite(currentUnits) || resource == null) return 0.0f;
-        var budget = Math.max(0.0f, availableCp) + Math.max(0.0f, releasedCp);
-        return Math.clamp(currentUnits, 0.0f, budget / resource.occupiedCpPerUnit());
-    }
-
-    private static float unitsForOccupation(float occupiedCp, @Nullable AbilityResourceSpec resource) {
-        if (!Float.isFinite(occupiedCp) || occupiedCp <= 0.0f || resource == null) return 0.0f;
-        return occupiedCp / resource.occupiedCpPerUnit();
-    }
-
-    private static float normalizeUnits(float value) {
-        return Float.isFinite(value) ? Math.max(0.0f, value) : 0.0f;
-    }
-
-    private static float normalizePositive(float value, float fallback) {
-        return Float.isFinite(value) && value > 0.0f ? value : fallback;
     }
 
     record ConsumptionPlan(

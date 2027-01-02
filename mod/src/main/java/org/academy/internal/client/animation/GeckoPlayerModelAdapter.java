@@ -3,6 +3,8 @@ package org.academy.internal.client.animation;
 import com.geckolib.animation.state.BoneSnapshot;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -14,6 +16,39 @@ public final class GeckoPlayerModelAdapter {
     static final float ROOT_PIVOT_Y = 24.0f;
 
     private GeckoPlayerModelAdapter() {
+    }
+
+    public static float capePitch(float vanillaPitch, float torsoPitch) {
+        float restPitch = 6.0f * Mth.DEG_TO_RAD;
+        float forwardLean = Math.max(0.0f, vanillaPitch - restPitch);
+        return vanillaPitch - Math.min(forwardLean, Math.max(0.0f, torsoPitch));
+    }
+
+    public static Matrix4f backPose(Matrix4f origin, AvatarRenderState state) {
+        var pose = origin.rotateY(Mth.PI - state.bodyRot * Mth.DEG_TO_RAD).scale(state.scale);
+        if (state.isFallFlying) {
+            float ticks = state.fallFlyingTimeInTicks;
+            pose.rotateX(Math.min(1.0f, ticks * ticks / 100.0f) * (-90.0f - state.xRot) * Mth.DEG_TO_RAD);
+        } else if (state.swimAmount > 0) {
+            pose.rotateX(state.swimAmount * (-90.0f - state.xRot) * Mth.DEG_TO_RAD);
+            if (state.isVisuallySwimming) pose.translate(0, -1, 0.3f);
+        }
+        pose.scale(-0.9375f, -0.9375f, 0.9375f).translate(0, -1.501f, 0);
+        var snapshots = WingFlightAnimationClient.bonePose(state);
+        if (snapshots == null) {
+            if (state.isCrouching) pose.translate(0, 3.2f / 16, 0).rotateX(0.5f);
+            return pose;
+        }
+        return applyTorso(pose, snapshots);
+    }
+
+    public static Matrix4f applyTorso(Matrix4f pose, Map<String, BoneSnapshot> snapshots) {
+        var root = snapshots.get("all");
+        var body = snapshots.get("body");
+        pose.scale(1f / 16);
+        if (root != null) pose.mul(deformation(root, pivot(root)));
+        if (body != null) pose.mul(ancestors(body, snapshots)).mul(deformation(body, new Vector3f()));
+        return pose.scale(16);
     }
 
     public static void apply(HumanoidModel<?> model, Map<String, BoneSnapshot> snapshots) {

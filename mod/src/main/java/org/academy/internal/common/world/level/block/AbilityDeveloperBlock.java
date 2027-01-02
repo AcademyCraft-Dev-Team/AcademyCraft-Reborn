@@ -35,8 +35,6 @@ import java.util.Arrays;
 import java.util.List;
 
 public final class AbilityDeveloperBlock extends MultiBlock {
-    private static final VoxelShape SLEEPING_COLLISION_SHAPE = box(0, 0, 0, 16, 9, 16);
-
     public static final List<Vec3i> SUBJECT_BLOCKS = Arrays.asList(
             new Vec3i(0, 1, 0),
             new Vec3i(0, 0, 1),
@@ -47,9 +45,21 @@ public final class AbilityDeveloperBlock extends MultiBlock {
             new Vec3i(0, 2, 2)
     );
     public static final String ABILITY_DEVELOPER_SCREEN = "ability_developer_screen";
+    private static final VoxelShape SLEEPING_COLLISION_SHAPE = box(0, 0, 0, 16, 9, 16);
 
     public AbilityDeveloperBlock(Properties properties) {
         super(properties.noOcclusion());
+    }
+
+    public static void openScreen(ServerPlayer player, DevelopmentSource source) {
+        if (!ServerPlayerUtil.isOnline(player)) return;
+        var payloadBuffer = new FriendlyByteBuf(Unpooled.buffer());
+        DevelopmentSource.CODEC.encode(payloadBuffer, source);
+        var dataPayload = new byte[payloadBuffer.readableBytes()];
+        payloadBuffer.readBytes(dataPayload);
+        player.connection.send(new S2CPacket(
+                new OpenScreenPacket(ABILITY_DEVELOPER_SCREEN, dataPayload)
+        ));
     }
 
     @Override
@@ -117,6 +127,8 @@ public final class AbilityDeveloperBlock extends MultiBlock {
         }
     }
 
+    // 26.3: the isBed/setBedOccupied/getBedDirection block hooks were removed from the API.
+
     @Override
     protected VoxelShape getCollisionShape(
             BlockState state,
@@ -131,19 +143,6 @@ public final class AbilityDeveloperBlock extends MultiBlock {
             return SLEEPING_COLLISION_SHAPE;
         }
         return super.getCollisionShape(state, level, pos, context);
-    }
-
-    // 26.3: the isBed/setBedOccupied/getBedDirection block hooks were removed from the API.
-
-    public static void openScreen(ServerPlayer player, DevelopmentSource source) {
-        if (!ServerPlayerUtil.isOnline(player)) return;
-        var payloadBuffer = new FriendlyByteBuf(Unpooled.buffer());
-        DevelopmentSource.CODEC.encode(payloadBuffer, source);
-        var dataPayload = new byte[payloadBuffer.readableBytes()];
-        payloadBuffer.readBytes(dataPayload);
-        player.connection.send(new S2CPacket(
-                new OpenScreenPacket(ABILITY_DEVELOPER_SCREEN, dataPayload)
-        ));
     }
 
     @Override

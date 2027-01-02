@@ -20,8 +20,10 @@ import java.lang.ref.WeakReference;
 
 @Mixin(ClientPacketListener.class)
 public abstract class MixinVectorClientPacketListener implements VectorHealthSnapshot.Session {
-    @Unique private VectorHealthSnapshot academy$lastVectorSnapshot = VectorHealthSnapshot.EMPTY;
-    @Unique private WeakReference<@Nullable LivingEntity> academy$vectorOwner = new WeakReference<>(null);
+    @Unique
+    private VectorHealthSnapshot academy$lastVectorSnapshot = VectorHealthSnapshot.EMPTY;
+    @Unique
+    private WeakReference<@Nullable LivingEntity> academy$vectorOwner = new WeakReference<>(null);
 
     @Override
     public VectorHealthSnapshot academy$vectorSnapshot(LivingEntity player) {

@@ -12,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinMisakaEntitySection<T extends EntityAccess> {
     @Inject(method = "remove", at = @At("HEAD"), cancellable = true)
     private void academy$guardMisakaSectionRemoval(T entity, CallbackInfoReturnable<Boolean> cir) {
-        if (!MisakaLifecycleGuard.allowIndexMutation(entity, MisakaLifecycleGuard.IndexOperation.SECTION)) cir.setReturnValue(false);
+        if (!MisakaLifecycleGuard.allowIndexMutation(entity, MisakaLifecycleGuard.IndexOperation.SECTION))
+            cir.setReturnValue(false);
     }
 }

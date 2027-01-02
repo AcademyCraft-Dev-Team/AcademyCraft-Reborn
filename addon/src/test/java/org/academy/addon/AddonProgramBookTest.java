@@ -19,6 +19,22 @@ class AddonProgramBookTest {
         AddonPrograms.setup();
     }
 
+    private static UUID migratedProgramId(UUID owner, PrecisionOperation.Data data) {
+        var program = PrecisionProgramBookMigrator.migrate(owner, data).book().slot(0).program();
+        assertNotNull(program);
+        return program.id();
+    }
+
+    private static PrecisionGraph precisionGraph() {
+        return new PrecisionGraph(
+                List.of(
+                        new PrecisionGraph.Node(7, PrecisionGraph.NodeKind.ROSTER, 0.0, 16.0, 20.0),
+                        new PrecisionGraph.Node(3, PrecisionGraph.NodeKind.MENTAL_STUPOR, 20.0, 96.0, 20.0)
+                ),
+                List.of(new PrecisionGraph.Edge(7, 0, 3, 0))
+        );
+    }
+
     @Test
     void migratesPrecisionSlotsAndPreservesRevisionAndLayout() {
         var data = new PrecisionOperation.Data();
@@ -66,21 +82,5 @@ class AddonProgramBookTest {
         var other = migratedProgramId(otherOwner, copy);
 
         assertNotEquals(first, other);
-    }
-
-    private static UUID migratedProgramId(UUID owner, PrecisionOperation.Data data) {
-        var program = PrecisionProgramBookMigrator.migrate(owner, data).book().slot(0).program();
-        assertNotNull(program);
-        return program.id();
-    }
-
-    private static PrecisionGraph precisionGraph() {
-        return new PrecisionGraph(
-                List.of(
-                        new PrecisionGraph.Node(7, PrecisionGraph.NodeKind.ROSTER, 0.0, 16.0, 20.0),
-                        new PrecisionGraph.Node(3, PrecisionGraph.NodeKind.MENTAL_STUPOR, 20.0, 96.0, 20.0)
-                ),
-                List.of(new PrecisionGraph.Edge(7, 0, 3, 0))
-        );
     }
 }

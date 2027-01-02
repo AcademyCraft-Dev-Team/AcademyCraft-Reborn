@@ -5,7 +5,8 @@ import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 
 public final class MisakaProtectionRuntime {
-    private MisakaProtectionRuntime() {}
+    private MisakaProtectionRuntime() {
+    }
 
     public static boolean fallback() {
         return true;

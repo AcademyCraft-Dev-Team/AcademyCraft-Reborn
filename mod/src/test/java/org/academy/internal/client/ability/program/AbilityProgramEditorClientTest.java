@@ -15,6 +15,18 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AbilityProgramEditorClientTest {
+    private static AbilityProgram runtimeGraph(Identifier category, UUID id, int value) {
+        var configuration = new JsonObject();
+        configuration.addProperty("value", value);
+        return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, id, "Graph", category, new ProgramGraph(
+                List.of(new ProgramGraph.Node(5, AcademyCraft.academy("program/core/data/integer_constant"), 1, configuration)),
+                List.of()), ProgramEditorLayout.EMPTY);
+    }
+
+    private static String draftBytes(AbilityProgram draft) {
+        return Base64.getEncoder().encodeToString(ProgramBookCodec.encodeProgram(draft));
+    }
+
     @Test
     void dirtyGraphCannotDisplayTheSavedRunEvenWhenNodeIdsMatch() {
         var category = AcademyCraft.academy(AbilityCategoryNames.ACCELERATOR);
@@ -45,14 +57,6 @@ class AbilityProgramEditorClientTest {
         assertFalse(state.hasRunGraph(3, otherSlotChanged.revision()));
         assertTrue(state.hasRunGraph(3, ownSlotChanged.revision()));
         assertFalse(state.hasRunGraph(3, ownSlotChanged.revision() + 1));
-    }
-
-    private static AbilityProgram runtimeGraph(Identifier category, UUID id, int value) {
-        var configuration = new JsonObject();
-        configuration.addProperty("value", value);
-        return new AbilityProgram(AbilityProgram.CURRENT_SCHEMA_VERSION, id, "Graph", category, new ProgramGraph(
-                List.of(new ProgramGraph.Node(5, AcademyCraft.academy("program/core/data/integer_constant"), 1, configuration)),
-                List.of()), ProgramEditorLayout.EMPTY);
     }
 
     @Test
@@ -229,10 +233,6 @@ class AbilityProgramEditorClientTest {
         var encoded = state.encodeDrafts(drafts, slot -> fail("Could not store recovered draft " + slot));
         var reloaded = new AbilityProgramEditorClient.State("saved", "draft", category, restored, encoded);
         assertEquals(editable, reloaded.editable(1));
-    }
-
-    private static String draftBytes(AbilityProgram draft) {
-        return Base64.getEncoder().encodeToString(ProgramBookCodec.encodeProgram(draft));
     }
 
     @Test

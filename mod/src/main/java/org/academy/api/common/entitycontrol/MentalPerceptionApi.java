@@ -7,10 +7,6 @@ import java.util.Objects;
 
 public final class MentalPerceptionApi {
 
-    public interface Backend {
-        PerceptionDecision decision(LivingEntity observer, LivingEntity target);
-    }
-
     private static volatile @Nullable Backend backend;
 
     private MentalPerceptionApi() {
@@ -27,6 +23,10 @@ public final class MentalPerceptionApi {
 
     public static boolean canPerceive(LivingEntity observer, LivingEntity target) {
         return perceptionDecision(observer, target) != PerceptionDecision.HIDDEN;
+    }
+
+    public interface Backend {
+        PerceptionDecision decision(LivingEntity observer, LivingEntity target);
     }
 
 }

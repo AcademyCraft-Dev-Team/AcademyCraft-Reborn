@@ -16,12 +16,6 @@ final class LevelCaptureSource {
     private LevelCaptureSource() {
     }
 
-    record Snapshot(CaptureSourceSnapshot source, List<AABB> localBoxes, Vec3 localCenterOfMass) {
-        Snapshot {
-            localBoxes = List.copyOf(localBoxes);
-        }
-    }
-
     static Optional<Snapshot> read(ServerLevel host, StructureCaptureRequest request) {
         var view = new LoadedChunkView(host);
         var origin = origin(request.positions());
@@ -32,7 +26,8 @@ final class LevelCaptureSource {
             for (var position : request.positions()) {
                 var state = view.getBlockState(position);
                 var rejection = StructureCellPayload.rejection(host, position, state, view.getBlockEntity(position));
-                if (rejection != null) throw new Rejected(StructureOperation.Status.UNSUPPORTED, "capture_source_" + rejection);
+                if (rejection != null)
+                    throw new Rejected(StructureOperation.Status.UNSUPPORTED, "capture_source_" + rejection);
                 var stateId = state.toString();
                 if (stateId.isBlank() || stateId.length() > CaptureSourceSnapshot.MAX_STATE_LENGTH) {
                     throw new Rejected(StructureOperation.Status.UNSUPPORTED, "capture_source_state_id_unsupported");
@@ -70,6 +65,22 @@ final class LevelCaptureSource {
                 position.getZ() - origin.getZ());
     }
 
+    static BlockPos origin(List<BlockPos> positions) {
+        int x = Integer.MAX_VALUE, y = Integer.MAX_VALUE, z = Integer.MAX_VALUE;
+        for (var position : positions) {
+            x = Math.min(x, position.getX());
+            y = Math.min(y, position.getY());
+            z = Math.min(z, position.getZ());
+        }
+        return new BlockPos(x, y, z);
+    }
+
+    record Snapshot(CaptureSourceSnapshot source, List<AABB> localBoxes, Vec3 localCenterOfMass) {
+        Snapshot {
+            localBoxes = List.copyOf(localBoxes);
+        }
+    }
+
     static final class Rejected extends RuntimeException {
         final StructureOperation.Status status;
         final String detail;
@@ -79,15 +90,5 @@ final class LevelCaptureSource {
             this.status = status;
             this.detail = detail;
         }
-    }
-
-    static BlockPos origin(List<BlockPos> positions) {
-        int x = Integer.MAX_VALUE, y = Integer.MAX_VALUE, z = Integer.MAX_VALUE;
-        for (var position : positions) {
-            x = Math.min(x, position.getX());
-            y = Math.min(y, position.getY());
-            z = Math.min(z, position.getZ());
-        }
-        return new BlockPos(x, y, z);
     }
 }

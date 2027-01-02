@@ -1,8 +1,5 @@
 package org.academy.api.common.ability.program;
 
-import org.academy.api.common.ability.program.ProgramInputView;
-import org.academy.api.common.ability.program.ProgramValue;
-import org.academy.api.common.ability.program.ProgramValueTypes;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.jspecify.annotations.Nullable;
 
@@ -15,15 +12,17 @@ public final class ProgramRunTrace {
     private final List<Step> steps = new ArrayList<>();
     private boolean truncated;
 
-    public record Step(int nodeId, String flowOutput, String detail) {
-        public Step(int nodeId, @Nullable String flowOutput, String detail) {
-            if (nodeId < 0) throw new IllegalArgumentException("Invalid trace node");
-            flowOutput = bounded(flowOutput, 32);
-            detail = bounded(detail, MAX_DETAIL_LENGTH);
-            this.nodeId = nodeId;
-            this.flowOutput = flowOutput;
-            this.detail = detail;
-        }
+    private static @Nullable String scalar(ProgramValue<?> value) {
+        var raw = value.value();
+        if (raw instanceof Boolean || raw instanceof Number) return raw.toString();
+        if (raw instanceof String text) return '"' + bounded(text, 48) + '"';
+        return null;
+    }
+
+    private static String bounded(@Nullable String raw, int limit) {
+        if (raw == null) return "";
+        var normalized = raw.replace('\n', ' ').replace('\r', ' ');
+        return normalized.length() <= limit ? normalized : normalized.substring(0, limit - 1) + "…";
     }
 
     public void record(int nodeId, @Nullable String flowOutput, String detail) {
@@ -57,16 +56,14 @@ public final class ProgramRunTrace {
         return truncated;
     }
 
-    private static @Nullable String scalar(ProgramValue<?> value) {
-        var raw = value.value();
-        if (raw instanceof Boolean || raw instanceof Number) return raw.toString();
-        if (raw instanceof String text) return '"' + bounded(text, 48) + '"';
-        return null;
-    }
-
-    private static String bounded(@Nullable String raw, int limit) {
-        if (raw == null) return "";
-        var normalized = raw.replace('\n', ' ').replace('\r', ' ');
-        return normalized.length() <= limit ? normalized : normalized.substring(0, limit - 1) + "…";
+    public record Step(int nodeId, String flowOutput, String detail) {
+        public Step(int nodeId, @Nullable String flowOutput, String detail) {
+            if (nodeId < 0) throw new IllegalArgumentException("Invalid trace node");
+            flowOutput = bounded(flowOutput, 32);
+            detail = bounded(detail, MAX_DETAIL_LENGTH);
+            this.nodeId = nodeId;
+            this.flowOutput = flowOutput;
+            this.detail = detail;
+        }
     }
 }

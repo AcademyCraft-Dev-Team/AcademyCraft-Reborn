@@ -39,11 +39,7 @@ public final class VectorGuardActionsBinding implements Provider {
     private static final double INTERCEPTION_RADIUS = 1.5;
     private static final Map<LivingEntity, List<Guard>> PROTECTED = new IdentityHashMap<>();
 
-    public VectorGuardActionsBinding() {}
-
-    @Override
-    public boolean suppressesHurtFeedback(LivingEntity target) {
-        return anyCoveringGuard(target, guard -> true);
+    public VectorGuardActionsBinding() {
     }
 
     public static boolean blocksWithCasterFilter(LivingEntity target, Predicate<ReflectionFilter.Data> blocks) {
@@ -62,6 +58,29 @@ public final class VectorGuardActionsBinding implements Provider {
         return false;
     }
 
+    private static Protection protect(AbilityActorContext actor, Supplier<Collection<LivingEntity>> targets,
+                                      Predicate<LivingEntity> filter, BooleanSupplier enabled,
+                                      VectorOperationAuthority authority, Consumer<GuardImpact> impacts,
+                                      boolean explicitTargets) {
+        if (!actor.level().getServer().isSameThread())
+            throw new IllegalStateException("Guard requires the server thread");
+        return new Guard(actor, targets, filter, enabled,
+                Objects.requireNonNull(authority), Objects.requireNonNull(impacts), explicitTargets);
+    }
+
+    private static boolean intercept(Projectile projectile, LivingEntity target, Vec3 point) {
+        if (projectile.level().isClientSide() || VectorProjectileRedirects.isRedirected(projectile)) return false;
+        var guards = PROTECTED.get(target);
+        if (guards == null) return false;
+        for (var guard : List.copyOf(guards)) if (guard.intercept(projectile, target, point)) return true;
+        return false;
+    }
+
+    @Override
+    public boolean suppressesHurtFeedback(LivingEntity target) {
+        return anyCoveringGuard(target, guard -> true);
+    }
+
     @Override
     public boolean canRenewTargets(Protection protection) {
         return protection instanceof Guard guard && guard.level.getServer().isSameThread()
@@ -75,15 +94,15 @@ public final class VectorGuardActionsBinding implements Provider {
 
     @Override
     public @Nullable AbilityExecutionHandle renewTargets(Protection protection, Collection<LivingEntity> targets,
-                                                                Map<LivingEntity, PrecisionTarget> bindings) {
+                                                         Map<LivingEntity, PrecisionTarget> bindings) {
         if (!(protection instanceof Guard guard) || !canRenewTargets(guard)) return null;
         return guard.renewTargets(Set.copyOf(targets), bindings);
     }
 
     @Override
     public Protection protectArea(AbilityActorContext actor, Predicate<LivingEntity> friendly,
-                                         BooleanSupplier enabled, VectorOperationAuthority authority,
-                                         Consumer<GuardImpact> impacts) {
+                                  BooleanSupplier enabled, VectorOperationAuthority authority,
+                                  Consumer<GuardImpact> impacts) {
         var caster = actor.subject();
         Predicate<LivingEntity> inArea = target -> caster.distanceToSqr(target) <= VectorGuardActions.AREA_RADIUS * VectorGuardActions.AREA_RADIUS
                 && (target == caster || friendly.test(target));
@@ -98,38 +117,29 @@ public final class VectorGuardActionsBinding implements Provider {
 
     @Override
     public Protection protectTargets(AbilityActorContext actor, Collection<LivingEntity> targets,
-                                            BooleanSupplier enabled, VectorOperationAuthority authority,
-                                            Consumer<GuardImpact> impacts) {
+                                     BooleanSupplier enabled, VectorOperationAuthority authority,
+                                     Consumer<GuardImpact> impacts) {
         return protectTargets(actor, targets, enabled, authority, impacts, Map.of());
     }
 
     @Override
     public Protection protectTargets(AbilityActorContext actor, Collection<LivingEntity> targets,
-                                            BooleanSupplier enabled, VectorOperationAuthority authority,
-                                            Consumer<GuardImpact> impacts, Map<LivingEntity, PrecisionTarget> bindings) {
+                                     BooleanSupplier enabled, VectorOperationAuthority authority,
+                                     Consumer<GuardImpact> impacts, Map<LivingEntity, PrecisionTarget> bindings) {
         var selected = Set.copyOf(targets);
         var guard = (Guard) protect(actor, () -> selected, _ -> true, enabled, authority, impacts, true);
         guard.coverage = new Coverage(() -> selected, guard.coverage.expires(), Map.copyOf(bindings));
         return guard;
     }
 
-    private static Protection protect(AbilityActorContext actor, Supplier<Collection<LivingEntity>> targets,
-                                      Predicate<LivingEntity> filter, BooleanSupplier enabled,
-                                      VectorOperationAuthority authority, Consumer<GuardImpact> impacts,
-                                      boolean explicitTargets) {
-        if (!actor.level().getServer().isSameThread()) throw new IllegalStateException("Guard requires the server thread");
-        return new Guard(actor, targets, filter, enabled,
-                Objects.requireNonNull(authority), Objects.requireNonNull(impacts), explicitTargets);
-    }
-
     @Override
     public AbilityExecutionHandle protect(AbilityActorContext actor, @Nullable LivingEntity ally,
-                                                  Predicate<LivingEntity> friendly, VectorOperationAuthority authority,
-                                                  Consumer<GuardImpact> impacts) {
+                                          Predicate<LivingEntity> friendly, VectorOperationAuthority authority,
+                                          Consumer<GuardImpact> impacts) {
         var caster = actor.subject();
         var selected = ally == null || ally == caster ? List.of(caster) : List.of(caster, ally);
         return protect(actor, () -> selected, target -> target == caster
-                || friendly.test(target) && caster.distanceToSqr(target) <= VectorGuardActions.AREA_RADIUS * VectorGuardActions.AREA_RADIUS,
+                        || friendly.test(target) && caster.distanceToSqr(target) <= VectorGuardActions.AREA_RADIUS * VectorGuardActions.AREA_RADIUS,
                 () -> true, authority, impacts, false);
     }
 
@@ -156,17 +166,12 @@ public final class VectorGuardActionsBinding implements Provider {
         return intercept(projectile, target, target.getBoundingBox().getCenter());
     }
 
-    private static boolean intercept(Projectile projectile, LivingEntity target, Vec3 point) {
-        if (projectile.level().isClientSide() || VectorProjectileRedirects.isRedirected(projectile)) return false;
-        var guards = PROTECTED.get(target);
-        if (guards == null) return false;
-        for (var guard : List.copyOf(guards)) if (guard.intercept(projectile, target, point)) return true;
-        return false;
+    private record Interception(LivingEntity target, Vec3 point) {
     }
 
-    private record Interception(LivingEntity target, Vec3 point) {}
-
-    private record Coverage(Supplier<Collection<LivingEntity>> targets, long expires, Map<LivingEntity, PrecisionTarget> bindings) {}
+    private record Coverage(Supplier<Collection<LivingEntity>> targets, long expires,
+                            Map<LivingEntity, PrecisionTarget> bindings) {
+    }
 
     private static final class Guard implements Protection {
         private final AbilityActorContext actor;
@@ -220,7 +225,10 @@ public final class VectorGuardActionsBinding implements Provider {
         }
 
         private void refresh() {
-            if (!valid()) { stop(); return; }
+            if (!valid()) {
+                stop();
+                return;
+            }
             var targets = coverage.targets().get();
             for (var target : List.copyOf(subjects)) {
                 if (!eligible(target) || explicitTargets && !targets.contains(target)) remove(target);
@@ -234,7 +242,10 @@ public final class VectorGuardActionsBinding implements Provider {
             coverage = renewed;
             refresh();
             return new AbilityExecutionHandle() {
-                public boolean tick() { return coverage == renewed && valid(); }
+                public boolean tick() {
+                    return coverage == renewed && valid();
+                }
+
                 public void stop() {
                     if (stopped || coverage != renewed) return;
                     coverage = previous;
@@ -243,7 +254,10 @@ public final class VectorGuardActionsBinding implements Provider {
             };
         }
 
-        @Override public List<LivingEntity> subjects() { return List.copyOf(subjects); }
+        @Override
+        public List<LivingEntity> subjects() {
+            return List.copyOf(subjects);
+        }
 
         private void add(LivingEntity target) {
             if (!subjects.add(target)) return;
@@ -299,14 +313,21 @@ public final class VectorGuardActionsBinding implements Provider {
         }
 
         private void recordCost(VectorDefenseCpBudget.Channel channel, double cost) {
-            if (actor.subject() instanceof ServerPlayer player) VectorDefenseCpBudget.record(player, channel, (float) cost);
+            if (actor.subject() instanceof ServerPlayer player)
+                VectorDefenseCpBudget.record(player, channel, (float) cost);
         }
 
         private boolean intercept(Projectile projectile, LivingEntity target, Vec3 point) {
-            if (!valid()) { stop(); return false; }
+            if (!valid()) {
+                stop();
+                return false;
+            }
             if (!eligible(target) || !HostileProjectiles.isThreatTo(target, projectile)) return false;
             long now = level.getGameTime();
-            if (deflectionTick != now) { deflectionTick = now; deflections = 0; }
+            if (deflectionTick != now) {
+                deflectionTick = now;
+                deflections = 0;
+            }
             if (deflections >= VectorGuardActions.MAXIMUM_DEFLECTIONS_PER_TICK) return false;
             var velocity = projectile.getDeltaMovement();
             double speed = velocity.length();
@@ -337,7 +358,8 @@ public final class VectorGuardActionsBinding implements Provider {
             }
         }
 
-        @Override public boolean tick() {
+        @Override
+        public boolean tick() {
             refresh();
             if (stopped) return false;
             for (var target : List.copyOf(subjects)) {
@@ -355,7 +377,8 @@ public final class VectorGuardActionsBinding implements Provider {
             return true;
         }
 
-        @Override public void stop() {
+        @Override
+        public void stop() {
             if (stopped) return;
             stopped = true;
             for (var target : List.copyOf(subjects)) remove(target);

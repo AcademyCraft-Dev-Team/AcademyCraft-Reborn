@@ -54,7 +54,8 @@ open class TextureDrawable : Drawable {
                     view, sampler, width, height,
                     u0, v0, u1, v1, u2, v2, u3, v3,
                     r, g, b, alpha
-                )
+                ),
+                ctx.accumulatedAlpha
             )
         }
     }

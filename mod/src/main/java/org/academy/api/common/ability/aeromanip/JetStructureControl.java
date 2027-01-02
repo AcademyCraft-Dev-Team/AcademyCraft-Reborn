@@ -1,9 +1,9 @@
 package org.academy.api.common.ability.aeromanip;
 
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.ability.program.ProgramPowerScale;
 import org.academy.api.common.structure.LegacyMotionUnits;
 import org.academy.api.common.structure.StructurePhysicsControl;
-import org.academy.api.common.ability.program.ProgramPowerScale;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -22,7 +22,8 @@ public final class JetStructureControl {
 
     public static final double PHYSICS_STEP_SECONDS = 0.05;
 
-    private JetStructureControl() {}
+    private JetStructureControl() {
+    }
 
     public static double milestoneScale(int milestone) {
         return milestone >= 3 ? MILESTONE_THRUST_SCALE : 1.0;
@@ -81,12 +82,6 @@ public final class JetStructureControl {
         requireFiniteVelocity(velocityPerSecond);
         var force = combinedThrustForce(thrustDirections, mass, power, milestone);
         return limitToCeiling(force, velocityPerSecond, mass, power);
-    }
-
-    public record ThrustAnchor(Vec3 point, Vec3 direction) {
-    }
-
-    public record ThrustGroup(Vec3 totalForce, Vec3 totalTorque) {
     }
 
     public static ThrustGroup thrustGroup(
@@ -174,5 +169,11 @@ public final class JetStructureControl {
 
     private static boolean finiteNonZero(Vec3 value) {
         return finite(value) && value.lengthSqr() > 1.0e-8;
+    }
+
+    public record ThrustAnchor(Vec3 point, Vec3 direction) {
+    }
+
+    public record ThrustGroup(Vec3 totalForce, Vec3 totalTorque) {
     }
 }

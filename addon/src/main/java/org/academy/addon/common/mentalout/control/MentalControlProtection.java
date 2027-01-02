@@ -19,7 +19,6 @@ import org.jspecify.annotations.Nullable;
 import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 final class MentalControlProtection {
-    static final TagKey<EntityType<?>> IMMUNE_ENTITY_TYPES = MentalControlTags.IMMUNE;
     static final TagKey<EntityType<?>> BOSS_COST_ENTITY_TYPES = MentalControlTags.BOSS_COST;
 
     private MentalControlProtection() {
@@ -58,7 +57,7 @@ final class MentalControlProtection {
 
     static void notifyBlocked(@Nullable ServerPlayer controller, LivingEntity subject, boolean intervention) {
         var kind = kind(subject, intervention);
-        if (controller == null || subject == null || kind == null) return;
+        if (controller == null || kind == null) return;
         controller.sendOverlayMessage(MentalControlFeedbackRegistry.resolve(
                 controller, subject, Component.translatable(kind.feedbackKey)));
         MentaloutVisualEffects.starShatter(subject);
@@ -84,7 +83,7 @@ final class MentalControlProtection {
     }
 
     static boolean isBossCost(LivingEntity subject) {
-        return subject.getType().builtInRegistryHolder().is(BOSS_COST_ENTITY_TYPES);
+        return subject.getType().getTags().anyMatch(BOSS_COST_ENTITY_TYPES::equals);
     }
 
     enum Kind {

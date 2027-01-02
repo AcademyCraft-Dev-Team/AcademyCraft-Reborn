@@ -22,6 +22,7 @@ internal object MusicPlaybackHud {
             size(region.nominalWidth, region.nominalHeight)
             gravity(Gravity.TOP_LEFT)
         }
+
         origin = 0f
         fill(0x90000000.toInt(), "background") { lp { matchParent() } }
     }
@@ -30,6 +31,7 @@ internal object MusicPlaybackHud {
             size(lineWidth, 11f)
             margin(5f, 2f, 0f, 0f)
         }
+
         gravity = Gravity.CENTER_LEFT
         ellipsize = Ellipsize.END
     }
@@ -38,10 +40,12 @@ internal object MusicPlaybackHud {
             size(lineWidth, 1.5f)
             margin(5f, 14f, 0f, 0f)
         }
+
         fill(0x40FFFFFF, "rail") { lp { matchParent() } }
     }
     private val played = track.fill(-1, "played") {
         lp { matchParent() }
+
         origin = 0f
     }
     private val time = panel.text("", "time") {
@@ -49,6 +53,7 @@ internal object MusicPlaybackHud {
             size(lineWidth, 10f)
             margin(5f, 17f, 0f, 0f)
         }
+
         gravity = Gravity.CENTER_LEFT
         textSize = 7f
     }

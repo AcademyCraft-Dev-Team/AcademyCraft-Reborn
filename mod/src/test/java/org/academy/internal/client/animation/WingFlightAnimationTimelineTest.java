@@ -1,13 +1,21 @@
 package org.academy.internal.client.animation;
 
-import org.academy.api.common.ability.WingPose;
 import org.academy.api.client.animation.WingFlightAnimationTimeline;
+import org.academy.api.common.ability.WingPose;
 import org.junit.jupiter.api.Test;
 
 import static org.academy.api.client.animation.WingFlightAnimationTimeline.Phase.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class WingFlightAnimationTimelineTest {
+    private static WingFlightAnimationTimeline.Phase phase(
+            WingFlightAnimationTimeline timeline,
+            WingPose pose,
+            float tick
+    ) {
+        return timeline.update(pose, tick).phase();
+    }
+
     @Test
     void entersSlowFlightThroughTheAuthoredStartClip() {
         var timeline = new WingFlightAnimationTimeline();
@@ -104,13 +112,5 @@ class WingFlightAnimationTimelineTest {
         assertEquals(STOP_FLYING_SLOW, reversing.phase());
         assertEquals(0.15f, reversing.clipTimeSeconds(), 0.0001f);
         assertEquals(IDLE, phase(timeline, WingPose.IDLE, 6.0f));
-    }
-
-    private static WingFlightAnimationTimeline.Phase phase(
-            WingFlightAnimationTimeline timeline,
-            WingPose pose,
-            float tick
-    ) {
-        return timeline.update(pose, tick).phase();
     }
 }

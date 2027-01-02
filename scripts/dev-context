@@ -1,0 +1,206 @@
+import argparse
+from collections import Counter
+import itertools
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+def guide(root):
+    index = root / "docs/README.md"
+    text = index.read_text(encoding="utf-8")
+    print(text, end="\n")
+    for name in dict.fromkeys(re.findall(r"\*\*\[[^]]+]\(([^)]+)\)\*\*", text)):
+        path = index.parent / name
+        print(f"--- {path.relative_to(root)}")
+        print(path.read_text(encoding="utf-8"))
+
+
+def section(spec):
+    match = re.fullmatch(r"(.+):(\d+)(?:-(\d+))?", spec)
+    if not match:
+        return spec, 1, None
+    path, start, stop = match.groups()
+    if int(start) < 1 or stop and int(stop) < int(start):
+        raise ValueError(f"行号从 1 开始，结束行不能早于起始行 {spec}")
+    return path, int(start), int(stop) if stop else None
+
+
+def bounded_lines(source, limit):
+    size = max(8192, limit + 1)
+    while line := source.readline(size):
+        yield line
+        while len(line) == size and not line.endswith(b"\n"):
+            line = source.readline(size)
+
+
+def excerpts(root, paths, limit):
+    output = bytearray()
+    for name, group in itertools.groupby(map(section, paths), key=lambda item: item[0]):
+        with (root / name).open("rb") as source:
+            position = 0
+            for _, start, stop in group:
+                if start <= position:
+                    source.seek(0)
+                    position = 0
+                output.extend(f"--- {name}\n".encode())
+                lines = itertools.islice(bounded_lines(source, limit), start - 1 - position,
+                                         None if stop is None else stop - position)
+                for position, line in enumerate(lines, start):
+                    output.extend(f"{position}:".encode())
+                    output.extend(line[:limit + 1].rstrip(b"\r\n") + b"\n")
+                    if len(output) > limit:
+                        return output
+                if stop is None or position < stop:
+                    source.seek(0)
+                    position = 0
+    return output
+
+
+def search(root, args):
+    mode = ["--files-with-matches"] if args.files else ["--heading", "--line-number", "--with-filename",
+                                                        "-C", str(args.context)]
+    cmd = ["rg", "--no-config", "--threads=1", "--color=never", *mode,
+           *(s for glob in args.glob for s in ("-g", glob)),
+           *(s for pattern in args.match for s in ("-e", pattern)), "--", *(args.paths or ["."])]
+    with subprocess.Popen(cmd, cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE) as process:
+        data = process.stdout.read(args.bytes + 1)
+        if len(data) > args.bytes:
+            process.stdout.close()
+            if process.poll() is None:
+                process.terminate()
+        else:
+            return data, process.wait()
+    return data, 0
+
+
+def stats(root, limit):
+    reports = root / "build/reports/dev"
+    folders = sorted(reports.glob("[0-9]*-*"), reverse=True) if reports.is_dir() else []
+    steps = []
+    count = 0
+    for folder in folders:
+        try:
+            summary = json.loads((folder / "summary.json").read_bytes())
+        except (FileNotFoundError, json.JSONDecodeError):
+            continue
+        steps.extend(summary)
+        count += 1
+        if count == limit:
+            break
+    runs = [s for s in steps if "elapsed_s" in s and "shared_from" not in s]
+    joined = sum("shared_from" in s for s in steps)
+    print(f"最近 {count} 份报告，{len(steps)} 步，执行 {len(runs)}，合并跟随 {joined}，"
+          f"失败 {sum(not s['passed'] for s in steps)}")
+    print(f"累计排队 {sum(s.get('queue_s', 0) for s in steps):.2f}s，"
+          f"实际执行 {sum(s['elapsed_s'] for s in runs):.2f}s，等待可重叠")
+    delay = sum(s.get("memory_wait_s", 0) for s in steps if "shared_from" not in s)
+    if delay:
+        print(f"其中内存压力等待 {delay:.2f}s，等待时未持有 Gradle 锁")
+    states = Counter(m["state"] for step in runs for m in step.get("modules", {}).values())
+    if states:
+        print("测试任务 " + " ".join(f"{state}={states[state]}" for state in sorted(states)))
+    elapsed = Counter()
+    for step in runs:
+        elapsed[step["name"]] += step["elapsed_s"]
+    for name, seconds in elapsed.most_common(5):
+        print(f"{name} {seconds:.2f}s")
+
+
+def disk_writes():
+    counters = {}
+    for line in Path("/proc/diskstats").read_text().splitlines():
+        fields = line.split()
+        name = fields[2]
+        device = Path("/sys/class/block") / name
+        if name.startswith("zram") or "virtual" not in device.resolve().parts:
+            counters[name] = int(fields[9]) * 512
+    return counters
+
+
+def memory_sample():
+    data = {}
+    for name in ("meminfo", "vmstat"):
+        for line in (Path("/proc") / name).read_text().splitlines():
+            key, *fields = line.split()
+            if key in ("MemAvailable:", "pswpin", "pswpout"):
+                data[key] = int(fields[0])
+    return data
+
+
+def sample_io(seconds):
+    swaps = {Path(line.split()[0]).resolve().name for line in Path("/proc/swaps").read_text().splitlines()[1:]}
+    before = disk_writes()
+    memory = memory_sample()
+    start = time.monotonic()
+    time.sleep(seconds)
+    after = disk_writes()
+    final = memory_sample()
+    print(f"整机写入 {time.monotonic() - start:.1f} 秒，磁盘已含分区，zram 不计入磁盘")
+    if {"MemAvailable:", "pswpin", "pswpout"} <= memory.keys() & final.keys():
+        page_mib = os.sysconf("SC_PAGE_SIZE") / 1048576
+        print(f"可用内存 {memory['MemAvailable:'] / 1024:.0f} → {final['MemAvailable:'] / 1024:.0f} MiB，"
+              f"换入 {(final['pswpin'] - memory['pswpin']) * page_mib:.2f} MiB，"
+              f"换出 {(final['pswpout'] - memory['pswpout']) * page_mib:.2f} MiB（含内存交换设备）")
+    for name, value in after.items():
+        if name not in before or value < before[name]:
+            continue
+        mib = (value - before[name]) / 1048576
+        if mib or name in swaps:
+            print(f"{name}{' (swap)' if name in swaps else ''} {mib:.2f} MiB")
+    if swaps - after.keys():
+        print("交换文件或虚拟设备的写入无法单列")
+
+
+def main(root, argv):
+    program = r".\dev.cmd" if os.name == "nt" else "./dev"
+    parser = argparse.ArgumentParser(prog=f"{program} {argv[0]}")
+    try:
+        if argv[0] == "stats":
+            parser.add_argument("limit", type=int, nargs="?", default=30)
+            limit = parser.parse_args(argv[1:]).limit
+            if limit < 1:
+                parser.error("报告数必须为正数")
+            stats(root, limit)
+            return 0
+        if argv[0] == "io":
+            parser.add_argument("seconds", type=int, nargs="?", default=5)
+            seconds = parser.parse_args(argv[1:]).seconds
+            if not sys.platform.startswith("linux") or seconds <= 0:
+                parser.error("io 仅支持 Linux，秒数必须为正数")
+            sample_io(seconds)
+            return 0
+        if argv[0] == "guide":
+            parser.parse_args(argv[1:])
+            guide(root)
+            return 0
+        parser.add_argument("paths", nargs="*", metavar="路径[:起始行[-结束行]]")
+        parser.add_argument("-m", "--match", action="append", help="可重复，单次搜索匹配任一正则的行")
+        parser.add_argument("-g", "--glob", action="append", default=[], help="限定搜索文件，可重复")
+        parser.add_argument("-l", "--files", action="store_true", help="只列匹配的文件，每个文件命中后即停止读取")
+        parser.add_argument("-C", "--context", type=int, default=0, help="匹配行前后的行数")
+        parser.add_argument("--bytes", type=int, default=4800, help="整次输出的正文上限，默认 4800 字节")
+        args = parser.parse_intermixed_args(argv[1:])
+        if args.bytes < 1 or args.context < 0:
+            parser.error("--bytes 必须为正数，-C 不能为负数")
+        if args.match is not None:
+            if args.files and args.context:
+                parser.error("-l 不能与 -C 同时使用")
+            data, code = search(root, args)
+        else:
+            if not args.paths or args.context or args.glob or args.files:
+                parser.error("请指定文件，搜索或使用 -C、-g、-l 时需要 -m 正则")
+            data, code = excerpts(root, args.paths, args.bytes), 0
+        if len(data) > args.bytes:
+            print(data[:args.bytes].decode("utf-8", errors="ignore").rstrip())
+            print(f"… 已截断到 {args.bytes} 字节内，请缩小范围或调大 --bytes")
+        else:
+            print(data.decode("utf-8", errors="replace"), end="")
+        return code
+    except (OSError, ValueError, OverflowError) as error:
+        print(error, file=sys.stderr)
+        return 2

@@ -51,6 +51,10 @@ record TemporalStatusFrame(Map<Holder<MobEffect>, Layer> values) {
         return new TemporalStatusFrame(Map.copyOf(result));
     }
 
+    private static @Nullable MobEffectInstance hidden(MobEffectInstance instance) {
+        return instance.hiddenEffect;
+    }
+
     boolean restore(LivingEntity entity) {
         var active = entity.getActiveEffectsMap();
         if (active.isEmpty() && values.isEmpty()) return true;
@@ -93,10 +97,6 @@ record TemporalStatusFrame(Map<Holder<MobEffect>, Layer> values) {
             entity.updateDirtyEffects();
         }
         return restored;
-    }
-
-    private static @Nullable MobEffectInstance hidden(MobEffectInstance instance) {
-        return instance.hiddenEffect;
     }
 
     private record Layer(int duration, int amplifier, boolean ambient, boolean visible, boolean icon,

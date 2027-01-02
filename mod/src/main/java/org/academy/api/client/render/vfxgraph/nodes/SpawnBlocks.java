@@ -27,8 +27,10 @@ final class SpawnBlocks {
             acc[0] -= n;
             if (n == 0) return;
             var start = buf.count();
+            int admitted = Math.min(n, buf.remainingSpawns());
+            if (admitted <= 0) return;
             var p = new float[3];
-            for (var k = 0; k < n; k++) {
+            for (var k = 0; k < admitted; k++) {
                 BlockSim.samplePosition(shape, p, positionParam, ctx);
                 var i = buf.spawn();
                 BlockSim.writeParticle(buf, i, p[0], p[1], p[2], vx, vy, vz, size, color, lifetime, layer);
@@ -54,8 +56,10 @@ final class SpawnBlocks {
             if (fired[0]) return;
             fired[0] = true;
             var start = buf.count();
+            int admitted = Math.min(count, buf.remainingSpawns());
+            if (admitted <= 0) return;
             var p = new float[3];
-            for (var k = 0; k < count; k++) {
+            for (var k = 0; k < admitted; k++) {
                 BlockSim.samplePosition(shape, p, positionParam, ctx);
                 var i = buf.spawn();
                 BlockSim.writeParticle(buf, i, p[0], p[1], p[2], vx, vy, vz, size, color, lifetime, layer);
@@ -83,8 +87,10 @@ final class SpawnBlocks {
             if (acc[0] < interval) return;
             acc[0] = 0f;
             var start = buf.count();
+            int admitted = Math.min(count, buf.remainingSpawns());
+            if (admitted <= 0) return;
             var p = new float[3];
-            for (var k = 0; k < count; k++) {
+            for (var k = 0; k < admitted; k++) {
                 BlockSim.samplePosition(shape, p, positionParam, ctx);
                 var i = buf.spawn();
                 BlockSim.writeParticle(buf, i, p[0], p[1], p[2], vx, vy, vz, size, color, lifetime, layer);
@@ -113,8 +119,10 @@ final class SpawnBlocks {
             acc[0] -= n;
             if (n == 0) return;
             var start = buf.count();
+            int admitted = Math.min(n, buf.remainingSpawns());
+            if (admitted <= 0) return;
             var p = new float[3];
-            for (var k = 0; k < n; k++) {
+            for (var k = 0; k < admitted; k++) {
                 BlockSim.samplePosition(shape, p, positionParam, ctx);
                 var i = buf.spawn();
                 BlockSim.writeParticle(buf, i, p[0], p[1], p[2], vx, vy, vz, size, color, lifetime, layer);
