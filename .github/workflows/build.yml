@@ -211,8 +211,8 @@ jobs:
       - name: Build Dev and Release
         run: |
           native_resources="$PWD/native-bundles/resources"
-          bash .github/scripts/retry-network.sh ./gradlew :build -DisDev=true -PacademyNativeResources="$native_resources" -PacademyCargoOffline=true
-          bash .github/scripts/retry-network.sh ./gradlew :build -DisDev=false -PacademyNativeResources="$native_resources" -PacademyCargoOffline=true
+          bash .github/scripts/retry-network.sh ./gradlew :build -DisDev=true -PacademyNativeResources="$native_resources" -PacademyCargoOffline=true -Pkotlin.daemon.jvmargs=-Xmx2g
+          bash .github/scripts/retry-network.sh ./gradlew :build -DisDev=false -PacademyNativeResources="$native_resources" -PacademyCargoOffline=true -Pkotlin.daemon.jvmargs=-Xmx2g
 
       - name: Verify packaged native resources
         shell: bash
