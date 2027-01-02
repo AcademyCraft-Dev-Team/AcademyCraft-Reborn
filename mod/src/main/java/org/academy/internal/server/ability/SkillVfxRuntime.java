@@ -1,13 +1,5 @@
 package org.academy.internal.server.ability;
 
-import java.util.Set;
-import java.util.HashSet;
-import org.academy.api.server.time.TemporalApi;
-import org.academy.api.server.time.TemporalChannel;
-import org.academy.api.server.util.ServerPlayerUtil;
-import org.academy.internal.common.util.EffectVisibility;
-import org.academy.internal.common.network.EffectUpdateQueue;
-
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -18,20 +10,22 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.academy.api.server.time.TemporalApi;
+import org.academy.api.server.time.TemporalChannel;
+import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
 import org.academy.internal.common.ability.accelerator.skills.lv5.PlasmaGeneration;
+import org.academy.internal.common.network.EffectUpdateQueue;
 import org.academy.internal.common.network.SkillVfxPacket;
 import org.academy.internal.common.network.SkillVfxState;
+import org.academy.internal.common.util.EffectVisibility;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.common.world.entity.skill.Plasma;
 import org.academy.internal.server.time.TemporalEntityTracking;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-
-import java.util.HashMap;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.UUID;
+import org.misaka.api.common.network.packet.S2CPacket;
+import java.util.*;
 
 @EventBusSubscriber
 public final class SkillVfxRuntime {
@@ -43,10 +37,6 @@ public final class SkillVfxRuntime {
     private static long snapshots;
 
     private SkillVfxRuntime() {
-    }
-
-    public record Statistics(int activeEffects, long snapshots, long sentPackets, int pendingUpdates,
-                             long droppedUpdates) {
     }
 
     public static Statistics statistics() {
@@ -65,46 +55,6 @@ public final class SkillVfxRuntime {
         var entity = event.getEntity();
         if (entity instanceof HighSpeedElectronBeam || entity instanceof Plasma) {
             ACTIVE.put(entity, new Entry(entity, ++nextId));
-        }
-    }
-
-    public static final class BeamPresentation {
-        private final ServerLevel level;
-        private final long id = ++nextId;
-        private final Set<ServerPlayer> observers = new HashSet<>();
-        private long revision;
-
-        public BeamPresentation(ServerLevel level) {
-            this.level = level;
-        }
-
-        public void update(SkillVfxState.Beam beam) {
-            var dimension = level.dimension().location();
-            var snapshot = new SkillVfxPacket(dimension, id, ++revision, beam);
-            var hidden = new SkillVfxPacket(dimension, id, revision, new SkillVfxState.End(beam.position(), true));
-            observers.removeIf(observer -> {
-                if (observer.hasDisconnected() || observer.level() != level) return true;
-                if (distanceSquared(beam, observer.position()) <= 96 * 96) return false;
-                send(observer, hidden);
-                return true;
-            });
-            for (var observer : level.players()) {
-            if (!ServerPlayerUtil.isOnline(observer)) continue;
-                if (!ServerPlayerUtil.isOnline(observer)) continue;
-                if (distanceSquared(beam, observer.position()) <= 96 * 96) {
-                    observers.add(observer);
-                    send(observer, snapshot);
-                }
-            }
-        }
-
-        public void finish(Vec3 position) {
-            var end = new SkillVfxPacket(level.dimension().location(), id, ++revision,
-                    new SkillVfxState.End(position, false));
-            for (var observer : observers) {
-                if (!observer.hasDisconnected() && observer.level() == level) send(observer, end);
-            }
-            observers.clear();
         }
     }
 
@@ -136,11 +86,9 @@ public final class SkillVfxRuntime {
             default -> throw new IllegalArgumentException("Only one-shot VFX may be emitted");
         };
         var packet = new SkillVfxPacket(level.dimension().location(), ++nextId, 1, state);
-        for (var observer : level.players()) {
-            if (!ServerPlayerUtil.isOnline(observer)) continue;
-            var range = 96 + radius;
-            if (observer.distanceToSqr(state.position()) <= range * range) send(observer, packet);
-        }
+        var range = 96 + radius;
+        sentPackets += MisakaNetworkServer.broadcast(level.players(), observer -> ServerPlayerUtil.isOnline(observer)
+                && observer.distanceToSqr(state.position()) <= range * range, packet);
     }
 
     @SubscribeEvent
@@ -177,9 +125,7 @@ public final class SkillVfxRuntime {
 
                 for (var observer : level.players()) {
                     if (!ServerPlayerUtil.isOnline(observer)) continue;
-            if (!ServerPlayerUtil.isOnline(observer)) continue;
-                if (!ServerPlayerUtil.isOnline(observer)) continue;
-                    var wasWatching = entry.observers.containsKey(observer.getUUID());
+                    var wasWatching = entry.observers.get(observer.getUUID()) == observer;
                     double range = wasWatching ? 112 : 96;
                     var visible = distanceSquared(state, observer.position()) <= range * range;
                     if (visible) {
@@ -210,20 +156,24 @@ public final class SkillVfxRuntime {
                 iterator.remove();
             }
         }
+        if (UPDATES.isEmpty()) return;
+        var batch = new ArrayList<S2CPacket>();
         var queues = UPDATES.entrySet().iterator();
         while (queues.hasNext()) {
             var queued = queues.next();
             var observer = queued.getKey();
-            if (observer.hasDisconnected()) {
+            if (observer.hasDisconnected() || !ServerPlayerUtil.isOnline(observer)) {
                 queues.remove();
                 continue;
             }
+            if (queued.getValue().size() == 0) continue;
+            batch.clear();
+            var dimension = observer.level().dimension().location();
             queued.getValue().drain(physicalTick, 10, 8, packet -> {
-                if (observer.level().dimension().location().equals(packet.dimension)) {
-                    MisakaNetworkServer.send(observer, packet);
-                    sentPackets++;
-                }
+                if (dimension.equals(packet.dimension)) batch.add(new S2CPacket(packet));
             });
+            MisakaNetworkServer.sendBatch(observer, batch);
+            sentPackets += batch.size();
         }
     }
 
@@ -278,12 +228,13 @@ public final class SkillVfxRuntime {
                 b.getBeamScale(), b.getVisualSideOffset(), Math.max(0, b.currentChargerTicks),
                 b.getAttackDelayTicks(), Math.max(0, b.currentRayLifeTicks), flags,
                 b.getReflectionDistance(), b.getReflectionReturnLength(), b.getReflectionReturnDirection(), rate,
-                ownerEntityId, orbitIndex, orbitCount);
+                ownerEntityId, orbitIndex, orbitCount, b.getVisualAnchor());
     }
 
     private static boolean meaningfulChange(SkillVfxState old, SkillVfxState next) {
         if (old instanceof SkillVfxState.Beam a && next instanceof SkillVfxState.Beam b) {
-            return a.flags() != b.flags() || a.position().distanceToSqr(b.position()) > 0.0025
+            return a.flags() != b.flags() || !a.anchor().equals(b.anchor())
+                    || a.position().distanceToSqr(b.position()) > 0.0025
                     || Math.abs(a.xRot() - b.xRot()) > 0.25f || Math.abs(a.yRot() - b.yRot()) > 0.25f
                     || a.length() != b.length() || a.scale() != b.scale() || a.sideOffset() != b.sideOffset()
                     || a.delayTicks() != b.delayTicks() || a.reflectionDistance() != b.reflectionDistance()
@@ -334,6 +285,49 @@ public final class SkillVfxRuntime {
         physicalTick = 0;
         snapshots = 0;
         sentPackets = 0;
+    }
+
+    public record Statistics(int activeEffects, long snapshots, long sentPackets, int pendingUpdates,
+                             long droppedUpdates) {
+    }
+
+    public static final class BeamPresentation {
+        private final ServerLevel level;
+        private final long id = ++nextId;
+        private final Set<ServerPlayer> observers = new HashSet<>();
+        private long revision;
+
+        public BeamPresentation(ServerLevel level) {
+            this.level = level;
+        }
+
+        public void update(SkillVfxState.Beam beam) {
+            var dimension = level.dimension().location();
+            var snapshot = new SkillVfxPacket(dimension, id, ++revision, beam);
+            var hidden = new SkillVfxPacket(dimension, id, revision, new SkillVfxState.End(beam.position(), true));
+            observers.removeIf(observer -> {
+                if (observer.hasDisconnected() || observer.level() != level) return true;
+                if (distanceSquared(beam, observer.position()) <= 96 * 96) return false;
+                send(observer, hidden);
+                return true;
+            });
+            for (var observer : level.players()) {
+                if (!ServerPlayerUtil.isOnline(observer)) continue;
+                if (distanceSquared(beam, observer.position()) <= 96 * 96) {
+                    observers.add(observer);
+                    send(observer, snapshot);
+                }
+            }
+        }
+
+        public void finish(Vec3 position) {
+            var end = new SkillVfxPacket(level.dimension().location(), id, ++revision,
+                    new SkillVfxState.End(position, false));
+            for (var observer : observers) {
+                if (!observer.hasDisconnected() && observer.level() == level) send(observer, end);
+            }
+            observers.clear();
+        }
     }
 
     private static final class Entry {

@@ -1,10 +1,8 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -12,7 +10,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -60,22 +57,20 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import org.slf4j.Logger;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -137,15 +132,48 @@ public final class PlatinumWing extends Skill {
                 )
         );
         public static final String KEY_NAME_TOGGLE = SkillNames.PLATINUM_WING + "_toggle";
-        public static Config CONFIG = new Config();
         private static final WingControlIntent.Sender CONTROL_SENDER = new WingControlIntent.Sender();
+        public static Config CONFIG = new Config();
 
         private Client() {
         }
 
+        @SubscribeEvent
+        public static void tick(ClientTickEvent.Post ignored) {
+            var mc = Minecraft.getInstance();
+            var player = mc.player;
+            if (player == null || !player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING.get()) || mc.isPaused()) {
+                CONTROL_SENDER.reset();
+                return;
+            }
+            var input = WingFlightClient.readControl();
+            input = new WingControlIntent(input.buttons(), input.yaw(), input.pitch(), CONFIG.getRemainingMomentum());
+            if (CONTROL_SENDER.shouldSend(input, System.nanoTime())) MisakaNetworkClient.send(new ControlPacket(input));
+        }
+
+        @SubscribePacket
+        public static void handleExecutionVisual(ExecutionVisualPacket packet) {
+            PlatinumExecutionVfxClient.enqueue(
+                    packet.executionId,
+                    packet.entityId,
+                    packet.x,
+                    packet.y,
+                    packet.z,
+                    packet.yRot,
+                    packet.width,
+                    packet.height,
+                    packet.durationTicks
+            );
+        }
+
+        private static void toggle() {
+            if (!AbilitySystemClient.beginToggleRequest(Skills.PLATINUM_WING.get())) return;
+            MisakaNetworkClient.send(TogglePacket.INSTANCE);
+        }
+
         public static final class PlatinumExecutionVfxClient {
-            private static final Logger LOGGER = AcademyCraft.getLogger();
             public static final int DURATION_TICKS = 40;
+            private static final Logger LOGGER = AcademyCraft.getLogger();
             private static final ResourceLocation EXECUTION_ASSET = AcademyCraft.academy("vfxgraph/platinum_execution");
             private static final Map<UUID, ExecutionEffect> ACTIVE = new LinkedHashMap<>();
             private static final RandomSource RANDOM = RandomSource.create();
@@ -265,39 +293,6 @@ public final class PlatinumWing extends Skill {
             }
         }
 
-        @SubscribeEvent
-        public static void tick(ClientTickEvent.Post ignored) {
-            var mc = Minecraft.getInstance();
-            var player = mc.player;
-            if (player == null || !player.getData(AttachmentTypes.ACTIVATED_PLATINUM_WING.get()) || mc.isPaused()) {
-                CONTROL_SENDER.reset();
-                return;
-            }
-            var input = WingFlightClient.readControl();
-            input = new WingControlIntent(input.buttons(), input.yaw(), input.pitch(), CONFIG.getRemainingMomentum());
-            if (CONTROL_SENDER.shouldSend(input, System.nanoTime())) MisakaNetworkClient.send(new ControlPacket(input));
-        }
-
-        @SubscribePacket
-        public static void handleExecutionVisual(ExecutionVisualPacket packet) {
-            PlatinumExecutionVfxClient.enqueue(
-                    packet.executionId,
-                    packet.entityId,
-                    packet.x,
-                    packet.y,
-                    packet.z,
-                    packet.yRot,
-                    packet.width,
-                    packet.height,
-                    packet.durationTicks
-            );
-        }
-
-        private static void toggle() {
-            if (!AbilitySystemClient.beginToggleRequest(Skills.PLATINUM_WING.get())) return;
-            MisakaNetworkClient.send(TogglePacket.INSTANCE);
-        }
-
         public static final class Config extends WingFlightConfig {
             public static final class Action implements TypeHandler<Config> {
                 public static final TypeHandler<Config> INSTANCE = new Action();
@@ -327,8 +322,8 @@ public final class PlatinumWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.PLATINUM_WING.get();
             if (!skill.isEnabled(player)) {
                 if (!skill.enableReplacingMaintenance(player, List.of(
@@ -344,8 +339,8 @@ public final class PlatinumWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleControl(ControlPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleControl(ControlPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (isActive(player)) WingFlightRuntime.accept(player, Skills.PLATINUM_WING.get(), packet.input);
         }
 
@@ -523,22 +518,15 @@ public final class PlatinumWing extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.PLATINUM_WING_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ControlPacket extends Packet<ServerGamePacketListenerImpl, ControlPacket> {
+    public static final class ControlPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ControlPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> WingControlIntent.CODEC.encode(buf, packet.input),
                 buf -> new ControlPacket(WingControlIntent.CODEC.decode(buf)));
@@ -547,15 +535,9 @@ public final class PlatinumWing extends Skill {
         public ControlPacket(WingControlIntent input) {
             this.input = input;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ControlPacket> getPacketType() {
-            return PacketTypes.PLATINUM_WING_CONTROL.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ExecutionVisualPacket extends Packet<ClientPacketListener, ExecutionVisualPacket> {
+    public static final class ExecutionVisualPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ExecutionVisualPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeLong(packet.executionId.getMostSignificantBits());
@@ -602,11 +584,6 @@ public final class PlatinumWing extends Skill {
             this.width = width;
             this.height = height;
             this.durationTicks = durationTicks;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, ExecutionVisualPacket> getPacketType() {
-            return PacketTypes.PLATINUM_WING_EXECUTION_VISUAL.get();
         }
     }
 }

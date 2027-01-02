@@ -1,10 +1,11 @@
 package org.academy.api.client.gui.widget
 
+import kotlin.math.max
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.layout.SizeMode
-import kotlin.math.max
 
 open class AnchorLayoutWidget : AbstractWidgetContainer() {
+    internal override val supportsChildLayout get() = true
     private val matchChildren: MutableList<Widget> = ArrayList()
 
     override fun generateDefaultLayoutParams(): WidgetContainer.LayoutParams {
@@ -20,10 +21,13 @@ open class AnchorLayoutWidget : AbstractWidgetContainer() {
     }
 
     override fun onMeasure(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
-        val measureMatchChildren =
-            widthMeasureSpec.mode != MeasureSpec.Mode.EXACTLY ||
-                    heightMeasureSpec.mode != MeasureSpec.Mode.EXACTLY
         matchChildren.clear()
+        if (widthMeasureSpec.mode == MeasureSpec.Mode.EXACTLY && heightMeasureSpec.mode == MeasureSpec.Mode.EXACTLY) {
+            for (child in partialLayout ?: children.values) measureChild(child, widthMeasureSpec, heightMeasureSpec)
+            setMeasuredDimension(widthMeasureSpec.size, heightMeasureSpec.size)
+            return
+        }
+        requireFullLayout()
 
         var maxWidth = 0.0f
         var maxHeight = 0.0f
@@ -33,10 +37,9 @@ open class AnchorLayoutWidget : AbstractWidgetContainer() {
             val lp = child.layoutParams
             maxWidth = max(maxWidth, child.measuredWidth + lp.marginLeft + lp.marginRight)
             maxHeight = max(maxHeight, child.measuredHeight + lp.marginTop + lp.marginBottom)
-            if (measureMatchChildren &&
-                (lp.stretchX || lp.stretchY ||
-                        lp.widthMode == SizeMode.MATCH_PARENT || lp.heightMode == SizeMode.MATCH_PARENT ||
-                        lp.widthMode == SizeMode.PERCENT || lp.heightMode == SizeMode.PERCENT)
+            if (lp.stretchX || lp.stretchY ||
+                lp.widthMode == SizeMode.MATCH_PARENT || lp.heightMode == SizeMode.MATCH_PARENT ||
+                lp.widthMode == SizeMode.PERCENT || lp.heightMode == SizeMode.PERCENT
             ) {
                 matchChildren.add(child)
             }
@@ -95,8 +98,7 @@ open class AnchorLayoutWidget : AbstractWidgetContainer() {
         val contentWidth = max(0f, width - containerLp.paddingLeft - containerLp.paddingRight)
         val contentHeight = max(0f, height - containerLp.paddingTop - containerLp.paddingBottom)
 
-        for (child in children.values) {
-            if (!child.isVisible()) continue
+        forEachVisibleLayoutChild { child, _ ->
             val lp = child.layoutParams
 
             val availW = max(0f, contentWidth - lp.marginLeft - lp.marginRight)

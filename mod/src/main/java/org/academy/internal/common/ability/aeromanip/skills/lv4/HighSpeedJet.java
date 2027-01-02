@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv4;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -13,7 +12,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -62,26 +60,23 @@ import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.movement.HighSpeedJetStructureService;
 import org.academy.internal.common.ability.aeromanip.skills.lv1.AirflowJet;
 import org.academy.internal.common.ability.program.ProgramProjection;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.*;
 
 public final class HighSpeedJet extends Skill {
-    private static final double PLACEMENT_RANGE = 8.0;
     public static final double NOZZLE_RETENTION_RANGE = 64.0;
+    private static final double PLACEMENT_RANGE = 8.0;
 
     public HighSpeedJet() {
         super(Builder.of(AbilityCategories.AEROMANIP.get())
@@ -144,6 +139,79 @@ public final class HighSpeedJet extends Skill {
         );
     }
 
+    public static Direction nearestFace(Vec3 direction) {
+        var normalized = normalizedDirection(direction);
+        var absX = Math.abs(normalized.x);
+        var absY = Math.abs(normalized.y);
+        var absZ = Math.abs(normalized.z);
+        if (absY >= absX && absY >= absZ) {
+            return normalized.y >= 0.0 ? Direction.UP : Direction.DOWN;
+        }
+        if (absX >= absZ) return normalized.x >= 0.0 ? Direction.EAST : Direction.WEST;
+        return normalized.z >= 0.0 ? Direction.SOUTH : Direction.NORTH;
+    }
+
+    private static Vec3 normalizedDirection(Vec3 direction) {
+        if (direction == null
+                || !Double.isFinite(direction.x)
+                || !Double.isFinite(direction.y)
+                || !Double.isFinite(direction.z)
+                || direction.lengthSqr() <= 1.0e-8) {
+            throw new IllegalArgumentException("Jet nozzle direction is invalid");
+        }
+        return direction.normalize();
+    }
+
+    private static @Nullable PlacementTarget resolvePlacementTarget(@Nullable Player player) {
+        if (player == null) return null;
+        return resolvePlacementTarget(player, 0.0f, player.getEyePosition(0.0f), player.getViewVector(0.0f));
+    }
+
+    private static @Nullable PlacementTarget resolvePlacementTarget(Player player, float partialTick, Vec3 eye, Vec3 look) {
+        if (look.lengthSqr() <= 1.0e-8) return null;
+        var end = eye.add(look.normalize().scale(PLACEMENT_RANGE));
+        var blockHit = player.level().clip(new ClipContext(
+                eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        var rayEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
+        StructurePlacement structure = null;
+        if (player.level() instanceof ServerLevel serverLevel) {
+            var worldHit = WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER);
+            rayEnd = worldHit.position();
+            if (worldHit.source() == WorldBlockTargets.Source.STRUCTURE) {
+                var hit = StructureQueries.raycast(serverLevel, eye, end, ClipContext.Block.COLLIDER).orElse(null);
+                if (hit != null) structure = new StructurePlacement(hit);
+            }
+        } else if (player.level() instanceof ClientLevel clientLevel) {
+            var hit = SubLevelClientState.raycast(clientLevel, eye, end);
+            if (hit != null && eye.distanceToSqr(hit.worldPoint()) < eye.distanceToSqr(rayEnd)) {
+                rayEnd = hit.worldPoint();
+                structure = new StructurePlacement(null);
+            }
+            var nativeHit = NativeStructureRaycast.pick(player, PLACEMENT_RANGE, partialTick, eye, look).orElse(null);
+            if (nativeHit != null && nativeHit.distanceSquared() < eye.distanceToSqr(rayEnd)) {
+                rayEnd = nativeHit.worldLocation();
+                structure = new StructurePlacement(nativeHit.structureHit());
+            }
+        }
+        var entityHit = ProjectileUtil.getEntityHitResult(
+                player.level(), player, eye, rayEnd,
+                new AABB(eye, rayEnd).inflate(0.6),
+                entity -> entity != player && entity.isAlive() && entity.isPickable()
+                        && !PvpSetting.shouldPrevent(player, entity)
+                        && !(entity instanceof NativeStructureProjectionEntity)
+                        && !(entity instanceof HighSpeedJetNozzle),
+                0.2f);
+        if (entityHit != null) {
+            var entity = entityHit.getEntity();
+            return new EntityPlacement(entity, towardPlayerDirection(eye, entity.getBoundingBox(), look));
+        }
+        if (structure != null) return structure;
+        if (blockHit instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            return new BlockPlacement(hit.getBlockPos().immutable(), hit.getDirection());
+        }
+        return null;
+    }
+
     @Override
     public void initClient() {
         HighSpeedJetHighlightClient.init();
@@ -200,6 +268,9 @@ public final class HighSpeedJet extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+    }
+
+    private sealed interface PlacementTarget permits BlockPlacement, EntityPlacement, StructurePlacement {
     }
 
     public static final class Client {
@@ -324,12 +395,15 @@ public final class HighSpeedJet extends Skill {
     }
 
     public static final class Server {
+        private static final Map<ServerPlayer, Set<HighSpeedJetNozzle>> PROJECTED =
+                new WeakHashMap<>();
+
         private Server() {
         }
 
         @SubscribePacket
-        public static void handlePlace(PlacePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handlePlace(PlacePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.HIGH_SPEED_JET.get();
             var level = player.serverLevel();
             if (!skill.isEnabled(player)) return;
@@ -354,8 +428,8 @@ public final class HighSpeedJet extends Skill {
         }
 
         @SubscribePacket
-        public static void handleActivate(ActivatePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleActivate(ActivatePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.HIGH_SPEED_JET.get();
             var level = player.serverLevel();
             if (!skill.isEnabled(player)) return;
@@ -440,9 +514,6 @@ public final class HighSpeedJet extends Skill {
                     });
         }
 
-        private static final Map<ServerPlayer, Set<HighSpeedJetNozzle>> PROJECTED =
-                new WeakHashMap<>();
-
         public static List<HighSpeedJetNozzle> projectedNozzles(ServerPlayer player) {
             var nozzles = PROJECTED.get(player);
             if (nozzles == null) return List.of();
@@ -451,7 +522,7 @@ public final class HighSpeedJet extends Skill {
         }
 
         public static HighSpeedJetNozzle placeProjectedNozzle(ServerPlayer player, Object support, Vec3 direction,
-                float multiplier, ProgramProjection handle) {
+                                                              float multiplier, ProgramProjection handle) {
             var target = support instanceof Entity entity
                     ? new EntityPlacement(entity, normalizedDirection(direction))
                     : new BlockPlacement((BlockPos) support, nearestFace(direction));
@@ -577,7 +648,7 @@ public final class HighSpeedJet extends Skill {
         }
 
         private static @Nullable HighSpeedJetNozzle tryPlaceNozzle(ServerPlayer player, @Nullable PlacementTarget target,
-                boolean temporary, float costMultiplier, @Nullable ProgramProjection projection) {
+                                                                   boolean temporary, float costMultiplier, @Nullable ProgramProjection projection) {
             var level = projection == null ? player.serverLevel() : projection.level();
             if (!Skills.HIGH_SPEED_JET.get().isEnabled(player)
                     || target == null) return null;
@@ -593,7 +664,7 @@ public final class HighSpeedJet extends Skill {
             if (target instanceof StructurePlacement(var hit) && (hit == null
                     || !level.mayInteract(player, BlockPos.containing(hit.worldPoint()))
                     || !HighSpeedJetStructureService.resolvesSupportCell(level,
-                            hit.block().structure(), hit.block().localPosition()))) return null;
+                    hit.block().structure(), hit.block().localPosition()))) return null;
             var placed = new HighSpeedJetNozzle[1];
             var skill = Skills.HIGH_SPEED_JET.get();
             var executed = skill.executeActiveWithResource(
@@ -715,82 +786,6 @@ public final class HighSpeedJet extends Skill {
         }
     }
 
-    public static Direction nearestFace(Vec3 direction) {
-        var normalized = normalizedDirection(direction);
-        var absX = Math.abs(normalized.x);
-        var absY = Math.abs(normalized.y);
-        var absZ = Math.abs(normalized.z);
-        if (absY >= absX && absY >= absZ) {
-            return normalized.y >= 0.0 ? Direction.UP : Direction.DOWN;
-        }
-        if (absX >= absZ) return normalized.x >= 0.0 ? Direction.EAST : Direction.WEST;
-        return normalized.z >= 0.0 ? Direction.SOUTH : Direction.NORTH;
-    }
-
-    private static Vec3 normalizedDirection(Vec3 direction) {
-        if (direction == null
-                || !Double.isFinite(direction.x)
-                || !Double.isFinite(direction.y)
-                || !Double.isFinite(direction.z)
-                || direction.lengthSqr() <= 1.0e-8) {
-            throw new IllegalArgumentException("Jet nozzle direction is invalid");
-        }
-        return direction.normalize();
-    }
-
-    private static @Nullable PlacementTarget resolvePlacementTarget(@Nullable Player player) {
-        if (player == null) return null;
-        return resolvePlacementTarget(player, 0.0f, player.getEyePosition(0.0f), player.getViewVector(0.0f));
-    }
-
-    private static @Nullable PlacementTarget resolvePlacementTarget(Player player, float partialTick, Vec3 eye, Vec3 look) {
-        if (look.lengthSqr() <= 1.0e-8) return null;
-        var end = eye.add(look.normalize().scale(PLACEMENT_RANGE));
-        var blockHit = player.level().clip(new ClipContext(
-                eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        var rayEnd = blockHit.getType() == HitResult.Type.MISS ? end : blockHit.getLocation();
-        StructurePlacement structure = null;
-        if (player.level() instanceof ServerLevel serverLevel) {
-            var worldHit = WorldBlockTargets.clip(player, eye, end, ClipContext.Block.COLLIDER);
-            rayEnd = worldHit.position();
-            if (worldHit.source() == WorldBlockTargets.Source.STRUCTURE) {
-                var hit = StructureQueries.raycast(serverLevel, eye, end, ClipContext.Block.COLLIDER).orElse(null);
-                if (hit != null) structure = new StructurePlacement(hit);
-            }
-        } else if (player.level() instanceof ClientLevel clientLevel) {
-            var hit = SubLevelClientState.raycast(clientLevel, eye, end);
-            if (hit != null && eye.distanceToSqr(hit.worldPoint()) < eye.distanceToSqr(rayEnd)) {
-                rayEnd = hit.worldPoint();
-                structure = new StructurePlacement(null);
-            }
-            var nativeHit = NativeStructureRaycast.pick(player, PLACEMENT_RANGE, partialTick, eye, look).orElse(null);
-            if (nativeHit != null && nativeHit.distanceSquared() < eye.distanceToSqr(rayEnd)) {
-                rayEnd = nativeHit.worldLocation();
-                structure = new StructurePlacement(nativeHit.structureHit());
-            }
-        }
-        var entityHit = ProjectileUtil.getEntityHitResult(
-                player.level(), player, eye, rayEnd,
-                new AABB(eye, rayEnd).inflate(0.6),
-                entity -> entity != player && entity.isAlive() && entity.isPickable()
-                        && !PvpSetting.shouldPrevent(player, entity)
-                        && !(entity instanceof NativeStructureProjectionEntity)
-                        && !(entity instanceof HighSpeedJetNozzle),
-                0.2f);
-        if (entityHit != null) {
-            var entity = entityHit.getEntity();
-            return new EntityPlacement(entity, towardPlayerDirection(eye, entity.getBoundingBox(), look));
-        }
-        if (structure != null) return structure;
-        if (blockHit instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-            return new BlockPlacement(hit.getBlockPos().immutable(), hit.getDirection());
-        }
-        return null;
-    }
-
-    private sealed interface PlacementTarget permits BlockPlacement, EntityPlacement, StructurePlacement {
-    }
-
     private record StructurePlacement(@Nullable StructureHit hit) implements PlacementTarget {
     }
 
@@ -800,24 +795,17 @@ public final class HighSpeedJet extends Skill {
     private record EntityPlacement(Entity entity, Vec3 direction) implements PlacementTarget {
     }
 
-    @PacketTarget(ThreadType.SERVER)
     public static final class PlacePacket
-            extends Packet<ServerGamePacketListenerImpl, PlacePacket> {
+            implements Serverbound {
         public static final PlacePacket INSTANCE = new PlacePacket();
         public static final StreamCodec<ByteBuf, PlacePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private PlacePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, PlacePacket> getPacketType() {
-            return PacketTypes.HIGH_SPEED_JET_PLACE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
     public static final class ActivatePacket
-            extends Packet<ServerGamePacketListenerImpl, ActivatePacket> {
+            implements Serverbound {
         public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = ByteBufCodecs.BOOL
                 .map(ActivatePacket::new, ActivatePacket::launchStructure);
         private final boolean launchStructure;
@@ -828,11 +816,6 @@ public final class HighSpeedJet extends Skill {
 
         public boolean launchStructure() {
             return launchStructure;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActivatePacket> getPacketType() {
-            return PacketTypes.HIGH_SPEED_JET_ACTIVATE.get();
         }
     }
 }

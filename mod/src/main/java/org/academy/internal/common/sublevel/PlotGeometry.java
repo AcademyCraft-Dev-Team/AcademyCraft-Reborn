@@ -3,10 +3,10 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.nativebridge.physics.PhysicsBox;
 import org.academy.nativebridge.physics.PhysicsQuaternion;
 import org.academy.nativebridge.physics.PhysicsVector;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -43,8 +43,9 @@ public final class PlotGeometry {
                 for (int z = minZ; z < maxZ; z++) {
                     position.set(x, y, z);
                     var state = storage.blockState(plot, position);
-                    if (state.isAir() || !state.isCollisionShapeFullBlock(storageLevel,
-                            storage.worldPosition(plot, position))) {
+                    var world = storage.worldPosition(plot, position);
+                    if (state.isAir() || !state.isCollisionShapeFullBlock(storageLevel, world)
+                            || ErodedBlocks.at(storageLevel, world) != null) {
                         full = false;
                         break;
                     }

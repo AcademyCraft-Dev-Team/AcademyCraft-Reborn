@@ -1,32 +1,29 @@
 package org.academy.addon.common.mentalout.resistance;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.addon.client.mentalout.MentalResistanceClientState;
 import org.academy.addon.common.mentalout.control.*;
 import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
-import org.academy.addon.registry.AddonPacketTypes;
 import org.academy.api.common.entitycontrol.MentalControlTags;
 import org.academy.api.common.entitycontrol.MentalImmunity;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
-import java.util.*;
-
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import static org.academy.AcademyServices.ABILITIES;
 
 public final class MentalResistanceManager {
@@ -82,6 +79,10 @@ public final class MentalResistanceManager {
         challenge.exposures.put(controller.getUUID(), new Exposure(
                 controller.getUUID(), controllerLevel, takeover, now));
         challenge.refresh(subjectLevel, now);
+    }
+
+    private static boolean hasResistanceTag(LivingEntity subject) {
+        return subject.getType().getTags().anyMatch(MentalControlTags.RESISTANCE::equals);
     }
 
     public static void tick(MinecraftServer server) {
@@ -283,8 +284,8 @@ public final class MentalResistanceManager {
         }
 
         @SubscribePacket
-        public static void input(InputPacket packet) {
-            acceptInput(packet.getPacketListener().getPlayer(), packet.sequence, packet.edgeMask);
+        public static void input(InputPacket packet, ServerReceiveContext received) {
+            acceptInput(received.player(), packet.sequence, packet.edgeMask);
         }
     }
 
@@ -303,8 +304,7 @@ public final class MentalResistanceManager {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class InputPacket extends Packet<ServerGamePacketListenerImpl, InputPacket> {
+    public record InputPacket(long sequence, int edgeMask) implements Serverbound {
         public static final StreamCodec<ByteBuf, InputPacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
                     buffer.writeLong(packet.sequence);
@@ -312,30 +312,19 @@ public final class MentalResistanceManager {
                 },
                 buffer -> new InputPacket(buffer.readLong(), buffer.readUnsignedByte())
         );
-        private final long sequence;
-        private final int edgeMask;
 
-        public InputPacket(long sequence, int edgeMask) {
-            this.sequence = sequence;
-            this.edgeMask = edgeMask & INPUT_MASK;
-        }
-
-        public long sequence() {
-            return sequence;
-        }
-
-        public int edgeMask() {
-            return edgeMask;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, InputPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_RESISTANCE_INPUT.get();
+        public InputPacket {
+            edgeMask &= INPUT_MASK;
         }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class StatePacket extends Packet<ClientPacketListener, StatePacket> {
+    public record StatePacket(
+            boolean active,
+            int points,
+            int threshold,
+            int controllerLevel,
+            boolean takeover
+    ) implements Clientbound {
         public static final StreamCodec<ByteBuf, StatePacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
                     buffer.writeBoolean(packet.active);
@@ -352,43 +341,11 @@ public final class MentalResistanceManager {
                         buffer.readBoolean()
                 )
         );
-        private final boolean active;
-        private final int points;
-        private final int threshold;
-        private final int controllerLevel;
-        private final boolean takeover;
 
-        public StatePacket(boolean active, int points, int threshold, int controllerLevel, boolean takeover) {
-            this.active = active;
-            this.points = Math.max(0, points);
-            this.threshold = Math.max(1, threshold);
-            this.controllerLevel = normalizedAbilityLevel(controllerLevel);
-            this.takeover = takeover;
-        }
-
-        public boolean active() {
-            return active;
-        }
-
-        public int points() {
-            return points;
-        }
-
-        public int threshold() {
-            return threshold;
-        }
-
-        public int controllerLevel() {
-            return controllerLevel;
-        }
-
-        public boolean takeover() {
-            return takeover;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, StatePacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_RESISTANCE_STATE.get();
+        public StatePacket {
+            points = Math.max(0, points);
+            threshold = Math.max(1, threshold);
+            controllerLevel = normalizedAbilityLevel(controllerLevel);
         }
     }
 
@@ -403,7 +360,7 @@ public final class MentalResistanceManager {
         private boolean eligible;
         private long lastInputSequence = -1L;
         private long lastInputTick = Long.MIN_VALUE;
-        private int lastSyncedHash;
+        private @Nullable StatePacket lastSynced;
 
         private Challenge(ServerPlayer subject) {
             this.subject = subject;
@@ -425,11 +382,12 @@ public final class MentalResistanceManager {
         }
 
         private void sync() {
-            var hash = Objects.hash(eligible, points, threshold, controllerLevel, takeover);
-            if (hash == lastSyncedHash) return;
-            lastSyncedHash = hash;
-            MisakaNetworkServer.send(subject, new StatePacket(
-                    eligible, points, threshold, controllerLevel, takeover));
+            var old = lastSynced;
+            if (old != null && old.active == eligible && old.points == points && old.threshold == threshold
+                    && old.controllerLevel == controllerLevel && old.takeover == takeover) return;
+            var packet = new StatePacket(eligible, points, threshold, controllerLevel, takeover);
+            MisakaNetworkServer.send(subject, packet);
+            lastSynced = packet;
         }
     }
 

@@ -1,0 +1,21 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "org.academy.sablecompat.mixins",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "org.academy.sablecompat.mixin.SableCompatMixinPlugin",
+  "mixins": [
+    "MixinSablePhysicsStaffHandler",
+    "MixinSablePhysicsStaffDragSession",
+    "MixinSableSubLevelContainerTick",
+    "MixinSableRestorationIsolation",
+    "MixinSableRestorationPhysics",
+    "MixinSableJointTracking",
+    "MixinSableProvenanceSplit",
+    "MixinSableProvenanceRemoval",
+    "MixinSableStorageClear"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

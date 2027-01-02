@@ -1,66 +1,37 @@
 package org.academy.api.common.sync.packet;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
-import org.academy.api.common.network.PacketTypes;
 import org.academy.api.common.sync.DataType;
+import org.academy.api.common.sync.SyncField;
 import org.academy.api.common.sync.SyncKey;
-import org.academy.api.common.util.UncheckedUtil;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import java.util.Objects;
 
-public final class SyncDataPacket<V> extends Packet<ClientPacketListener, SyncDataPacket<V>> {
-    public static final StreamCodec<ByteBuf, SyncDataPacket<?>> CODEC = new StreamCodec<>() {
-        @Override
-        public SyncDataPacket<?> decode(ByteBuf buffer) {
-            return innerDecode(buffer);
-        }
+public record SyncDataPacket(Value<?> value) implements Clientbound {
+    public static final StreamCodec<ByteBuf, SyncDataPacket> CODEC = StreamCodec.of(
+            (buffer, packet) -> packet.value.encode(buffer),
+            buffer -> decode(buffer, SyncKey.CODEC.decode(buffer), DataType.CODEC.decode(buffer))
+    );
 
-        private <SV> SyncDataPacket<SV> innerDecode(ByteBuf buffer) {
-            var syncKey = SyncKey.CODEC.decode(buffer);
-            var type = UncheckedUtil.<DataType<SV>>uncheckedCast(DataType.CODEC.decode(buffer));
-            var value = type.codec().decode(buffer);
-            return new SyncDataPacket<>(syncKey, type, value);
-        }
-
-        @Override
-        public void encode(ByteBuf buffer, SyncDataPacket<?> value) {
-            innerEncode(buffer, value);
-        }
-
-        private <SV> void innerEncode(ByteBuf buffer, SyncDataPacket<SV> value) {
-            SyncKey.CODEC.encode(buffer, value.getSyncKey());
-            var type = value.getSyncDataType();
-            DataType.CODEC.encode(buffer, type);
-            type.codec().encode(buffer, value.getValue());
-        }
-    };
-
-    private final SyncKey syncKey;
-    private final DataType<V> dataType;
-    private final V value;
-
-    public SyncDataPacket(SyncKey syncKey, DataType<V> dataType, V value) {
-        this.syncKey = syncKey;
-        this.dataType = dataType;
-        this.value = value;
+    public static <V> SyncDataPacket of(SyncField<V> field, V data) {
+        return new SyncDataPacket(new Value<>(field, data));
     }
 
-    public SyncKey getSyncKey() {
-        return syncKey;
+    private static <V> SyncDataPacket decode(ByteBuf buffer, SyncKey key, DataType<V> type) {
+        return of(new SyncField<>(key, type), type.codec().decode(buffer));
     }
 
-    public DataType<V> getSyncDataType() {
-        return dataType;
-    }
+    public record Value<V>(SyncField<V> field, V data) {
+        public Value {
+            Objects.requireNonNull(field);
+            Objects.requireNonNull(data);
+        }
 
-    public V getValue() {
-        return value;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, SyncDataPacket<V>> getPacketType() {
-        return UncheckedUtil.uncheckedCast(PacketTypes.SYNC_DATA.get());
+        private void encode(ByteBuf buffer) {
+            SyncKey.CODEC.encode(buffer, field.key());
+            DataType.CODEC.encode(buffer, field.type());
+            field.type().codec().encode(buffer, data);
+        }
     }
 }

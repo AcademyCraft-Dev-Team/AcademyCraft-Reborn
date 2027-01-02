@@ -13,6 +13,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.BedBlock;
+import net.neoforged.neoforge.common.Tags;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.common.world.level.block.Blocks;
 import org.academy.internal.common.world.level.block.entity.OmniCraftingTableBlockEntity;
@@ -112,8 +113,8 @@ public final class OmniCraftingMenu extends AbstractContainerMenu {
     }
 
     private boolean matchesAbilityDeveloperRecipe() {
-        return is(0, net.minecraft.world.item.Items.BLUE_STAINED_GLASS_PANE)
-                && is(1, net.minecraft.world.item.Items.BLUE_STAINED_GLASS_PANE)
+        return craftSlots.getItem(0).is(Tags.Items.GLASS_PANES)
+                && craftSlots.getItem(1).is(Tags.Items.GLASS_PANES)
                 && is(2, Items.ABILITY_CONTROL_TABLET.get())
                 && is(3, Items.WIND_GEN_BASE_SCREEN.get())
                 && isBed(craftSlots.getItem(4))

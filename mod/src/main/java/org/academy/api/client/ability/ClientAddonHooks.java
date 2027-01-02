@@ -2,18 +2,20 @@ package org.academy.api.client.ability;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Camera;
-import net.neoforged.neoforge.client.event.ViewportEvent;
-import org.academy.api.client.render.state.CameraRenderState;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
-import org.academy.api.client.gui.widget.WidgetContainer;
-import org.academy.api.common.ability.WingPose;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import org.academy.api.client.gui.UiFailures;
+import org.academy.api.client.hud.HudLayer;
+import org.academy.api.client.hud.HudLayers;
 import org.academy.api.client.render.post.DirectionalFieldRenderer;
 import org.academy.api.client.render.post.DirectionalFieldStyle;
+import org.academy.api.client.render.state.CameraRenderState;
+import org.academy.api.common.ability.WingPose;
 import org.academy.api.common.util.DirectionalArea;
 import org.jspecify.annotations.Nullable;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -23,26 +25,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.*;
 
 public final class ClientAddonHooks {
-    public interface CameraOverrides {
-        void academy$applyAddonView();
-
-        boolean academy$ignoreViewCollision();
-    }
-
-    public interface AddonHudOverlay {
-        String id();
-
-        void initMain();
-
-        WidgetContainer root();
-
-        void rebuildLayout();
-
-        void perform(double mouseX, double mouseY, float deltaPartialTick);
-
-        void render(RenderTarget target);
-    }
-
+    public static final LootContextParam<Boolean> HIDE_FIRST_PERSON_HANDS =
+            new LootContextParam<>(ResourceLocation.fromNamespaceAndPath("academy", "hide_first_person_hands"));
     private static final List<Runnable> CLIENT_INITS = new CopyOnWriteArrayList<>();
     private static final List<Runnable> DISCONNECT_CLEANUPS = new CopyOnWriteArrayList<>();
     private static final List<Runnable> FRAME_STARTS = new CopyOnWriteArrayList<>();
@@ -54,6 +38,14 @@ public final class ClientAddonHooks {
             new CopyOnWriteArrayList<>();
     private static final Map<ResourceLocation, Supplier<String>> CATEGORY_HUD_BADGES = new ConcurrentHashMap<>();
     private static final Map<String, Supplier<List<String>>> COMBAT_STATUS = new ConcurrentHashMap<>();
+    private static final List<BiConsumer<Camera, ViewportEvent.RenderFog>> FOG_UPDATES = new CopyOnWriteArrayList<>();
+    private static final List<Consumer<CameraRenderState>> CAMERA_CAPTURES = new CopyOnWriteArrayList<>();
+    private static final List<Predicate<Boolean>> INTERACTION_BLOCKERS = new CopyOnWriteArrayList<>();
+    private static final List<Function<Player, @Nullable WingPose>> WING_FLIGHT_POSE_OVERRIDES =
+            new CopyOnWriteArrayList<>();
+
+    private ClientAddonHooks() {
+    }
 
     public static void registerCombatStatus(String region, Supplier<List<String>> provider) {
         COMBAT_STATUS.put(region, provider);
@@ -67,10 +59,6 @@ public final class ClientAddonHooks {
         var provider = COMBAT_STATUS.get(region);
         return provider == null ? List.of() : provider.get();
     }
-    private static final List<AddonHudOverlay> HUD_OVERLAYS = new CopyOnWriteArrayList<>();
-
-    private static final List<BiConsumer<Camera, ViewportEvent.RenderFog>> FOG_UPDATES = new CopyOnWriteArrayList<>();
-    private static final List<Consumer<CameraRenderState>> CAMERA_CAPTURES = new CopyOnWriteArrayList<>();
 
     public static void registerFogUpdate(BiConsumer<Camera, ViewportEvent.RenderFog> update) {
         FOG_UPDATES.add(Objects.requireNonNull(update));
@@ -86,9 +74,6 @@ public final class ClientAddonHooks {
 
     public static void captureCamera(CameraRenderState state) {
         for (var capture : CAMERA_CAPTURES) capture.accept(state);
-    }
-
-    private ClientAddonHooks() {
     }
 
     public static void registerClientInit(Runnable init) {
@@ -133,10 +118,7 @@ public final class ClientAddonHooks {
     }
 
     public static void registerHudOverlay(AddonHudOverlay overlay) {
-        Objects.requireNonNull(overlay, "overlay");
-        if (HUD_OVERLAYS.stream().noneMatch(existing -> existing.id().equals(overlay.id()))) {
-            HUD_OVERLAYS.add(overlay);
-        }
+        HudLayers.register(overlay);
     }
 
     public static void runClientInits() {
@@ -146,9 +128,9 @@ public final class ClientAddonHooks {
     }
 
     public static void runDisconnectCleanups() {
-        for (var cleanup : DISCONNECT_CLEANUPS) {
-            cleanup.run();
-        }
+        var failures = new UiFailures();
+        for (var cleanup : DISCONNECT_CLEANUPS) failures.attempt(cleanup);
+        failures.throwIfAny();
     }
 
     public static void runFrameStarts() {
@@ -200,10 +182,11 @@ public final class ClientAddonHooks {
     }
 
     public static List<AddonHudOverlay> hudOverlays() {
-        return HUD_OVERLAYS;
+        return HudLayers.registered().stream()
+                .filter(AddonHudOverlay.class::isInstance)
+                .map(AddonHudOverlay.class::cast)
+                .toList();
     }
-
-    private static final List<Predicate<Boolean>> INTERACTION_BLOCKERS = new CopyOnWriteArrayList<>();
 
     public static void registerWorldInteractionBlocker(Predicate<Boolean> blocker) {
         INTERACTION_BLOCKERS.add(Objects.requireNonNull(blocker));
@@ -213,9 +196,6 @@ public final class ClientAddonHooks {
         for (var blocker : INTERACTION_BLOCKERS) if (blocker.test(attempted)) return true;
         return false;
     }
-
-    private static final List<Function<Player, @Nullable WingPose>> WING_FLIGHT_POSE_OVERRIDES =
-            new CopyOnWriteArrayList<>();
 
     public static void registerWingFlightPoseOverride(
             Function<Player, @Nullable WingPose> override
@@ -229,5 +209,17 @@ public final class ClientAddonHooks {
             if (pose != null) return pose;
         }
         return null;
+    }
+
+    public interface CameraOverrides {
+        void academy$applyAddonView();
+
+        boolean academy$ignoreViewCollision();
+    }
+
+    public interface AddonHudOverlay extends HudLayer {
+        void perform(double mouseX, double mouseY, float deltaPartialTick);
+
+        void render(RenderTarget target);
     }
 }

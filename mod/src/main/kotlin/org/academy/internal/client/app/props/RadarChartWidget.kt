@@ -1,20 +1,16 @@
 package org.academy.internal.client.app.props
 
 import com.mojang.math.Axis
+import kotlin.math.hypot
 import net.minecraft.util.Mth
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.widget.AbstractWidget
 import org.academy.api.common.attribute.AbilityFactor
 import org.academy.api.common.attribute.PropsMath
-import kotlin.math.hypot
 
 class RadarChartWidget : AbstractWidget() {
     private data class Point(val x: Float, val y: Float)
-
-    init {
-        bypassRenderCache = true
-    }
 
     override fun renderInternal(context: Canvas) {
         super.renderInternal(context)

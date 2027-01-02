@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 
 import static org.lwjgl.opengl.GL32C.*;
 
-public final class CommandEncoder {
+public class CommandEncoder {
     private final TransientMemory transientMemory = new TransientMemory();
 
     public TransientMemory transientMemory() {

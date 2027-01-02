@@ -4,15 +4,15 @@ import com.google.gson.JsonParser;
 import org.academy.VfxSeriesTestRegistration;
 import org.academy.api.client.render.graph.registry.SimpleNodeRegistry;
 import org.academy.api.client.render.graph.type.Value;
-import org.academy.api.client.render.vfxgraph.curve.TubeCurve;
 import org.academy.api.client.render.vfxgraph.curve.CurveToMeshBuilder;
+import org.academy.api.client.render.vfxgraph.curve.TubeCurve;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec;
 import org.academy.internal.client.render.vfxgraph.wind.VortexRenderBudget;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.VortexAttackPattern;
 import org.joml.Vector3f;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-
 import java.io.ByteArrayOutputStream;
 import java.io.InputStreamReader;
 import java.nio.ByteBuffer;
@@ -21,9 +21,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-
 import static org.junit.jupiter.api.Assertions.*;
 
+@Tag("slow")
 class BlackWingAttackVfxTest {
     private VfxSystemSimulator simulator(String name) throws Exception {
         var metadata = new SimpleNodeRegistry();

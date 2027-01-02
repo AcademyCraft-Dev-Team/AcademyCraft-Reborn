@@ -1,12 +1,11 @@
 package org.academy.internal.common.ability.electromaster.skills.lv5;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -35,7 +34,6 @@ import org.academy.internal.client.util.QuantumUtil;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -44,14 +42,12 @@ import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.ElectromasterGraphEffects;
 import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -160,8 +156,8 @@ public class BallLightning extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(ActivatePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(ActivatePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (ACTIVE.containsKey(player)) return;
             Skills.BALL_LIGHTNING.get().executeActive(player, (skillContext, unused) -> {
                 var context = new Context(player, skillContext.milestone());
@@ -189,11 +185,13 @@ public class BallLightning extends Skill {
 
             private BehaviorState currentState;
             private int stateTimer;
+            private final ForcedEvolution.Phase phase;
             private boolean ended;
 
             public Context(ServerPlayer player, int proficiencyMilestone) {
                 super(player);
                 this.proficiencyMilestone = proficiencyMilestone;
+                phase = ForcedEvolution.phase(player);
                 position = player.getEyePosition().add(0, 1, 0);
                 timeSeed = (float) (MathUtil.RANDOM.nextDouble() * 10000);
 
@@ -210,6 +208,14 @@ public class BallLightning extends Skill {
                 SkillSounds.BALL_LIGHTNING_SPAWN.play(coreOrb);
                 ElectromasterGraphEffects.spawnBallLightning(level, position, coreOrb.getId(),
                         MAX_DURATION_TICKS / 20f, MathUtil.RANDOM.nextLong());
+            }
+
+            private static boolean isValidTarget(ServerPlayer caster, LivingEntity entity) {
+                return entity != caster
+                        && !entity.isSpectator()
+                        && !(entity instanceof Player p && DamageTypes.isImmunePlayer(p))
+                        && !TeamRelations.areAllied(caster, entity)
+                        && !PvpSetting.shouldPrevent(caster, entity);
             }
 
             @SubscribeEvent
@@ -242,14 +248,6 @@ public class BallLightning extends Skill {
                 }
             }
 
-            private static boolean isValidTarget(ServerPlayer caster, LivingEntity entity) {
-                return entity != caster
-                        && !entity.isSpectator()
-                        && !(entity instanceof Player p && DamageTypes.isImmunePlayer(p))
-                        && !TeamRelations.areAllied(caster, entity)
-                        && !PvpSetting.shouldPrevent(caster, entity);
-            }
-
             private void updateTarget() {
                 if (targetEntity != null && (targetEntity.isRemoved() || !targetEntity.isAlive()
                         || !(targetEntity instanceof LivingEntity living && isValidTarget(player, living)))) {
@@ -258,7 +256,7 @@ public class BallLightning extends Skill {
                 }
 
                 if (!hasTarget && currentState != BehaviorState.START) {
-                    var searchRadius = Skills.BALL_LIGHTNING.get().scaledRange(player,
+                    var searchRadius = phase.range * Skills.BALL_LIGHTNING.get().scaledRange(player,
                             proficiencyMilestone >= 2 ? MAX_RADIUS * 1.2f : MAX_RADIUS);
                     var entities = MathUtil.getEntitiesInSphereByHP(level(), position, searchRadius,
                             e -> isValidTarget(player, e));
@@ -389,21 +387,27 @@ public class BallLightning extends Skill {
                 coreOrb.setDeltaMovement(velocity);
             }
 
+            private static void burst(ServerLevel level, Vec3 position, float radius) {
+                ElectromasterGraphEffects.spawnNovaRing(level, position, -1, 0, .1f, (radius - .1f) * 5,
+                        .2f, 0, level.getRandom().nextLong(), ElectromasterGraphEffects.nextNovaId(), 0);
+            }
+
             private void checkImpact() {
                 if (targetEntity != null && position.distanceTo(targetEntity.position()) <= 4.0) {
                     var level = level();
                     SkillSounds.BALL_LIGHTNING_BLAST.play(level, position);
-                    var impactRadius = Skills.BALL_LIGHTNING.get().scaledRange(player, 5.0f);
+                    var impactRadius = phase.range * Skills.BALL_LIGHTNING.get().scaledRange(player, 5.0f);
+                    if (phase != ForcedEvolution.Phase.OFF) burst(level, position, impactRadius);
                     var entities = MathUtil.getEntitiesInSphereByHP(level, position, impactRadius,
                             e -> isValidTarget(player, e));
-                    var damageSource = SkillDamageSource.of(player, Skills.BALL_LIGHTNING.get());
+                    var damageSource = phase.source(SkillDamageSource.of(player, Skills.BALL_LIGHTNING.get()));
                     var system = AbilitySystemServer.getSystem(player);
                     for (var entity : entities) {
                         var hurt = DamageComposition.hurt(entity, level, damageSource,
                                 calculateImpactDamage(
                                         entity.getMaxHealth(),
                                         1.0f,
-                                        system.getPlayerDamageMultiplier(player.getUUID())
+                                        system.getPlayerDamageMultiplier(player.getUUID()) * phase.damage
                                 ), entity.getMaxHealth() * IMPACT_DAMAGE.maxHealthRatio());
                         if (hurt) {
                             QuantumUtil.enableQuantum(entity, 0.5f, 0x3366FF);
@@ -411,74 +415,12 @@ public class BallLightning extends Skill {
                     }
                     if (proficiencyMilestone >= 3) {
                         SkillSounds.BALL_LIGHTNING_SPLIT.play(level, position);
-                        AbilitySystemServer.registerContext(new MiniContext(player, position,
+                        AbilitySystemServer.registerContext(new MiniContext(player, phase, position,
                                 new Vec3(1, 0.15, 0).normalize()));
-                        AbilitySystemServer.registerContext(new MiniContext(player, position,
+                        AbilitySystemServer.registerContext(new MiniContext(player, phase, position,
                                 new Vec3(-1, 0.15, 0).normalize()));
                     }
                     end();
-                }
-            }
-
-            private static final class MiniContext extends ServerContext {
-                private final LightOrb orb;
-                private Vec3 position;
-                private Vec3 velocity;
-                private int ticks;
-                private boolean ended;
-
-                private MiniContext(ServerPlayer player, Vec3 position, Vec3 direction) {
-                    super(player);
-                    this.position = position;
-                    velocity = direction.scale(0.8);
-                    orb = new LightOrb(player.serverLevel(), 100, 0.08f, () -> {
-                    });
-                    orb.setColor(0.25f, 0.55f, 1.0f);
-                    orb.setPos(position);
-                    player.serverLevel().addFreshEntity(orb);
-                }
-
-                @SubscribeEvent
-                public void onTick(ServerTickEvent.Post ignored) {
-                    if (ended || player.hasDisconnected() || !player.isAlive() || ticks++ >= 100) {
-                        endMini();
-                        return;
-                    }
-                    var seekRadius = Skills.BALL_LIGHTNING.get().scaledRange(player, 24.0f);
-                    var targets = MathUtil.getEntitiesInSphereByHP(level(), position, seekRadius,
-                            entity -> isValidTarget(player, entity));
-                    if (!targets.isEmpty()) {
-                        var delta = targets.getFirst().getBoundingBox().getCenter().subtract(position);
-                        if (delta.lengthSqr() > 1.0e-8)
-                            velocity = velocity.scale(0.75).add(delta.normalize().scale(0.25));
-                    }
-                    if (velocity.lengthSqr() > 0.96 * 0.96) velocity = velocity.normalize().scale(0.96);
-                    position = position.add(velocity);
-                    orb.setPos(position);
-                    SkillSounds.BALL_LIGHTNING_SEEK.loop(orb);
-                    if (!targets.isEmpty() && position.distanceToSqr(targets.getFirst().position()) <= 4.0) {
-                        var system = AbilitySystemServer.getSystem(player);
-                        var source = SkillDamageSource.of(player, Skills.BALL_LIGHTNING.get()).withElectricalChargePoints(1);
-                        SkillSounds.BALL_LIGHTNING_SMALL.play(orb);
-                        var miniImpactRadius = Skills.BALL_LIGHTNING.get().scaledRange(player, 3.0f);
-                        for (var target : MathUtil.getEntitiesInSphereByHP(
-                                level(), position, miniImpactRadius, entity -> isValidTarget(player, entity))) {
-                            DamageComposition.hurt(
-                                    target, level(), source, calculateImpactDamage(target.getMaxHealth(),
-                                        1.0f,
-                                            system.getPlayerDamageMultiplier(player.getUUID())) * 0.3f,
-                                    target.getMaxHealth() * IMPACT_DAMAGE.maxHealthRatio() * 0.3f);
-                        }
-                        endMini();
-                    }
-                }
-
-                private void endMini() {
-                    if (ended) return;
-                    ended = true;
-                    SkillSounds.BALL_LIGHTNING_SEEK.stop(orb);
-                    orb.discard();
-                    unregister();
                 }
             }
 
@@ -499,20 +441,80 @@ public class BallLightning extends Skill {
                 SLIDE,
                 DASH
             }
+
+            private static final class MiniContext extends ServerContext {
+                private final LightOrb orb;
+                private Vec3 position;
+                private Vec3 velocity;
+                private int ticks;
+                private boolean ended;
+
+                private final ForcedEvolution.Phase phase;
+
+                private MiniContext(ServerPlayer player, ForcedEvolution.Phase phase, Vec3 position, Vec3 direction) {
+                    super(player);
+                    this.phase = phase;
+                    this.position = position;
+                    velocity = direction.scale(0.8);
+                    orb = new LightOrb(player.serverLevel(), 100, 0.08f, () -> {
+                    });
+                    orb.setColor(0.25f, 0.55f, 1.0f);
+                    orb.setPos(position);
+                    player.serverLevel().addFreshEntity(orb);
+                }
+
+                @SubscribeEvent
+                public void onTick(ServerTickEvent.Post ignored) {
+                    if (ended || player.hasDisconnected() || !player.isAlive() || ticks++ >= 100) {
+                        endMini();
+                        return;
+                    }
+                    var seekRadius = phase.range * Skills.BALL_LIGHTNING.get().scaledRange(player, 24.0f);
+                    var targets = MathUtil.getEntitiesInSphereByHP(level(), position, seekRadius,
+                            entity -> isValidTarget(player, entity));
+                    if (!targets.isEmpty()) {
+                        var delta = targets.getFirst().getBoundingBox().getCenter().subtract(position);
+                        if (delta.lengthSqr() > 1.0e-8)
+                            velocity = velocity.scale(0.75).add(delta.normalize().scale(0.25));
+                    }
+                    if (velocity.lengthSqr() > 0.96 * 0.96) velocity = velocity.normalize().scale(0.96);
+                    position = position.add(velocity);
+                    orb.setPos(position);
+                    SkillSounds.BALL_LIGHTNING_SEEK.loop(orb);
+                    if (!targets.isEmpty() && position.distanceToSqr(targets.getFirst().position()) <= 4.0) {
+                        var system = AbilitySystemServer.getSystem(player);
+                        var source = phase.source(SkillDamageSource.of(player, Skills.BALL_LIGHTNING.get()).withElectricalChargePoints(1));
+                        SkillSounds.BALL_LIGHTNING_SMALL.play(orb);
+                        var miniImpactRadius = phase.range * Skills.BALL_LIGHTNING.get().scaledRange(player, 3.0f);
+                        if (phase != ForcedEvolution.Phase.OFF) burst(level(), position, miniImpactRadius);
+                        for (var target : MathUtil.getEntitiesInSphereByHP(
+                                level(), position, miniImpactRadius, entity -> isValidTarget(player, entity))) {
+                            DamageComposition.hurt(
+                                    target, level(), source, calculateImpactDamage(target.getMaxHealth(),
+                                            1.0f,
+                                            system.getPlayerDamageMultiplier(player.getUUID()) * phase.damage) * 0.3f,
+                                    target.getMaxHealth() * IMPACT_DAMAGE.maxHealthRatio() * 0.3f);
+                        }
+                        endMini();
+                    }
+                }
+
+                private void endMini() {
+                    if (ended) return;
+                    ended = true;
+                    SkillSounds.BALL_LIGHTNING_SEEK.stop(orb);
+                    orb.discard();
+                    unregister();
+                }
+            }
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActivatePacket extends Packet<ServerGamePacketListenerImpl, ActivatePacket> {
+    public static final class ActivatePacket implements Serverbound {
         public static final ActivatePacket INSTANCE = new ActivatePacket();
         public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ActivatePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActivatePacket> getPacketType() {
-            return PacketTypes.LIGHTNING_NOVA_ACTIVATE.get();
         }
     }
 }

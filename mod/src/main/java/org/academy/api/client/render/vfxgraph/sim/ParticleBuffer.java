@@ -2,14 +2,11 @@ package org.academy.api.client.render.vfxgraph.sim;
 
 import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.jspecify.annotations.Nullable;
-
 import java.util.Arrays;
 
 public final class ParticleBuffer {
-    private static final int INITIAL_CAPACITY = 64;
-
     public static final int TRAIL_LENGTH = 8;
-
+    private static final int INITIAL_CAPACITY = 64;
     private long nextSeed = 1L;
 
     private float[] px;
@@ -31,36 +28,17 @@ public final class ParticleBuffer {
     private float[] lifetime;
     private float[] rotation;
     private float[] mass;
-    private float[] trailX;
-    private float[] trailY;
-    private float[] trailZ;
-    private int[] trailSize;
-    private float[] surfaceNx;
-    private float[] surfaceNy;
-    private float[] surfaceNz;
-    private float[] surfaceClipX;
-    private float[] surfaceClipY;
-    private float[] surfaceClipZ;
-    private float[] surfaceClipW;
-    private float[] surfacePenetration;
-    private byte[] surfaceDetail;
+    private @Nullable Trails trails;
+    private @Nullable Surfaces surfaces;
     private CurveStripBuffer strips = new CurveStripBuffer();
     private int count;
+    private int spawnLimit = Integer.MAX_VALUE;
 
     public ParticleBuffer() {
         this(INITIAL_CAPACITY);
     }
 
     public ParticleBuffer(int initialCapacity) {
-        surfaceNx = new float[initialCapacity];
-        surfaceNy = new float[initialCapacity];
-        surfaceNz = new float[initialCapacity];
-        surfaceClipX = new float[initialCapacity];
-        surfaceClipY = new float[initialCapacity];
-        surfaceClipZ = new float[initialCapacity];
-        surfaceClipW = new float[initialCapacity];
-        surfacePenetration = new float[initialCapacity];
-        surfaceDetail = new byte[initialCapacity];
         px = new float[initialCapacity];
         seed = new float[initialCapacity];
         layer = new byte[initialCapacity];
@@ -80,10 +58,14 @@ public final class ParticleBuffer {
         lifetime = new float[initialCapacity];
         rotation = new float[initialCapacity];
         mass = new float[initialCapacity];
-        trailX = new float[initialCapacity * TRAIL_LENGTH];
-        trailY = new float[initialCapacity * TRAIL_LENGTH];
-        trailZ = new float[initialCapacity * TRAIL_LENGTH];
-        trailSize = new int[initialCapacity];
+    }
+
+    public static byte layerByte(String layer) {
+        return VfxLayers.id(layer);
+    }
+
+    public static byte layerFilter(@Nullable String layer) {
+        return layer == null || layer.isEmpty() ? -1 : layerByte(layer);
     }
 
     public ParticleBuffer snapshot() {
@@ -109,19 +91,8 @@ public final class ParticleBuffer {
         System.arraycopy(lifetime, 0, copy.lifetime, 0, count);
         System.arraycopy(rotation, 0, copy.rotation, 0, count);
         System.arraycopy(mass, 0, copy.mass, 0, count);
-        System.arraycopy(trailX, 0, copy.trailX, 0, count * TRAIL_LENGTH);
-        System.arraycopy(trailY, 0, copy.trailY, 0, count * TRAIL_LENGTH);
-        System.arraycopy(trailZ, 0, copy.trailZ, 0, count * TRAIL_LENGTH);
-        System.arraycopy(trailSize, 0, copy.trailSize, 0, count);
-        System.arraycopy(surfaceNx, 0, copy.surfaceNx, 0, count);
-        System.arraycopy(surfaceNy, 0, copy.surfaceNy, 0, count);
-        System.arraycopy(surfaceNz, 0, copy.surfaceNz, 0, count);
-        System.arraycopy(surfaceClipX, 0, copy.surfaceClipX, 0, count);
-        System.arraycopy(surfaceClipY, 0, copy.surfaceClipY, 0, count);
-        System.arraycopy(surfaceClipZ, 0, copy.surfaceClipZ, 0, count);
-        System.arraycopy(surfaceClipW, 0, copy.surfaceClipW, 0, count);
-        System.arraycopy(surfacePenetration, 0, copy.surfacePenetration, 0, count);
-        System.arraycopy(surfaceDetail, 0, copy.surfaceDetail, 0, count);
+        if (trails != null) copy.trails = trails.copy(copy.capacity());
+        if (surfaces != null) copy.surfaces = surfaces.copy(copy.capacity());
         copy.strips = strips.renderSnapshot();
         return copy;
     }
@@ -134,12 +105,24 @@ public final class ParticleBuffer {
         return px.length;
     }
 
+    public void setSpawnLimit(int limit) {
+        spawnLimit = Math.max(0, limit);
+    }
+
+    public int remainingSpawns() {
+        return Math.max(0, spawnLimit - count);
+    }
+
     public int spawn() {
+        if (count >= spawnLimit) throw new IllegalStateException("Particle budget exhausted");
         if (count == px.length) {
             grow();
         }
 
         var i = count;
+        px[i] = py[i] = pz[i] = 0f;
+        vx[i] = vy[i] = vz[i] = 0f;
+        cr[i] = cg[i] = cb[i] = 0f;
         lifetime[i] = 0f;
         age[i] = 0f;
         seed[i] = (float) (nextSeed++);
@@ -150,31 +133,16 @@ public final class ParticleBuffer {
         startAlpha[i] = 0f;
         rotation[i] = 0f;
         mass[i] = 0f;
-        trailSize[i] = 0;
-        surfaceNx[i] = 0f;
-        surfaceNy[i] = 0f;
-        surfaceNz[i] = 1f;
-        surfaceClipX[i] = 0f;
-        surfaceClipY[i] = 0f;
-        surfaceClipZ[i] = 0f;
-        surfaceClipW[i] = 1f;
-        surfacePenetration[i] = 0f;
-        surfaceDetail[i] = 0;
+        if (trails != null) trails.size[i] = 0;
+        if (surfaces != null) surfaces.reset(i);
         return count++;
     }
 
     public void kill(int i) {
         var last = --count;
         if (i != last) {
-            surfaceNx[i] = surfaceNx[last];
-            surfaceNy[i] = surfaceNy[last];
-            surfaceNz[i] = surfaceNz[last];
-            surfaceClipX[i] = surfaceClipX[last];
-            surfaceClipY[i] = surfaceClipY[last];
-            surfaceClipZ[i] = surfaceClipZ[last];
-            surfaceClipW[i] = surfaceClipW[last];
-            surfacePenetration[i] = surfacePenetration[last];
-            surfaceDetail[i] = surfaceDetail[last];
+            if (surfaces != null) surfaces.move(last, i);
+            if (trails != null) trails.move(last, i);
             px[i] = px[last];
             seed[i] = seed[last];
             layer[i] = layer[last];
@@ -194,24 +162,13 @@ public final class ParticleBuffer {
             lifetime[i] = lifetime[last];
             rotation[i] = rotation[last];
             mass[i] = mass[last];
-            System.arraycopy(trailX, last * TRAIL_LENGTH, trailX, i * TRAIL_LENGTH, TRAIL_LENGTH);
-            System.arraycopy(trailY, last * TRAIL_LENGTH, trailY, i * TRAIL_LENGTH, TRAIL_LENGTH);
-            System.arraycopy(trailZ, last * TRAIL_LENGTH, trailZ, i * TRAIL_LENGTH, TRAIL_LENGTH);
-            trailSize[i] = trailSize[last];
         }
     }
 
     private void grow() {
-        var newCap = px.length * 2;
-        surfaceNx = Arrays.copyOf(surfaceNx, newCap);
-        surfaceNy = Arrays.copyOf(surfaceNy, newCap);
-        surfaceNz = Arrays.copyOf(surfaceNz, newCap);
-        surfaceClipX = Arrays.copyOf(surfaceClipX, newCap);
-        surfaceClipY = Arrays.copyOf(surfaceClipY, newCap);
-        surfaceClipZ = Arrays.copyOf(surfaceClipZ, newCap);
-        surfaceClipW = Arrays.copyOf(surfaceClipW, newCap);
-        surfacePenetration = Arrays.copyOf(surfacePenetration, newCap);
-        surfaceDetail = Arrays.copyOf(surfaceDetail, newCap);
+        var newCap = Math.max(1, px.length * 2);
+        if (surfaces != null) surfaces = surfaces.copy(newCap);
+        if (trails != null) trails = trails.copy(newCap);
         px = Arrays.copyOf(px, newCap);
         seed = Arrays.copyOf(seed, newCap);
         layer = Arrays.copyOf(layer, newCap);
@@ -231,36 +188,71 @@ public final class ParticleBuffer {
         lifetime = Arrays.copyOf(lifetime, newCap);
         rotation = Arrays.copyOf(rotation, newCap);
         mass = Arrays.copyOf(mass, newCap);
-        trailX = Arrays.copyOf(trailX, newCap * TRAIL_LENGTH);
-        trailY = Arrays.copyOf(trailY, newCap * TRAIL_LENGTH);
-        trailZ = Arrays.copyOf(trailZ, newCap * TRAIL_LENGTH);
-        trailSize = Arrays.copyOf(trailSize, newCap);
+    }
+
+    private Surfaces surfaces() {
+        if (surfaces == null) surfaces = new Surfaces(capacity(), count);
+        return surfaces;
     }
 
     public void setSurfaceNormal(int i, float x, float y, float z) {
-        surfaceNx[i] = x;
-        surfaceNy[i] = y;
-        surfaceNz[i] = z;
+        var data = surfaces().normal;
+        data[3 * i] = x;
+        data[3 * i + 1] = y;
+        data[3 * i + 2] = z;
     }
 
-    public float surfaceNormalX(int i) { return surfaceNx[i]; }
-    public float surfaceNormalY(int i) { return surfaceNy[i]; }
-    public float surfaceNormalZ(int i) { return surfaceNz[i]; }
+    public float surfaceNormalX(int i) {
+        return surfaces == null ? 0f : surfaces.normal[3 * i];
+    }
+
+    public float surfaceNormalY(int i) {
+        return surfaces == null ? 0f : surfaces.normal[3 * i + 1];
+    }
+
+    public float surfaceNormalZ(int i) {
+        return surfaces == null ? 1f : surfaces.normal[3 * i + 2];
+    }
 
     public void setSurfaceClipPlane(int i, float x, float y, float z, float w) {
-        surfaceClipX[i] = x; surfaceClipY[i] = y; surfaceClipZ[i] = z; surfaceClipW[i] = w;
+        var data = surfaces().clip;
+        data[4 * i] = x;
+        data[4 * i + 1] = y;
+        data[4 * i + 2] = z;
+        data[4 * i + 3] = w;
     }
-    public float surfaceClipX(int i) { return surfaceClipX[i]; }
-    public float surfaceClipY(int i) { return surfaceClipY[i]; }
-    public float surfaceClipZ(int i) { return surfaceClipZ[i]; }
-    public float surfaceClipW(int i) { return surfaceClipW[i]; }
-    public void setSurfacePenetration(int i, float value) { surfacePenetration[i] = Math.clamp(value, 0, 1); }
-    public float surfacePenetration(int i) { return surfacePenetration[i]; }
+
+    public float surfaceClipX(int i) {
+        return surfaces == null ? 0f : surfaces.clip[4 * i];
+    }
+
+    public float surfaceClipY(int i) {
+        return surfaces == null ? 0f : surfaces.clip[4 * i + 1];
+    }
+
+    public float surfaceClipZ(int i) {
+        return surfaces == null ? 0f : surfaces.clip[4 * i + 2];
+    }
+
+    public float surfaceClipW(int i) {
+        return surfaces == null ? 1f : surfaces.clip[4 * i + 3];
+    }
+
+    public void setSurfacePenetration(int i, float value) {
+        surfaces().penetration[i] = Math.clamp(value, 0, 1);
+    }
+
+    public float surfacePenetration(int i) {
+        return surfaces == null ? 0f : surfaces.penetration[i];
+    }
 
     public void setSurfaceDetail(int i, int detail) {
-        surfaceDetail[i] = (byte) SurfaceDetailSelector.validDetail(detail);
+        surfaces().detail[i] = (byte) SurfaceDetailSelector.validDetail(detail);
     }
-    public int surfaceDetail(int i) { return surfaceDetail[i]; }
+
+    public int surfaceDetail(int i) {
+        return surfaces == null ? SurfaceDetailSelector.FULL : surfaces.detail[i];
+    }
 
     public CurveStripBuffer strips() {
         return strips;
@@ -294,14 +286,6 @@ public final class ParticleBuffer {
 
     public void setLayer(int i, byte layer) {
         this.layer[i] = layer;
-    }
-
-    public static byte layerByte(String layer) {
-        return VfxLayers.id(layer);
-    }
-
-    public static byte layerFilter(@Nullable String layer) {
-        return layer == null || layer.isEmpty() ? -1 : layerByte(layer);
     }
 
     public float velocityX(int i) {
@@ -415,30 +399,87 @@ public final class ParticleBuffer {
     }
 
     public int trailSize(int i) {
-        return trailSize[i];
+        return trails == null ? 0 : trails.size[i];
     }
 
     public float trailX(int i, int k) {
-        return trailX[i * TRAIL_LENGTH + k];
+        return trails == null ? 0f : trails.positions[trails.offset(i, k)];
     }
 
     public float trailY(int i, int k) {
-        return trailY[i * TRAIL_LENGTH + k];
+        return trails == null ? 0f : trails.positions[trails.offset(i, k) + 1];
     }
 
     public float trailZ(int i, int k) {
-        return trailZ[i * TRAIL_LENGTH + k];
+        return trails == null ? 0f : trails.positions[trails.offset(i, k) + 2];
     }
 
     public void pushTrail(int i, float x, float y, float z) {
-        var size = Math.min(trailSize[i], TRAIL_LENGTH - 1);
-        var base = i * TRAIL_LENGTH;
-        System.arraycopy(trailX, base, trailX, base + 1, size);
-        System.arraycopy(trailY, base, trailY, base + 1, size);
-        System.arraycopy(trailZ, base, trailZ, base + 1, size);
-        trailX[base] = x;
-        trailY[base] = y;
-        trailZ[base] = z;
-        trailSize[i] = size + 1;
+        if (trails == null) trails = new Trails(capacity());
+        trails.push(i, x, y, z);
+    }
+
+    private record Surfaces(float[] normal, float[] clip, float[] penetration, byte[] detail) {
+        Surfaces(int capacity, int count) {
+            this(new float[3 * capacity], new float[4 * capacity], new float[capacity], new byte[capacity]);
+            for (int i = 0; i < count; i++) {
+                normal[3 * i + 2] = 1f;
+                clip[4 * i + 3] = 1f;
+            }
+        }
+
+        Surfaces copy(int capacity) {
+            return new Surfaces(Arrays.copyOf(normal, 3 * capacity), Arrays.copyOf(clip, 4 * capacity),
+                    Arrays.copyOf(penetration, capacity), Arrays.copyOf(detail, capacity));
+        }
+
+        void reset(int i) {
+            normal[3 * i] = normal[3 * i + 1] = 0f;
+            normal[3 * i + 2] = 1f;
+            clip[4 * i] = clip[4 * i + 1] = clip[4 * i + 2] = 0f;
+            clip[4 * i + 3] = 1f;
+            penetration[i] = 0f;
+            detail[i] = SurfaceDetailSelector.FULL;
+        }
+
+        void move(int from, int to) {
+            System.arraycopy(normal, 3 * from, normal, 3 * to, 3);
+            System.arraycopy(clip, 4 * from, clip, 4 * to, 4);
+            penetration[to] = penetration[from];
+            detail[to] = detail[from];
+        }
+    }
+
+    private record Trails(float[] positions, byte[] head, byte[] size) {
+        private static final int STRIDE = TRAIL_LENGTH * 3;
+
+        Trails(int capacity) {
+            this(new float[capacity * STRIDE], new byte[capacity], new byte[capacity]);
+        }
+
+        Trails copy(int capacity) {
+            return new Trails(Arrays.copyOf(positions, capacity * STRIDE),
+                    Arrays.copyOf(head, capacity), Arrays.copyOf(size, capacity));
+        }
+
+        int offset(int i, int k) {
+            return i * STRIDE + (head[i] + k) % TRAIL_LENGTH * 3;
+        }
+
+        void push(int i, float x, float y, float z) {
+            head[i] = (byte) (head[i] == 0 ? TRAIL_LENGTH - 1 : head[i] - 1);
+            int offset = offset(i, 0);
+            positions[offset] = x;
+            positions[offset + 1] = y;
+            positions[offset + 2] = z;
+            if (size[i] < TRAIL_LENGTH) size[i]++;
+        }
+
+        void move(int from, int to) {
+            size[to] = size[from];
+            if (size[to] == 0) return;
+            head[to] = head[from];
+            System.arraycopy(positions, from * STRIDE, positions, to * STRIDE, STRIDE);
+        }
     }
 }

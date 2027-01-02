@@ -1,22 +1,17 @@
 package org.academy.internal.client.hud.ability
 
-import org.academy.api.client.render.gpu.Graphics
-import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.vertex.PoseStack
-import org.academy.api.client.render.gpu.FilterMode
-import org.academy.api.client.render.gpu.GpuTextureView
+import kotlin.math.roundToInt
 import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.neoforged.bus.api.EventPriority
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.common.NeoForge
-import org.academy.api.client.hud.terminal.TerminalHud
-import org.academy.api.client.input.MouseScrollEvent
-import org.academy.api.client.util.ClientUtil
 import org.academy.AcademyCraftClient
 import org.academy.api.client.ability.AbilitySystemClient
 import org.academy.api.client.ability.AbilitySystemClient.SkillInfo
+import org.academy.api.client.ability.ClientAddonHooks
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator
 import org.academy.api.client.gui.command.DrawCommand
@@ -24,24 +19,29 @@ import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.render.Canvas
-import org.academy.api.client.gui.render.UiContext
 import org.academy.api.client.gui.render.VertexWriter
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.widget.*
+import org.academy.api.client.hud.HudLayout
 import org.academy.api.client.hud.ability.CpBarGeometry
 import org.academy.api.client.hud.ability.CpDisplayController
+import org.academy.api.client.hud.ability.SelectedSkillKey
+import org.academy.api.client.hud.ability.SkillWheelWidget
+import org.academy.api.client.hud.terminal.TerminalHud
 import org.academy.api.client.input.InputSystem
+import org.academy.api.client.input.MouseScrollEvent
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.TextureBinding
-import org.academy.api.client.ability.ClientAddonHooks
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuTextureView
+import org.academy.api.client.render.gpu.Graphics
 import org.academy.api.client.resources.R
+import org.academy.api.client.util.ClientUtil
 import org.academy.api.common.ability.AbilityCategory
 import org.academy.api.common.util.L10n
-import org.academy.api.client.hud.HudLayout
 import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud
 import org.academy.internal.common.ability.AbilityCategories
 import org.joml.Vector3f
-import kotlin.math.roundToInt
 
 private data class Color(val r: Int, val g: Int, val b: Int)
 
@@ -52,10 +52,6 @@ private val cpColors = listOf(
     ProgColor(0.35f, Color(255, 174, 68)),
     ProgColor(1.0f, Color(255, 255, 255)),
 )
-
-private const val WHEEL_ITEM_ENTRANCE_DURATION = 200L
-private const val WHEEL_ITEM_ENTRANCE_STAGGER = 30L
-private const val WHEEL_ITEM_ENTRANCE_MAX_DELAY = 240L
 
 private const val SP_TEXTURE_WIDTH = 960f
 private const val SP_TEXTURE_HEIGHT = 108f
@@ -101,24 +97,13 @@ private fun autoLerpColor(progress: Float): Color {
 
 class AbilityInfoHud private constructor() {
     private val context = Context()
-    private val uiContext = UiContext()
-    private val combatUiContext = UiContext()
-    private var activeSelectedSkill: SkillInfo? = null
+    private val selectedSkillKey = SelectedSkillKey { selectedSkill }
 
     val root: WidgetContainer
         get() = context.get()
 
-    fun perform(mouseX: Double, mouseY: Double, deltaPartialTick: Float) {
-        combatUiContext.perform(context.combatRoot, mouseX, mouseY, deltaPartialTick)
-        if (context.get().alpha == 0f) return
-        uiContext.perform(context.get(), mouseX, mouseY, deltaPartialTick)
-    }
-
-    fun render(target: RenderTarget) {
-        combatUiContext.upload(target, false)
-        if (context.get().alpha == 0f) return
-        uiContext.upload(target, false)
-    }
+    val combatRoot: WidgetContainer
+        get() = context.combatRoot
 
     fun toggleActive() {
         context.get().cancelAnimations()
@@ -149,11 +134,7 @@ class AbilityInfoHud private constructor() {
         get() = context.skillWheel.selectedSkillInfo
 
     private fun triggerSelectedSkill(binding: InputSystem.BindingContext) {
-        val info = when (binding.action()) {
-            InputConstants.PRESS -> selectedSkill.also { activeSelectedSkill = it }
-            InputConstants.RELEASE -> activeSelectedSkill.also { activeSelectedSkill = null }
-            else -> null
-        } ?: return
+        val info = selectedSkillKey.target(binding.action()) ?: return
         InputSystem.triggerPrimaryBindingForSkill(info.skill, binding)
     }
 
@@ -161,17 +142,15 @@ class AbilityInfoHud private constructor() {
         context.rebuildLayout()
     }
 
-    fun resize() {
-        context.rebuildLayout()
-    }
-
     private class CpBarBackgroundWidget(
         private val hudAlpha: () -> Float,
     ) : ImageWidget(IdentifierTextureSource(R.textures.hud.cp_bar_background)) {
-        override fun renderInternal(context: Canvas) {
-            val tint = autoLerpColor(hudAlpha())
-            setColor(tint.r / 255f, tint.g / 255f, tint.b / 255f)
-            super.renderInternal(context)
+        init {
+            setFrameUpdate {
+                val tint = autoLerpColor(hudAlpha())
+                setColor(tint.r / 255f, tint.g / 255f, tint.b / 255f)
+                true
+            }
         }
     }
 
@@ -203,7 +182,7 @@ class AbilityInfoHud private constructor() {
                 tint.r,
                 tint.g,
                 tint.b,
-                alpha * context.accumulatedAlpha,
+                context.accumulatedAlpha,
                 hudAlpha()
             )
         }
@@ -227,11 +206,19 @@ class AbilityInfoHud private constructor() {
     ) : AbstractWidget() {
         private var textureView: GpuTextureView? = null
 
+        private var progress = 0f
+
+        init {
+            setFrameUpdate {
+                val maximum = AbilitySystemClient.getMaxSP()
+                progress =
+                    if (maximum > 0) (AbilitySystemClient.getCurrSP().toFloat() / maximum).coerceIn(0f, 1f) else 0f
+                true
+            }
+        }
+
         override fun renderInternal(context: Canvas) {
             super.renderInternal(context)
-            val maximum = AbilitySystemClient.getMaxSP()
-            if (maximum <= 0) return
-            val progress = (AbilitySystemClient.getCurrSP().toFloat() / maximum).coerceIn(0f, 1f)
             if (progress <= 0f) return
             val view = resolveTexture() ?: return
             val tint = autoLerpColor(hudAlpha())
@@ -243,7 +230,7 @@ class AbilityInfoHud private constructor() {
             val fillWidth = fullWidth * progress
             val destFillLeft = fullWidth - fillWidth
             val sourceFillLeft = SP_SOURCE_RIGHT - (SP_SOURCE_RIGHT - SP_SOURCE_LEFT) * progress
-            val finalAlpha = alpha * context.accumulatedAlpha
+            val finalAlpha = context.accumulatedAlpha
 
             context.pose().pushPose()
             context.pose().translate(destLeft + destFillLeft, destTop)
@@ -310,7 +297,7 @@ class AbilityInfoHud private constructor() {
 
     private class Context : WidgetContext {
         private lateinit var info: FrameLayoutWidget
-        lateinit var skillWheel: SkillWheelWidget
+        lateinit var skillWheel: SkillWheelWidget<SkillInfo>
         private val root: FrameLayoutWidget = standaloneFrame { alpha = 0f }
         val combatRoot: FrameLayoutWidget = standaloneFrame {}
 
@@ -341,6 +328,7 @@ class AbilityInfoHud private constructor() {
                     marginLeft(aminBase.x)
                     marginTop(aminBase.y)
                 }
+
                 origin = 0f
                 translationX = HudLayout.Region.INFO.translateX
                 translationY = HudLayout.Region.INFO.translateY
@@ -353,7 +341,10 @@ class AbilityInfoHud private constructor() {
                 }
 
                 add("background", CpBarBackgroundWidget { root.alpha }) {
-                    sizeMode(SizeMode.MATCH_PARENT)
+                    lp {
+                        matchParent()
+                    }
+
                     sampler(FilterMode.LINEAR, false)
                 }
 
@@ -366,6 +357,7 @@ class AbilityInfoHud private constructor() {
                         marginLeft(30f)
                         marginBottom(8f)
                     }
+
                     setFrameUpdate {
                         visibility = if (isAltDown()) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
                         true
@@ -373,6 +365,7 @@ class AbilityInfoHud private constructor() {
                     for (shadow in listOf(true, false)) {
                         text("") {
                             lp { sizeMode(SizeMode.MATCH_PARENT) }
+
                             translationX = if (shadow) 0.5f else 0f
                             translationY = if (shadow) 0.5f else 0f
                             gravity = Gravity.BOTTOM_LEFT
@@ -387,6 +380,7 @@ class AbilityInfoHud private constructor() {
                         }
                     }
                 }
+
                 image(null) {
                     lp {
                         size(10f, 10f)
@@ -408,6 +402,17 @@ class AbilityInfoHud private constructor() {
                 }
 
                 text("") {
+                    lp {
+                        size(MP_LABEL_WIDTH, MP_LABEL_HEIGHT)
+                        gravity(Gravity.BOTTOM_RIGHT)
+                        marginRight(MP_LABEL_MARGIN_RIGHT)
+                        marginBottom(MP_LABEL_MARGIN_BOTTOM)
+                    }
+
+                    textSize = 7f
+                    gravity = Gravity.BOTTOM_RIGHT
+                    rgb(0.84f, 0.80f, 1.0f)
+
                     setFrameUpdate {
                         val category = AbilitySystemClient.getCategory()
                         val maximum = AbilitySystemClient.getMaxMP()
@@ -428,23 +433,23 @@ class AbilityInfoHud private constructor() {
                         }
                         true
                     }
-
-                    textSize = 7f
-                    rgb(0.84f, 0.80f, 1.0f)
-                    lp {
-                        size(MP_LABEL_WIDTH, MP_LABEL_HEIGHT)
-                        gravity(Gravity.BOTTOM_RIGHT)
-                        marginRight(MP_LABEL_MARGIN_RIGHT)
-                        marginBottom(MP_LABEL_MARGIN_BOTTOM)
-                    }
-                    gravity = Gravity.BOTTOM_RIGHT
                 }
 
                 text("") {
+                    lp {
+                        size(CATEGORY_BADGE_WIDTH, CATEGORY_BADGE_HEIGHT)
+                        gravity(Gravity.CENTER)
+                    }
+
+                    textSize = 7f
+                    gravity = Gravity.CENTER
+                    translationY = CATEGORY_BADGE_OFFSET_Y
+                    rgb(0.84f, 0.80f, 1.0f)
+
                     setFrameUpdate {
                         val category = AbilitySystemClient.getCategory()
                         val categoryKey = category.key
-                val badgeText = ClientAddonHooks.categoryHudBadge(categoryKey)
+                        val badgeText = ClientAddonHooks.categoryHudBadge(categoryKey)
                         visibility = if (badgeText.isNotEmpty()) {
                             Widget.Visibility.VISIBLE
                         } else {
@@ -453,15 +458,6 @@ class AbilityInfoHud private constructor() {
                         text = badgeText
                         true
                     }
-
-                    textSize = 7f
-                    rgb(0.84f, 0.80f, 1.0f)
-                    lp {
-                        size(CATEGORY_BADGE_WIDTH, CATEGORY_BADGE_HEIGHT)
-                        gravity(Gravity.CENTER)
-                    }
-                    gravity = Gravity.CENTER
-                    translationY = CATEGORY_BADGE_OFFSET_Y
                 }
             }
 
@@ -472,11 +468,14 @@ class AbilityInfoHud private constructor() {
             }
 
             val wheelBase = HudLayout.Region.SKILL_WHEEL.baseRect()
-            skillWheel = root.add("skill_wheel", SkillWheelWidget()) {
-                widthMode(SizeMode.WRAP_CONTENT)
-                height(HudLayout.Region.SKILL_WHEEL.nominalHeight)
-                gravity(Gravity.TOP_RIGHT)
-                marginTop(wheelBase.y)
+            val wheel = SkillWheelWidget(::buildSkills, { HudLayout.Region.SKILL_WHEEL.hidden }, ::createSkillItem)
+            skillWheel = root.add("skill_wheel", wheel) {
+                lp {
+                    widthMode(SizeMode.WRAP_CONTENT)
+                    height(HudLayout.Region.SKILL_WHEEL.nominalHeight)
+                    gravity(Gravity.TOP_RIGHT)
+                    marginTop(wheelBase.y)
+                }
 
                 originX = 1f
                 originY = 0f
@@ -498,12 +497,13 @@ class AbilityInfoHud private constructor() {
         private fun addCombatStatus(region: HudLayout.Region, getLines: () -> List<String>) {
             val bounds = region.rect()
             combatRoot.frame(region.configKey) {
-                layoutParams = FrameLayoutWidget.LayoutParams().apply {
+                lp {
                     size(region.nominalWidth, region.nominalHeight)
                     gravity(Gravity.TOP_LEFT)
                     marginLeft = bounds.x
                     marginTop = bounds.y
                 }
+
                 origin = 0f
                 scaleX = region.scaleXY
                 scaleY = region.scaleXY
@@ -514,15 +514,17 @@ class AbilityInfoHud private constructor() {
                     true
                 }
                 for (shadow in listOf(true, false)) {
+                    val offset = if (shadow) 1f else 0f
+
                     repeat(3) { row ->
                         text("") {
-                            val offset = if (shadow) 1f else 0f
-                            layoutParams = FrameLayoutWidget.LayoutParams().apply {
+                            lp {
                                 size(region.nominalWidth, 9f)
                                 gravity(Gravity.TOP_LEFT)
                                 marginLeft = offset
                                 marginTop = row * 9f + offset
                             }
+
                             gravity = Gravity.CENTER
                             textSize = 8f
                             if (shadow) textColor = 0xb0000000.toInt()
@@ -535,58 +537,6 @@ class AbilityInfoHud private constructor() {
                 }
             }
         }
-    }
-
-    private class SkillWheelWidget : WheelPickerWidget() {
-        private var cachedSignature: String? = null
-        private var currentSkills: List<SkillInfo> = emptyList()
-
-        val selectedSkillInfo: SkillInfo?
-            get() = currentSkills.getOrNull(targetSelectedPosition)
-
-        init {
-            setFrameUpdate {
-                refreshItems()
-                true
-            }
-        }
-
-        override fun computeItemScale(distanceRatio: Float): Float {
-            return 1f - distanceRatio * 0.07f
-        }
-
-        private fun refreshItems() {
-            val skills = buildSkills()
-            val hidden = HudLayout.Region.SKILL_WHEEL.hidden
-            val signature = (if (hidden) "1" else "0") + "|" + skills.joinToString("|") { it.skill.getKeyString() }
-            if (signature == cachedSignature) return
-            cachedSignature = signature
-            currentSkills = skills
-            clearChildren()
-            if (skills.isEmpty() || hidden) {
-                visibility = Widget.Visibility.GONE
-                return
-            }
-            visibility = Widget.Visibility.VISIBLE
-            skills.forEachIndexed { index, info ->
-                val item = createSkillItem(info)
-                item.alpha = 0f
-                addChild("skill_$index", item)
-                item.startAnimation(
-                    ObjectAnimator.ofFloat(
-                        { value: Float -> item.alpha = value },
-                        0f,
-                        1f
-                    )
-                        .setDuration(WHEEL_ITEM_ENTRANCE_DURATION)
-                        .setStartDelay(
-                            (index * WHEEL_ITEM_ENTRANCE_STAGGER).coerceAtMost(WHEEL_ITEM_ENTRANCE_MAX_DELAY)
-                        )
-                        .setInterpolator(EasingFunctions.EASE_OUT_QUAD)
-                )
-            }
-            setSelectedPosition(0)
-        }
 
         private fun buildSkills(): List<SkillInfo> {
             val category = AbilitySystemClient.getCategory()
@@ -594,46 +544,47 @@ class AbilityInfoHud private constructor() {
                 .filter { AbilitySystemClient.isSkillLearned(it.skill) }
                 .filter { InputSystem.hasActiveBindingForSkill(it.skill) }
         }
+    }
 
-        private fun createSkillItem(info: SkillInfo): Widget {
+    companion object {
+        internal fun createSkillItem(info: SkillInfo): LinearLayoutWidget {
             return standaloneRow(spacing = 2f) {
-                height(16f)
-                widthMode(SizeMode.WRAP_CONTENT)
+                lp {
+                    height(16f)
+                    widthMode(SizeMode.WRAP_CONTENT)
+                }
 
                 image(info.texture) {
-                    size(16f, 16f)
-                    gravity(Gravity.CENTER_VERTICAL)
+                    lp {
+                        size(16f, 16f)
+                        gravity(Gravity.CENTER_VERTICAL)
+                    }
                 }
 
                 column {
-                    weight(1f)
-                    marginRight(2f)
-
-                    text("") {
-                        setFrameUpdate {
-                            text = info.skill.translatedName
-                            true
-                        }
-                        textSize = 10f
+                    lp {
+                        weight(1f)
+                        marginRight(2f)
                     }
 
-                    text("") {
-                        setFrameUpdate {
-                            text = InputSystem.formatBindingsForSkill(info.skill).ifBlank {
-                                L10n["app.academy.settings.keybind.format.none"]
-                            }
-                            true
-                        }
+                    fun bindingLabel() = InputSystem.formatBindingsForSkill(info.skill).ifBlank {
+                        L10n["app.academy.settings.keybind.format.none"]
+                    }
 
+                    val name = text(info.skill.translatedName) { textSize = 10f }
+                    val binding = text(bindingLabel()) {
                         textSize = 6f
                         rgb(0.72f, 0.82f, 0.9f)
+                    }
+                    setFrameUpdate {
+                        name.text = info.skill.translatedName
+                        binding.text = bindingLabel()
+                        true
                     }
                 }
             }
         }
-    }
 
-    companion object {
         private lateinit var INSTANCE: AbilityInfoHud
 
         val instance: AbilityInfoHud get() = INSTANCE

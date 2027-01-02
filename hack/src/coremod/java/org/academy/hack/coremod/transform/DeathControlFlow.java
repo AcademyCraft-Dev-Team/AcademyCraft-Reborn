@@ -1,16 +1,11 @@
 package org.academy.hack.coremod.transform;
 
 import org.jspecify.annotations.Nullable;
-import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.JumpInsnNode;
-import org.objectweb.asm.Opcodes;
-import org.objectweb.asm.tree.analysis.Analyzer;
-import org.objectweb.asm.tree.analysis.AnalyzerException;
-import org.objectweb.asm.tree.analysis.Frame;
-import org.objectweb.asm.tree.analysis.SourceInterpreter;
-import org.objectweb.asm.tree.analysis.SourceValue;
-
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.analysis.*;
 import java.util.*;
 import java.util.function.Predicate;
 
@@ -18,7 +13,7 @@ final class DeathControlFlow {
     private final MethodNode method;
     private final Predicate<AbstractInsnNode> terminal;
     private final List<Set<Integer>> successors = new ArrayList<>();
-    private BitSet[] postDominators;
+    private final BitSet[] postDominators;
     private final BitSet returnOutcomes = new BitSet();
     private final Map<Integer, Integer> fatalSuccessors = new HashMap<>();
     private int booleanOutcome = -2;
@@ -30,13 +25,30 @@ final class DeathControlFlow {
     DeathControlFlow(MethodNode method, Predicate<AbstractInsnNode> terminal) {
         this.method = method;
         this.terminal = terminal;
+        postDominators = new BitSet[method.instructions.size() + 1];
         for (int i = 0; i <= method.instructions.size(); i++) successors.add(new HashSet<>());
+    }
+
+    private static boolean returnsConstant(AbstractInsnNode instruction, Set<AbstractInsnNode> visited) {
+        while (instruction != null && visited.add(instruction)) {
+            int opcode = instruction.getOpcode();
+            if (opcode == Opcodes.IRETURN) return true;
+            if (opcode == Opcodes.GOTO) instruction = ((JumpInsnNode) instruction).label;
+            else if (opcode < 0 || opcode == Opcodes.NOP) instruction = instruction.getNext();
+            else return false;
+        }
+        return false;
     }
 
     @Nullable Frame<SourceValue>[] analyze(String owner) throws AnalyzerException {
         var frames = new Analyzer<>(new SourceInterpreter()) {
-            @Override protected void newControlFlowEdge(int from, int to) { successors.get(from).add(to); }
-            @Override protected boolean newControlFlowExceptionEdge(int from, int to) {
+            @Override
+            protected void newControlFlowEdge(int from, int to) {
+                successors.get(from).add(to);
+            }
+
+            @Override
+            protected boolean newControlFlowExceptionEdge(int from, int to) {
                 successors.get(from).add(to);
                 return true;
             }
@@ -44,11 +56,11 @@ final class DeathControlFlow {
         int exit = method.instructions.size();
         var reachable = new BitSet(exit + 1);
         reachable.set(exit);
-        for (int i = 0; i < exit; i++) if (frames[i] != null) {
-            reachable.set(i);
-            if (successors.get(i).isEmpty()) successors.get(i).add(exit);
-        }
-        postDominators = new BitSet[exit + 1];
+        for (int i = 0; i < exit; i++)
+            if (frames[i] != null) {
+                reachable.set(i);
+                if (successors.get(i).isEmpty()) successors.get(i).add(exit);
+            }
         for (int i = 0; i <= exit; i++) postDominators[i] = (BitSet) reachable.clone();
         postDominators[exit].clear();
         postDominators[exit].set(exit);
@@ -60,7 +72,10 @@ final class DeathControlFlow {
                 var next = (BitSet) reachable.clone();
                 for (int successor : successors.get(i)) next.and(postDominators[successor]);
                 next.set(i);
-                if (!next.equals(postDominators[i])) { postDominators[i] = next; changed = true; }
+                if (!next.equals(postDominators[i])) {
+                    postDominators[i] = next;
+                    changed = true;
+                }
             }
         } while (changed);
         return frames;
@@ -107,7 +122,10 @@ final class DeathControlFlow {
             changed = false;
             for (int i = method.instructions.size() - 1; i >= 0; i--) {
                 if (i == join || result.get(i) || successors.get(i).isEmpty()) continue;
-                if (successors.get(i).stream().allMatch(result::get)) { result.set(i); changed = true; }
+                if (successors.get(i).stream().allMatch(result::get)) {
+                    result.set(i);
+                    changed = true;
+                }
             }
         } while (changed);
         return result;
@@ -128,17 +146,6 @@ final class DeathControlFlow {
             if (instruction.getOpcode() == Opcodes.ICONST_0 + value
                     && returnsConstant(instruction.getNext(), new HashSet<>())) returnOutcomes.set(i);
         }
-    }
-
-    private static boolean returnsConstant(AbstractInsnNode instruction, Set<AbstractInsnNode> visited) {
-        while (instruction != null && visited.add(instruction)) {
-            int opcode = instruction.getOpcode();
-            if (opcode == Opcodes.IRETURN) return true;
-            if (opcode == Opcodes.GOTO) instruction = ((JumpInsnNode) instruction).label;
-            else if (opcode < 0 || opcode == Opcodes.NOP) instruction = instruction.getNext();
-            else return false;
-        }
-        return false;
     }
 
     private boolean reachesDeath(int start, int join) {

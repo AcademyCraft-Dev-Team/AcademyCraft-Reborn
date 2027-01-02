@@ -2,7 +2,6 @@ package org.academy.addon.common.darkmatter.skills.lv1;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class DarkmatterGenerationTest {
@@ -11,6 +10,7 @@ class DarkmatterGenerationTest {
         assertEquals(0.0f, DarkmatterGeneration.unitsForDuration(108.0f, 0, 0, 0, 0));
         assertEquals(0.54f, DarkmatterGeneration.unitsForDuration(108.0f, 1, 0, 0, 0), 0.0001f);
         assertEquals(10.8f, DarkmatterGeneration.unitsForDuration(108.0f, 20, 0, 0, 0), 0.0001f);
+        assertEquals(30.0f, DarkmatterGeneration.unitsForDuration(300.0f, 20, 0, 0, 0), 0.0001f);
     }
 
     @Test

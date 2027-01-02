@@ -1,14 +1,11 @@
 package org.academy.internal.common.ability.teleport.skills.lv4;
 
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraftClient;
@@ -21,29 +18,29 @@ import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.common.structure.*;
+import org.academy.api.common.structure.StructureHit;
+import org.academy.api.common.structure.StructureQueries;
+import org.academy.api.common.structure.StructureTeleports;
 import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
-import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
+import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.api.common.entitycontrol.MultipartEntityTargeting;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.List;
 
 public final class QuickLocationTeleport extends Skill {
@@ -121,8 +118,8 @@ public final class QuickLocationTeleport extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(RunPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(RunPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.QUICK_LOCATION_TELEPORT.get();
             var mark = LocationTeleport.Server.getQuickMark(player);
             if (mark == null) return;
@@ -201,10 +198,12 @@ public final class QuickLocationTeleport extends Skill {
             var reach = skill.scaledRange(player,
                     skill.hasProficiencyMilestone(player, 2) ? PICK_REACH * 1.5 : PICK_REACH);
             var proximity = StructureQueries.proximity(player.serverLevel(), target.block().structure(), player.getEyePosition()).orElse(null);
-            if (proximity == null || !proximity.runtimeId().equals(target.runtimeId()) || proximity.distance() > reach) return false;
+            if (proximity == null || !proximity.runtimeId().equals(target.runtimeId()) || proximity.distance() > reach)
+                return false;
             var request = new StructureTeleports.Request(target.block().structure(), target.runtimeId(), destination,
                     alignDirection ? TeleportStructures.facing(player.getYRot(), player.getXRot()) : null);
-            if (StructureTeleports.check(player.serverLevel(), player, request) != StructureTeleports.Result.READY) return false;
+            if (StructureTeleports.check(player.serverLevel(), player, request) != StructureTeleports.Result.READY)
+                return false;
             var moved = new boolean[1];
             skill.executeActive(player, (ctx, actualCost) -> moved[0] =
                     StructureTeleports.teleport(player.serverLevel(), player, request) == StructureTeleports.Result.TELEPORTED);
@@ -214,17 +213,11 @@ public final class QuickLocationTeleport extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RunPacket extends Packet<ServerGamePacketListenerImpl, RunPacket> {
+    public static final class RunPacket implements Serverbound {
         public static final RunPacket INSTANCE = new RunPacket();
         public static final StreamCodec<ByteBuf, RunPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private RunPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RunPacket> getPacketType() {
-            return PacketTypes.QUICK_LOCATION_TELEPORT_RUN.get();
         }
     }
 }

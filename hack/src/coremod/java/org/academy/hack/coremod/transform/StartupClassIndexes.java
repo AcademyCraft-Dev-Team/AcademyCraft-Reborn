@@ -2,6 +2,8 @@ package org.academy.hack.coremod.transform;
 
 import net.neoforged.fml.loading.FMLLoader;
 import org.jspecify.annotations.Nullable;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.ClassNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -62,13 +64,20 @@ final class StartupClassIndexes {
                 LOGGER.warn("Could not read class {} for startup indexes", path, error);
                 return;
             }
+            var node = new ClassNode();
             try {
-                vitality.inspect(bytes);
+                new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            } catch (RuntimeException | LinkageError error) {
+                LOGGER.warn("Could not parse class {} for startup indexes", path, error);
+                return;
+            }
+            try {
+                vitality.inspect(node);
             } catch (RuntimeException | LinkageError error) {
                 LOGGER.warn("Could not inspect auxiliary vitality dataflow in {}", path, error);
             }
             try {
-                customHealth.inspect(bytes);
+                customHealth.inspect(node);
             } catch (RuntimeException | LinkageError error) {
                 LOGGER.debug("Could not inspect custom health entity in {}", path, error);
             }

@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.client.ability.ClientAddonHooks;
+import org.academy.api.client.render.AvatarBackPose;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.MatrixStack;
 import org.academy.api.client.render.state.CameraRenderState;
@@ -52,6 +53,7 @@ public abstract class MixinLevelRenderer {
                     new Vector3f((float) state.pos.x, (float) state.pos.y, (float) state.pos.z));
             NeoForge.EVENT_BUS.post(new LevelRenderEvent(delta.getGameTimeDeltaPartialTick(false),
                     new MatrixStack().setFrom(poseStack.last()), poseStack, output, state.pos));
+            AvatarBackPose.clear();
         }
         WorldLineOverlayPass.beginBlockEntities(output);
     }

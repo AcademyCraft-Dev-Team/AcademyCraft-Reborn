@@ -11,18 +11,13 @@ import org.academy.api.client.render.vfxgraph.nodes.OutputBlocks;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistrationEvent;
 import org.academy.api.client.render.vfxgraph.render.CurveLightings;
 import org.academy.api.client.render.vfxgraph.sim.CurveSimulations;
-
 import java.util.List;
 import java.util.stream.Stream;
-
 import static org.academy.api.client.render.vfxgraph.nodes.VfxBlockTypes.prop;
 import static org.academy.api.client.render.vfxgraph.nodes.VfxBlockTypes.type;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class ArcSeries {
-    private ArcSeries() {
-    }
-
     private static final List<PropertySpec> OUTPUT_PROPERTIES = List.of(
             prop("vertex", ValueType.STRING, Value.string("")),
             prop("shader", ValueType.STRING, Value.string("")),
@@ -30,7 +25,6 @@ public final class ArcSeries {
             prop("blend", ValueType.STRING, Value.string("")),
             prop("layer", ValueType.STRING, Value.string(""))
     );
-
     private static final List<PropertySpec> ARC_SURFACE_PROPS = List.of(
             prop("mesh", ValueType.STRING, Value.string("builtin:plane")),
             prop("surface", ValueType.STRING, Value.string("")),
@@ -52,7 +46,6 @@ public final class ArcSeries {
             prop("origin_y", ValueType.FLOAT, Value.of(0f)),
             prop("origin_z", ValueType.FLOAT, Value.of(0f))
     );
-
     private static final List<PropertySpec> ARC_CONTACT_PROPS = List.of(
             prop("contact_mesh", ValueType.STRING, Value.string("builtin:sphere")),
             prop("contact_range", ValueType.FLOAT, Value.of(4.1f)),
@@ -60,7 +53,6 @@ public final class ArcSeries {
             prop("contact_origin_y", ValueType.FLOAT, Value.of(4.3f)),
             prop("contact_origin_z", ValueType.FLOAT, Value.of(0f))
     );
-
     private static final List<PropertySpec> ARC_SPARK_PROPS = List.of(
             prop("probability", ValueType.FLOAT, Value.of(0.48f)),
             prop("max_sparks", ValueType.INT, Value.of(10)),
@@ -72,7 +64,6 @@ public final class ArcSeries {
             prop("color", ValueType.COLOR, Value.color(0.23f, 0.35f, 0.69f, 1f)),
             prop("emission", ValueType.FLOAT, Value.of(1f))
     );
-
     private static final List<PropertySpec> ARC_OUTPUT_PROPERTIES = List.of(
             prop("sparks", ValueType.INT, Value.of(8)),
             prop("spark_speed", ValueType.FLOAT, Value.of(2.2f)),
@@ -93,6 +84,9 @@ public final class ArcSeries {
             prop("branch_width_scale", ValueType.FLOAT, Value.of(0.35f)),
             prop("branch_brightness_scale", ValueType.FLOAT, Value.of(0.6f))
     );
+
+    private ArcSeries() {
+    }
 
     @SubscribeEvent
     public static void onRegisterVfxBlocks(VfxBlockRegistrationEvent event) {
@@ -120,13 +114,6 @@ public final class ArcSeries {
         metadata.register(type("vfx.block.electric_orbit", "spawn", "Charge Ring / Hot Arcs / Filaments",
                 ElectricArcEmitter.orbitProperties()));
         blocks.register("vfx.block.electric_orbit", ElectricArcEmitter::orbit);
-        metadata.register(type("vfx.block.ball_lightning", "spawn", "Ball Lightning Shell and Filaments",
-                BallLightningArcEmitter.properties()));
-        blocks.register("vfx.block.ball_lightning", BallLightningArcEmitter::create);
-        metadata.register(type("vfx.block.iron_sand", "spawn", "Iron Sand / Granular Field and Embedded Currents",
-                IronSandEmitter.properties()));
-        blocks.register("vfx.block.iron_sand", IronSandEmitter::create);
-
         metadata.register(type("vfx.block.axial_beam", "spawn", "Axial Burst / Beam Layer",
                 AxialBurstEmitter.beamProperties()));
         blocks.register("vfx.block.axial_beam", AxialBurstEmitter::beam);

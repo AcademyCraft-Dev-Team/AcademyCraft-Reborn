@@ -1,16 +1,17 @@
 package org.academy.api.client.gui.text.atlas
 
-import org.academy.AcademyCraft
-import net.minecraft.server.packs.resources.ResourceManager
-import net.minecraft.resources.ResourceLocation
-import net.minecraft.client.renderer.texture.AbstractTexture
-import net.minecraft.client.gui.font.GlyphRenderTypes
-import net.minecraft.client.Minecraft
-import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.systems.RenderSystem
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.font.GlyphRenderTypes
+import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.packs.resources.ResourceManager
+import org.academy.AcademyCraft
+import org.academy.api.client.gui.UiFailures
 import org.academy.api.client.render.gpu.GpuFormat
 import org.academy.api.client.render.gpu.GpuTexture
 import org.academy.api.client.render.gpu.GpuTextureView
+import org.academy.api.client.render.gpu.Graphics
 import java.nio.ByteBuffer
 
 class AtlasPage(
@@ -18,6 +19,11 @@ class AtlasPage(
     val format: GpuFormat,
     label: String
 ) {
+    private val allocator = SkylineAllocator(size, size)
+    internal var lastUse = org.academy.api.client.gui.frame.UiFrame.currentFrameId
+        private set
+    private var closed = false
+
     val texture: GpuTexture = Graphics.getDevice().createTexture(
         label,
         GpuTexture.USAGE_COPY_DST or GpuTexture.USAGE_COPY_SRC or GpuTexture.USAGE_TEXTURE_BINDING,
@@ -25,9 +31,28 @@ class AtlasPage(
         size, size, 1, 1
     )
 
-    val textureView: GpuTextureView = Graphics.getDevice().createTextureView(texture)
+    val textureView: GpuTextureView = try {
+        Graphics.getDevice().createTextureView(texture)
+    } catch (failure: Throwable) {
+        runCatching { texture.close() }.onFailure(failure::addSuppressed)
+        throw failure
+    }
 
-    private val allocator = SkylineAllocator(size, size)
+    init {
+        owners[textureView] = this
+    }
+
+    internal fun touch() {
+        lastUse = org.academy.api.client.gui.frame.UiFrame.currentFrameId
+    }
+
+    companion object {
+        private val owners = java.util.IdentityHashMap<GpuTextureView, AtlasPage>()
+
+        internal fun touch(view: GpuTextureView) {
+            owners[view]?.touch()
+        }
+    }
     private var registeredName: ResourceLocation? = null
     private var glyphTypes: GlyphRenderTypes? = null
 
@@ -38,6 +63,7 @@ class AtlasPage(
     fun upload(rect: AtlasRect, buffer: ByteBuffer) {
         RenderSystem.assertOnRenderThread()
         val encoder = Graphics.getDevice().createCommandEncoder()
+        touch()
         encoder.writeToTexture(texture, buffer, 0, 0, rect.x, rect.y, rect.width, rect.height)
     }
 
@@ -58,10 +84,15 @@ class AtlasPage(
     }
 
     fun close() {
-        registeredName?.let { Minecraft.getInstance().textureManager.release(it) }
+        if (closed) return
+        closed = true
+        owners.remove(textureView)
+        val failures = UiFailures()
+        registeredName?.let { name -> failures.attempt { Minecraft.getInstance().textureManager.release(name) } }
         registeredName = null
         glyphTypes = null
-        textureView.close()
-        texture.close()
+        failures.attempt(textureView::close)
+        failures.attempt(texture::close)
+        failures.throwIfAny()
     }
 }

@@ -1,8 +1,8 @@
 package org.academy.api.client.hud
 
 import net.minecraft.client.Minecraft
-import org.academy.api.client.ability.ClientAddonHooks
 import net.minecraft.util.Mth
+import org.academy.api.client.ability.ClientAddonHooks
 
 object HudLayout {
     const val MIN_SCALE = 0.5f
@@ -184,7 +184,7 @@ object HudLayout {
     fun availableRegions(): List<Region> = Region.entries.filter { region ->
         when (region) {
             Region.DARKMATTER_COMBAT -> ClientAddonHooks.hasCombatStatus(region.configKey)
-            Region.MENTAL_CONTROL -> ClientAddonHooks.hudOverlays().any { it.id() == region.configKey }
+            Region.MENTAL_CONTROL -> HudLayers.registered().any { it.id() == region.configKey }
             else -> true
         }
     }

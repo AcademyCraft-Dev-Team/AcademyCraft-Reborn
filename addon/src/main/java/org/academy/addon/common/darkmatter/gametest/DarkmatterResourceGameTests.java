@@ -187,7 +187,8 @@ public final class DarkmatterResourceGameTests {
                     var behavior = new DarkmatterBlockBehavior(
                             Optional.of(ResourceLocation.withDefaultNamespace("gold_block")), 1, Optional.empty(), 0, 20,
                             DarkmatterBlockBehavior.Effect.NONE, DarkmatterBlockBehavior.AccessRule.NONE,
-                            new DarkmatterBlockBehavior.AccessRule(false, List.of(member.getUUID())));
+                            new DarkmatterBlockBehavior.AccessRule(false, List.of(member.getUUID())),
+                            DarkmatterBlockBehavior.Funding.CASTER, true, true, false);
                     var profile = new DarkmatterBlockProfile(5, 30, false, behavior);
                     var state = block.stateForProfile(profile, level, pos);
                     level.setBlockAndUpdate(pos, state);

@@ -451,10 +451,10 @@ public abstract class Skill {
 
     public final boolean isEnabled(ServerPlayer player) {
         var system = SkillSystems.of(player);
-        return isAccessible(player) && SkillTuning.isSkillEnabled(player, this)
-                && LearningHelper.isSkillAvailableForCategory(
-                system.getPlayerAbilityCategory(player.getUUID()), this
-        ) && getRuntimeData(player).map(SkillData::isEnabled).orElse(false);
+        return isAccessible(player)
+                && LearningHelper.isSkillAvailableForCategory(system.getPlayerAbilityCategory(player.getUUID()), this)
+                && SkillTuning.isSkillEnabled(player, this)
+                && getRuntimeData(player).map(SkillData::isEnabled).orElse(false);
     }
 
     private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {

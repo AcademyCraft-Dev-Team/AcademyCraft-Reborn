@@ -5,7 +5,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.entitycontrol.*;
 import org.jspecify.annotations.Nullable;
-
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,16 +39,13 @@ public final class ServerPlayerMentalControlAdapter implements MentalControlAdap
         if (!(context.subject() instanceof ServerPlayer subject)) {
             throw new IllegalArgumentException("Player adapter requires a ServerPlayer subject");
         }
-        if (directive instanceof ControlDirective.MoveTo moveTo) {
-            return PlayerNavigationRuntime.activate(context, subject, moveTo);
-        }
-        if (directive instanceof ControlDirective.ForceTarget(var targetUuid)) {
-            return new PlayerForcedTargetBinding(context, subject, targetUuid);
-        }
-        if (directive instanceof ControlDirective.LookAt(var targetUuid) && context.controller() == subject) {
-            return new SelfViewBinding(context, subject, targetUuid);
-        }
-        return ControlBinding.noop();
+        return switch (directive) {
+            case ControlDirective.MoveTo moveTo -> PlayerNavigationRuntime.activate(context, subject, moveTo);
+            case ControlDirective.ForceTarget(var uuid) -> new PlayerForcedTargetBinding(context, subject, uuid);
+            case ControlDirective.LookAt(var uuid) when context.controller() == subject ->
+                    new SelfViewBinding(context, subject, uuid);
+            default -> ControlBinding.noop();
+        };
     }
 
     private static final class SelfViewBinding implements ControlBinding {
@@ -70,15 +66,17 @@ public final class ServerPlayerMentalControlAdapter implements MentalControlAdap
         public void tick() {
             if (closed || complete || failure != null) return;
             if (PlayerControlSessionManager.isPathHandshakePending(session)) return;
-            if (!PlayerControlSessionManager.isPathActive(session)) {
-                var reason = PlayerControlSessionManager.consumePathEndReason(session).orElse(null);
-                if (reason == PlayerControlSessionManager.EndReason.CONTROLLER_STOPPED) {
-                    complete = true;
-                } else {
-                    failure = ControlFailureReason.CLIENT_TIMEOUT;
-                }
-                return;
+            if (PlayerControlSessionManager.isPathActive(session)) {
+                trackTarget();
+            } else if (PlayerControlSessionManager.consumePathEndReason(session).orElse(null)
+                    == PlayerControlSessionManager.EndReason.CONTROLLER_STOPPED) {
+                complete = true;
+            } else {
+                failure = ControlFailureReason.CLIENT_TIMEOUT;
             }
+        }
+
+        private void trackTarget() {
             var target = MentalControlRuntime.findLivingEntity(subject.serverLevel().getServer(), targetId);
             if (target == null || target.isRemoved() || !target.isAlive()
                     || target.level() != subject.level()) {
@@ -95,7 +93,7 @@ public final class ServerPlayerMentalControlAdapter implements MentalControlAdap
             var pitch = (float) -(Mth.atan2(delta.y, Math.max(horizontal, 1.0e-6)) * Mth.RAD_TO_DEG);
             PlayerControlSessionManager.submitPathFrame(session, new PlayerControlFrame(
                     0.0f, 0.0f, yaw, pitch, false, false, false, false, false,
-                    movementMode(subject)
+                    PlayerControlSessionManager.movementMode(subject)
             ));
         }
 
@@ -115,15 +113,6 @@ public final class ServerPlayerMentalControlAdapter implements MentalControlAdap
             closed = true;
             PlayerControlSessionManager.submitPathFrame(session, PlayerControlFrame.NEUTRAL);
             PlayerControlSessionManager.closePath(session, false);
-        }
-
-        private static PlayerMovementMode movementMode(ServerPlayer player) {
-            if (player.isPassenger()) return PlayerMovementMode.MOUNT;
-            if (player.isFallFlying()) return PlayerMovementMode.GLIDE;
-            if (player.getAbilities().flying) return PlayerMovementMode.FLY;
-            if (player.isInWater()) return PlayerMovementMode.SWIM;
-            if (player.onClimbable()) return PlayerMovementMode.CLIMB;
-            return PlayerMovementMode.WALK;
         }
     }
 }

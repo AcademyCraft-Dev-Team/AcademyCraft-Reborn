@@ -17,6 +17,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.client.ClientHooks;
 import org.academy.api.client.animation.MotionCurves;
 import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.api.common.ability.SkillCastPoseId;
@@ -160,6 +161,16 @@ public final class FirstPersonCastRenderer {
             }
             poseStack.mulPose(solved.armMatrix());
             poseStack.translate(-armCenterX / 16.0f, 0.0f, 0.0f);
+
+            poseStack.pushPose();
+            try {
+                poseStack.translate(side * 5.0f / 16.0f, -2.0f / 16.0f, 0.0f);
+                boolean handled = ClientHooks.renderSpecificFirstPersonArm(poseStack, collector.buffers(), packedLight, player, arm);
+                YsmAnimationClient.recordPlayerModel(player, handled);
+                if (handled) return true;
+            } finally {
+                poseStack.popPose();
+            }
 
             var renderType = RenderType.entityTranslucent(skin);
             collector.submitCustomGeometry(poseStack, renderType, (pose, consumer) -> {

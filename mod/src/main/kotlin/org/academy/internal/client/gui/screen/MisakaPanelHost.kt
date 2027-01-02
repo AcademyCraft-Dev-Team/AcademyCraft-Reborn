@@ -5,7 +5,7 @@ import org.academy.api.client.gui.widget.*
 import org.academy.internal.common.network.misaka.MisakaNetManageDataPacket
 import org.academy.internal.common.network.misaka.MisakaPanelDataPacket
 import org.academy.internal.common.world.entity.misaka.WanderStyle
-import java.util.UUID
+import java.util.*
 
 internal interface MisakaPanelHost {
     val data: MisakaPanelDataPacket
@@ -51,6 +51,7 @@ internal interface MisakaPanelHost {
     var membersAccessLabel: TextWidget
     var memberTargetLabel: TextWidget
     var membersPermHintLabel: TextWidget
+    var labelCyclePermission: TextWidget
     var memberCycleButton: ButtonWidget
     var memberGrantButton: ButtonWidget
     var memberRevokeButton: ButtonWidget
@@ -87,10 +88,10 @@ internal interface MisakaPanelHost {
     fun sectionLabel(text: String): TextWidget
     fun sectionRule(): FillWidget
     fun styleButton(style: WanderStyle): ButtonWidget
-    fun textActionButton(text: String, onClick: () -> Unit): ButtonWidget
+    fun textActionButton(text: String, bindLabel: (TextWidget) -> Unit = {}, onClick: () -> Unit): ButtonWidget
     fun setWanderAnchor()
     fun actionBackground(selected: Boolean): StateListDrawable
-    fun createSubmenuTopBar(titleText: String): LinearLayoutWidget
+    fun createSubmenuTopBar(titleText: String, bindTitle: (TextWidget) -> Unit = {}): LinearLayoutWidget
     fun manageMenuEntry(): ButtonWidget
     fun bindMenuEntry(): ButtonWidget
     fun wirelessStyleNodeRow(

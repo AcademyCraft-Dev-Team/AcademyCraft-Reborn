@@ -2,21 +2,16 @@ package org.academy.internal.common.network;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import org.academy.AcademyCraft;
-
+import org.misaka.api.common.network.PlayChannel;
 import java.util.ArrayList;
 import java.util.List;
 
-public record TemporalVisualFields(ResourceLocation dimension, List<Field> fields) implements CustomPacketPayload {
+public record TemporalVisualFields(ResourceLocation dimension, List<Field> fields) {
     public static final int PARTICLE = 1;
     public static final int BLOCK_ENTITY = 2;
     public static final int WEATHER = 4;
-
-    public record Field(int channels, double scale, double x, double y, double z, double radius) {}
-
-    public static final Type<TemporalVisualFields> TYPE = new Type<>(AcademyCraft.academy("temporal_visual_fields"));
     public static final StreamCodec<FriendlyByteBuf, TemporalVisualFields> CODEC = StreamCodec.of(
             (buf, packet) -> {
                 buf.writeResourceLocation(packet.dimension());
@@ -43,9 +38,9 @@ public record TemporalVisualFields(ResourceLocation dimension, List<Field> field
                 }
                 return new TemporalVisualFields(dimension, List.copyOf(fields));
             });
+    public static final PlayChannel.Clientbound<TemporalVisualFields> CHANNEL =
+            new PlayChannel.Clientbound<>(AcademyCraft.academy("temporal_visual_fields"), "1", CODEC, false);
 
-    @Override
-    public Type<TemporalVisualFields> type() {
-        return TYPE;
+    public record Field(int channels, double scale, double x, double y, double z, double radius) {
     }
 }

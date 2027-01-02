@@ -1,6 +1,5 @@
 package org.academy.addon.common.darkmatter.skills.lv2;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -8,8 +7,8 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -20,7 +19,10 @@ import org.academy.addon.client.AddonResources;
 import org.academy.addon.client.darkmatter.DarkmatterClientState;
 import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping;
-import org.academy.addon.registry.*;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkillSounds;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -34,14 +36,12 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Map;
@@ -62,24 +62,6 @@ public final class DarkmatterPhaseTuning extends Skill {
                 .devCondition(new DevCondition.DependencyCondition(
                         "Dark Matter Shaping", "academy:darkmatter_shaping"))
         );
-    }
-
-    @Override
-    public void initClient() {
-        var key = getKey();
-        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
-        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        register(Client.KEY_ALPHA, Client.LEGACY_KEY_ALPHA_PRESS, Client.LEGACY_KEY_ALPHA_RELEASE,
-                Direction.ALPHA, 0);
-        register(Client.KEY_BETA, Client.LEGACY_KEY_BETA_PRESS, Client.LEGACY_KEY_BETA_RELEASE,
-                Direction.BETA, GLFW.GLFW_MOD_ALT);
-        InputSystem.addKeyBinding(Client.KEY_PRESET, Client.CONFIG.getKeyBinding(Client.KEY_PRESET,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_J,
-                        InputConstants.PRESS, GLFW.GLFW_MOD_CONTROL)), unused -> Client.cyclePreset());
-        InputSystem.addKeyBinding(Client.KEY_SAVE_PRESET, Client.CONFIG.getKeyBinding(Client.KEY_SAVE_PRESET,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_J,
-                        InputConstants.PRESS, GLFW.GLFW_MOD_SHIFT)), unused -> Client.savePreset());
-        AcademyCraftClient.Config.INSTANCE.save();
     }
 
     private static void register(
@@ -104,6 +86,24 @@ public final class DarkmatterPhaseTuning extends Skill {
                 unused -> Client.heartbeat(direction),
                 () -> AbilitySystemClient.canUseSkill(AddonSkills.DARKMATTER_PHASE_TUNING.get())
         );
+    }
+
+    @Override
+    public void initClient() {
+        var key = getKey();
+        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
+        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
+        register(Client.KEY_ALPHA, Client.LEGACY_KEY_ALPHA_PRESS, Client.LEGACY_KEY_ALPHA_RELEASE,
+                Direction.ALPHA, 0);
+        register(Client.KEY_BETA, Client.LEGACY_KEY_BETA_PRESS, Client.LEGACY_KEY_BETA_RELEASE,
+                Direction.BETA, GLFW.GLFW_MOD_ALT);
+        InputSystem.addKeyBinding(Client.KEY_PRESET, Client.CONFIG.getKeyBinding(Client.KEY_PRESET,
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_J,
+                        InputConstants.PRESS, GLFW.GLFW_MOD_CONTROL)), unused -> Client.cyclePreset());
+        InputSystem.addKeyBinding(Client.KEY_SAVE_PRESET, Client.CONFIG.getKeyBinding(Client.KEY_SAVE_PRESET,
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_J,
+                        InputConstants.PRESS, GLFW.GLFW_MOD_SHIFT)), unused -> Client.savePreset());
+        AcademyCraftClient.Config.INSTANCE.save();
     }
 
     @Override
@@ -179,7 +179,8 @@ public final class DarkmatterPhaseTuning extends Skill {
         }
 
         private static void savePreset() {
-            if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(AddonSkills.DARKMATTER_PHASE_TUNING.get())) return;
+            if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(AddonSkills.DARKMATTER_PHASE_TUNING.get()))
+                return;
             var percent = Math.round(DarkmatterClientState.alpha() * 100);
             CONFIG.presets()[Math.floorMod(CONFIG.selectedPreset, 3)] = percent;
             AcademyCraftClient.Config.INSTANCE.save();
@@ -231,8 +232,8 @@ public final class DarkmatterPhaseTuning extends Skill {
         }
 
         @SubscribePacket
-        public static void control(ControlPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void control(ControlPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (packet.pressed()) {
                 beginTuning(player, packet.direction());
             } else {
@@ -241,25 +242,24 @@ public final class DarkmatterPhaseTuning extends Skill {
         }
 
         @SubscribePacket
-        public static void preset(PresetPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void preset(PresetPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (packet.percent < 0 || packet.percent > 100
                     || !AddonSkills.DARKMATTER_PHASE_TUNING.get().isEnabled(player)) return;
-            var now = player.level().getGameTime();
-            TUNING.put(player.getUUID(), new TuningState(null, player.level(), now, now + 240, packet.percent));
+            var now = player.serverLevel().getGameTime();
+            TUNING.put(player.getUUID(), new TuningState(null, player.serverLevel(), now, 240, packet.percent));
         }
 
         public static boolean beginTuning(ServerPlayer player, Direction direction) {
             if (!AddonSkills.DARKMATTER_PHASE_TUNING.get().isEnabled(player)) return false;
             TUNING.compute(player.getUUID(), (unused, existing) -> {
-                var now = player.level().getGameTime();
+                var now = player.serverLevel().getGameTime();
                 if (existing != null && existing.direction == direction
-                        && existing.level == player.level()) {
-                    existing.leaseExpiresAt = now + TuningState.LEASE_TICKS;
+                        && existing.channel.renewIn(player.serverLevel(), now)) {
                     return existing;
                 }
-                return new TuningState(direction, player.level(), now,
-                        now + TuningState.LEASE_TICKS, -1);
+                return new TuningState(direction, player.serverLevel(), now,
+                        TuningState.LEASE_TICKS, -1);
             });
             return true;
         }
@@ -281,25 +281,14 @@ public final class DarkmatterPhaseTuning extends Skill {
             var state = TUNING.get(player.getUUID());
             var skill = AddonSkills.DARKMATTER_PHASE_TUNING.get();
             if (state == null) return;
-            if (!player.isAlive() || player.hasDisconnected() || state.level != player.level()
-                    || !skill.isEnabled(player)) {
-                clear(player);
-                return;
-            }
-            var now = player.level().getGameTime();
-            if (now > state.leaseExpiresAt) {
-                clear(player);
-                return;
-            }
-            var elapsedTicks = now - state.lastProcessedAt;
+            var now = player.serverLevel().getGameTime();
+            var elapsedTicks = state.channel.advance(player, skill, now, Server::clear);
             if (elapsedTicks <= 0) return;
-            state.lastProcessedAt = now;
+            var milestone = skill.getEffectiveProficiencyMilestone(player);
             var resource = Darkmatter.resourceService();
             var phase = resource.getPhaseSnapshot(player);
-            var delta = phasePointDelta(
-                    phase.totalPoints(),
-                    skill.getEffectiveProficiencyMilestone(player), elapsedTicks);
-            if (state.targetPercent >= 0) {
+            var delta = phasePointDelta(phase.totalPoints(), milestone, elapsedTicks);
+            if (state.direction == null) {
                 var goal = Math.round(phase.totalPoints() * state.targetPercent / 100.0f);
                 var remaining = goal - phase.alphaPoints();
                 if (Math.abs(remaining) <= delta) {
@@ -360,18 +349,14 @@ public final class DarkmatterPhaseTuning extends Skill {
             private static final long LEASE_TICKS = 60;
             private final @Nullable Direction direction;
             private final int targetPercent;
-            private final Object level;
-            private long lastProcessedAt;
-            private long leaseExpiresAt;
+            private final Darkmatter.Channel channel;
             private boolean visualActive;
             private long lastVisualTick;
 
-            private TuningState(@Nullable Direction direction, Object level, long lastProcessedAt,
-                                long leaseExpiresAt, int targetPercent) {
+            private TuningState(@Nullable Direction direction, ServerLevel level, long now,
+                                long duration, int targetPercent) {
                 this.direction = direction;
-                this.level = level;
-                this.lastProcessedAt = lastProcessedAt;
-                this.leaseExpiresAt = leaseExpiresAt;
+                channel = new Darkmatter.Channel(level, now, duration);
                 this.targetPercent = targetPercent;
             }
         }
@@ -398,8 +383,7 @@ public final class DarkmatterPhaseTuning extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class PresetPacket extends Packet<ServerGamePacketListenerImpl, PresetPacket> {
+    public static final class PresetPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, PresetPacket> CODEC =
                 ByteBufCodecs.VAR_INT.map(PresetPacket::new, packet -> packet.percent);
         private final int percent;
@@ -407,15 +391,9 @@ public final class DarkmatterPhaseTuning extends Skill {
         private PresetPacket(int percent) {
             this.percent = percent;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, PresetPacket> getPacketType() {
-            return AddonPacketTypes.DARKMATTER_PHASE_PRESET.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ControlPacket extends Packet<ServerGamePacketListenerImpl, ControlPacket> {
+    public record ControlPacket(Direction direction, boolean pressed) implements Serverbound {
         public static final StreamCodec<ByteBuf, ControlPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT.map(
                         value -> Direction.values()[Math.clamp(value, 0, Direction.values().length - 1)],
@@ -424,25 +402,5 @@ public final class DarkmatterPhaseTuning extends Skill {
                 ByteBufCodecs.BOOL, ControlPacket::pressed,
                 ControlPacket::new
         );
-        private final Direction direction;
-        private final boolean pressed;
-
-        public ControlPacket(Direction direction, boolean pressed) {
-            this.direction = direction;
-            this.pressed = pressed;
-        }
-
-        public Direction direction() {
-            return direction;
-        }
-
-        public boolean pressed() {
-            return pressed;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ControlPacket> getPacketType() {
-            return AddonPacketTypes.DARKMATTER_PHASE_TUNING_CONTROL.get();
-        }
     }
 }

@@ -12,7 +12,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.client.ability.ClientAddonHooks;
-import org.academy.api.client.gui.animation.AnimationManager;
+import org.academy.api.client.gui.screen.ScreenDispatcher;
 import org.academy.api.client.gui.frame.UiFrame;
 import org.academy.api.client.render.gpu.Graphics;
 import org.academy.api.client.render.post.DirectionalFieldRenderer;
@@ -86,8 +86,8 @@ public abstract class MixinGameRenderer {
 
     @Inject(method = "render", at = @At("HEAD"))
     private void academy$beginFrame(CallbackInfo ignoredCi) {
-        AnimationManager.INSTANCE.onFrameUpdate();
-        UiFrame.INSTANCE.onFrame();
+        HudManager.INSTANCE.beginFrame();
+        UiFrame.INSTANCE.onGameFrame();
         NeoForge.EVENT_BUS.post(new RenderLoopEvent());
     }
 
@@ -167,6 +167,7 @@ public abstract class MixinGameRenderer {
             target = "Lnet/minecraft/client/gui/Gui;render(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V"))
     private void academy$renderHud(CallbackInfo ignoredCi) {
         ChunkLeapTransition.render();
+        HudManager.INSTANCE.extract(Minecraft.getInstance());
         HudManager.INSTANCE.render();
     }
 
@@ -174,6 +175,16 @@ public abstract class MixinGameRenderer {
             target = "Lnet/minecraft/client/gui/GuiGraphics;flush()V"))
     private void academy$endFrame(CallbackInfo ignoredCi) {
         NeoForge.EVENT_BUS.post(new WorldCompositeEvent());
+        HudManager.INSTANCE.renderTerminal();
+    }
+
+    @Inject(method = "render", at = @At("RETURN"))
+    private void academy$finishFrame(CallbackInfo ignoredCi) {
+        try {
+            ScreenDispatcher.finishFrame();
+        } finally {
+            HudManager.INSTANCE.finishFrame();
+        }
     }
 
     @Inject(method = "close", at = @At("HEAD"))

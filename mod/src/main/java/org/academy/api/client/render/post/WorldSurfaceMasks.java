@@ -1,7 +1,9 @@
 package org.academy.api.client.render.post;
 
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import org.academy.api.client.render.vfxgraph.runtime.VfxCleanup;
 import org.academy.api.client.render.gpu.Graphics;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -19,6 +21,7 @@ import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -86,9 +89,10 @@ public final class WorldSurfaceMasks {
         var client = Minecraft.getInstance();
         var layer = Minecraft.useShaderTransparency() ? client.levelRenderer.getTranslucentTarget() : null;
         var depth = layer != null ? Graphics.depthView(layer) : sceneDepth();
-        if (depth == null) return;
+        if (depth == null || depth.isClosed()) return;
         ensureTargets();
-        var target = Objects.requireNonNull(transparent);
+        var target = transparent;
+        if (target == null) return;
         copyDepth(target, depth);
         var commands = Graphics.getDevice().createCommandEncoder();
         if (layer != null) {
@@ -109,13 +113,17 @@ public final class WorldSurfaceMasks {
     public static void captureMasks() {
         if (!active() || maskPassActive) return;
         var sceneDepth = sceneDepth();
-        if (sceneDepth == null) return;
+        if (sceneDepth == null || sceneDepth.isClosed()) return;
         ensureTargets();
+        var transparentTarget = transparent;
+        var entityTarget = entities;
+        var selectedTarget = selected;
+        if (transparentTarget == null || entityTarget == null || selectedTarget == null) return;
         maskPassActive = true;
         try {
-            if (!translucentCaptured) prepare(transparent, sceneDepth);
-            replay(entities, false, sceneDepth);
-            replay(selected, true, sceneDepth);
+            if (!translucentCaptured) prepare(transparentTarget, sceneDepth);
+            replay(entityTarget, false, sceneDepth);
+            replay(selectedTarget, true, sceneDepth);
             ready = true;
         } finally {
             maskPassActive = false;
@@ -136,11 +144,21 @@ public final class WorldSurfaceMasks {
 
     private static void ensureTargets() {
         var main = Minecraft.getInstance().getMainRenderTarget();
-        if (transparent != null && transparent.width == main.width && transparent.height == main.height) return;
+        if (transparent != null && entities != null && selected != null
+                && transparent.width == main.width && transparent.height == main.height) return;
         releaseTargets();
-        transparent = target("Transparent material mask", main);
-        entities = target("Visible entity mask", main);
-        selected = target("Selected entity mask", main);
+        try {
+            transparent = target("Transparent material mask", main);
+            entities = target("Visible entity mask", main);
+            selected = target("Selected entity mask", main);
+        } catch (RuntimeException | Error failure) {
+            try {
+                releaseTargets();
+            } catch (RuntimeException | Error secondary) {
+                failure.addSuppressed(secondary);
+            }
+            throw failure;
+        }
     }
 
     private static TextureTarget target(String name, RenderTarget main) {
@@ -150,8 +168,19 @@ public final class WorldSurfaceMasks {
     private static void replay(TextureTarget output, boolean onlySelected, GpuTextureView sceneDepth) {
         prepare(output, sceneDepth);
         var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
-        try (var storage = new ByteBufferBuilder(65536)) {
-            var buffers = MultiBufferSource.immediate(storage);
+        try (var storage = new ByteBufferBuilder(65536);
+             var armor = new ByteBufferBuilder(1536);
+             var glint = new ByteBufferBuilder(1536);
+             var translucent = new ByteBufferBuilder(1536);
+             var entityGlint = new ByteBufferBuilder(1536);
+             var direct = new ByteBufferBuilder(1536)) {
+            var layers = new LinkedHashMap<RenderType, ByteBufferBuilder>();
+            layers.put(RenderType.armorEntityGlint(), armor);
+            layers.put(RenderType.glint(), glint);
+            layers.put(RenderType.glintTranslucent(), translucent);
+            layers.put(RenderType.entityGlint(), entityGlint);
+            layers.put(RenderType.entityGlintDirect(), direct);
+            var buffers = MultiBufferSource.immediateWithBuffers(layers, storage);
             for (var draw : ENTITIES) {
                 if (onlySelected && !draw.selected) continue;
                 var entity = draw.state.entity;
@@ -176,10 +205,13 @@ public final class WorldSurfaceMasks {
     }
 
     private static void releaseTargets() {
-        translucentCaptured = false;
-        for (var target : new @Nullable TextureTarget[]{transparent, entities, selected})
-            if (target != null) target.destroyBuffers();
+        translucentCaptured = ready = false;
+        var previous = new @Nullable TextureTarget[]{transparent, entities, selected};
         transparent = entities = selected = null;
+        var failures = new VfxCleanup();
+        for (var target : previous)
+            if (target != null) failures.attempt(target::destroyBuffers);
+        failures.finish();
     }
 
     public static void close() {

@@ -3,8 +3,7 @@ package org.academy.api.client.gui.widget
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
-import org.academy.api.client.gui.event.MouseEvent
-import org.academy.api.client.gui.render.Canvas
+import org.academy.api.client.gui.frame.UiFrame
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 
 open class ParallaxImageWidget(texture: ResourceLocation) : ImageWidget(IdentifierTextureSource(texture)) {
@@ -13,17 +12,38 @@ open class ParallaxImageWidget(texture: ResourceLocation) : ImageWidget(Identifi
 
     private var imageToViewRatioWidth: Float = 0.9f
     private var imageToViewRatioHeight: Float = 0.9f
+    private var parallaxFrameCancel: (() -> Unit)? = null
     var parallaxEnabled: Boolean = true
 
-    override fun render(context: Canvas) {
+    override fun onAttached() {
+        super.onAttached()
+        updateParallax()
+        if (parallaxFrameCancel == null) {
+            parallaxFrameCancel = UiFrame.post {
+                if (!isAttached()) {
+                    parallaxFrameCancel?.invoke()
+                    parallaxFrameCancel = null
+                } else {
+                    updateParallax()
+                }
+            }
+        }
+    }
+
+    override fun onDetached() {
+        parallaxFrameCancel?.invoke()
+        parallaxFrameCancel = null
+        super.onDetached()
+    }
+
+    protected open fun updateParallax() {
+        if (width <= 0f || height <= 0f) return
         if (!parallaxEnabled) {
             val uOffset = (1.0f - imageToViewRatioWidth) / 2.0f
             val vOffset = (1.0f - imageToViewRatioHeight) / 2.0f
             setUv(uOffset, vOffset, uOffset + imageToViewRatioWidth, vOffset + imageToViewRatioHeight)
-            super.render(context)
             return
         }
-
         val anchorX = getAbsoluteX() + width / 2.0f
         val anchorY = getAbsoluteY() + height / 2.0f
 
@@ -48,13 +68,6 @@ open class ParallaxImageWidget(texture: ResourceLocation) : ImageWidget(Identifi
         val vOffset = (motionY + 1.0f) / 2.0f * maxVOffset
 
         setUv(uOffset, vOffset, uOffset + imageToViewRatioWidth, vOffset + imageToViewRatioHeight)
-
-        super.render(context)
-    }
-
-    override fun onMouseMoved(event: MouseEvent) {
-        super.onMouseMoved(event)
-        invalidate()
     }
 
     fun setParallaxFactor(parallaxFactorX: Float, parallaxFactorY: Float): ParallaxImageWidget {

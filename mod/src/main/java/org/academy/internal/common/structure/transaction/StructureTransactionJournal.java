@@ -31,6 +31,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.zip.GZIPOutputStream;
 
 public final class StructureTransactionJournal {
@@ -152,8 +155,10 @@ public final class StructureTransactionJournal {
     private final Path directory;
     private final DurableFile.FileOperations fileOperations;
     private final Map<UUID, Record> records = new LinkedHashMap<>();
-    private final List<String> corrupt = new ArrayList<>();
+    private List<String> corrupt = List.of();
     private boolean healthy;
+    private @Nullable CompletableFuture<Snapshot> refresh;
+    private boolean refreshInvalidated;
 
     public StructureTransactionJournal(Path directory) throws IOException {
         this(directory, DurableFile.FileOperations.DEFAULT);
@@ -174,15 +179,17 @@ public final class StructureTransactionJournal {
         this.directory = Objects.requireNonNull(directory, "directory").toAbsolutePath().normalize();
         this.fileOperations = Objects.requireNonNull(fileOperations, "fileOperations");
         Files.createDirectories(this.directory);
-        healthy = scan();
+        readSnapshot();
     }
 
-    private boolean scan() {
-        records.clear();
-        corrupt.clear();
+    private static Snapshot scan(Path directory) {
+        var records = new LinkedHashMap<UUID, Record>();
+        var corrupt = new ArrayList<String>();
         try (var files = Files.list(directory)) {
-            for (var file : files.sorted(Comparator.comparing(Path::toString)).toList()) {
-                if (!Files.isRegularFile(file) || !file.getFileName().toString().endsWith(SUFFIX)) continue;
+            var candidates = files.filter(path -> path.getFileName().toString().endsWith(SUFFIX))
+                    .sorted(Comparator.comparing(Path::toString)).toList();
+            for (var file : candidates) {
+                if (!Files.isRegularFile(file)) continue;
                 try {
                     var decoded = decodeFile(file);
                     var previous = records.putIfAbsent(decoded.transactionId(), decoded);
@@ -196,10 +203,17 @@ public final class StructureTransactionJournal {
                     corrupt.add(file.getFileName().toString());
                 }
             }
-            return true;
+            return new Snapshot(true, List.copyOf(records.values()), corrupt);
         } catch (IOException | RuntimeException unavailable) {
-            return false;
+            return Snapshot.UNAVAILABLE;
         }
+    }
+
+    private void applySnapshot(Snapshot snapshot) {
+        healthy = snapshot.readable();
+        corrupt = snapshot.corruptFiles();
+        records.clear();
+        for (var record : snapshot.records()) records.put(record.transactionId(), record);
     }
 
     public boolean healthy() {
@@ -207,17 +221,43 @@ public final class StructureTransactionJournal {
     }
 
     public List<Record> records() {
-        if (healthy) scan();
-        return List.copyOf(records.values());
+        return healthy ? readSnapshot().records() : List.copyOf(records.values());
     }
 
     public Snapshot readSnapshot() {
+        refreshInvalidated = true;
+        var snapshot = scan(directory);
+        applySnapshot(snapshot);
+        return snapshot;
+    }
 
-        healthy = scan();
-        return new Snapshot(healthy, List.copyOf(records.values()), List.copyOf(corrupt));
+    public Snapshot pollSnapshot(Executor executor) {
+        if (refresh != null) {
+            if (!refresh.isDone()) {
+                return refreshInvalidated ? currentSnapshot() : Snapshot.UNAVAILABLE;
+            }
+            if (!refreshInvalidated) {
+                applySnapshot(refresh.isCompletedExceptionally() ? Snapshot.UNAVAILABLE : refresh.resultNow());
+            }
+            refresh = null;
+        }
+        var path = directory;
+        try {
+            refreshInvalidated = false;
+            refresh = CompletableFuture.supplyAsync(() -> scan(path), executor);
+        } catch (RejectedExecutionException rejected) {
+            return Snapshot.UNAVAILABLE;
+        }
+        return currentSnapshot();
+    }
+
+    private Snapshot currentSnapshot() {
+        return new Snapshot(healthy, List.copyOf(records.values()), corrupt);
     }
 
     public record Snapshot(boolean readable, List<Record> records, List<String> corruptFiles) {
+        private static final Snapshot UNAVAILABLE = new Snapshot(false, List.of(), List.of());
+
         public Snapshot { records = List.copyOf(records); corruptFiles = List.copyOf(corruptFiles); }
     }
 
@@ -243,6 +283,7 @@ public final class StructureTransactionJournal {
         if (existing != null && !Objects.equals(existing.provenance(), record.provenance())) {
             throw new IOException("Refusing to replace capture creation metadata after preparation");
         }
+        refreshInvalidated = true;
         writeAtomically(file(record.transactionId()), encode(record));
         records.put(record.transactionId(), record);
     }
@@ -250,6 +291,7 @@ public final class StructureTransactionJournal {
     public void delete(UUID transactionId) throws IOException {
         Objects.requireNonNull(transactionId, "transactionId");
         if (!healthy) throw new IOException("Structure transaction journal is unavailable");
+        refreshInvalidated = true;
         Files.deleteIfExists(file(transactionId));
         records.remove(transactionId);
     }
@@ -258,7 +300,7 @@ public final class StructureTransactionJournal {
         return directory.resolve(transactionId + SUFFIX);
     }
 
-    private Record decodeFile(Path file) throws IOException {
+    private static Record decodeFile(Path file) throws IOException {
         var attributes = Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!attributes.isRegularFile() || attributes.size() > MAX_PAYLOAD_BYTES) {
             throw new IOException("Structure transaction record is not a bounded regular file");

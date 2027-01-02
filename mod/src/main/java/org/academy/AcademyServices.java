@@ -8,8 +8,8 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -58,10 +58,7 @@ import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.attribute.BlockLootPlayerContext;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.damage.AbilityHitEffects;
-import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.entitycontrol.HealthOffsetAccess;
-import org.academy.internal.common.entitycontrol.TrueHealthOffsetRuntime;
+import org.academy.internal.common.entitycontrol.*;
 import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.internal.common.world.damagesource.*;
 import org.academy.internal.common.world.item.ItemDataComponents;
@@ -85,7 +82,6 @@ import org.academy.internal.server.terminal.ControlTerminal;
 import org.academy.internal.server.world.level.storage.PlayerData;
 import org.academy.internal.server.world.level.storage.WorldData;
 import org.jspecify.annotations.Nullable;
-
 import java.io.File;
 import java.util.List;
 import java.util.Optional;
@@ -101,9 +97,6 @@ public final class AcademyServices {
 
     public static final ProgramRuntime PROGRAM_RUNTIME =
             new AddonProgramRuntime();
-
-    private AcademyServices() {}
-
     public static final Abilities ABILITIES = new Abilities() {
         @Override
         public void registerContext(ServerContext serverContext) {
@@ -185,7 +178,6 @@ public final class AcademyServices {
             return WorldData.createGson().fromJson(json, PlayerData.class);
         }
     };
-
     public static final Combat COMBAT = new Combat() {
         @Override
         public void syncTrueResistanceModifier(Player player, ResourceLocation id, double amount, boolean enabled) {
@@ -377,7 +369,6 @@ public final class AcademyServices {
             return DamageTypes.CTA;
         }
     };
-
     public static final WorldActions WORLD_ACTIONS = new WorldActions() {
         @Override
         public @Nullable ServerPlayer lootPlayer() {
@@ -419,7 +410,6 @@ public final class AcademyServices {
             return consume(server, unit, filter);
         }
     };
-
     public static final SkillActions SKILL_ACTIONS = new SkillActions() {
         @Override
         public boolean tryAutomatedAttackVectorBlast(ServerPlayer player) {
@@ -561,8 +551,13 @@ public final class AcademyServices {
             return AbilityCategories.AEROMANIP.get();
         }
     };
-
     public static final AbilityTests ABILITY_TESTS = new AbilityTests() {
+        private static HealthOffsetState requireOffset(LivingEntity entity) {
+            var state = ((HealthOffsetAccess) entity).academy$getHealthOffset();
+            if (state == null) throw new IllegalStateException("No health offset for " + entity.getUUID());
+            return state;
+        }
+
         @Override
         public boolean hasHealthOffset(LivingEntity entity) {
             return ((HealthOffsetAccess) entity).academy$getHealthOffset() != null;
@@ -620,14 +615,17 @@ public final class AcademyServices {
 
         @Override
         public long healthOffset(LivingEntity entity) {
-            return ((HealthOffsetAccess) entity).academy$getHealthOffset().encodedOffset;
+            return requireOffset(entity).encodedOffset;
         }
 
         @Override
         public long lastHit(LivingEntity entity) {
-            return ((HealthOffsetAccess) entity).academy$getHealthOffset().lastHit;
+            return requireOffset(entity).lastHit;
         }
     };
+
+    private AcademyServices() {
+    }
 
     private static <T> Combat.ProtectedResult<T> wrap(HealthLossGuards.ProtectedResult<T> result) {
         return new Combat.ProtectedResult<>(result.value(), result.preventedDeath());

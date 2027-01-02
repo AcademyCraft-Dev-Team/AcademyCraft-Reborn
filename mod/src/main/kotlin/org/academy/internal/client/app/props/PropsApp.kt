@@ -1,16 +1,16 @@
 package org.academy.internal.client.app.props
 
-import org.academy.api.client.render.gpu.FilterMode
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.app.App
 import org.academy.api.client.gui.drawable.ColorDrawable
+import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
-import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.hud.terminal.TerminalHud
+import org.academy.api.client.render.gpu.FilterMode
 import org.academy.api.client.resources.R
 import org.academy.api.common.attribute.AbilityFactor
 import org.academy.api.common.attribute.PlayerAttributes
@@ -34,7 +34,9 @@ object PropsApp : App {
         private var displayedStarted = PropsClientState.isStarted()
         private var consoleStatus = ""
         private val root = FrameLayoutWidget().apply {
-            layoutParams = WidgetContainer.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+            lp {
+                matchParent()
+            }
 
             setFrameUpdate {
                 val started = PropsClientState.isStarted()
@@ -53,117 +55,153 @@ object PropsApp : App {
         override fun get(): Widget = root
 
         private fun rebuild() {
-            root.clearChildren()
-            root.addChild("content", if (displayedStarted) createDashboard() else createConsole())
+            root.apply {
+                clearChildren()
+
+                add("content", if (displayedStarted) createDashboard() else createConsole())
+            }
         }
 
         private fun createBaseLayout(): LinearLayoutWidget = LinearLayoutWidget().apply {
+            lp {
+                matchParent()
+            }
+
             orientation = Orientation.VERTICAL
             spacing = 1f
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            addChild("top_bar", createTopBar())
-            addChild("separator", FillWidget(0xBFFFFFFF.toInt()).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(1f)
-                    .padding(2f, 0f)
-            })
+            add("top_bar", createTopBar())
+            fill(0xBFFFFFFF.toInt(), "separator") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(1f)
+                    padding(2f, 0f)
+                }
+            }
         }
 
         private fun createDashboard(): LinearLayoutWidget = createBaseLayout().apply {
-            addChild("main", LinearLayoutWidget().apply {
+            add("main", LinearLayoutWidget().apply {
+                lp {
+                    weight(1f)
+                    widthMode(SizeMode.MATCH_PARENT)
+                    padding(5f, 4f)
+                }
+
                 orientation = Orientation.HORIZONTAL
                 spacing = 4f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .padding(5f, 4f)
-                addChild("overview", LinearLayoutWidget().apply {
+                add("overview", LinearLayoutWidget().apply {
+                    lp {
+                        weight(1f)
+                        heightMode(SizeMode.MATCH_PARENT)
+                    }
+
                     orientation = Orientation.VERTICAL
-                    layoutParams = LinearLayoutWidget.LayoutParams()
-                        .weight(1f)
-                        .heightMode(SizeMode.MATCH_PARENT)
-                    addChild("chart", RadarChartWidget().apply {
-                        layoutParams = LinearLayoutWidget.LayoutParams()
-                            .weight(1f)
-                            .widthMode(SizeMode.MATCH_PARENT)
+                    add("chart", RadarChartWidget().apply {
+                        lp {
+                            weight(1f)
+                            widthMode(SizeMode.MATCH_PARENT)
+                        }
                     })
-                    addChild("footer", dynamicLabel { footerText() }.apply {
+
+                    add("footer", dynamicLabel { footerText() }.apply {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            height(22f)
+                            gravity(Gravity.CENTER)
+                        }
+
                         scaleX = 0.68f
                         scaleY = 0.68f
-                        layoutParams = LinearLayoutWidget.LayoutParams()
-                            .widthMode(SizeMode.MATCH_PARENT)
-                            .height(22f)
-                            .gravity(Gravity.CENTER)
                     })
                 })
-                addChild("rows", LinearLayoutWidget().apply {
+
+                add("rows", LinearLayoutWidget().apply {
+                    lp {
+                        width(178f)
+                        heightMode(SizeMode.MATCH_PARENT)
+                    }
+
                     orientation = Orientation.VERTICAL
                     spacing = 2f
-                    layoutParams = LinearLayoutWidget.LayoutParams()
-                        .width(178f)
-                        .heightMode(SizeMode.MATCH_PARENT)
                     AbilityFactor.entries
-                        .forEach { factor -> addChild(factor.name.lowercase(), createFactorRow(factor)) }
+                        .forEach { factor -> add(factor.name.lowercase(), createFactorRow(factor)) }
                 })
             })
-            addChild("warning", dynamicLabel {
+
+            add("warning", dynamicLabel {
                 if (PropsClientState.isLocked(AbilityFactor.NEURAL_ACTIVITY)) tr("app.academy.props.neural_lock_warning") else ""
             }.apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(9f)
+                    gravity(Gravity.CENTER)
+                }
+
                 scaleX = 0.68f
                 scaleY = 0.68f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(9f)
-                    .gravity(Gravity.CENTER)
             })
         }
 
         private fun createConsole(): LinearLayoutWidget = createBaseLayout().apply {
-            addChild("console", LinearLayoutWidget().apply {
+            add("console", LinearLayoutWidget().apply {
+                lp {
+                    weight(1f)
+                    widthMode(SizeMode.MATCH_PARENT)
+                    padding(18f, 16f)
+                }
+
                 orientation = Orientation.VERTICAL
                 spacing = 5f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .padding(18f, 16f)
-                addChild("heading", TextWidget(tr("app.academy.props.console.heading")).apply {
+                text(tr("app.academy.props.console.heading"), "heading") {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(18f)
+                        gravity(Gravity.CENTER_LEFT)
+                    }
+
                     scaleX = 1.15f
                     scaleY = 1.15f
-                    layoutParams = LinearLayoutWidget.LayoutParams()
-                        .widthMode(SizeMode.MATCH_PARENT)
-                        .height(18f)
-                        .gravity(Gravity.CENTER_LEFT)
                     gravity = Gravity.CENTER_LEFT
-                })
-                addChild("description", TextWidget(tr("app.academy.props.console.description")).apply {
+                }
+
+                text(tr("app.academy.props.console.description"), "description") {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(24f)
+                        gravity(Gravity.CENTER_LEFT)
+                    }
+
                     scaleX = 0.78f
                     scaleY = 0.78f
-                    layoutParams = LinearLayoutWidget.LayoutParams()
-                        .widthMode(SizeMode.MATCH_PARENT)
-                        .height(24f)
-                        .gravity(Gravity.CENTER_LEFT)
                     gravity = Gravity.CENTER_LEFT
-                })
-                addChild("prompt", LinearLayoutWidget().apply {
+                }
+
+                add("prompt", LinearLayoutWidget().apply {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(18f)
+                    }
+
                     orientation = Orientation.HORIZONTAL
                     spacing = 3f
-                    layoutParams = LinearLayoutWidget.LayoutParams()
-                        .widthMode(SizeMode.MATCH_PARENT)
-                        .height(18f)
-                    addChild("marker", TextWidget(">").apply {
-                        layoutParams = LinearLayoutWidget.LayoutParams()
-                            .width(8f)
-                            .heightMode(SizeMode.MATCH_PARENT)
-                            .gravity(Gravity.CENTER)
+                    text(">", "marker") {
+                        lp {
+                            width(8f)
+                            heightMode(SizeMode.MATCH_PARENT)
+                            gravity(Gravity.CENTER)
+                        }
+
                         gravity = Gravity.CENTER
-                    })
-                    addChild("input", TextInputWidget(16).apply {
+                    }
+
+                    textBox(16, "input") {
+                        lp {
+                            weight(1f)
+                            heightMode(SizeMode.MATCH_PARENT)
+                            padding(4f, 1f)
+                        }
+
                         background = ColorDrawable(0x28000000)
-                        layoutParams = LinearLayoutWidget.LayoutParams()
-                            .weight(1f)
-                            .heightMode(SizeMode.MATCH_PARENT)
-                            .padding(4f, 1f)
                         setClearWhenEnter(true)
                         setWhenEnter { command ->
                             if (command.trim().equals("start", ignoreCase = true)) {
@@ -173,73 +211,115 @@ object PropsApp : App {
                                 consoleStatus = tr("app.academy.props.console.invalid")
                             }
                         }
-                    })
+                    }
                 })
-                addChild("status", dynamicLabel { consoleStatus }.apply {
+
+                add("status", dynamicLabel { consoleStatus }.apply {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(12f)
+                        gravity(Gravity.CENTER_LEFT)
+                    }
+
                     scaleX = 0.72f
                     scaleY = 0.72f
-                    layoutParams = LinearLayoutWidget.LayoutParams()
-                        .widthMode(SizeMode.MATCH_PARENT)
-                        .height(12f)
-                        .gravity(Gravity.CENTER_LEFT)
                 })
             })
         }
 
         private fun createTopBar(): LinearLayoutWidget = LinearLayoutWidget().apply {
+            lp {
+                sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+            }
+
             orientation = Orientation.HORIZONTAL
-            layoutParams = LinearLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
-            addChild("back", ButtonWidget().apply {
-                layoutParams = LinearLayoutWidget.LayoutParams().margin(2f, 2f, 2f, 0f).size(16f, 16f)
+            button("back") {
+                lp {
+                    margin(2f, 2f, 2f, 0f)
+                    size(16f, 16f)
+                }
+
                 onClickListener = { TerminalHud.INSTANCE.closeApp() }
-                addChild("arrow", ImageWidget(IdentifierTextureSource(R.textures.gui.icon.arrow)).apply {
+                image(R.textures.gui.icon.arrow, "arrow") {
+                    lp {
+                        matchParent()
+                    }
+
                     setSampler(FilterMode.LINEAR, false)
-                    layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-                })
-            })
-            addChild("title", TextWidget(tr("app.academy.props.title")).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).height(0f).gravity(Gravity.CENTER)
+                }
+            }
+
+            text(tr("app.academy.props.title"), "title") {
+                lp {
+                    weight(1f)
+                    height(0f)
+                    gravity(Gravity.CENTER)
+                }
+
                 gravity = Gravity.CENTER
                 gravity = Gravity.CENTER
-            })
+            }
         }
 
         private fun createFactorRow(factor: AbilityFactor): FrameLayoutWidget = FrameLayoutWidget().apply {
-            layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).widthMode(SizeMode.MATCH_PARENT)
+            lp {
+                weight(1f)
+                widthMode(SizeMode.MATCH_PARENT)
+            }
+
             background = ColorDrawable(0x28000000)
-            addChild("line", LinearLayoutWidget().apply {
+            add("line", LinearLayoutWidget().apply {
+                lp {
+                    matchParent()
+                    padding(4f, 2f)
+                }
+
                 orientation = Orientation.HORIZONTAL
                 spacing = 2f
-                layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT).padding(4f, 2f)
-                addChild("text", LinearLayoutWidget().apply {
+                add("text", LinearLayoutWidget().apply {
+                    lp {
+                        weight(1f)
+                        heightMode(SizeMode.MATCH_PARENT)
+                    }
+
                     orientation = Orientation.VERTICAL
-                    layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).heightMode(SizeMode.MATCH_PARENT)
-                    addChild("value", dynamicLabel {
+                    add("value", dynamicLabel {
                         "%s  %s".format(Locale.ROOT, factorName(factor), formatDecimal(PropsClientState.get(factor)))
                     }.apply {
+                        lp {
+                            weight(1f)
+                            widthMode(SizeMode.MATCH_PARENT)
+                            gravity(Gravity.CENTER_LEFT)
+                        }
+
                         scaleX = 0.78f
                         scaleY = 0.78f
-                        layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).widthMode(SizeMode.MATCH_PARENT)
-                            .gravity(Gravity.CENTER_LEFT)
                     })
-                    addChild("effect", dynamicLabel { effectText(factor) }.apply {
+
+                    add("effect", dynamicLabel { effectText(factor) }.apply {
+                        lp {
+                            weight(1f)
+                            widthMode(SizeMode.MATCH_PARENT)
+                            gravity(Gravity.CENTER_LEFT)
+                        }
+
                         scaleX = 0.58f
                         scaleY = 0.58f
-                        layoutParams = LinearLayoutWidget.LayoutParams().weight(1f).widthMode(SizeMode.MATCH_PARENT)
-                            .gravity(Gravity.CENTER_LEFT)
                     })
                 })
-                addChild("lock", ToggleButtonWidget().apply {
-                    setChecked(!PropsClientState.isLocked(factor))
-                    setOnCheckedChangeListener(object : ToggleButtonWidget.OnCheckedChangeListener {
-                        override fun onCheckedChanged(toggle: ToggleButtonWidget, isChecked: Boolean) {
-                            val locked = !isChecked
-                            PropsClientState.setLockedLocally(factor, locked)
-                            MisakaNetworkClient.send(PropsPackets.SetLockPacket(factor, locked))
-                        }
-                    })
-                    layoutParams = LinearLayoutWidget.LayoutParams().size(18f, 10f).gravity(Gravity.CENTER)
-                })
+
+                toggle(!PropsClientState.isLocked(factor), "lock") {
+                    lp {
+                        size(18f, 10f)
+                        gravity(Gravity.CENTER)
+                    }
+
+                    onCheckedChange { checked ->
+                        val locked = !checked
+                        PropsClientState.setLockedLocally(factor, locked)
+                        MisakaNetworkClient.send(PropsPackets.SetLockPacket(factor, locked))
+                    }
+                }
             })
         }
 

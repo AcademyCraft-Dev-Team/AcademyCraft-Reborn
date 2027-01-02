@@ -6,6 +6,7 @@ import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.common.Tags;
 import org.academy.internal.common.world.item.Items;
 
 import java.util.concurrent.CompletableFuture;
@@ -184,7 +185,7 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .save(output);
 
         shaped(RecipeCategory.REDSTONE, Items.SOLAR_GEN.get())
-                .define('G', GRAY_STAINED_GLASS_PANE)
+                .define('G', Tags.Items.GLASS_PANES)
                 .define('I', Items.IMAG_PHASE_INGOT.get())
                 .define('D', DAYLIGHT_DETECTOR)
                 .define('P', Items.IMAG_PHASE_POLYMER.get())
@@ -203,7 +204,7 @@ public final class AcademyCraftRecipeProvider extends RecipeProvider {
                 .save(output);
 
         shaped(RecipeCategory.MISC, Items.WIND_GEN_BASE_SCREEN.get())
-                .define('G', GRAY_STAINED_GLASS_PANE)
+                .define('G', Tags.Items.GLASS_PANES)
                 .define('I', Items.IMAG_PHASE_INGOT.get())
                 .define('P', Items.IMAG_PHASE_POLYMER.get())
                 .define('R', REDSTONE)

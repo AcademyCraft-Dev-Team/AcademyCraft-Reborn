@@ -6,11 +6,200 @@ import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class UiDslTest {
+    @Test
+    fun `nested builders assign local vals once after insertion`() {
+        val group: RadioGroupWidget
+        val choice: RadioButtonWidget
+        val label: TextWidget
+        val order = mutableListOf<String>()
+        val root = standaloneFrame {
+            row {
+                group = radioGroup {
+                    choice = add(RadioButtonWidget()) {
+                        assertSame(this@radioGroup, radioGroup)
+                        order += name
+                        label = text("Go") {
+                            assertSame(this@add, parent)
+                            order += name
+                        }
+                    }
+                    selectButton(choice)
+                    add(RadioButtonWidget())
+                }
+            }
+        }
+
+        assertSame(root, group.parent?.parent)
+        assertEquals(listOf("widget", "text"), order)
+        assertEquals(listOf("widget", "widget_1"), group.children.keys.toList())
+        assertSame(choice, group.selectedButton)
+        assertSame(label, choice.children["text"])
+        assertEquals(SizeMode.MATCH_PARENT, choice.layoutParams.widthMode)
+    }
+
+    @Test
+    fun `compact layout inherits unspecified axes and applies overrides in one update`() {
+        val child = object : AbstractWidget() {
+            var requests = 0
+
+            override fun requestLayout() {
+                requests++
+                super.requestLayout()
+            }
+        }
+        standaloneColumn { add(child) }
+        val params = child.layoutParams
+        val before = child.requests
+        val configured = child.lp(height = 12f, gravity = Gravity.CENTER, weight = 1f) {
+            marginHorizontal(2f)
+            height(14f)
+        }
+
+        assertSame(child, configured)
+        assertSame(params, configured.layoutParams)
+        assertEquals(before + 1, configured.requests)
+        assertEquals(SizeMode.MATCH_PARENT, params.widthMode)
+        assertEquals(SizeMode.FIXED, params.heightMode)
+        assertEquals(14f, params.height)
+        assertEquals(Gravity.CENTER, params.gravity)
+        assertEquals(1f, params.weight)
+        assertEquals(2f, params.marginRight)
+
+        child.lp(height = 14f, weight = 1f) { marginHorizontal(2f) }
+        assertEquals(before + 1, child.requests)
+        child.lp(width = 0f, weight = 0f)
+        assertEquals(SizeMode.FIXED, params.widthMode)
+        assertEquals(0f, params.weight)
+        assertEquals(14f, params.height)
+        assertEquals(before + 2, child.requests)
+    }
+
+    @Test
+    fun `layout helpers configure detached params without touching the outer widget`() {
+        val child = EmptyWidget().lp {
+            wrapContent()
+            matchWidth()
+        }
+        assertEquals(SizeMode.MATCH_PARENT, child.layoutParams.widthMode)
+        assertEquals(SizeMode.WRAP_CONTENT, child.layoutParams.heightMode)
+        child.lp { wrapContent().matchHeight() }
+        assertEquals(SizeMode.WRAP_CONTENT, child.layoutParams.widthMode)
+        assertEquals(SizeMode.MATCH_PARENT, child.layoutParams.heightMode)
+        assertSame(WidgetContainer.LayoutParams.NONE, EmptyWidget().layoutParams)
+    }
+
+    @Test
+    fun `styles compose in order on independent widgets with local overrides`() {
+        val caption: WidgetStyle<TextWidget> = {
+            lp(height = 10f, gravity = Gravity.CENTER)
+            textSize = 8f
+            alpha = 0.8f
+        }
+        val muted = caption.then { alpha = 0.5f }
+        val root = standaloneColumn()
+        val first = root.text("First", init = caption)
+        val second = root.text("Second", init = muted)
+        val last = root.text("Last") {
+            muted()
+            lp(height = 12f)
+            textSize = 9f
+        }
+
+        assertEquals(listOf(0.8f, 0.5f, 0.5f), listOf(first.alpha, second.alpha, last.alpha))
+        assertEquals(listOf(8f, 8f, 9f), listOf(first.textSize, second.textSize, last.textSize))
+        assertEquals(10f, second.layoutParams.height)
+        assertEquals(12f, last.layoutParams.height)
+        assertEquals(SizeMode.MATCH_PARENT, last.layoutParams.widthMode)
+        assertEquals(Gravity.CENTER, last.layoutParams.gravity)
+    }
+
+    @Test
+    fun `frame rectangles position integer and fractional bounds and reset old margins`() {
+        val root = standaloneFrame()
+        val child = root.empty {
+            lp { margin(5f).gravity(Gravity.BOTTOM_RIGHT) }
+        }
+        val spec = MeasureSpec(MeasureSpec.Mode.EXACTLY, 100f)
+        fun place() {
+            root.measure(spec, spec)
+            root.layout(0f, 0f, 100f, 100f)
+        }
+
+        child.lp { at(3, 4, 20, 10) }
+        place()
+        assertEquals(listOf(3f, 4f, 20f, 10f), listOf(child.x, child.y, child.width, child.height))
+        assertEquals(0f, child.layoutParams.marginRight)
+        assertEquals(0f, child.layoutParams.marginBottom)
+        child.lp { at(-1.5f, 2.5f, 3.5f, 4.5f) }
+        place()
+        assertEquals(listOf(-1.5f, 2.5f, 3.5f, 4.5f), listOf(child.x, child.y, child.width, child.height))
+    }
+
+    @Test
+    fun `linear content follows the scroll axis and allows local overrides`() {
+        val vertical: LinearLayoutWidget
+        val horizontal: LinearLayoutWidget
+        val root = standaloneFrame {
+            scrollPanel(name = "vertical") {
+                vertical = linearContent(spacing = 2f) {
+                    lp(width = 18f)
+                    repeat(3) { empty { lp(height = 10f) } }
+                }
+            }
+            scrollPanel(Orientation.HORIZONTAL, "horizontal") {
+                horizontal = linearContent("items", spacing = 2f) {
+                    repeat(3) { empty { lp(width = 10f) } }
+                }
+            }
+        }
+        val spec = MeasureSpec(MeasureSpec.Mode.EXACTLY, 20f)
+        root.measure(spec, spec)
+        root.layout(0f, 0f, 20f, 20f)
+
+        val column = root.children.getValue("vertical") as ScrollPanelWidget
+        val row = root.children.getValue("horizontal") as ScrollPanelWidget
+        assertSame(vertical, column.children.getValue("content"))
+        assertSame(horizontal, row.children.getValue("items"))
+        assertEquals(Orientation.VERTICAL, vertical.orientation)
+        assertEquals(Orientation.HORIZONTAL, horizontal.orientation)
+        assertEquals(18f to 34f, vertical.width to vertical.height)
+        assertEquals(34f to 20f, horizontal.width to horizontal.height)
+        assertEquals(14f, column.maxScroll)
+        assertEquals(14f, row.maxScroll)
+    }
+
+    @Test
+    fun `weight survives attaching a preconfigured child to a row`() {
+        val first = EmptyWidget().apply {
+            lp {
+                width(0f)
+                weight(1f)
+            }
+        }
+        val row = standaloneRow(spacing = 4f) {
+            add("first", first)
+
+            empty("second") {
+                lp {
+                    width(0f)
+                    weight(2f)
+                }
+            }
+        }
+
+        row.measure(
+            MeasureSpec(MeasureSpec.Mode.EXACTLY, 100f),
+            MeasureSpec(MeasureSpec.Mode.EXACTLY, 20f)
+        )
+        row.layout(0f, 0f, 100f, 20f)
+
+        assertEquals(32f, first.width, 0.01f)
+        assertEquals(64f, row.children.getValue("second").width, 0.01f)
+    }
 
     @Test
     fun `dsl builds a nested tree`() {

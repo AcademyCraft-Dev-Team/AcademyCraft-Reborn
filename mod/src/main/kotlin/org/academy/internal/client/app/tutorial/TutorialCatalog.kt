@@ -301,9 +301,9 @@ object TutorialCatalog {
                 rows = {
                     listOf(
                         row(
-                            VanillaItems.GRAY_STAINED_GLASS_PANE,
-                            VanillaItems.GRAY_STAINED_GLASS_PANE,
-                            VanillaItems.GRAY_STAINED_GLASS_PANE
+                            VanillaItems.GLASS_PANE,
+                            VanillaItems.GLASS_PANE,
+                            VanillaItems.GLASS_PANE
                         ),
                         row(
                             AcademyItems.IMAG_PHASE_INGOT.get(),
@@ -408,8 +408,8 @@ object TutorialCatalog {
                     rows = {
                         listOf(
                             row(
-                                VanillaItems.BLUE_STAINED_GLASS_PANE,
-                                VanillaItems.BLUE_STAINED_GLASS_PANE,
+                                VanillaItems.GLASS_PANE,
+                                VanillaItems.GLASS_PANE,
                                 AcademyItems.ABILITY_CONTROL_TABLET.get()
                             ),
                             row(
@@ -440,9 +440,9 @@ object TutorialCatalog {
                 rows = {
                     listOf(
                         row(
-                            VanillaItems.GRAY_STAINED_GLASS_PANE,
-                            VanillaItems.GRAY_STAINED_GLASS_PANE,
-                            VanillaItems.GRAY_STAINED_GLASS_PANE
+                            VanillaItems.GLASS_PANE,
+                            VanillaItems.GLASS_PANE,
+                            VanillaItems.GLASS_PANE
                         ),
                         row(
                             AcademyItems.IMAG_PHASE_INGOT.get(),

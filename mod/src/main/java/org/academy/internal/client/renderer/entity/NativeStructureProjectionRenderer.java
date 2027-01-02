@@ -100,11 +100,11 @@ public final class NativeStructureProjectionRenderer
                 (float) pose.rotationZ(), (float) pose.rotationW()).normalize());
         boolean blockRenderer = usesBlockRenderer(state);
         if (!blockRenderer) {
-            submitBatch(state.solidBatches, state, poseStack, nodeCollector,
+            submitBatch(state.solidBatches, poseStack, nodeCollector,
                     RenderType.solid());
-            submitBatch(state.cutoutBatches, state, poseStack, nodeCollector,
+            submitBatch(state.cutoutBatches, poseStack, nodeCollector,
                     RenderType.cutout());
-            submitBatch(state.translucentBatches, state, poseStack, nodeCollector,
+            submitBatch(state.translucentBatches, poseStack, nodeCollector,
                     RenderType.translucentMovingBlock());
         }
         for (var cell : blockRenderer ? state.blocks : state.unbatchedBlocks) {
@@ -179,26 +179,23 @@ public final class NativeStructureProjectionRenderer
     }
 
     private static void submitBatch(List<NativeStructureProjectionRenderState.BatchRenderData> cells,
-                                    NativeStructureProjectionRenderState state, PoseStack poseStack,
-                                    SubmitNodeCollector collector,
+                                    PoseStack poseStack, SubmitNodeCollector collector,
                                     RenderType renderType) {
         if (cells.isEmpty()) return;
         collector.submitCustomGeometry(poseStack, renderType,
-                (batchPose, buffer) -> emitBatchGeometry(cells, state, batchPose, buffer));
+                (batchPose, buffer) -> emitBatchGeometry(cells, batchPose, buffer));
     }
 
     static void emitBatchGeometry(List<NativeStructureProjectionRenderState.BatchRenderData> cells,
-                                  NativeStructureProjectionRenderState state,
                                   PoseStack.Pose pose, VertexConsumer buffer) {
         var light = new int[4];
         var brightness = new float[4];
         for (var cell : cells) for (int quadIndex = 0; quadIndex < cell.quads.size(); quadIndex++) {
             var quad = cell.quads.get(quadIndex);
-            float shade = quad.isShade() ? state.batchLighting.byFace(quad.getDirection()) : 1.0f;
             int color = cell.tint(quadIndex);
             for (int vertex = 0; vertex < 4; vertex++) {
                 light[vertex] = cell.vertexLight(quadIndex, vertex);
-                brightness[vertex] = shade * cell.brightness(quadIndex, vertex);
+                brightness[vertex] = cell.brightness(quadIndex, vertex);
             }
             buffer.putBulkData(pose, quad, brightness, ARGB32.red(color) / 255.0f, ARGB32.green(color) / 255.0f,
                     ARGB32.blue(color) / 255.0f, 1.0f, light, OverlayTexture.NO_OVERLAY, true);
@@ -227,9 +224,9 @@ public final class NativeStructureProjectionRenderer
         }
         AcademyCraft.LOGGER.info("PROJECTION_MESH_DIAGNOSTICS entity={} origin={} cells={} "
                         + "vertices={} black_vertices={} transparent_vertices={} color_range={}:{} "
-                        + "unlit_cells={} light_range={}:{} directional={} force_block_renderer={}",
+                        + "unlit_cells={} light_range={}:{} force_block_renderer={}",
                 state.projectionEntityId, state.pose.worldOrigin(), cells.size(), vertices, black, transparent,
-                minColor, maxColor, unlitCells, minLight, maxLight, state.batchLighting, FORCE_BLOCK_RENDERER);
+                minColor, maxColor, unlitCells, minLight, maxLight, FORCE_BLOCK_RENDERER);
     }
 
     public static long submittedFrames(int entityId) {

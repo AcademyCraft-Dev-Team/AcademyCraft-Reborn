@@ -4,7 +4,6 @@ import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.ability.program.*;
 import org.jspecify.annotations.Nullable;
-
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -316,7 +315,7 @@ public final class ProgramBookCodec {
     }
 
     public record DecodeResult(@Nullable ProgramBook book, Diagnostic diagnostic) {
-        private @Nullable ProgramBook bookIfValid() {
+        public @Nullable ProgramBook bookIfValid() {
             return diagnostic == Diagnostic.OK ? book : null;
         }
 

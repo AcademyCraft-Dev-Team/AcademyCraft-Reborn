@@ -5,11 +5,9 @@ import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterBlockBehaviorTest {
@@ -39,7 +37,7 @@ class DarkmatterBlockBehaviorTest {
                 Optional.of("placed"), DarkmatterBlockBehavior.Trigger.PLACE.mask(), 20,
                 DarkmatterBlockBehavior.Effect.FRACTAL, new DarkmatterBlockBehavior.AccessRule(false, List.of(listed)),
                 new DarkmatterBlockBehavior.AccessRule(true, List.of(listed)), DarkmatterBlockBehavior.Funding.ENDPOINT,
-                false, false);
+                false, false, false);
         var profile = new DarkmatterBlockProfile(15, 50, false, behavior);
         var packet = Unpooled.buffer();
         try {

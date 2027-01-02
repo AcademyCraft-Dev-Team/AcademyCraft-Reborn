@@ -1,12 +1,12 @@
 package org.academy.internal.common.ability.teleport.map;
 
+import net.minecraft.Util;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
@@ -31,7 +31,6 @@ import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-
 import java.util.*;
 
 @EventBusSubscriber
@@ -60,30 +59,6 @@ public final class ChunkMapViewService {
     private static final Map<UUID, LinkedHashMap<EntityAdvertisement, Long>> ADVERTISED_ENTITIES = new HashMap<>();
 
     private ChunkMapViewService() {
-    }
-
-    private record EntityAdvertisement(String dimensionId, UUID entityUuid) {
-    }
-
-    private static final class ViewSession {
-        private final UUID player;
-        private @Nullable ResourceKey<Level> dimension;
-        private @Nullable ChunkLeapRegion region;
-        private int epoch;
-        private int entityIntervalTicks = ENTITY_INTERVAL_TICKS;
-
-        private final ArrayDeque<ChunkPos> pending = new ArrayDeque<>();
-
-        private final Map<ChunkPos, Long> awaiting = new HashMap<>();
-        private long lastEntityTick;
-        private long lastStatusTick;
-        private final Map<StructureRef, Integer> structureMarkerIds = new HashMap<>();
-        private final Map<StructureRef, UUID> advertisedStructures = new HashMap<>();
-        private int nextStructureMarker = Integer.MAX_VALUE;
-
-        private ViewSession(UUID player) {
-            this.player = player;
-        }
     }
 
     public static void onViewRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable ViewRequestPacket packet) {
@@ -328,10 +303,12 @@ public final class ChunkMapViewService {
                             new ProgramStructureReference(body.reference(), body.runtimeId())));
                 }
             }
-        } catch (IllegalStateException unavailable) { session.advertisedStructures.clear(); }
+        } catch (IllegalStateException unavailable) {
+            session.advertisedStructures.clear();
+        }
         session.structureMarkerIds.keySet().retainAll(session.advertisedStructures.keySet());
         var dimensionId = level.dimension().location().toString();
-        MisakaNetworkServer.send(player, new ChunkLeapPackets.EntitiesPacket(dimensionId, markers));
+        MisakaNetworkServer.send(player, new ChunkLeapPackets.EntitiesPacket(dimensionId, session.epoch, markers));
         rememberEntityAdvertisements(player.getUUID(), dimensionId, markers, tick);
     }
 
@@ -361,7 +338,7 @@ public final class ChunkMapViewService {
     }
 
     public static boolean advertisedStructure(ServerPlayer player,
-            ProgramStructureReference target) {
+                                              ProgramStructureReference target) {
         var session = SESSIONS.get(player.getUUID());
         return session != null && session.dimension != null
                 && session.dimension.location().equals(target.reference().dimension())
@@ -397,7 +374,7 @@ public final class ChunkMapViewService {
             }
         }
         MisakaNetworkServer.send(player, new ChunkLeapPackets.ViewStatusPacket(
-                dimension.location().toString(), loaded, total));
+                dimension.location().toString(), session.epoch, loaded, total));
     }
 
     private static void releaseSession(ViewSession session) {
@@ -429,5 +406,27 @@ public final class ChunkMapViewService {
         var session = SESSIONS.remove(player.getUUID());
         if (session != null) releaseSession(session);
         ChunkTicketLeaseManager.release(ChunkTicketLeaseManager.preloadOwner(player.getUUID()));
+    }
+
+    private record EntityAdvertisement(String dimensionId, UUID entityUuid) {
+    }
+
+    private static final class ViewSession {
+        private final UUID player;
+        private final ArrayDeque<ChunkPos> pending = new ArrayDeque<>();
+        private final Map<ChunkPos, Long> awaiting = new HashMap<>();
+        private final Map<StructureRef, Integer> structureMarkerIds = new HashMap<>();
+        private final Map<StructureRef, UUID> advertisedStructures = new HashMap<>();
+        private @Nullable ResourceKey<Level> dimension;
+        private @Nullable ChunkLeapRegion region;
+        private int epoch;
+        private int entityIntervalTicks = ENTITY_INTERVAL_TICKS;
+        private long lastEntityTick;
+        private long lastStatusTick;
+        private int nextStructureMarker = Integer.MAX_VALUE;
+
+        private ViewSession(UUID player) {
+            this.player = player;
+        }
     }
 }

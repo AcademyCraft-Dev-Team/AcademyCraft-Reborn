@@ -1,75 +1,67 @@
 package org.misaka.api.common.network;
 
-import com.google.common.collect.Lists;
-import com.google.common.collect.MapMaker;
 import com.mojang.logging.LogUtils;
-import org.misaka.api.common.network.annotation.SubscribePacket;
+import org.jspecify.annotations.Nullable;
 import org.misaka.api.common.network.listener.PacketHandler;
-import org.misaka.api.common.network.packet.Packet;
 import org.misaka.internal.ListenerFactory;
 import org.slf4j.Logger;
 
-import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReadWriteLock;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
 
-public final class NetworkManager {
-    private final Map<Class<? extends Packet<?, ?>>, List<PacketHandler>> typedHandlers;
-    private final Map<Object, List<PacketHandler>> handlersByTarget;
+public final class NetworkManager<M, C> {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private final ReadWriteLock lock;
+    private volatile IdentityHashMap<Class<?>, PacketHandler[]> typedHandlers = new IdentityHashMap<>(4);
+    private final Map<Object, Map<Class<?>, PacketHandler[]>> handlersByTarget = new IdentityHashMap<>();
 
-    public NetworkManager() {
-        typedHandlers = new ConcurrentHashMap<>();
-        handlersByTarget = new MapMaker().weakKeys().makeMap();
-        lock = new ReentrantReadWriteLock();
+    private final Class<M> direction;
+    private final Class<C> context;
+
+    public NetworkManager(Class<M> direction, Class<C> context) {
+        this.direction = direction;
+        this.context = context;
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private void register(Class targetClass, Class packetClass, PacketHandler handler) {
-        lock.writeLock().lock();
-        try {
-            handlersByTarget.computeIfAbsent(targetClass, ignored -> new ArrayList<>()).add(handler);
-            typedHandlers.computeIfAbsent(packetClass, ignored -> new ArrayList<>()).add(handler);
-        } finally {
-            lock.writeLock().unlock();
-        }
+    @SuppressWarnings("unchecked")
+    private IdentityHashMap<Class<?>, PacketHandler[]> copyHandlers() {
+        return (IdentityHashMap<Class<?>, PacketHandler[]>) typedHandlers.clone();
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private void register(Object targetInstance, Class packetClass, PacketHandler handler) {
-        lock.writeLock().lock();
-        try {
-            handlersByTarget.computeIfAbsent(targetInstance, ignored -> new ArrayList<>()).add(handler);
-            typedHandlers.computeIfAbsent(packetClass, ignored -> new ArrayList<>()).add(handler);
-        } finally {
-            lock.writeLock().unlock();
-        }
+    private static PacketHandler[] append(PacketHandler[] previous, PacketHandler[] group) {
+        var updated = Arrays.copyOf(previous, previous.length + group.length);
+        System.arraycopy(group, 0, updated, previous.length, group.length);
+        return updated;
     }
 
     public void register(Class<?> listenerClass) {
-        for (var method : listenerClass.getDeclaredMethods()) {
-            if (method.isAnnotationPresent(SubscribePacket.class) && Modifier.isStatic(method.getModifiers())) {
-                var packetType = method.getParameterTypes()[0];
-                var handler = ListenerFactory.createPacketHandler(method, null);
-                register(listenerClass, packetType.asSubclass(Packet.class), handler);
-            }
-        }
+        registerTarget(listenerClass, null);
     }
 
     public void register(Object listenerInstance) {
-        var listenerClass = listenerInstance.getClass();
-        for (var method : listenerClass.getDeclaredMethods()) {
-            if (method.isAnnotationPresent(SubscribePacket.class) && !Modifier.isStatic(method.getModifiers())) {
-                var packetType = method.getParameterTypes()[0];
-                var handler = ListenerFactory.createPacketHandler(method, listenerInstance);
-                register(listenerInstance, packetType.asSubclass(Packet.class), handler);
+        registerTarget(listenerInstance.getClass(), listenerInstance);
+    }
+
+    private synchronized void registerTarget(Class<?> listenerClass, @Nullable Object instance) {
+        var target = instance == null ? listenerClass : instance;
+        if (handlersByTarget.containsKey(target)) return;
+        var bindings = ListenerFactory.packetHandlers(listenerClass, instance, direction, context);
+        if (bindings.isEmpty()) return;
+        Map<Class<?>, PacketHandler[]> groups;
+        if (bindings.size() == 1) {
+            var binding = bindings.getFirst();
+            groups = Map.of(binding.type(), new PacketHandler[]{binding.handler()});
+        } else {
+            groups = HashMap.newHashMap(bindings.size());
+            for (var binding : bindings) {
+                groups.merge(binding.type(), new PacketHandler[]{binding.handler()}, NetworkManager::append);
             }
         }
+        var updated = copyHandlers();
+        groups.forEach((type, group) -> updated.merge(type, group, NetworkManager::append));
+        handlersByTarget.put(target, groups);
+        typedHandlers = updated;
     }
 
     public void unregister(Class<?> targetClass) {
@@ -80,38 +72,41 @@ public final class NetworkManager {
         unregisterInternal(targetInstance);
     }
 
-    private void unregisterInternal(Object target) {
-        lock.writeLock().lock();
-        try {
-            var removed = handlersByTarget.remove(target);
-            if (removed != null) {
-                typedHandlers.values().forEach(list -> list.removeAll(removed));
-                typedHandlers.values().removeIf(List::isEmpty);
+    private synchronized void unregisterInternal(Object target) {
+        var removed = handlersByTarget.remove(target);
+        if (removed == null) return;
+        var snapshot = copyHandlers();
+        removed.forEach((type, group) -> {
+            var handlers = snapshot.get(type);
+            if (handlers.length == group.length) {
+                snapshot.remove(type);
+                return;
             }
-        } finally {
-            lock.writeLock().unlock();
+            int start = 0;
+            while (handlers[start] != group[0]) start++;
+            var updated = Arrays.copyOf(handlers, handlers.length - group.length);
+            System.arraycopy(handlers, start + group.length, updated, start, updated.length - start);
+            snapshot.put(type, updated);
+        });
+        typedHandlers = snapshot;
+    }
+
+    public void dispatchPacket(M packet, C received) {
+        var handlers = typedHandlers.get(packet.getClass());
+        if (handlers == null) return;
+        if (handlers.length == 1) {
+            invoke(handlers[0], packet, received);
+        } else {
+            for (var handler : handlers) invoke(handler, packet, received);
         }
     }
 
-    public void dispatchPacket(Packet<?, ?> packet) {
-        List<PacketHandler> handlers;
-        lock.readLock().lock();
+    private static void invoke(PacketHandler handler, Object packet, Object received) {
         try {
-            var typedList = typedHandlers.get(packet.getClass());
-            handlers = (typedList != null && !typedList.isEmpty()) ? Lists.newArrayList(typedList) : null;
-        } finally {
-            lock.readLock().unlock();
-        }
-
-        if (handlers != null) {
-            for (var handler : handlers) {
-                try {
-                    handler.handlePacket(packet);
-                } catch (Throwable e) {
-                    LOGGER.error("Exception dispatching packet {} to handler {}: {}",
-                            packet.getClass().getSimpleName(), handler.getClass().getName(), e.getMessage(), e);
-                }
-            }
+            handler.handlePacket(packet, received);
+        } catch (Throwable e) {
+            LOGGER.error("Exception dispatching packet {} to handler {}: {}",
+                    packet.getClass().getSimpleName(), handler.getClass().getName(), e.getMessage(), e);
         }
     }
 }

@@ -16,9 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.entitycontrol.*;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
-
 import static org.academy.AcademyServices.COMBAT;
 import static org.academy.AcademyServices.SKILL_ACTIONS;
 
@@ -111,7 +109,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
     ) {
         var supportedModes = modes(subject);
         if (supportedModes.isEmpty()) {
-            return new FailedBinding(ControlFailureReason.UNSUPPORTED_MOVEMENT_MODE);
+            return UnsupportedMovement.INSTANCE;
         }
         return new PlayerPathBinding(context, subject, directive, supportedModes);
     }
@@ -792,7 +790,8 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
         }
     }
 
-    private record FailedBinding(ControlFailureReason reason) implements ControlBinding {
+    private enum UnsupportedMovement implements ControlBinding {
+        INSTANCE;
 
         @Override
         public void tick() {
@@ -805,7 +804,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
 
         @Override
         public Optional<ControlFailureReason> failureReason() {
-            return Optional.of(reason);
+            return Optional.of(ControlFailureReason.UNSUPPORTED_MOVEMENT_MODE);
         }
 
         @Override

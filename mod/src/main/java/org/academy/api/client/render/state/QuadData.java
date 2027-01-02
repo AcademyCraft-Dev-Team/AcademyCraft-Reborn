@@ -15,6 +15,18 @@ public final class QuadData {
         return new Vector3f(Float.intBitsToFloat(data[base]), Float.intBitsToFloat(data[base + 1]), Float.intBitsToFloat(data[base + 2]));
     }
 
+    public static long pack(float u, float v) {
+        return Integer.toUnsignedLong(Float.floatToRawIntBits(u)) | (long) Float.floatToRawIntBits(v) << 32;
+    }
+
+    public static float unpackU(long uv) {
+        return Float.intBitsToFloat((int) uv);
+    }
+
+    public static float unpackV(long uv) {
+        return Float.intBitsToFloat((int) (uv >>> 32));
+    }
+
     public static float u(BakedQuad quad, int vertex) {
         return Float.intBitsToFloat(quad.getVertices()[vertex * STRIDE + 4]);
     }

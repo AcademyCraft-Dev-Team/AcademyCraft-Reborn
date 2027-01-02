@@ -3,19 +3,13 @@ package org.academy.internal.common.ability.meltdowner.program;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 public final class MeltdownerProgramExecutionBridge {
     private static final int MAX_FUEL = ProgramLimits.DEFAULT.maxNodes()
@@ -152,7 +146,7 @@ public final class MeltdownerProgramExecutionBridge {
                     return ProgramNodeStep.next("flow");
                 });
         put(result, MeltdownerProgramNodeIds.DIMENSION_CUT, (ProgramVmContext context,
-                ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
+                                                             ProgramPowerScale.Configuration configuration, ProgramInputView inputs) -> {
             stage(context, runtime(context).dimensionCut(direction(inputs),
                     optionalDirection(inputs, "plane_normal"), configuration.power()));
             return ProgramNodeStep.next("flow");
@@ -170,7 +164,7 @@ public final class MeltdownerProgramExecutionBridge {
                 });
         for (var id : List.of(MeltdownerProgramNodeIds.ENTITY_TRANSFER, MeltdownerProgramNodeIds.BLOCK_TRANSFER)) {
             put(result, id, (ProgramVmContext context, MeltdownerProgramNodeCatalog.TransferConfiguration configuration,
-                            ProgramInputView inputs) -> ProgramSpatialTransferExecutors.run(context, active ->
+                             ProgramInputView inputs) -> ProgramSpatialTransferExecutors.run(context, active ->
                     runtime(context).prepareTransfer(id.equals(MeltdownerProgramNodeIds.BLOCK_TRANSFER),
                             (ProgramWorldPosition) inputs.requireCompatible("source_position", ProgramValueTypes.WORLD_POSITION).value(),
                             (ProgramWorldPosition) inputs.requireCompatible("target_position", ProgramValueTypes.WORLD_POSITION).value(),
@@ -278,7 +272,7 @@ public final class MeltdownerProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<ResourceLocation, ProgramNodeExecutor<?>> result,
+            Map<ResourceLocation, ? super ProgramNodeExecutor<C>> result,
             ResourceLocation id,
             ProgramNodeExecutor<C> executor
     ) {

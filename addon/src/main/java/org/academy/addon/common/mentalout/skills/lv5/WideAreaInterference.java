@@ -1,6 +1,5 @@
 package org.academy.addon.common.mentalout.skills.lv5;
 
-import org.lwjgl.glfw.GLFW;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -8,13 +7,11 @@ import com.mojang.serialization.JsonOps;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -33,7 +30,10 @@ import org.academy.addon.common.mentalout.skills.lv2.MentalStupor;
 import org.academy.addon.common.mentalout.skills.lv3.CommandPositioning;
 import org.academy.addon.common.mentalout.skills.lv3.ImpressionManipulation;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.addon.registry.*;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkillSounds;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -50,17 +50,15 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.*;
 import java.util.stream.Collectors;
-
 import static org.academy.AcademyServices.COMBAT;
 
 public final class WideAreaInterference extends Skill {
@@ -89,6 +87,37 @@ public final class WideAreaInterference extends Skill {
                 .devCondition(new DevCondition.DependencyCondition(
                         "Mental Stupor", "academy:mental_stupor"))
         );
+    }
+
+    private static void encodeTargets(ByteBuf buf, List<UUID> targets) {
+        var safe = targets.stream().distinct().limit(MAX_TARGETS).toList();
+        ByteBufCodecs.VAR_INT.encode(buf, safe.size());
+        safe.forEach(target -> {
+            buf.writeLong(target.getMostSignificantBits());
+            buf.writeLong(target.getLeastSignificantBits());
+        });
+    }
+
+    private static List<UUID> decodeTargets(ByteBuf buf) {
+        int size = ByteBufCodecs.VAR_INT.decode(buf);
+        if (size < 0 || size > MAX_TARGETS) {
+            throw new DecoderException("Invalid wide-area target count: " + size);
+        }
+        var result = new ArrayList<UUID>(size);
+        for (var index = 0; index < size; index++) {
+            result.add(new UUID(buf.readLong(), buf.readLong()));
+        }
+        return List.copyOf(new LinkedHashSet<>(result));
+    }
+
+    private static Action action(int ordinal) {
+        var values = Action.values();
+        return ordinal >= 0 && ordinal < values.length ? values[ordinal] : Action.MOVE;
+    }
+
+    private static FeedbackCode feedbackCode(int ordinal) {
+        var values = FeedbackCode.values();
+        return ordinal >= 0 && ordinal < values.length ? values[ordinal] : FeedbackCode.COMMAND;
     }
 
     @Override
@@ -134,6 +163,48 @@ public final class WideAreaInterference extends Skill {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
+    public enum Action {
+        MOVE,
+        MISIDENTIFICATION,
+        STUPOR,
+        IMPRESSION,
+        GATHER,
+        FARM,
+        RELEASE,
+        WORK,
+        PAUSE_WORK,
+        RESUME_WORK,
+        CANCEL_WORK,
+        QUERY_WORK,
+        ROLE_GENERAL,
+        ROLE_WORK,
+        ROLE_COMBAT,
+        ROLE_GUARD,
+        COORDINATED_EMPOWER,
+        WIDE_AREA_EMPOWER,
+        CLEAR_EMPOWER
+    }
+
+    public enum FeedbackCode {
+        ENROLL("message.academy.wide_area_interference.enroll"),
+        COMMAND("message.academy.wide_area_interference.command"),
+        NO_TARGETS("message.academy.wide_area_interference.no_targets"),
+        OUT_OF_RANGE("message.academy.wide_area_interference.out_of_range"),
+        INVALID_REGION("message.academy.wide_area_interference.invalid_region"),
+        INVALID_TARGET("message.academy.mentalout.invalid_target"),
+        INSUFFICIENT_CP("message.academy.mentalout.insufficient_cp"),
+        TARGET_CLEARED("message.academy.mentalout.target_misidentification.cleared"),
+        TASK_COMPLETED("message.academy.wide_area_interference.task_completed"),
+        TASK_PATH_FAILED("message.academy.wide_area_interference.task_path_failed"),
+        WORK_STATUS("message.academy.wide_area_interference.work_status");
+
+        private final String translationKey;
+
+        FeedbackCode(String translationKey) {
+            this.translationKey = translationKey;
+        }
+    }
+
     public static final class Client {
         public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AddonAbilityCategories.MENTALOUT.get(),
@@ -152,6 +223,10 @@ public final class WideAreaInterference extends Skill {
         public static final String KEY_NAME_COORDINATED_EMPOWER = AddonSkillNames.WIDE_AREA_INTERFERENCE + "_coordinated_empower";
         public static final String KEY_NAME_WIDE_AREA_EMPOWER = AddonSkillNames.WIDE_AREA_INTERFERENCE + "_wide_area_empower";
         public static Config CONFIG = new Config();
+
+        @SuppressWarnings("unused")
+        private Client() {
+        }
 
         private static void toggleCoordinatedEmpower() {
             if (ClientUtil.hasScreen()
@@ -179,9 +254,6 @@ public final class WideAreaInterference extends Skill {
             ));
         }
 
-        private Client() {
-        }
-
         private static void open() {
             var minecraft = Minecraft.getInstance();
             if (minecraft.player == null || minecraft.screen != null
@@ -191,11 +263,8 @@ public final class WideAreaInterference extends Skill {
         }
 
         public static final class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
                 public Config getDefault() {
@@ -213,12 +282,13 @@ public final class WideAreaInterference extends Skill {
     public static final class Server {
         private static final Map<UUID, Map<UUID, AutoCloseable>> POSITIONING_HANDLES = new HashMap<>();
 
+        @SuppressWarnings("unused")
         private Server() {
         }
 
         @SubscribePacket
-        public static void enroll(EnrollPacket packet) {
-            var listener = packet.getPacketListener();
+        public static void enroll(EnrollPacket packet, ServerReceiveContext received) {
+            var listener = received.listener();
             if (!MentaloutRequestGuard.acceptSkillUse(
                     listener,
                     MentaloutRequestGuard.SkillUse.WIDE_AREA_INTERFERENCE,
@@ -245,8 +315,8 @@ public final class WideAreaInterference extends Skill {
         }
 
         @SubscribePacket
-        public static void command(CommandPacket packet) {
-            var listener = packet.getPacketListener();
+        public static void command(CommandPacket packet, ServerReceiveContext received) {
+            var listener = received.listener();
             if (!MentaloutRequestGuard.acceptSkillUse(
                     listener,
                     MentaloutRequestGuard.SkillUse.WIDE_AREA_INTERFERENCE,
@@ -449,7 +519,7 @@ public final class WideAreaInterference extends Skill {
                 );
                 if (!result.handles().isEmpty()) {
                     POSITIONING_HANDLES.computeIfAbsent(
-                            controller.getUUID(), ignored -> new HashMap<>())
+                                    controller.getUUID(), ignored -> new HashMap<>())
                             .putAll(result.handles());
                 }
                 if (result.applied() > 0) AddonSkills.WIDE_AREA_INTERFERENCE.get().reportTrigger(controller);
@@ -490,7 +560,10 @@ public final class WideAreaInterference extends Skill {
                 subjects = subjects.stream().filter(subject -> !(subject instanceof Player)
                         && MentalControlApi.supports(subject, ControlCapability.AI_CONTROL)
                         && MentalControlApi.supports(subject, ControlCapability.PATH_CONTROL)).toList();
-                if (subjects.isEmpty()) { feedback(controller, FeedbackCode.NO_TARGETS, 0, 0, 0); return; }
+                if (subjects.isEmpty()) {
+                    feedback(controller, FeedbackCode.NO_TARGETS, 0, 0, 0);
+                    return;
+                }
                 var workers = subjects.stream().map(LivingEntity::getUUID).collect(Collectors.toSet());
                 GroupControlRuntime.cancelWork(controller.serverLevel().getServer(), controller.getUUID(), workers);
                 cancelPositioning(controller.getUUID(), workers);
@@ -585,6 +658,7 @@ public final class WideAreaInterference extends Skill {
     }
 
     public static final class ClientPackets {
+        @SuppressWarnings("unused")
         private ClientPackets() {
         }
 
@@ -608,50 +682,9 @@ public final class WideAreaInterference extends Skill {
         }
     }
 
-    public enum Action {
-        MOVE,
-        MISIDENTIFICATION,
-        STUPOR,
-        IMPRESSION,
-        GATHER,
-        FARM,
-        RELEASE,
-        WORK,
-        PAUSE_WORK,
-        RESUME_WORK,
-        CANCEL_WORK,
-        QUERY_WORK,
-        ROLE_GENERAL,
-        ROLE_WORK,
-        ROLE_COMBAT,
-        ROLE_GUARD,
-        COORDINATED_EMPOWER,
-        WIDE_AREA_EMPOWER,
-        CLEAR_EMPOWER
-    }
-
-    public enum FeedbackCode {
-        ENROLL("message.academy.wide_area_interference.enroll"),
-        COMMAND("message.academy.wide_area_interference.command"),
-        NO_TARGETS("message.academy.wide_area_interference.no_targets"),
-        OUT_OF_RANGE("message.academy.wide_area_interference.out_of_range"),
-        INVALID_REGION("message.academy.wide_area_interference.invalid_region"),
-        INVALID_TARGET("message.academy.mentalout.invalid_target"),
-        INSUFFICIENT_CP("message.academy.mentalout.insufficient_cp"),
-        TARGET_CLEARED("message.academy.mentalout.target_misidentification.cleared"),
-        TASK_COMPLETED("message.academy.wide_area_interference.task_completed"),
-        TASK_PATH_FAILED("message.academy.wide_area_interference.task_path_failed"),
-        WORK_STATUS("message.academy.wide_area_interference.work_status");
-
-        private final String translationKey;
-
-        FeedbackCode(String translationKey) {
-            this.translationKey = translationKey;
-        }
-    }
-
     @EventBusSubscriber
     public static final class Events {
+        @SuppressWarnings("unused")
         private Events() {
         }
 
@@ -668,29 +701,7 @@ public final class WideAreaInterference extends Skill {
         }
     }
 
-    private static void encodeTargets(ByteBuf buf, List<UUID> targets) {
-        var safe = targets.stream().distinct().limit(MAX_TARGETS).toList();
-        ByteBufCodecs.VAR_INT.encode(buf, safe.size());
-        safe.forEach(target -> {
-            buf.writeLong(target.getMostSignificantBits());
-            buf.writeLong(target.getLeastSignificantBits());
-        });
-    }
-
-    private static List<UUID> decodeTargets(ByteBuf buf) {
-        int size = ByteBufCodecs.VAR_INT.decode(buf);
-        if (size < 0 || size > MAX_TARGETS) {
-            throw new DecoderException("Invalid wide-area target count: " + size);
-        }
-        var result = new ArrayList<UUID>(size);
-        for (var index = 0; index < size; index++) {
-            result.add(new UUID(buf.readLong(), buf.readLong()));
-        }
-        return List.copyOf(new LinkedHashSet<>(result));
-    }
-
-    @PacketTarget(ThreadType.SERVER)
-    public static final class EnrollPacket extends Packet<ServerGamePacketListenerImpl, EnrollPacket> {
+    public static final class EnrollPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, EnrollPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeLong(packet.sequence);
@@ -705,15 +716,9 @@ public final class WideAreaInterference extends Skill {
             this.sequence = sequence;
             this.targets = targets.stream().distinct().limit(MAX_TARGETS).toList();
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, EnrollPacket> getPacketType() {
-            return AddonPacketTypes.WIDE_AREA_INTERFERENCE_ENROLL.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class CommandPacket extends Packet<ServerGamePacketListenerImpl, CommandPacket> {
+    public static final class CommandPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, CommandPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeLong(packet.sequence);
@@ -746,11 +751,6 @@ public final class WideAreaInterference extends Skill {
         private final @Nullable UUID entityTarget;
         private final String workData;
 
-        public WorkSettings workSettings() {
-            if (workData.length() > 8192) throw new IllegalArgumentException("Work configuration too large");
-            return WorkSettings.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(workData)).getOrThrow();
-        }
-
         public CommandPacket(
                 long sequence,
                 Action action,
@@ -774,14 +774,13 @@ public final class WideAreaInterference extends Skill {
             this.entityTarget = entityTarget;
         }
 
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, CommandPacket> getPacketType() {
-            return AddonPacketTypes.WIDE_AREA_INTERFERENCE_COMMAND.get();
+        public WorkSettings workSettings() {
+            if (workData.length() > 8192) throw new IllegalArgumentException("Work configuration too large");
+            return WorkSettings.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(workData)).getOrThrow();
         }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class FeedbackPacket extends Packet<ClientPacketListener, FeedbackPacket> {
+    public static final class FeedbackPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, FeedbackPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.code.ordinal());
@@ -811,20 +810,5 @@ public final class WideAreaInterference extends Skill {
             this.failed = Math.max(0, failed);
             this.detail = detail == null ? "" : detail.substring(0, Math.min(16384, detail.length()));
         }
-
-        @Override
-        public PacketType<ClientPacketListener, FeedbackPacket> getPacketType() {
-            return AddonPacketTypes.WIDE_AREA_INTERFERENCE_FEEDBACK.get();
-        }
-    }
-
-    private static Action action(int ordinal) {
-        var values = Action.values();
-        return ordinal >= 0 && ordinal < values.length ? values[ordinal] : Action.MOVE;
-    }
-
-    private static FeedbackCode feedbackCode(int ordinal) {
-        var values = FeedbackCode.values();
-        return ordinal >= 0 && ordinal < values.length ? values[ordinal] : FeedbackCode.COMMAND;
     }
 }

@@ -2,8 +2,16 @@ package org.academy.api.client.render.gpu;
 
 import static org.lwjgl.opengl.GL32C.*;
 
-public final class GpuFence implements AutoCloseable {
-    private long handle = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+public class GpuFence implements AutoCloseable {
+    private long handle;
+
+    public GpuFence() {
+        this(glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0));
+    }
+
+    GpuFence(long handle) {
+        this.handle = handle;
+    }
 
     public boolean awaitCompletion(long timeout) {
         if (handle == 0) return true;

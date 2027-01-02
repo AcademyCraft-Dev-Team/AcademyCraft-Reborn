@@ -16,11 +16,15 @@ public abstract class MixinClientPacketListener {
 
     @Inject(method = "<init>", at = @At("TAIL"))
     private void onInit(CallbackInfo info) {
+        MisakaNetworkClient.FUTURE_MANAGER.cancelPending();
         MisakaNetworkClient.connection = getConnection();
     }
 
     @Inject(method = "close", at = @At("HEAD"))
     private void onClose(CallbackInfo info) {
-        if (MisakaNetworkClient.connection == getConnection()) MisakaNetworkClient.connection = null;
+        if (MisakaNetworkClient.connection == getConnection()) {
+            MisakaNetworkClient.connection = null;
+            MisakaNetworkClient.FUTURE_MANAGER.cancelPending();
+        }
     }
 }

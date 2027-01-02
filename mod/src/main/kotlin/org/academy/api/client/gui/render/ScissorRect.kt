@@ -1,5 +1,7 @@
 package org.academy.api.client.gui.render
 
+import kotlin.math.max
+import kotlin.math.min
 import net.minecraft.util.Mth
 import org.academy.api.common.util.MathUtil.Axis2D
 import org.academy.api.common.util.MathUtil.Direction2D
@@ -7,8 +9,6 @@ import org.joml.Matrix3x2f
 import org.joml.Matrix4f
 import org.joml.Vector2f
 import java.util.*
-import kotlin.math.max
-import kotlin.math.min
 
 class ScissorRect(val position: Position2D, val width: Float, val height: Float) : Comparable<ScissorRect> {
     constructor(x: Float, y: Float, width: Float, height: Float) : this(Position2D(x, y), width, height)
@@ -112,6 +112,7 @@ class ScissorRect(val position: Position2D, val width: Float, val height: Float)
     }
 
     fun transformMaxBounds(pPos: Matrix3x2f): ScissorRect {
+        if (isEmpty || pPos.determinant() == 0f) return empty()
         val vector2f = pPos.transformPosition(left, top, Vector2f())
         val vector2f1 = pPos.transformPosition(right, top, Vector2f())
         val vector2f2 = pPos.transformPosition(left, bottom, Vector2f())
@@ -120,12 +121,7 @@ class ScissorRect(val position: Position2D, val width: Float, val height: Float)
         val f1 = max(max(vector2f.x(), vector2f2.x()), max(vector2f1.x(), vector2f3.x()))
         val f2 = min(min(vector2f.y(), vector2f2.y()), min(vector2f1.y(), vector2f3.y()))
         val f3 = max(max(vector2f.y(), vector2f2.y()), max(vector2f1.y(), vector2f3.y()))
-        return ScissorRect(
-            Mth.floor(f).toFloat(),
-            Mth.floor(f2).toFloat(),
-            Mth.ceil(f1 - f).toFloat(),
-            Mth.ceil(f3 - f2).toFloat()
-        )
+        return ScissorRect(f, f2, f1 - f, f3 - f2)
     }
 
     override fun compareTo(other: ScissorRect): Int {

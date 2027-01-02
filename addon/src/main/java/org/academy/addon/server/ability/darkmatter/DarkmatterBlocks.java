@@ -32,16 +32,15 @@ import org.academy.api.common.ability.program.ProgramBlockEvent;
 import org.academy.api.common.ability.program.ProgramRuntime.Projection;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
-
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-
 import static org.academy.AcademyServices.COMBAT;
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class DarkmatterBlocks {
+    @SuppressWarnings("unused")
     private DarkmatterBlocks() {
     }
 
@@ -66,7 +65,7 @@ public final class DarkmatterBlocks {
     }
 
     public static Optional<Runnable> thrustFromOwnedBlock(ServerPlayer caster, BlockPos origin, Entity target, boolean precision,
-            @Nullable Projection projection) {
+                                                          @Nullable Projection projection) {
         var level = projection == null ? caster.serverLevel() : projection.level();
         var center = Vec3.atCenterOf(origin);
         var displacement = target.getBoundingBox().getCenter().subtract(center);
@@ -74,14 +73,14 @@ public final class DarkmatterBlocks {
         if (!level.getServer().isSameThread() || target.level() != level || !target.isAlive() || target.isSpectator()
                 || !skill.isEnabled(caster) || !hasChunkAt(level, origin)
                 || (projection != null ? !projection.requireBlock(caster).equals(origin)
-                        || !PROGRAM_RUNTIME.loadedArea(level, target.getBoundingBox().inflate(2))
-                        : precision ? (ProgramSpacePolicy.canProject(caster)
-                                ? PROGRAM_RUNTIME.loaded(level, origin) == null
-                                        || !level.mayInteract(caster, origin)
-                                        || !PROGRAM_RUNTIME.loadedArea(level, target.getBoundingBox().inflate(2))
-                                : !PROGRAM_RUNTIME.action(caster,
-                                        AcademyCraft.academy("darkmatter")).permitsStep(center, target.position()))
-                        : caster.distanceToSqr(center) > 24 * 24)
+                || !PROGRAM_RUNTIME.loadedArea(level, target.getBoundingBox().inflate(2))
+                : precision ? (ProgramSpacePolicy.canProject(caster)
+                ? PROGRAM_RUNTIME.loaded(level, origin) == null
+                || !level.mayInteract(caster, origin)
+                || !PROGRAM_RUNTIME.loadedArea(level, target.getBoundingBox().inflate(2))
+                : !PROGRAM_RUNTIME.action(caster,
+                AcademyCraft.academy("darkmatter")).permitsStep(center, target.position()))
+                : caster.distanceToSqr(center) > 24 * 24)
                 || displacement.lengthSqr() < 1.0e-6 || displacement.lengthSqr() > 9
                 || !(level.getBlockEntity(origin) instanceof DarkmatterBlockEntity block)
                 || !caster.getUUID().equals(block.owner())
@@ -102,12 +101,8 @@ public final class DarkmatterBlocks {
         target.hurtMarked = true;
     }
 
-    public enum LiquidPlacement {
-        PLACED, UNAVAILABLE, PROTECTED, OCCUPIED, EVAPORATES, INSUFFICIENT_MATTER
-    }
-
     public static LiquidPlacement placeLiquid(ServerPlayer owner, BlockPos pos, DarkmatterLiquid liquid,
-                                               BooleanSupplier settle) {
+                                              BooleanSupplier settle) {
         return placeLiquid(owner.serverLevel(), owner, pos, liquid, settle);
     }
 
@@ -150,10 +145,6 @@ public final class DarkmatterBlocks {
         return LiquidPlacement.PLACED;
     }
 
-    public static boolean canPlace(ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
-        return canPlace(owner.serverLevel(), owner, pos, profile);
-    }
-
     private static boolean canPlace(ServerLevel level, ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile) {
         return owner.isAlive() && !owner.isSpectator() && owner.mayBuild() && hasChunkAt(level, pos)
                 && level.getWorldBorder().isWithinBounds(pos) && !level.isOutsideBuildHeight(pos)
@@ -174,7 +165,8 @@ public final class DarkmatterBlocks {
 
     public static boolean place(ServerLevel level, ServerPlayer owner, BlockPos pos, DarkmatterBlockProfile profile,
                                 BooleanSupplier settle) {
-        if (profile.behavior().realShaping()) return RealShaping.placeAt(level, owner, pos, Direction.UP, profile, settle);
+        if (profile.behavior().realShaping())
+            return RealShaping.placeAt(level, owner, pos, Direction.UP, profile, settle);
         if (!canPlace(level, owner, pos, profile)
                 || COMBAT.deniesBlockDestruction(level)) return false;
         var snapshot = BlockSnapshot.create(level.dimension(), level, pos);
@@ -187,7 +179,8 @@ public final class DarkmatterBlocks {
                     || !settle.getAsBoolean()) return false;
             paid = true;
         } finally {
-            if (!paid && level.getBlockState(pos) == state) level.setBlock(pos, snapshot.getState(), Block.UPDATE_CLIENTS);
+            if (!paid && level.getBlockState(pos) == state)
+                level.setBlock(pos, snapshot.getState(), Block.UPDATE_CLIENTS);
         }
         if (initialize(level, pos, owner.getUUID(), profile, owner)) return true;
         level.removeBlock(pos, false);
@@ -240,7 +233,8 @@ public final class DarkmatterBlocks {
             if (level.getBlockEntity(origin) instanceof DarkmatterBlockEntity block
                     && payEffect(owner, endpoint, behavior.funding(), 1)) {
                 block.setSignalUntil(level.getGameTime() + 20);
-                if (block.updateSignal(level.getGameTime())) level.updateNeighborsAt(origin, block.getBlockState().getBlock());
+                if (block.updateSignal(level.getGameTime()))
+                    level.updateNeighborsAt(origin, block.getBlockState().getBlock());
             }
             return;
         }
@@ -283,6 +277,10 @@ public final class DarkmatterBlocks {
         return DarkmatterEntanglement.settle(caster, endpoint, 0, matter, true,
                 missing -> missing.mp() == 0 || funding == DarkmatterBlockBehavior.Funding.ENDPOINT_THEN_CASTER
                         && resources.consume(caster, (float) missing.mp(), skill, skill.getIterationTicks(caster)));
+    }
+
+    public enum LiquidPlacement {
+        PLACED, UNAVAILABLE, PROTECTED, OCCUPIED, EVAPORATES, INSUFFICIENT_MATTER
     }
 
     public record Event(ResourceLocation dimension, BlockPos position, int range,

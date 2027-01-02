@@ -4,10 +4,15 @@ import java.util.OptionalDouble;
 
 import static org.lwjgl.opengl.GL33C.*;
 
-public final class GpuSampler implements AutoCloseable {
-    private int id = glGenSamplers();
+public class GpuSampler implements AutoCloseable {
+    private int id;
+
+    GpuSampler(int id) {
+        this.id = id;
+    }
 
     GpuSampler(AddressMode u, AddressMode v, FilterMode min, FilterMode mag, OptionalDouble maxLod) {
+        this(glGenSamplers());
         int minFilter = min.value;
         if (maxLod.orElse(0) > 0) {
             minFilter = min == FilterMode.LINEAR ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST_MIPMAP_LINEAR;

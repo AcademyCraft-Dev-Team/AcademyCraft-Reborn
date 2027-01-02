@@ -1,7 +1,6 @@
 package org.academy.api.client.resources;
 
 import net.minecraft.resources.ResourceLocation;
-
 import static org.academy.AcademyCraft.academy;
 import static org.academy.AcademyCraft.vanilla;
 
@@ -58,6 +57,7 @@ public final class R {
             public static final ResourceLocation distortion_ring = academy("core/distortion_ring");
             public static final ResourceLocation backdrop_sample = academy("core/backdrop_sample");
             public static final ResourceLocation gaussian_blur = academy("core/gaussian_blur");
+            public static final ResourceLocation ui_gaussian_blur = academy("core/ui_gaussian_blur");
             public static final ResourceLocation glow_circle = academy("core/glow_circle");
             public static final ResourceLocation platinum_cosmic_wing = academy("core/platinum_cosmic_wing");
             public static final ResourceLocation wing_ring_cosmic = academy("core/wing_ring_cosmic");
@@ -560,6 +560,7 @@ public final class R {
             }
 
             public static final class icon {
+                public static final ResourceLocation icon_box = academy("textures/gui/icon/icon_box.png");
                 public static final ResourceLocation add = academy("textures/gui/icon/add.png");
                 public static final ResourceLocation arrow = academy("textures/gui/icon/arrow.png");
                 public static final ResourceLocation arrow_foward = academy("textures/gui/icon/arrow_foward.png");

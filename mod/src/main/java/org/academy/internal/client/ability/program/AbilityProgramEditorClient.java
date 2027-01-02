@@ -1,17 +1,19 @@
 package org.academy.internal.client.ability.program;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -29,14 +31,15 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilt
 import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.ability.program.ProgramKeyState;
 import org.academy.internal.common.ability.program.ProgramNetworkMetrics;
+import org.academy.internal.common.ability.program.ProgramSight;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
 import org.academy.internal.common.ability.program.migrate.ProgramStoredGraphRecovery;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.gui.AcademyTextStyle;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
-
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.IntConsumer;
@@ -49,19 +52,20 @@ public final class AbilityProgramEditorClient {
     public static final String KEY_NAME_SLOT_PREFIX = "ability_program_slot_";
     public static final int SLOT_COUNT = AbilityProgramManager.SLOT_COUNT;
     private static final Map<String, State> STATES = new HashMap<>();
-
-    private static Config config;
+    private static final ResourceLocation KEY_DOWN_NODE = AcademyCraft.academy("program/core/logic/key_down");
+    private static final BitSet sentKeys = new BitSet();
+    private static final BitSet sampledKeys = new BitSet();
+    private static Config config = new Config();
     private static @Nullable ModularProgramScreen screen;
     private static @Nullable Session activeSession;
     private static long executionSequence;
     private static boolean networkHandlersInitialized;
-
     private static @Nullable Boolean starterDismissed;
-    private static final ResourceLocation KEY_DOWN_NODE = AcademyCraft.academy("program/core/logic/key_down");
     private static @Nullable ProgramBook keySamplingBook;
     private static boolean keySamplingRequired;
-    private static BitSet sentKeys = new BitSet();
     private static int keyRefreshTicks;
+    private static Vec3 sentSightOffset = Vec3.ZERO;
+    private static int sightTick = -1;
 
     private AbilityProgramEditorClient() {
     }
@@ -150,10 +154,37 @@ public final class AbilityProgramEditorClient {
     }
 
     @SubscribeEvent
+    public static void sampleSight(RenderFrameEvent.Post ignored) {
+        var client = Minecraft.getInstance();
+        var player = client.player;
+        if (player == null || player.getPose() != Pose.SWIMMING) {
+            sentSightOffset = Vec3.ZERO;
+            sightTick = -1;
+            return;
+        }
+        if (player.tickCount == sightTick || !canUsePrecisionOperation()) return;
+        var camera = client.gameRenderer.getMainCamera();
+        var offset = Vec3.ZERO;
+        if (camera.isInitialized() && !camera.isDetached() && camera.getEntity() == player
+                && client.options.getCameraType().isFirstPerson()) {
+            var partial = camera.getPartialTickTime();
+            var shift = camera.getPosition().subtract(player.getEyePosition(partial));
+            if (ProgramSight.validOffset(shift) && shift.lengthSqr() >= 1.0e-6) offset = shift;
+        }
+        if (offset.distanceToSqr(sentSightOffset) < 1.0e-6
+                && (offset == Vec3.ZERO || player.tickCount - sightTick < 3)) return;
+        MisakaNetworkClient.send(new ProgramSight.OffsetPacket(offset));
+        sentSightOffset = offset;
+        sightTick = player.tickCount;
+    }
+
+    @SubscribeEvent
     public static void tickProgramKeys(ClientTickEvent.Post ignored) {
         var client = Minecraft.getInstance();
         if (client.player == null || !canUsePrecisionOperation()) {
             keySamplingBook = null;
+            keySamplingRequired = false;
+            keyRefreshTicks = 0;
             sentKeys.clear();
             return;
         }
@@ -167,16 +198,19 @@ public final class AbilityProgramEditorClient {
                     || book.packages().values().stream().map(ProgramPackage::program)
                     .anyMatch(AbilityProgramEditorClient::usesKeyFeedback));
         }
-        var down = new BitSet();
+        if (!keySamplingRequired && sentKeys.isEmpty()) return;
+        var down = sampledKeys;
+        down.clear();
         if (keySamplingRequired && client.isWindowActive() && client.screen == null && client.getOverlay() == null) {
             for (int key = InputConstants.KEY_SPACE; key <= ProgramKeyState.LAST_KEY; key++) {
                 if (InputConstants.isKeyDown(client.getWindow().getWindow(), key)) down.set(key);
             }
         }
         if (!down.equals(sentKeys) || !down.isEmpty() && ++keyRefreshTicks >= 25) {
-            sentKeys = down;
-            keyRefreshTicks = 0;
             MisakaNetworkClient.send(new ProgramKeyState.InputPacket(down.toByteArray()));
+            sentKeys.clear();
+            sentKeys.or(down);
+            keyRefreshTicks = 0;
         }
     }
 
@@ -316,7 +350,8 @@ public final class AbilityProgramEditorClient {
     }
 
     private static @Nullable AbilityProgram decodeDraft(ResourceLocation category, String encoded) {
-        if (encoded.isEmpty() || encoded.length() > ((ProgramBookCodec.MAX_BOOK_ENCODED_BYTES + 2) / 3) * 4) return null;
+        if (encoded.isEmpty() || encoded.length() > ((ProgramBookCodec.MAX_BOOK_ENCODED_BYTES + 2) / 3) * 4)
+            return null;
         try {
             var decoded = ProgramBookCodec.decode(Base64.getDecoder().decode(encoded));
             var book = decoded.valid() ? decoded.book() : null;
@@ -405,7 +440,8 @@ public final class AbilityProgramEditorClient {
     }
 
     private static void sendPendingWrites(ResourceLocation category, State state) {
-        if (!state.serverSynchronized || !state.extensionCompatible || state.writingLibrary || state.writingSlot >= 0) return;
+        if (!state.serverSynchronized || !state.extensionCompatible || state.writingLibrary || state.writingSlot >= 0)
+            return;
         var draft = state.packageDraft;
         if (draft != null) {
             try {
@@ -684,9 +720,9 @@ public final class AbilityProgramEditorClient {
             var catalog = AbilityProgramDefinitions.require(category).editorCatalog();
             var detail = diagnostic == null
                     ? ProgramDiagnosticText.locateRuntimeFailure(program, catalog, nodeId,
-                            diagnosticPort, diagnosticDetail, vmDiagnostic)
+                    diagnosticPort, diagnosticDetail, vmDiagnostic)
                     : ProgramDiagnosticText.describe(program, catalog,
-                            new ProgramDiagnostic(diagnostic, nodeId, diagnosticPort));
+                    new ProgramDiagnostic(diagnostic, nodeId, diagnosticPort));
             var message = code == AbilityProgramManager.ResultCode.INVALID_PROGRAM
                     ? Component.translatable("message.academy.program.editor.invalid_program_detail", slot + 1, detail)
                     : Component.translatable(key, slot + 1, detail);
@@ -734,6 +770,19 @@ public final class AbilityProgramEditorClient {
         screen = null;
         activeSession = null;
         executionSequence = 0L;
+    }
+
+    public static void handleRunStatus(ProgramRunStatus status) {
+        try (var scope = ProgramNetworkMetrics.begin(ProgramNetworkMetrics.Kind.RUN_STATUS,
+                ProgramNetworkMetrics.Phase.CLIENT_STATUS_APPLY)) {
+            var session = activeSession;
+            var client = Minecraft.getInstance();
+            if (session == null || screen == null || client.screen != screen || client.player == null
+                    || client.level == null || session.observation == null
+                    || !client.level.dimension().location().equals(status.target().dimension())) return;
+            session.observation.accept(status);
+            scope.succeeded(0);
+        }
     }
 
     private static final class Session implements ModularProgramEditorSession<ModularProgramScreen> {
@@ -852,7 +901,9 @@ public final class AbilityProgramEditorClient {
         }
 
         @Override
-        public boolean supportsPackages() { return true; }
+        public boolean supportsPackages() {
+            return true;
+        }
 
         @Override
         public Map<String, ProgramPackage> packages() {
@@ -888,7 +939,7 @@ public final class AbilityProgramEditorClient {
 
         @Override
         public void saveProgram(int slot, @Nullable AbilityProgram program, long expectedRevision,
-                Map<String, ProgramPackage> packages) {
+                                Map<String, ProgramPackage> packages) {
             if (!state.extensionCompatible) {
                 AbilityProgramEditorClient.notify(
                         "message.academy.program.editor.extension_mismatch", ChatFormatting.RED);
@@ -954,10 +1005,14 @@ public final class AbilityProgramEditorClient {
             if (!visible || observingScreen != screen || client.screen != screen || client.level == null
                     || client.player == null || !state.serverSynchronized || !state.extensionCompatible
                     || AbilitySystemClient.category != category || !playerId.equals(client.player.getUUID())) {
-                stopObserving(); return;
+                stopObserving();
+                return;
             }
             var saved = state.saved.slot(slot).program();
-            if (saved == null) { stopObserving(); return; }
+            if (saved == null) {
+                stopObserving();
+                return;
+            }
             var target = new ProgramRunStatus.Target(client.level.dimension().location(), category.getKey(),
                     slot, saved.id(), state.saved.revision());
             if (observation == null || !observation.target().equals(target)) {
@@ -981,19 +1036,6 @@ public final class AbilityProgramEditorClient {
     ) {
     }
 
-    public static void handleRunStatus(ProgramRunStatus status) {
-        try (var scope = ProgramNetworkMetrics.begin(ProgramNetworkMetrics.Kind.RUN_STATUS,
-                ProgramNetworkMetrics.Phase.CLIENT_STATUS_APPLY)) {
-            var session = activeSession;
-            var client = Minecraft.getInstance();
-            if (session == null || screen == null || client.screen != screen || client.player == null
-                    || client.level == null || session.observation == null
-                    || !client.level.dimension().location().equals(status.target().dimension())) return;
-            session.observation.accept(status);
-            scope.succeeded(0);
-        }
-    }
-
     static final class State {
         private final Map<Integer, FailureFeedback> failures = new HashMap<>();
         private final Map<Integer, List<ProgramRunTrace.Step>> runTraces = new HashMap<>();
@@ -1003,6 +1045,7 @@ public final class AbilityProgramEditorClient {
         private final @Nullable AbilityProgram[] drafts = new AbilityProgram[SLOT_COUNT];
         private final long[] graphSinceRevision = new long[SLOT_COUNT];
         private final boolean[] draftMatchesRunGraph = new boolean[SLOT_COUNT];
+        private final LinkedHashMap<Integer, byte[]> slotSaves = new LinkedHashMap<>();
         private ProgramBook saved;
         private boolean serverSynchronized;
         private boolean importPending;
@@ -1010,7 +1053,6 @@ public final class AbilityProgramEditorClient {
         private @Nullable ProgramPackageDraft packageDraft;
         private AbilityProgramManager.@Nullable ResultCode packageResult;
         private boolean writingLibrary;
-        private final LinkedHashMap<Integer, byte[]> slotSaves = new LinkedHashMap<>();
         private int writingSlot = -1;
         private boolean slotWriteAcknowledged;
 
@@ -1048,7 +1090,8 @@ public final class AbilityProgramEditorClient {
         private void updateRunGraphMatch(int slot, @Nullable AbilityProgram recorded) {
             var draft = drafts[slot];
             draftMatchesRunGraph[slot] = sameRunGraph(recorded, draft);
-            if (draftMatchesRunGraph[slot] || recorded == null || draft == null || !recorded.id().equals(draft.id())) return;
+            if (draftMatchesRunGraph[slot] || recorded == null || draft == null || !recorded.id().equals(draft.id()))
+                return;
             var definition = AbilityProgramDefinitions.find(recorded.category());
             if (definition == null) return;
 

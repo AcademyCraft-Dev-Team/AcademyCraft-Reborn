@@ -14,16 +14,14 @@ import org.academy.api.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
-
 import static org.academy.AcademyServices.COMBAT;
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class MentaloutTargeting {
-    static final double MAX_RANGE = 16.0;
     public static final double MAX_SIGHT_RANGE = 64.0;
     public static final double PROFICIENCY_MAX_SIGHT_RANGE = 80.0;
-
+    static final double MAX_RANGE = 16.0;
     private static final double PROJECTED_SIGHT_RANGE = 4095.0;
 
     private MentaloutTargeting() {
@@ -83,13 +81,17 @@ public final class MentaloutTargeting {
         return isValidTarget(player, target, range, PROFICIENCY_MAX_SIGHT_RANGE);
     }
 
+    private static double sightRange(double requested, double maximum) {
+        return Math.clamp(Double.isFinite(requested) ? requested : maximum, 1.0, maximum);
+    }
+
     private static @Nullable LivingEntity findLookedAtLiving(
             ServerPlayer player,
             double range,
             double maximumRange,
             boolean skipPvpProtectedPlayers
     ) {
-        range = Math.clamp(Double.isFinite(range) ? range : maximumRange, 1.0, maximumRange);
+        range = sightRange(range, maximumRange);
         var level = player.level();
         var eye = player.getEyePosition();
         var look = player.getLookAngle();
@@ -137,7 +139,7 @@ public final class MentaloutTargeting {
         var projected = pvpActor != null && ProgramSpacePolicy.canProject(pvpActor);
         var maximum = pvpActor == null ? PROFICIENCY_MAX_SIGHT_RANGE
                 : projected ? PROJECTED_SIGHT_RANGE : PROGRAM_RUNTIME.query(pvpActor).resolve().maximumRadius();
-        range = Math.clamp(Double.isFinite(range) ? range : maximum, 1.0, maximum);
+        range = sightRange(range, maximum);
         var level = observer.level();
         var eye = observer.getEyePosition();
         var look = observer.getLookAngle();
@@ -157,8 +159,8 @@ public final class MentaloutTargeting {
             entityRayEnd = hit.position();
             destination = hit.terrainBlock() != null && hit.normal() != null
                     && (!projected || (hasChunkAt(level, hit.terrainBlock())
-                            && level instanceof ServerLevel serverLevel
-                            && serverLevel.mayInteract(pvpActor, hit.terrainBlock())))
+                    && level instanceof ServerLevel serverLevel
+                    && serverLevel.mayInteract(pvpActor, hit.terrainBlock())))
                     ? Vec3.atBottomCenterOf(hit.terrainBlock()).add(hit.normal()) : null;
         }
         LivingEntity living = null;
@@ -229,7 +231,7 @@ public final class MentaloutTargeting {
             double range,
             double maximumRange
     ) {
-        range = Math.clamp(Double.isFinite(range) ? range : maximumRange, 1.0, maximumRange);
+        range = sightRange(range, maximumRange);
         return target != player
                 && target.isAlive()
                 && !target.isRemoved()

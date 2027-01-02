@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -22,26 +21,18 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.Map;
 
 public class Cloudroom extends Skill {
     private static final float RADIUS = 16.0f;
-
-    public static double detectionRadius(int milestone) {
-        return milestone >= 2 ? 24.0 : RADIUS;
-    }
 
     public Cloudroom() {
         super(Builder
@@ -54,6 +45,10 @@ public class Cloudroom extends Skill {
                 .maxStacks(NO_STACK_LIMIT)
                 .dependsOn(Skills.LIGHT_SHIELD)
         );
+    }
+
+    public static double detectionRadius(int milestone) {
+        return milestone >= 2 ? 24.0 : RADIUS;
     }
 
     @Override
@@ -104,8 +99,8 @@ public class Cloudroom extends Skill {
         private static final Map<Player, Context> CONTEXT_MAP = createContextMap();
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.CLOUDROOM.get();
             skill.toggle(player);
             if (!skill.isEnabled(player)) {
@@ -143,13 +138,13 @@ public class Cloudroom extends Skill {
                 return;
             }
             if (!revealed && player.tickCount % 10 == 0) {
-                    var milestone = skill.getEffectiveProficiencyMilestone(player);
-                    var bounds = player.getBoundingBox().inflate(detectionRadius(milestone));
-                    revealed = !level().getEntitiesOfClass(LivingEntity.class, bounds,
-                            target -> target != player && target.isAlive() && !target.isSpectator()
-                                    && (milestone >= 3 || !target.isInvisibleTo(player))).isEmpty();
-                    if (revealed) SkillSounds.CLOUDROOM_REVEAL.play(player);
-                }
+                var milestone = skill.getEffectiveProficiencyMilestone(player);
+                var bounds = player.getBoundingBox().inflate(detectionRadius(milestone));
+                revealed = !level().getEntitiesOfClass(LivingEntity.class, bounds,
+                        target -> target != player && target.isAlive() && !target.isSpectator()
+                                && (milestone >= 3 || !target.isInvisibleTo(player))).isEmpty();
+                if (revealed) SkillSounds.CLOUDROOM_REVEAL.play(player);
+            }
         }
 
         private void end() {
@@ -161,17 +156,11 @@ public class Cloudroom extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.CLOUDROOM_TOGGLE.get();
         }
     }
 }

@@ -1,29 +1,23 @@
 package org.academy.addon;
 
-import com.mojang.authlib.GameProfile;
 import net.minecraft.gametest.framework.GameTestGenerator;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestFunction;
-import net.minecraft.network.Connection;
-import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
 import org.academy.api.common.gametest.GameTestData;
-import org.academy.api.server.time.*;
-
+import org.academy.api.server.time.TemporalApi;
+import org.academy.api.server.time.TemporalChannel;
 import java.util.Collection;
 import java.util.Objects;
-import java.util.UUID;
-
+import static org.academy.AcademyServices.ABILITY_TESTS;
 import static org.academy.AcademyServices.COMBAT;
 
 @GameTestHolder("academy")
@@ -38,8 +32,7 @@ public final class MindDestructionGameTests {
     }
 
     private static void registerTests(GameTestData.Suite event) {
-        var environment = event.registerEnvironment(
-                AcademyCraft.academy("time/mind_destruction"));
+        var environment = event.registerEnvironment(AcademyCraft.academy("time/mind_destruction"));
         var data = GameTestData.of(
                 environment,
                 ResourceLocation.withDefaultNamespace("empty"),
@@ -60,41 +53,30 @@ public final class MindDestructionGameTests {
     }
 
     private static void runPlayerTickTest(GameTestHelper helper) {
-        new Session(
-                helper,
-                createPlayer(helper, "time-a-"),
-                createPlayer(helper, "time-b-")
-        ).start();
+        var controlled = createPlayer(helper);
+        ServerPlayer reference;
+        try {
+            reference = createPlayer(helper);
+        } catch (RuntimeException | Error failure) {
+            removePlayer(controlled);
+            throw failure;
+        }
+        new Session(helper, controlled, reference).start();
     }
 
-    private static ServerPlayer createPlayer(GameTestHelper helper, String prefix) {
-        var profile = new GameProfile(
-                UUID.randomUUID(),
-                prefix + UUID.randomUUID().toString().substring(0, 8)
-        );
-        var cookie = CommonListenerCookie.createInitial(profile, false);
-        var player = new ServerPlayer(
-                helper.getLevel().getServer(),
-                helper.getLevel(),
-                profile,
-                cookie.clientInformation()
-        );
-        var connection = new Connection(PacketFlow.SERVERBOUND);
-        GameTestData.connect(connection);
-        var server = helper.getLevel().getServer();
-        server.getConnection().getConnections().add(connection);
-        try {
-            server.getPlayerList().placeNewPlayer(connection, player, cookie);
-            player.spawnInvulnerableTime = 0;
-        } catch (RuntimeException | Error throwable) {
-            server.getConnection().getConnections().remove(connection);
-            throw throwable;
-        }
-        player.setGameMode(GameType.SURVIVAL);
+    private static ServerPlayer createPlayer(GameTestHelper helper) {
+        var player = ABILITY_TESTS.player(helper, 2);
         var position = helper.absoluteVec(new Vec3(2.5D, 2.0D, 2.5D));
         player.moveTo(position.x, position.y, position.z, 0.0F, 0.0F);
-        player.setNoGravity(true);
+        helper.getLevel().getServer().getConnection().getConnections().add(player.connection.getConnection());
         return player;
+    }
+
+    private static void removePlayer(ServerPlayer player) {
+        var server = player.level().getServer();
+        server.getConnection().getConnections().remove(player.connection.getConnection());
+        var players = server.getPlayerList();
+        if (players.getPlayer(player.getUUID()) == player) players.remove(player);
     }
 
     private record Session(GameTestHelper helper, ServerPlayer controlled, ServerPlayer reference) {
@@ -114,8 +96,7 @@ public final class MindDestructionGameTests {
                         "Mind Destruction must release its clock at skill expiry");
                 beginMindDestruction();
                 helper.runAfterDelay(21L, () -> guarded(() -> {
-                    MindDestruction
-                            .releaseEntity(reference.getUUID());
+                    MindDestruction.releaseEntity(reference.getUUID());
                     helper.assertTrue(TemporalApi.get(controlled).effectiveScale(
                                     controlled, TemporalChannel.ENTITY) == 1.0D,
                             "Cancelling Mind Destruction must immediately release its clock");
@@ -150,20 +131,8 @@ public final class MindDestructionGameTests {
         }
 
         private void cleanup() {
-            var server = helper.getLevel().getServer();
-            var players = server.getPlayerList();
-            server.getConnection().getConnections().remove(
-                    controlled.connection.getConnection()
-            );
-            server.getConnection().getConnections().remove(
-                    reference.connection.getConnection()
-            );
-            if (players.getPlayer(controlled.getUUID()) == controlled) {
-                players.remove(controlled);
-            }
-            if (players.getPlayer(reference.getUUID()) == reference) {
-                players.remove(reference);
-            }
+            removePlayer(controlled);
+            removePlayer(reference);
         }
     }
 

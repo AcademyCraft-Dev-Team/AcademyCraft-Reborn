@@ -13,6 +13,12 @@ public final class TransientMemory {
         return buffer.slice();
     }
 
+    public GpuBuffer.MappedView allocateGpuMapped(long size, long alignment, int usage) {
+        var buffer = Graphics.getDevice().createBuffer(() -> "Frame geometry", usage | GpuBuffer.USAGE_MAP_WRITE, size);
+        buffers.add(buffer);
+        return buffer.map(false, true);
+    }
+
     void endFrame() {
         buffers.forEach(GpuBuffer::close);
         buffers.clear();

@@ -1,33 +1,36 @@
 package org.academy.internal.client.render.erosion;
 
-import net.minecraft.world.inventory.InventoryMenu;
-import org.academy.api.client.render.state.PoseTransforms;
-import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-
-import org.academy.api.client.render.state.LightCoordsUtil;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.academy.api.client.render.LevelRenderEvent;
+import org.academy.api.client.render.state.PoseTransforms;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.erosion.ErosionFragment;
 import org.academy.internal.common.network.BlockDebrisPacket;
 import org.joml.Quaternionf;
-
 import java.util.ArrayDeque;
 
 public final class BlockDebrisVisual {
     private static final int LIFETIME = 40;
-    private record Chip(ErosionFragmentRenderer.Surface surface, Vec3 origin, double floor, long born, int light) {}
     private static final ArrayDeque<Chip> chips = new ArrayDeque<>();
 
-    private BlockDebrisVisual() {}
-    public static void clear() { chips.clear(); }
-    public static void tick(long now) { chips.removeIf(chip -> now - chip.born >= LIFETIME); }
+    private BlockDebrisVisual() {
+    }
+
+    public static void clear() {
+        chips.clear();
+    }
+
+    public static void tick(long now) {
+        chips.removeIf(chip -> now - chip.born >= LIFETIME);
+    }
 
     public static void add(ClientLevel level, BlockDebrisPacket packet) {
         if (packet.grid.count() == 0) return;
@@ -44,18 +47,24 @@ public final class BlockDebrisVisual {
                 ClipContext.Fluid.NONE, CollisionContext.empty()));
         if (chips.size() >= 32) chips.removeFirst();
         chips.addLast(new Chip(surface, origin, Math.max(0, origin.y + bounds.minY - ground.getLocation().y),
-                level.getGameTime(), LightCoordsUtil.getLightCoords(level, pos)));
+                level.getGameTime()));
     }
 
     public static void draw(LevelRenderEvent event, double now) {
+        if (chips.isEmpty()) return;
+        var lighting = VoxelLighting.current();
         for (var chip : chips) {
             double age = Math.max(0, now - chip.born);
-            var at = chip.origin.subtract(event.getCameraPosition());
+            var origin = chip.origin.add(0, -Math.min(chip.floor, .02 * age * age), 0);
+            var at = origin.subtract(event.getCameraPosition());
             var pose = new PoseStack();
             PoseTransforms.copy(pose.last(), event.poseStack().last());
-            pose.translate(at.x, at.y - Math.min(chip.floor, .02 * age * age), at.z);
+            pose.translate(at.x, at.y, at.z);
             event.submitPoseGeometry(pose, RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS),
-                    (p, vertices) -> ErosionFragmentRenderer.drawBlock(chip.surface, now, chip.light, p, vertices));
+                    (p, vertices) -> ErosionFragmentRenderer.drawBlock(chip.surface, now, lighting, origin, p, vertices));
         }
+    }
+
+    private record Chip(ErosionFragmentRenderer.Surface surface, Vec3 origin, double floor, long born) {
     }
 }

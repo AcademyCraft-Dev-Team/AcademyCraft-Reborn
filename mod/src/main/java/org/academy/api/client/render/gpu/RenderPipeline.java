@@ -34,8 +34,20 @@ public final class RenderPipeline {
         mode = builder.mode;
     }
 
+    public boolean isCull() {
+        return cull;
+    }
+
+    public Map<String, String> getShaderDefines() {
+        return defines;
+    }
+
     public ResourceLocation getLocation() {
         return location;
+    }
+
+    public @Nullable DepthStencilState getDepthStencilState() {
+        return depth;
     }
 
     public ColorTargetState getColorTargetState() {
@@ -56,6 +68,22 @@ public final class RenderPipeline {
 
     public @Nullable VertexFormat getVertexFormatBinding(int slot) {
         return slot >= bindings.size() ? null : bindings.get(slot);
+    }
+
+    public Builder toBuilder() {
+        var result = new Builder();
+        result.location = location;
+        result.vertex = vertex;
+        result.fragment = fragment;
+        result.uniforms.putAll(uniforms);
+        result.defines.putAll(defines);
+        result.bindings.addAll(bindings);
+        result.topology = topology;
+        result.color = color;
+        result.depth = depth;
+        result.cull = cull;
+        result.mode = mode;
+        return result;
     }
 
     public static Builder builder(Snippet... snippets) {

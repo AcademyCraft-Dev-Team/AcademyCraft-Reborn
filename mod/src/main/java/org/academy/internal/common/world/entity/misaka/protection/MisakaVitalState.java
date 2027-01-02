@@ -29,7 +29,6 @@ import org.academy.internal.server.world.level.storage.MisakaSisterRecord;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
-
 import java.lang.invoke.MethodType;
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
@@ -44,7 +43,8 @@ public final class MisakaVitalState {
     private static final Map<AttributeInstance, WeakReference<MisakaSisterEntity>> MAXIMUM_OWNERS = new WeakHashMap<>();
     private static final ThreadLocal<@Nullable Permit> PERMIT = new ThreadLocal<>();
     private static final ClassValue<Map<String, String>> MERGED_METHODS = new ClassValue<>() {
-        @Override protected Map<String, String> computeValue(Class<?> type) {
+        @Override
+        protected Map<String, String> computeValue(Class<?> type) {
             Map<String, String> merged = new HashMap<>();
             for (var method : type.getDeclaredMethods()) {
                 MixinMerged origin = method.getDeclaredAnnotation(MixinMerged.class);
@@ -55,7 +55,8 @@ public final class MisakaVitalState {
         }
     };
 
-    private MisakaVitalState() {}
+    private MisakaVitalState() {
+    }
 
     public static boolean protects(LivingEntity entity) {
         return entity instanceof MisakaSisterEntity && !EntityExecutionService.isTerminal(entity);
@@ -102,14 +103,18 @@ public final class MisakaVitalState {
     public static boolean acceptsRecord(MisakaSisterEntity sister, MisakaSisterRecord record) {
         if (!(sister.level() instanceof ServerLevel level)
                 || !level.getServer().isSameThread()
-                || MisakaSisterRoster.get(level.getServer()).get(record.misakaUuid).orElse(null) != record) return false;
+                || MisakaSisterRoster.get(level.getServer()).get(record.misakaUuid).orElse(null) != record)
+            return false;
         Entry entry = entry(sister);
         return !entry.rosterInitialized || record.misakaUuid.equals(entry.rosterUuid) && record.serial == entry.serial;
     }
 
     public static void vanillaWrite(LivingEntity entity, float requested, @Nullable DamageSource source,
                                     String operation, DoublePredicate writer) {
-        if (!protects(entity)) { writer.test(requested); return; }
+        if (!protects(entity)) {
+            writer.test(requested);
+            return;
+        }
         String hook = switch (operation) {
             case "load" -> "academy$misakaLoad";
             case "heal" -> "academy$misakaHeal";
@@ -175,7 +180,8 @@ public final class MisakaVitalState {
     }
 
     public static boolean reconcileRoster(MisakaSisterEntity sister, MisakaSisterRecord record) {
-        if (!calledByMethod(MisakaSisterRosterSync.class, "syncFromRecord") || !acceptsRecord(sister, record)) return false;
+        if (!calledByMethod(MisakaSisterRosterSync.class, "syncFromRecord") || !acceptsRecord(sister, record))
+            return false;
         Entry entry = entry(sister);
         if (!entry.rosterInitialized) {
             entry.rosterUuid = record.misakaUuid;
@@ -259,7 +265,10 @@ public final class MisakaVitalState {
 
             next = next.withHealth(entry.pendingServerHealth);
         }
-        if (PERMIT.get() != null) { restoreAttribute(owner, entry); return; }
+        if (PERMIT.get() != null) {
+            restoreAttribute(owner, entry);
+            return;
+        }
         Permit permit = new Permit(owner, previous.revision(), next.health());
         PERMIT.set(permit);
         boolean accepted = false;
@@ -366,11 +375,14 @@ public final class MisakaVitalState {
     }
 
     private static @Nullable Entry findEntry(LivingEntity entity) {
-        synchronized (ENTRIES) { return ENTRIES.get(new IdentityKey(entity, null)); }
+        synchronized (ENTRIES) {
+            return ENTRIES.get(new IdentityKey(entity, null));
+        }
     }
 
     private static AttributeInstance copyAttribute(AttributeInstance source) {
-        AttributeInstance copy = new AttributeInstance(Attributes.MAX_HEALTH, ignored -> {});
+        AttributeInstance copy = new AttributeInstance(Attributes.MAX_HEALTH, ignored -> {
+        });
         copy.replaceFrom(source);
         return copy;
     }
@@ -379,15 +391,20 @@ public final class MisakaVitalState {
         if (entry.attributeBaseline == null || entry.attributeRepair) return;
         AttributeInstance attribute = sister.getAttribute(Attributes.MAX_HEALTH);
         if (attribute == null) return;
-        synchronized (MAXIMUM_OWNERS) { MAXIMUM_OWNERS.put(attribute, new WeakReference<>(sister)); }
+        synchronized (MAXIMUM_OWNERS) {
+            MAXIMUM_OWNERS.put(attribute, new WeakReference<>(sister));
+        }
         AttributeInstance baseline = entry.attributeBaseline;
         if (Double.compare(attribute.getBaseValue(), baseline.getBaseValue()) == 0
                 && attribute.getModifiers().equals(baseline.getModifiers())
                 && attribute.permanentModifiers.equals(baseline.permanentModifiers)
                 && Double.compare(attribute.getValue(), baseline.getValue()) == 0) return;
         entry.attributeRepair = true;
-        try { attribute.replaceFrom(baseline); }
-        finally { entry.attributeRepair = false; }
+        try {
+            attribute.replaceFrom(baseline);
+        } finally {
+            entry.attributeRepair = false;
+        }
     }
 
     private static @Nullable MisakaSisterEntity owner(AttributeInstance attribute) {
@@ -406,18 +423,16 @@ public final class MisakaVitalState {
 
     private static boolean calledByAttributeHook() {
         return WALKER.walk(frames -> frames.dropWhile(frame -> frame.getDeclaringClass() == MisakaVitalState.class)
-                .findFirst().map(frame -> frame.getDeclaringClass() == AttributeInstance.class
+                .limit(1).anyMatch(frame -> frame.getDeclaringClass() == AttributeInstance.class
                         && frame.getMethodName().contains("academy$misakaMaximum")
-                        && "org.academy.mixin.common.MixinMisakaMaximumAttribute".equals(mergedOrigin(frame)))
-                .orElse(false));
+                        && "org.academy.mixin.common.MixinMisakaMaximumAttribute".equals(mergedOrigin(frame))));
     }
 
     private static boolean calledByMethod(Class<?> allowed, String method) {
         return WALKER.walk(frames -> frames.dropWhile(frame -> frame.getDeclaringClass() == MisakaVitalState.class)
-                .findFirst().map(frame -> frame.getDeclaringClass() == allowed
+                .limit(1).anyMatch(frame -> frame.getDeclaringClass() == allowed
                         && (frame.getMethodName().equals(method) || frame.getMethodName().endsWith("$" + method))
-                        && expectedOrigin(method, mergedOrigin(frame)))
-                .orElse(false));
+                        && expectedOrigin(method, mergedOrigin(frame))));
     }
 
     private static @Nullable String mergedOrigin(StackWalker.StackFrame frame) {
@@ -432,7 +447,8 @@ public final class MisakaVitalState {
             default -> "";
         };
         String descriptor = switch (operation) {
-            case "damage" -> "(Lnet/minecraft/world/damagesource/DamageSource;F)V";
+            case "damage" ->
+                    "(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)V";
             case "heal" -> "(F)V";
             case "load" -> "(Lnet/minecraft/nbt/CompoundTag;)V";
             default -> "";
@@ -473,9 +489,11 @@ public final class MisakaVitalState {
                     return false;
                 }
                 if (type == PlayerAttributeRuntime.class
-                        && method.equals("runWithoutResistance") && frame.getDescriptor().equals("(Ljava/lang/Runnable;)V")) continue;
+                        && method.equals("runWithoutResistance") && frame.getDescriptor().equals("(Ljava/lang/Runnable;)V"))
+                    continue;
                 if (type == OutputControl.class
-                        && method.equals("runWithoutDamageScaling") && frame.getDescriptor().equals("(Ljava/lang/Runnable;)V")) continue;
+                        && method.equals("runWithoutDamageScaling") && frame.getDescriptor().equals("(Ljava/lang/Runnable;)V"))
+                    continue;
                 return false;
             }
             return false;
@@ -513,7 +531,7 @@ public final class MisakaVitalState {
                 if (type == LivingEntity.class) {
                     return switch (method) {
                         case "onEffectAdded", "onEffectUpdated", "onEffectRemoved", "collectEquipmentChanges",
-                                "stopLocationBasedEffects" -> true;
+                             "stopLocationBasedEffects" -> true;
                         case "readAdditionalSaveData" -> !entry.live;
                         default -> method.startsWith("lambda$collectEquipmentChanges$")
                                 || method.startsWith("lambda$stopLocationBasedEffects$")
@@ -532,23 +550,31 @@ public final class MisakaVitalState {
         });
     }
 
-    private record AcceptedSnapshot(MisakaVitalSnapshot snapshot, String reason) {}
+    private record AcceptedSnapshot(MisakaVitalSnapshot snapshot, String reason) {
+    }
 
     private static final class IdentityKey extends WeakReference<LivingEntity> {
         private final int hash;
+
         private IdentityKey(LivingEntity entity, @Nullable ReferenceQueue<LivingEntity> queue) {
             super(entity, queue);
             hash = System.identityHashCode(entity);
         }
-        @Override public int hashCode() { return hash; }
-        @Override public boolean equals(Object other) {
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
+        public boolean equals(Object other) {
             return this == other || other instanceof IdentityKey key && get() != null && get() == key.get();
         }
     }
 
     private static final class Entry {
-        private volatile MisakaVitalSnapshot snapshot = MisakaVitalSnapshot.initial();
         private final ArrayDeque<AcceptedSnapshot> history = new ArrayDeque<>();
+        private volatile MisakaVitalSnapshot snapshot = MisakaVitalSnapshot.initial();
         private @Nullable AttributeInstance attributeBaseline;
         private boolean attributeRepair;
         private boolean attributeFailed;
@@ -573,6 +599,7 @@ public final class MisakaVitalState {
         private final long revision;
         private final float value;
         private boolean written;
+
         private Permit(LivingEntity subject, long revision, float value) {
             this.subject = subject;
             this.revision = revision;

@@ -1,17 +1,66 @@
 package org.academy.internal.common.sublevel;
 
 import org.academy.nativebridge.physics.*;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Timeout(60)
+@Tag("slow")
 final class SubLevelDenseTerrainStressTest {
+    private static List<PhysicsBox> cells(int count) {
+        var result = new ArrayList<PhysicsBox>();
+        for (int index = 0; index < count; index++) {
+            int x = index % 9, z = index / 9;
+
+            if (index == 0 && count >= 79) {
+                result.add(blockColumn(x + 0.5, 0.25, z + 0.5, 0.25));
+                result.add(blockColumn(x + 0.5, 0.75, z + 0.5, 0.25));
+            } else result.add(blockColumn(x + 0.5, 0.5, z + 0.5, 0.5));
+        }
+        return result;
+    }
+
+    private static List<NativePhysicsBody> terrain(NativePhysicsWorld world, int revision) {
+        var result = new ArrayList<NativePhysicsBody>();
+
+        for (int sectionX = 0; sectionX < 2; sectionX++)
+            for (int sectionZ = 0; sectionZ < 2; sectionZ++) {
+                var boxes = new ArrayList<PhysicsBox>();
+                for (int x = 0; x < 16; x++)
+                    for (int z = 0; z < 16; z++) {
+                        if (x == 15 && z == 15 && revision % 2 == 1) continue;
+                        boxes.add(blockColumn(x + 0.5, -0.5, z + 0.5, 0.5));
+                    }
+                result.add(world.createBody(BodyType.FIXED, pose(sectionX * 16, 0, sectionZ * 16),
+                        boxes, 0, 0.6, 0, false));
+            }
+        return result;
+    }
+
+    private static PhysicsPose pose(double x, double y, double z) {
+        return new PhysicsPose(new PhysicsVector(x, y, z), PhysicsQuaternion.IDENTITY);
+    }
+
+    private static PhysicsBox blockColumn(double x, double y, double z, double halfHeight) {
+        return new PhysicsBox(new PhysicsVector(x, y, z), PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, halfHeight, 0.5));
+    }
+
+    private static void assertFinite(SubLevelPhysicsUniverse.Motion motion) {
+        for (var vector : List.of(motion.pose().position(), motion.linearVelocity(), motion.angularVelocity(),
+                motion.localCenterOfMass())) {
+            assertTrue(Double.isFinite(vector.x()) && Double.isFinite(vector.y()) && Double.isFinite(vector.z()));
+        }
+        assertTrue(motion.mass() > 0 && Double.isFinite(motion.mass()));
+        assertTrue(Math.abs(motion.pose().position().y()) < 100,
+                "Dense contacts/rebuilds must not eject the body outside the bounded fixture");
+    }
+
     @Test
     void fiftyFiveAndEightyOneCellBodiesSurviveDenseGroundAndRepeatedRebuilds() throws IOException {
         try (var library = NativePhysicsLibrary.openConfigured();
@@ -66,51 +115,5 @@ final class SubLevelDenseTerrainStressTest {
                 for (var body : terrain) body.close();
             }
         }
-    }
-
-    private static List<PhysicsBox> cells(int count) {
-        var result = new ArrayList<PhysicsBox>();
-        for (int index = 0; index < count; index++) {
-            int x = index % 9, z = index / 9;
-
-            if (index == 0 && count >= 79) {
-                result.add(blockColumn(x + 0.5, 0.25, z + 0.5, 0.25));
-                result.add(blockColumn(x + 0.5, 0.75, z + 0.5, 0.25));
-            } else result.add(blockColumn(x + 0.5, 0.5, z + 0.5, 0.5));
-        }
-        return result;
-    }
-
-    private static List<NativePhysicsBody> terrain(NativePhysicsWorld world, int revision) {
-        var result = new ArrayList<NativePhysicsBody>();
-
-        for (int sectionX = 0; sectionX < 2; sectionX++) for (int sectionZ = 0; sectionZ < 2; sectionZ++) {
-            var boxes = new ArrayList<PhysicsBox>();
-            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
-                if (x == 15 && z == 15 && revision % 2 == 1) continue;
-                boxes.add(blockColumn(x + 0.5, -0.5, z + 0.5, 0.5));
-            }
-            result.add(world.createBody(BodyType.FIXED, pose(sectionX * 16, 0, sectionZ * 16),
-                    boxes, 0, 0.6, 0, false));
-        }
-        return result;
-    }
-
-    private static PhysicsPose pose(double x, double y, double z) {
-        return new PhysicsPose(new PhysicsVector(x, y, z), PhysicsQuaternion.IDENTITY);
-    }
-
-    private static PhysicsBox blockColumn(double x, double y, double z, double halfHeight) {
-        return new PhysicsBox(new PhysicsVector(x, y, z), PhysicsQuaternion.IDENTITY, new PhysicsVector(0.5, halfHeight, 0.5));
-    }
-
-    private static void assertFinite(SubLevelPhysicsUniverse.Motion motion) {
-        for (var vector : List.of(motion.pose().position(), motion.linearVelocity(), motion.angularVelocity(),
-                motion.localCenterOfMass())) {
-            assertTrue(Double.isFinite(vector.x()) && Double.isFinite(vector.y()) && Double.isFinite(vector.z()));
-        }
-        assertTrue(motion.mass() > 0 && Double.isFinite(motion.mass()));
-        assertTrue(Math.abs(motion.pose().position().y()) < 100,
-                "Dense contacts/rebuilds must not eject the body outside the bounded fixture");
     }
 }

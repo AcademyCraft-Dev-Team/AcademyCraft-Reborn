@@ -1,15 +1,15 @@
 package org.academy.api.client.gui.command
 
-import org.academy.api.client.render.gpu.Std140Builder
-import org.academy.api.client.render.gpu.Std140SizeCalculator
-import org.academy.api.client.render.gpu.DynamicGpuData
+import kotlin.math.max
+import kotlin.math.min
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.UniformPayload
+import org.academy.api.client.render.gpu.DynamicGpuData
+import org.academy.api.client.render.gpu.Std140Builder
+import org.academy.api.client.render.gpu.Std140SizeCalculator
 import org.joml.Vector2f
 import org.joml.Vector4f
 import java.nio.ByteBuffer
-import kotlin.math.max
-import kotlin.math.min
 
 class RoundedRectDrawCommand(
     width: Float,
@@ -34,16 +34,16 @@ class RoundedRectDrawCommand(
             RoundedRectData::class.java,
             RoundedRectData(
                 Vector2f(width, height),
-                cornerRadius,
+                Vector4f(cornerRadius),
                 borderWidth,
                 shadowBlur,
-                shadowOffset,
-                fillColor,
-                borderColor,
-                shadowColor,
+                Vector2f(shadowOffset),
+                Vector4f(fillColor),
+                Vector4f(borderColor),
+                Vector4f(shadowColor),
                 gradientMode,
-                gradientFrom,
-                gradientTo
+                Vector4f(gradientFrom),
+                Vector4f(gradientTo)
             ),
             RoundedRectData.UBO_SIZE
         )

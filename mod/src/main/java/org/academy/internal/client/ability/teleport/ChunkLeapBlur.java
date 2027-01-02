@@ -1,16 +1,23 @@
 package org.academy.internal.client.ability.teleport;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import org.academy.api.client.render.gpu.*;
 import net.minecraft.client.Minecraft;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
 import org.academy.api.client.render.UniformBinding;
+import org.academy.api.client.render.gpu.BindGroupLayout;
+import org.academy.api.client.render.gpu.ColorTargetState;
+import org.academy.api.client.render.gpu.FilterMode;
+import org.academy.api.client.render.gpu.GpuBuffer;
+import org.academy.api.client.render.gpu.GpuFormat;
+import org.academy.api.client.render.gpu.Graphics;
+import org.academy.api.client.render.gpu.RenderPipeline;
+import org.academy.api.client.render.gpu.Std140Builder;
+import org.academy.api.client.render.gpu.UniformType;
 import org.academy.api.client.render.post.PostEffect;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
-
 import java.util.List;
 
 public final class ChunkLeapBlur {
@@ -24,7 +31,8 @@ public final class ChunkLeapBlur {
     private static @Nullable TextureTarget departure;
     private static @Nullable GpuBuffer uniform;
 
-    private ChunkLeapBlur() {}
+    private ChunkLeapBlur() {
+    }
 
     static boolean capture() {
 
@@ -49,7 +57,8 @@ public final class ChunkLeapBlur {
     static void draw(float strength, float reveal, float seconds) {
         var target = Graphics.colorView(Minecraft.getInstance().getMainRenderTarget());
         var current = Graphics.colorView(PostEffect.MAIN_SCENE);
-        if (target == null || current == null || departure == null) return;
+        var previous = departure == null ? null : Graphics.colorView(departure);
+        if (target == null || current == null || previous == null || uniform == null) return;
         try (var stack = MemoryStack.stackPush()) {
             var data = Std140Builder.onStack(stack, 16);
             data.putVec4(strength, reveal, seconds, 0);
@@ -57,7 +66,7 @@ public final class ChunkLeapBlur {
         }
         var sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         Render.runBlitPass(target, BLUR, Render.Buffers.getInstance().getFSQuadVBNDC(),
-                List.of(new TextureBinding("Departure", Graphics.colorView(departure), sampler),
+                List.of(new TextureBinding("Departure", previous, sampler),
                         new TextureBinding("Arrival", current, sampler)),
                 List.of(new UniformBinding("Transition", uniform.slice())), false);
     }

@@ -1,25 +1,23 @@
 package org.academy.internal.common.network;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.academy.internal.client.ability.SkillVfxStates;
 import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import java.util.Optional;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxPacket> {
+public final class SkillVfxPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, SkillVfxPacket> CODEC = StreamCodec.of(
             (buffer, packet) -> packet.write(buffer), SkillVfxPacket::read);
+    private static boolean clientInitialized;
     public final ResourceLocation dimension;
     public final long id;
     public final long revision;
@@ -30,93 +28,6 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
         this.id = id;
         this.revision = revision;
         this.state = state;
-    }
-
-    private void write(ByteBuf b) {
-        ResourceLocation.STREAM_CODEC.encode(b, dimension);
-        ByteBufCodecs.VAR_LONG.encode(b, id);
-        ByteBufCodecs.VAR_LONG.encode(b, revision);
-        b.writeByte(switch (state) {
-            case SkillVfxState.Beam ignored -> 0;
-            case SkillVfxState.Plasma ignored -> 1;
-            case SkillVfxState.Burst ignored -> 2;
-            case SkillVfxState.End ignored -> 3;
-            case SkillVfxState.Smoke ignored -> 4;
-            case SkillVfxState.Slash ignored -> 5;
-            case SkillVfxState.DistortionRing ignored -> 6;
-            case SkillVfxState.DimensionCut ignored -> 7;
-        });
-        AcademyStreamCodecs.VEC3.encode(b, state.position());
-        switch (state) {
-            case SkillVfxState.DimensionCut s -> {
-                AcademyStreamCodecs.VEC3.encode(b, s.origin());
-                AcademyStreamCodecs.VEC3.encode(b, s.across());
-                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
-            }
-            case SkillVfxState.Beam s -> {
-                b.writeFloat(s.xRot());
-                b.writeFloat(s.yRot());
-                b.writeFloat(s.length());
-                b.writeFloat(s.scale());
-                b.writeFloat(s.sideOffset());
-                ByteBufCodecs.VAR_INT.encode(b, s.chargeTicks());
-                ByteBufCodecs.VAR_INT.encode(b, s.delayTicks());
-                ByteBufCodecs.VAR_INT.encode(b, s.remainingTicks());
-                b.writeByte(s.flags());
-                if (s.attached()) {
-                    ByteBufCodecs.VAR_INT.encode(b, s.ownerEntityId());
-                    ByteBufCodecs.VAR_INT.encode(b, s.orbitIndex());
-                    ByteBufCodecs.VAR_INT.encode(b, s.orbitCount());
-                }
-                if (s.reflected()) {
-                    b.writeFloat(s.reflectionDistance());
-                    b.writeFloat(s.returnLength());
-                    AcademyStreamCodecs.VEC3.encode(b, s.returnDirection());
-                }
-                b.writeFloat(s.tickRate());
-            }
-            case SkillVfxState.Plasma s -> {
-                b.writeBoolean(s.launched());
-                if (s.launched()) {
-                    AcademyStreamCodecs.VEC3.encode(b, s.target());
-                    b.writeFloat(s.speed());
-                    ByteBufCodecs.VAR_INT.encode(b, s.launchDelay());
-                    b.writeFloat(s.launchScale());
-                } else {
-                    AcademyStreamCodecs.VEC3.encode(b, s.chargeOrigin());
-                    b.writeFloat(s.progress());
-                    b.writeFloat(s.chargeRate());
-                }
-                b.writeFloat(s.tickRate());
-            }
-            case SkillVfxState.Burst s -> {
-                b.writeBoolean(s.plasmaImpact());
-                if (!s.plasmaImpact()) AcademyStreamCodecs.VEC3.encode(b, s.direction());
-                b.writeFloat(s.radius());
-                b.writeFloat(s.intensity());
-                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
-            }
-            case SkillVfxState.End s -> b.writeBoolean(s.hidden());
-            case SkillVfxState.Smoke s -> {
-                b.writeFloat(s.size());
-                b.writeFloat(s.lifeModifier());
-                b.writeByte(s.frame());
-                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
-            }
-            case SkillVfxState.Slash s -> {
-                b.writeFloat(s.xRot());
-                b.writeFloat(s.yRot());
-                b.writeFloat(s.scale());
-                b.writeBoolean(s.direction() < 0);
-                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
-            }
-            case SkillVfxState.DistortionRing s -> {
-                b.writeFloat(s.xRot());
-                b.writeFloat(s.yRot());
-                ByteBufCodecs.VAR_INT.encode(b, s.ownerEntityId());
-                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
-            }
-        }
     }
 
     private static SkillVfxPacket read(ByteBuf b) {
@@ -147,9 +58,15 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
                     returnLength = range(b, 0, 4096);
                     direction = vector(b);
                 }
+                var rate = range(b, 0, 64);
+                Optional<SkillVfxState.BeamAnchor> anchor = Optional.empty();
+                if ((flags & 2) != 0 && b.isReadable()) {
+                    anchor = Optional.of(new SkillVfxState.BeamAnchor(UUIDUtil.STREAM_CODEC.decode(b),
+                            range(b, 0, 4), range(b, 0, 4), range(b, -4, 4), range(b, 0, 4096)));
+                }
                 yield new SkillVfxState.Beam(pos, xRot, yRot, length, scale, side, charge, delay,
-                        remaining, flags, distance, returnLength, direction, range(b, 0, 64),
-                        ownerEntityId, orbitIndex, orbitCount);
+                        remaining, flags, distance, returnLength, direction, rate,
+                        ownerEntityId, orbitIndex, orbitCount, anchor);
             }
             case 1 -> {
                 var launched = b.readBoolean();
@@ -232,17 +149,104 @@ public final class SkillVfxPacket extends Packet<ClientPacketListener, SkillVfxP
         return v;
     }
 
-    @Override
-    public PacketType<ClientPacketListener, SkillVfxPacket> getPacketType() {
-        return PacketTypes.SKILL_VFX.get();
-    }
-
-    private static boolean clientInitialized;
-
     public static void initClient() {
         if (clientInitialized) return;
         clientInitialized = true;
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
+    }
+
+    private void write(ByteBuf b) {
+        ResourceLocation.STREAM_CODEC.encode(b, dimension);
+        ByteBufCodecs.VAR_LONG.encode(b, id);
+        ByteBufCodecs.VAR_LONG.encode(b, revision);
+        b.writeByte(switch (state) {
+            case SkillVfxState.Beam ignored -> 0;
+            case SkillVfxState.Plasma ignored -> 1;
+            case SkillVfxState.Burst ignored -> 2;
+            case SkillVfxState.End ignored -> 3;
+            case SkillVfxState.Smoke ignored -> 4;
+            case SkillVfxState.Slash ignored -> 5;
+            case SkillVfxState.DistortionRing ignored -> 6;
+            case SkillVfxState.DimensionCut ignored -> 7;
+        });
+        AcademyStreamCodecs.VEC3.encode(b, state.position());
+        switch (state) {
+            case SkillVfxState.DimensionCut s -> {
+                AcademyStreamCodecs.VEC3.encode(b, s.origin());
+                AcademyStreamCodecs.VEC3.encode(b, s.across());
+                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
+            }
+            case SkillVfxState.Beam s -> {
+                b.writeFloat(s.xRot());
+                b.writeFloat(s.yRot());
+                b.writeFloat(s.length());
+                b.writeFloat(s.scale());
+                b.writeFloat(s.sideOffset());
+                ByteBufCodecs.VAR_INT.encode(b, s.chargeTicks());
+                ByteBufCodecs.VAR_INT.encode(b, s.delayTicks());
+                ByteBufCodecs.VAR_INT.encode(b, s.remainingTicks());
+                b.writeByte(s.flags());
+                if (s.attached()) {
+                    ByteBufCodecs.VAR_INT.encode(b, s.ownerEntityId());
+                    ByteBufCodecs.VAR_INT.encode(b, s.orbitIndex());
+                    ByteBufCodecs.VAR_INT.encode(b, s.orbitCount());
+                }
+                if (s.reflected()) {
+                    b.writeFloat(s.reflectionDistance());
+                    b.writeFloat(s.returnLength());
+                    AcademyStreamCodecs.VEC3.encode(b, s.returnDirection());
+                }
+                b.writeFloat(s.tickRate());
+                s.anchor().ifPresent(anchor -> {
+                    UUIDUtil.STREAM_CODEC.encode(b, anchor.owner());
+                    b.writeFloat(anchor.forward());
+                    b.writeFloat(anchor.drop());
+                    b.writeFloat(anchor.side());
+                    b.writeFloat(anchor.focusDistance());
+                });
+            }
+            case SkillVfxState.Plasma s -> {
+                b.writeBoolean(s.launched());
+                if (s.launched()) {
+                    AcademyStreamCodecs.VEC3.encode(b, s.target());
+                    b.writeFloat(s.speed());
+                    ByteBufCodecs.VAR_INT.encode(b, s.launchDelay());
+                    b.writeFloat(s.launchScale());
+                } else {
+                    AcademyStreamCodecs.VEC3.encode(b, s.chargeOrigin());
+                    b.writeFloat(s.progress());
+                    b.writeFloat(s.chargeRate());
+                }
+                b.writeFloat(s.tickRate());
+            }
+            case SkillVfxState.Burst s -> {
+                b.writeBoolean(s.plasmaImpact());
+                if (!s.plasmaImpact()) AcademyStreamCodecs.VEC3.encode(b, s.direction());
+                b.writeFloat(s.radius());
+                b.writeFloat(s.intensity());
+                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
+            }
+            case SkillVfxState.End s -> b.writeBoolean(s.hidden());
+            case SkillVfxState.Smoke s -> {
+                b.writeFloat(s.size());
+                b.writeFloat(s.lifeModifier());
+                b.writeByte(s.frame());
+                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
+            }
+            case SkillVfxState.Slash s -> {
+                b.writeFloat(s.xRot());
+                b.writeFloat(s.yRot());
+                b.writeFloat(s.scale());
+                b.writeBoolean(s.direction() < 0);
+                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
+            }
+            case SkillVfxState.DistortionRing s -> {
+                b.writeFloat(s.xRot());
+                b.writeFloat(s.yRot());
+                ByteBufCodecs.VAR_INT.encode(b, s.ownerEntityId());
+                ByteBufCodecs.VAR_INT.encode(b, s.lifetimeTicks());
+            }
+        }
     }
 
     public static final class Client {

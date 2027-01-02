@@ -1,18 +1,13 @@
 package org.academy.api.common.ability;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
-import org.academy.api.common.network.PacketTypes;
-import org.misaka.api.common.network.future.packet.RequestPacket;
-import org.misaka.api.common.network.future.packet.ResponsePacket;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.ServerboundRequest;
 
-public class StartSkillDevPacket extends RequestPacket<ServerGamePacketListenerImpl, StartSkillDevPacket, ClientPacketListener, StartSkillDevPacket.Response> {
+public class StartSkillDevPacket implements ServerboundRequest<StartSkillDevPacket.Response> {
     public static final StreamCodec<ByteBuf, StartSkillDevPacket> CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8,
             StartSkillDevPacket::getSkillName,
@@ -49,17 +44,7 @@ public class StartSkillDevPacket extends RequestPacket<ServerGamePacketListenerI
         return source;
     }
 
-    @Override
-    public PacketType<ClientPacketListener, Response> getResponsePacketType() {
-        return PacketTypes.START_SKILL_DEV_RESPONSE.get();
-    }
-
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, StartSkillDevPacket> getPacketType() {
-        return PacketTypes.START_SKILL_DEV.get();
-    }
-
-    public static class Response extends ResponsePacket<ClientPacketListener, Response> {
+    public static class Response {
         public static final StreamCodec<ByteBuf, Response> CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL,
                 Response::isSuccess,
@@ -82,11 +67,6 @@ public class StartSkillDevPacket extends RequestPacket<ServerGamePacketListenerI
 
         public String getMessage() {
             return message;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, Response> getPacketType() {
-            return PacketTypes.START_SKILL_DEV_RESPONSE.get();
         }
     }
 }

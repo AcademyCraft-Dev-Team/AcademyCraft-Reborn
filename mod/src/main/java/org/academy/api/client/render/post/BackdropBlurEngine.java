@@ -1,125 +1,140 @@
 package org.academy.api.client.render.post;
 
-import org.academy.api.client.render.gpu.Graphics;
-import com.mojang.blaze3d.vertex.VertexFormat;
-import org.academy.api.client.render.gpu.Std140Builder;
-import org.academy.api.client.render.gpu.Std140SizeCalculator;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import org.academy.api.client.render.gpu.RenderTargetDescriptor;
-import org.academy.api.client.render.gpu.GpuFormat;
-import org.academy.api.client.render.gpu.GpuBuffer;
-import org.academy.api.client.render.gpu.FilterMode;
-import org.academy.api.client.render.gpu.GpuTextureView;
-import org.academy.api.client.gui.environment.UiEnvironment;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import org.academy.api.client.gui.render.BlurRegion;
+import org.academy.api.client.gui.render.PixelBox;
+import org.academy.api.client.gui.render.RenderViewport;
+import org.academy.api.client.gui.render.UiContext;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
 import org.academy.api.client.render.UniformBinding;
+import org.academy.api.client.render.gpu.FilterMode;
+import org.academy.api.client.render.gpu.GpuBuffer;
+import org.academy.api.client.render.gpu.GpuFormat;
+import org.academy.api.client.render.gpu.GpuTextureView;
+import org.academy.api.client.render.gpu.Graphics;
+import org.academy.api.client.render.gpu.RenderTargetDescriptor;
+import org.academy.api.client.render.gpu.Std140Builder;
+import org.academy.api.client.render.gpu.Std140SizeCalculator;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryStack;
-
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
+import java.util.function.IntPredicate;
 
 public final class BackdropBlurEngine {
-    private final @Nullable TextureTarget[] levels = new TextureTarget[BackdropBlur.MAX_LAYERS];
-    @Nullable
-    private GpuBuffer ubo;
-    private int baseW = -1;
-    private int baseH = -1;
-    private int baseLayers = 0;
+    private final Pyramid<TextureTarget> pyramid = new Pyramid<>(
+            (index, size) -> Graphics.target(
+                    "BackdropBlur-L" + index, size.width(), size.height(), GpuFormat.RGBA8_UNORM, null
+            ),
+            target -> UiContext.Companion.retire(target::destroyBuffers)
+    );
+    private @Nullable GpuBuffer ubo;
 
-    private float sigma() {
-        return BackdropBlur.SIGMA_SCALE * UiEnvironment.get().getGuiScale();
-    }
-
-    public void close() {
-        for (var level : levels) if (level != null) level.destroyBuffers();
-        Arrays.fill(levels, null);
-        if (ubo != null) ubo.close();
-        ubo = null;
-        baseW = -1;
-        baseH = -1;
-        baseLayers = 0;
-    }
-
-    public void capture(GpuTextureView source, float maxRadius) {
-        var count = Math.clamp(
-                BackdropBlur.layersFor(maxRadius, sigma()),
-                1,
-                BackdropBlur.MAX_LAYERS
-        );
-        var env = UiEnvironment.get();
-        ensureTargets(env.getPhysicalWidth(), env.getPhysicalHeight(), count);
-
-        var l0 = colorView(levels[0]);
-        if (l0 == null) return;
+    private static void copy(GpuTextureView source, GpuTextureView output) {
         Render.runBlitPass(
-                l0, null, true, false,
+                output, null, false, false,
                 Render.RenderPipelines.BLIT_SCREEN_WITHOUT_BLEND,
                 Render.Buffers.getInstance().getFSQuadVBNDC(),
                 List.of(new TextureBinding(
                         "Sampler0", source,
-                        Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+                        Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
                 )),
                 List.of()
         );
-
-        var s = sigma();
-        for (var i = 1; i < count; i++) {
-            var prev = colorView(levels[i - 1]);
-            var out = levels[i];
-            if (prev == null || out == null) continue;
-            blurDown(out, prev, s * i);
-        }
     }
 
-    public void fillRegion(
-            GpuTextureView target,
-            float x, float y, float w, float h,
-            float radius,
-            Vector4f tint
-    ) {
-        var env = UiEnvironment.get();
-        var guiScale = env.getGuiScale();
-        var physicalWidth = env.getPhysicalWidth();
-        var physicalHeight = env.getPhysicalHeight();
-        var rectWidth = w * guiScale;
-        var rectHeight = h * guiScale;
-        if (rectWidth <= 0f || rectHeight <= 0f) return;
+    private static RenderTargetDescriptor scratch(int w, int h) {
+        return new RenderTargetDescriptor(
+                w,
+                h,
+                new RenderTargetDescriptor.TextureProperties(null, GpuFormat.RGBA8_UNORM),
+                null
+        );
+    }
 
-        var xPx = x * guiScale;
-        var yPx = physicalHeight - (y + h) * guiScale;
-        var sx = Math.clamp((int) xPx, 0, physicalWidth);
-        var sy = Math.clamp((int) yPx, 0, physicalHeight);
-        var sw = Math.min((int) rectWidth, physicalWidth - sx);
-        var sh = Math.min((int) rectHeight, physicalHeight - sy);
-        if (sw <= 0 || sh <= 0) return;
+    public int capacity() {
+        return pyramid.capacity();
+    }
 
-        var s = sigma();
-        var layerCount = BackdropBlur.layersFor(radius, s);
-        if (layerCount > countActiveLevels()) return;
-        var span = BackdropBlur.levelSpan(radius, s, layerCount);
+    public int activeLevels() {
+        return pyramid.activeLevels();
+    }
 
+    public void close() {
+        pyramid.clear(TextureTarget::destroyBuffers);
+        if (ubo != null) ubo.close();
+        ubo = null;
+    }
+
+    public void capture(GpuTextureView source, float maxRadius, RenderViewport viewport, float guiScale, boolean retainCapacity) {
+        pyramid.capture(viewport.getWidth(), viewport.getHeight(), maxRadius, guiScale, retainCapacity, i -> {
+            if (i != 0) return filterLevel(i);
+            var original = Graphics.colorView(pyramid.levels.getFirst());
+            if (original == null) return false;
+            copy(source, original);
+            return true;
+        });
+    }
+
+    private boolean filterLevel(int index) {
+        var prev = Graphics.colorView(pyramid.levels.get(index - 1));
+        return prev != null && blurDown(pyramid.levels.get(index), prev, pyramid.sigma * index);
+    }
+
+    public boolean fillRegion(GpuTextureView target, BlurRegion region, RenderViewport viewport, Vector4f tint, boolean first) {
+        var box = region.writeBox(viewport);
+        var ready = pyramid.readySpan(region.getRadius());
+        if (box.isEmpty() || ready.isEmpty()) return false;
+        var span = ready.get();
+        var lo = Graphics.colorView(pyramid.levels.get(span.lo()));
+        var hi = Graphics.colorView(pyramid.levels.get(span.hi()));
+        if (lo == null || hi == null) return false;
+
+        var bounds = region.getBounds();
         writeBackdropUniforms(
-                xPx / physicalWidth,
-                yPx / physicalHeight,
-                rectWidth / physicalWidth,
-                rectHeight / physicalHeight,
+                bounds.getLeft() / viewport.getLogicalWidth(),
+                1f - bounds.getBottom() / viewport.getLogicalHeight(),
+                bounds.getWidth() / viewport.getLogicalWidth(),
+                bounds.getHeight() / viewport.getLogicalHeight(),
                 tint,
-                physicalWidth,
-                physicalHeight,
+                viewport.getWidth(),
+                viewport.getHeight(),
                 span.frac()
         );
 
-        var sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-        var lo = colorView(levels[span.lo()]);
-        if (lo == null) return;
-        var hi = colorView(levels[span.hi()]);
-        if (hi == null) return;
+        if (first) {
+            var original = Graphics.colorView(pyramid.levels.getFirst());
+            if (original == null) return false;
+            replace(target, lo, hi, original, box, viewport.getHeight());
+            return true;
+        }
+        return withSnapshot(target, viewport, view -> replace(target, lo, hi, view, box, viewport.getHeight()));
+    }
 
+    public boolean withSnapshot(GpuTextureView target, RenderViewport viewport, Consumer<GpuTextureView> action) {
+        var desc = scratch(viewport.getWidth(), viewport.getHeight());
+        var snapshot = Render.Buffers.getResourcePool().acquire(desc);
+        try {
+            var view = Graphics.colorView(snapshot);
+            if (view == null) return false;
+            copy(target, view);
+            action.accept(view);
+            return true;
+        } finally {
+            Render.Buffers.getResourcePool().release(desc, snapshot);
+        }
+    }
+
+    private void replace(GpuTextureView target, GpuTextureView lo, GpuTextureView hi,
+                         GpuTextureView previous, PixelBox box, int height) {
+        var sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
         var encoder = Graphics.getDevice().createCommandEncoder();
         try (var rp = encoder.createRenderPass(
                 () -> "Backdrop fillRegion -> " + target, target, Optional.empty()
@@ -127,72 +142,49 @@ public final class BackdropBlurEngine {
             rp.setPipeline(Graphics.getCompiledPipeline(Render.RenderPipelines.BACKDROP_SAMPLE));
             rp.setUniform("Sampler0", lo, sampler);
             rp.setUniform("Sampler1", hi, sampler);
+            rp.setUniform("Sampler2", previous, Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             rp.setUniform("BackdropInfo", requireUbo().slice());
             rp.setVertexBuffer(0, Render.Buffers.getInstance().getFSQuadVBNDC().slice());
             var seq = Graphics.getSequentialBuffer(VertexFormat.Mode.QUADS);
             rp.setIndexBuffer(seq.getBuffer(6), seq.type());
-            rp.enableScissor(sx, sy, sw, sh);
+            rp.enableScissor(box.getLeft(), height - box.getBottom(), box.getWidth(), box.getHeight());
             rp.drawIndexed(6, 1, 0, 0, 0);
             rp.disableScissor();
         }
     }
 
-    private void blurDown(TextureTarget out, GpuTextureView source, float radius) {
+    private boolean blurDown(TextureTarget out, GpuTextureView source, float radius) {
         var w = out.width;
         var h = out.height;
-        var desc = new RenderTargetDescriptor(
-                w,
-                h,
-                new RenderTargetDescriptor.TextureProperties(new Vector4f(0f), GpuFormat.RGBA8_UNORM),
-                null
-        );
+        var desc = scratch(w, h);
         var swap = Render.Buffers.getResourcePool().acquire(desc);
         try {
             var swapView = Graphics.colorView(swap);
-            if (swapView == null) return;
+            if (swapView == null) return false;
             var blurUboSlice = Render.BlurUniforms.getBlurUniformsBuffer().slice();
             var sampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             var uniforms = List.of(new UniformBinding("BlurInfo", blurUboSlice));
             var outColor = Graphics.colorView(out);
-            if (outColor == null) return;
+            if (outColor == null) return false;
 
             Render.BlurUniforms.writeBlurUniforms(new Vector2f(w, h), 1f, 0f, radius);
             Render.runBlitPass(
-                    swapView, null, true, false,
-                    Render.RenderPipelines.GAUSSIAN_BLUR,
+                    swapView, null, false, false,
+                    Render.RenderPipelines.UI_GAUSSIAN_BLUR,
                     Render.Buffers.getInstance().getFSQuadVBNDC(),
                     List.of(new TextureBinding("Sampler0", source, sampler)), uniforms
             );
             Render.BlurUniforms.writeBlurUniforms(new Vector2f(w, h), 0f, 1f, radius);
             Render.runBlitPass(
-                    outColor, null, true, false,
-                    Render.RenderPipelines.GAUSSIAN_BLUR,
+                    outColor, null, false, false,
+                    Render.RenderPipelines.UI_GAUSSIAN_BLUR,
                     Render.Buffers.getInstance().getFSQuadVBNDC(),
                     List.of(new TextureBinding("Sampler0", swapView, sampler)), uniforms
             );
+            return true;
         } finally {
             Render.Buffers.getResourcePool().release(desc, swap);
         }
-    }
-
-    private int countActiveLevels() {
-        return levels.length;
-    }
-
-    private void ensureTargets(int width, int height, int layerCount) {
-        if (baseW == width && baseH == height && baseLayers >= layerCount) return;
-        for (var level : levels) if (level != null) level.destroyBuffers();
-        Arrays.fill(levels, null);
-        var sizes = BackdropBlur.pyramidSize(width, height, layerCount);
-        for (var i = 0; i < layerCount; i++) {
-            var size = sizes.get(i);
-            levels[i] = Graphics.target(
-                    "BackdropBlur-L" + i, size.width(), size.height(), GpuFormat.RGBA8_UNORM, null
-            );
-        }
-        baseW = width;
-        baseH = height;
-        baseLayers = layerCount;
     }
 
     private GpuBuffer requireUbo() {
@@ -225,9 +217,57 @@ public final class BackdropBlurEngine {
         }
     }
 
-    @Nullable
-    private static GpuTextureView colorView(@Nullable TextureTarget target) {
-        return target == null ? null : Graphics.colorView(target);
+    public static final class Pyramid<T> {
+        private final List<T> levels = new ArrayList<>();
+        private final BiFunction<Integer, BackdropBlur.Size, T> allocate;
+        private final Consumer<T> retire;
+        private int width;
+        private int height;
+        private int active;
+        private float sigma;
+
+        public Pyramid(BiFunction<Integer, BackdropBlur.Size, T> allocate, Consumer<T> retire) {
+            this.allocate = allocate;
+            this.retire = retire;
+        }
+
+        public int capacity() {
+            return levels.size();
+        }
+
+        public int activeLevels() {
+            return active;
+        }
+
+        public Optional<BackdropBlur.LevelSpan> readySpan(float radius) {
+            if (radius <= 0f || !Float.isFinite(radius) || active == 0) return Optional.empty();
+            var count = BackdropBlur.layersFor(radius, sigma);
+            if (count > active) return Optional.empty();
+            return Optional.of(BackdropBlur.levelSpan(radius, sigma, count));
+        }
+
+        public void capture(int width, int height, float maxRadius, float guiScale, boolean retainCapacity, IntPredicate write) {
+            active = 0;
+            if (maxRadius <= 0f || !Float.isFinite(maxRadius) || width <= 0 || height <= 0) return;
+            sigma = BackdropBlur.SIGMA_SCALE * guiScale;
+            var count = BackdropBlur.layersFor(maxRadius, sigma);
+            if (this.width != width || this.height != height || !retainCapacity) {
+                clear(retire);
+                this.width = width;
+                this.height = height;
+            }
+            if (count > capacity()) {
+                var sizes = BackdropBlur.pyramidSize(width, height, count);
+                for (int i = capacity(); i < count; i++) levels.add(allocate.apply(i, sizes.get(i)));
+            }
+            while (active < count && write.test(active)) active++;
+        }
+
+        private void clear(Consumer<T> release) {
+            active = 0;
+            levels.forEach(release);
+            levels.clear();
+        }
     }
 
     private record BackdropUniforms(

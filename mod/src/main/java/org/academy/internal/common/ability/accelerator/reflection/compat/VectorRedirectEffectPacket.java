@@ -1,25 +1,19 @@
 package org.academy.internal.common.ability.accelerator.reflection.compat;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.client.render.vfx.VectorRedirectVfx;
-import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
-@PacketTarget(ThreadType.CLIENT)
 public final class VectorRedirectEffectPacket
-        extends Packet<ClientPacketListener, VectorRedirectEffectPacket> {
+        implements Clientbound {
     public static final StreamCodec<ByteBuf, VectorRedirectEffectPacket> CODEC = StreamCodec.of(
             (buffer, packet) -> {
                 AcademyStreamCodecs.VEC3.encode(buffer, packet.mirrorPoint);
@@ -103,11 +97,6 @@ public final class VectorRedirectEffectPacket
 
     private static <E> E enumValue(E[] values, int ordinal, E fallback) {
         return ordinal >= 0 && ordinal < values.length ? values[ordinal] : fallback;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, VectorRedirectEffectPacket> getPacketType() {
-        return PacketTypes.VECTOR_REDIRECT_EFFECT.get();
     }
 
     public static final class Client {

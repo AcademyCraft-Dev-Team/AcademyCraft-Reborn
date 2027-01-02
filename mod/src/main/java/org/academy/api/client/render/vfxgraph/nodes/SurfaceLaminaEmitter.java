@@ -12,18 +12,17 @@ import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-
+import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
-
-import org.jspecify.annotations.Nullable;
 import static org.academy.api.client.render.vfxgraph.shape.SurfaceLaminaGeometry.smooth;
 
 public final class SurfaceLaminaEmitter {
     private static final String[] PART_PROGRESS = {"repair_progress_0", "repair_progress_1", "repair_progress_2",
             "repair_progress_3", "repair_progress_4", "repair_progress_5"};
 
-    private SurfaceLaminaEmitter() { }
+    private SurfaceLaminaEmitter() {
+    }
 
     public static List<PropertySpec> properties() {
         return List.of(text("mode", "disassemble"), text("surface", "surface"),
@@ -61,7 +60,9 @@ public final class SurfaceLaminaEmitter {
         var normals = new Vector3f[origins.length];
         var valid = new boolean[origins.length];
         for (int i = 0; i < origins.length; i++) {
-            origins[i] = new Vector3f(); axes[i] = new Vector3f(); normals[i] = new Vector3f();
+            origins[i] = new Vector3f();
+            axes[i] = new Vector3f();
+            normals[i] = new Vector3f();
         }
         return (buffer, context) -> {
             slots.update(buffer, context);
@@ -86,7 +87,8 @@ public final class SurfaceLaminaEmitter {
                     ? SurfaceDetailSelector.validDetail(detailValue.asInt()) : SurfaceDetailSelector.FULL;
             float width = Math.clamp(FeatherArrayEmitter.live(context, "width", 0.6f), 0.05f, 16);
             float height = Math.clamp(FeatherArrayEmitter.live(context, "height", 1.8f), 0.05f, 32);
-            min.set(-width / 2, 0, -width / 2); max.set(width / 2, height, width / 2);
+            min.set(-width / 2, 0, -width / 2);
+            max.set(width / 2, height, width / 2);
             camera.set(context.paramVec3("camera", 0, 0), context.paramVec3("camera", 1, 2), context.paramVec3("camera", 2, -8));
             long seed = (long) FeatherArrayEmitter.live(context, "seed", 42);
             for (int patch = 0; patch < patches; patch++) {
@@ -95,9 +97,10 @@ public final class SurfaceLaminaEmitter {
                 float envelope = smooth(progress / 0.06f) * smooth((1 - progress) / (repair ? 0.2f : 0.28f));
                 for (int strand = 0; strand < strands; strand++) {
                     int ordinal = patch * strands + strand;
-                    int particle = slots.index(ordinal);
-                    buffer.setAlpha(particle, 0);
                     valid[ordinal] = false;
+                    int particle = slots.index(ordinal);
+                    if (particle < 0) continue;
+                    buffer.setAlpha(particle, 0);
                     if (patch >= activePatches || strand >= activeStrands || envelope * strength <= 0) continue;
                     long random = seed + patch * 3571L + strand * 7919L;
                     int column = repair ? strand / 2 : strand;
@@ -114,14 +117,19 @@ public final class SurfaceLaminaEmitter {
                             && sample(sampler, patch, tipU, tipV, min, max, identity, tip, scratchNormal)
                             && sample(sampler, patch, u - du, rootV, min, max, identity, acrossA, scratchNormal)
                             && sample(sampler, patch, u + du, rootV, min, max, identity, acrossB, scratchNormal);
-                    if (!sampled || !root.isFinite() || !tip.isFinite() || !normal.isFinite() || normal.lengthSquared() < 0.00001f) continue;
+                    if (!sampled || !root.isFinite() || !tip.isFinite() || !normal.isFinite() || normal.lengthSquared() < 0.00001f)
+                        continue;
                     normal.normalize();
                     axis.set(tip).sub(root);
                     float length = axis.length();
                     float layerWidth = acrossA.distance(acrossB);
-                    if (!Float.isFinite(length) || !Float.isFinite(layerWidth) || length < 0.002f || layerWidth < 0.001f) continue;
+                    if (!Float.isFinite(length) || !Float.isFinite(layerWidth) || length < 0.002f || layerWidth < 0.001f)
+                        continue;
                     root.fma(0.007f, normal);
-                    origins[ordinal].set(root); axes[ordinal].set(axis); normals[ordinal].set(normal); valid[ordinal] = true;
+                    origins[ordinal].set(root);
+                    axes[ordinal].set(axis);
+                    normals[ordinal].set(normal);
+                    valid[ordinal] = true;
                     float proximity = smooth((camera.distance(root) - 0.1f) / 0.16f);
                     float shade = (0.26f + light * 0.71f) * (0.97f + VfxNoise.unit(random, 3) * 0.03f);
                     write(buffer, particle, root, axis, normal, layerWidth / length,
@@ -132,6 +140,7 @@ public final class SurfaceLaminaEmitter {
             }
             for (int fragment = 0; fragment < fragments; fragment++) {
                 int particle = slots.index(patches * strands + fragment);
+                if (particle < 0) continue;
                 buffer.setAlpha(particle, 0);
                 if (fragment >= Math.ceil(fragments * lod)) continue;
                 int sourcePatch = fragment % activePatches;
@@ -165,7 +174,8 @@ public final class SurfaceLaminaEmitter {
 
     private static boolean sample(@Nullable SurfaceSampler sampler, int patch, float u, float v, Vector3f min, Vector3f max,
                                   Matrix4f identity, Vector3f point, Vector3f normal) {
-        u = Math.clamp(u, 0.015f, 0.985f); v = Math.clamp(v, 0.015f, 0.985f);
+        u = Math.clamp(u, 0.015f, 0.985f);
+        v = Math.clamp(v, 0.015f, 0.985f);
         if (sampler != null) return sampler.sample(patch, u, v, point, normal);
         SurfaceSampler.box(4, u, v, min, max, identity, point, normal);
         return true;
@@ -188,10 +198,19 @@ public final class SurfaceLaminaEmitter {
     }
 
     private static float property(VfxBlock block, String key, float fallback) {
-        try { float value = Float.parseFloat(block.properties().getOrDefault(key, Float.toString(fallback))); return Float.isFinite(value) ? value : fallback; }
-        catch (NumberFormatException ignored) { return fallback; }
+        try {
+            float value = Float.parseFloat(block.properties().getOrDefault(key, Float.toString(fallback)));
+            return Float.isFinite(value) ? value : fallback;
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 
-    private static PropertySpec number(String id, float value) { return new PropertySpec(id, id, ValueType.FLOAT, Value.of(value), Optional.empty()); }
-    private static PropertySpec text(String id, String value) { return new PropertySpec(id, id, ValueType.STRING, Value.string(value), Optional.empty()); }
+    private static PropertySpec number(String id, float value) {
+        return new PropertySpec(id, id, ValueType.FLOAT, Value.of(value), Optional.empty());
+    }
+
+    private static PropertySpec text(String id, String value) {
+        return new PropertySpec(id, id, ValueType.STRING, Value.string(value), Optional.empty());
+    }
 }

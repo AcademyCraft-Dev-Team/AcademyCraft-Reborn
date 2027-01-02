@@ -1,6 +1,5 @@
 package org.academy.addon.common.darkmatter.skills.lv1;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -10,14 +9,11 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -35,7 +31,7 @@ import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.addon.client.AddonResources;
 import org.academy.addon.common.darkmatter.Darkmatter;
-import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
+import org.academy.addon.common.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.addon.common.darkmatter.program.ServerDarkmatterProgramRuntime;
 import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv2.DarkmatterCut;
@@ -58,18 +54,15 @@ import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
-
 import static org.academy.AcademyServices.*;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
@@ -110,7 +103,7 @@ public final class DarkmatterDisassemble extends Skill {
                 Client.KEY_NAME_CAST,
                 InputSystem.combo(InputSystem.InputType.MOUSE, InputConstants.MOUSE_BUTTON_LEFT,
                         InputConstants.RELEASE, GLFW.GLFW_MOD_ALT)
-        ), context -> Client.cast());
+        ), unused -> Client.cast());
     }
 
     @Override
@@ -132,6 +125,7 @@ public final class DarkmatterDisassemble extends Skill {
         public static final String KEY_NAME_CAST = AddonSkillNames.DARKMATTER_DISASSEMBLE + "_cast";
         public static Config CONFIG = new Config();
 
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -142,11 +136,8 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         public static class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
                 public Config getDefault() {
@@ -163,12 +154,14 @@ public final class DarkmatterDisassemble extends Skill {
 
     public static final class Server {
         private static final RandomSource SLASH_POSE_RANDOM = RandomSource.create();
+
+        @SuppressWarnings("unused")
         private Server() {
         }
 
         @SubscribePacket
-        public static void handle(CastPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(CastPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!(player.level() instanceof ServerLevel level)) return;
             var hit = pick(level, player);
             if (hit == null) return;
@@ -232,7 +225,7 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         public static ProgramBlockDestroyStatus programBlockDestroyStatus(@Nullable ServerPlayer player, @Nullable BlockPos position,
-                Predicate<Vec3> reachable, @Nullable Projection projection) {
+                                                                          Predicate<Vec3> reachable, @Nullable Projection projection) {
             if (player == null || position == null) {
                 return ProgramBlockDestroyStatus.INVALID_TARGET;
             }
@@ -264,7 +257,7 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         public static boolean tryProgramDestroyBlock(ServerPlayer player, BlockPos position,
-                Predicate<Vec3> reachable, float baseCost, @Nullable Projection projection) {
+                                                     Predicate<Vec3> reachable, float baseCost, @Nullable Projection projection) {
             if (!Float.isFinite(baseCost)
                     || baseCost < 0.0f
                     || programBlockDestroyStatus(player, position, reachable, projection) != ProgramBlockDestroyStatus.ALLOWED) {
@@ -277,7 +270,8 @@ public final class DarkmatterDisassemble extends Skill {
                 var phase = DarkmatterPhase.weights(player);
 
                 if (projection != null && !projection.blockAvailable(player, true)
-                        || !isStructurallyBreakable(level, player, position, phase.alpha(), context.milestone())) return;
+                        || !isStructurallyBreakable(level, player, position, phase.alpha(), context.milestone()))
+                    return;
                 destroyed[0] = destroyWithPhaseDrops(
                         level,
                         player,
@@ -338,8 +332,7 @@ public final class DarkmatterDisassemble extends Skill {
 
         public static boolean tryAutomatedAttack(ServerPlayer player, @Nullable LivingEntity target) {
             var reach = AddonSkills.DARKMATTER_DISASSEMBLE.get().scaledRange(player, RANGE);
-            if (!(player.level() instanceof ServerLevel level)
-                    || target == null || target.level() != level || !target.isAlive()
+            if (target == null || target.level() != player.level() || !target.isAlive()
                     || player.distanceToSqr(target) > reach * reach
                     || !player.hasLineOfSight(target)) return false;
             return disassembleAt(player, target.getBoundingBox().getCenter(), null, Direction.UP);
@@ -361,7 +354,7 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         public static boolean tryProgramAttack(ServerPlayer player, LivingEntity target,
-                Predicate<Vec3> reachable, float damageScale, float baseCost, @Nullable Projection projection) {
+                                               Predicate<Vec3> reachable, float damageScale, float baseCost, @Nullable Projection projection) {
             if (!Float.isFinite(damageScale)
                     || damageScale < 0.0f
                     || damageScale > 2.0f
@@ -373,13 +366,12 @@ public final class DarkmatterDisassemble extends Skill {
             }
             var attacked = new boolean[1];
             var skill = AddonSkills.DARKMATTER_DISASSEMBLE.get();
-            return skill.executeProgramActive(player, unused -> baseCost, (context, actualCost) -> {
+            return skill.executeProgramActive(player, unused -> baseCost, (context, unused) -> {
                 if (!canProgramAttack(player, target, reachable, projection)) return;
                 attacked[0] = true;
                 var system = ABILITIES.system(player);
                 var phase = DarkmatterPhase.weights(player);
                 var damage = (4.0f + 2.0f * phase.alpha())
-                        * system.getPlayerAbilityPowerMultiplier(player.getUUID())
                         * system.getPlayerDamageMultiplier(player.getUUID())
                         * damageScale;
                 var source = SkillDamageSource.of(player, skill);
@@ -390,7 +382,8 @@ public final class DarkmatterDisassemble extends Skill {
                 if (hurt) {
                     DarkmatterRadiation.Server
                             .addDisassemblyExposure(player, target, phase.beta());
-                    if (player.level() == level) DarkmatterGraphEffects.disassemble(player, target, target.getBoundingBox().getCenter());
+                    if (player.level() == level)
+                        DarkmatterGraphEffects.disassemble(player, target, target.getBoundingBox().getCenter());
                     else DarkmatterGraphEffects.disassemble(target);
                 }
                 AddonSkillSounds.DARKMATTER_DISASSEMBLE_RAY.play(player);
@@ -412,12 +405,9 @@ public final class DarkmatterDisassemble extends Skill {
         }
 
         public static boolean canProgramAttack(ServerPlayer player, LivingEntity target,
-                Predicate<Vec3> reachable, @Nullable Projection projection) {
+                                               Predicate<Vec3> reachable, @Nullable Projection projection) {
             if (projection != null) return projection.permits(player, target, true) && validTarget(player, target);
-            return player != null
-                    && target != null
-                    && player.level() instanceof ServerLevel level
-                    && target.level() == level
+            return target.level() == player.level()
                     && validTarget(player, target)
                     && reachable.test(target.position())
                     && player.hasLineOfSight(target);
@@ -432,40 +422,24 @@ public final class DarkmatterDisassemble extends Skill {
                     && range <= ServerDarkmatterProgramRuntime.MAX_ACTION_RANGE;
         }
 
-        static double maximumRange(float alpha, int milestone) {
-            return RANGE;
-        }
-
-        static double gammaRadius(float gamma, int milestone, int sixWingsMilestone) {
+        static double gammaRadius(float gamma, int ignoredMilestone, int ignoredSixWingsMilestone) {
             if (!(gamma > 0.0f)) return 0.0;
             return 1.0 + gamma;
         }
 
-        static float penetration(float beta, int milestone) {
+        static float penetration(float beta, int ignoredMilestone) {
             return Math.min(0.5f, Math.max(0.0f, beta) * 0.10f);
         }
 
-        static int corrosionTicks(float beta, int milestone) {
+        static int corrosionTicks(float beta, int ignoredMilestone) {
             return Math.round(40.0f + Math.max(0.0f, beta) * 20.0f);
         }
 
         private static boolean hurtWithArmorPenetration(LivingEntity target, ServerLevel level,
                                                         DamageSource source,
                                                         float damage, float penetration) {
-            var armor = target.getAttribute(Attributes.ARMOR);
-            if (armor == null) return DarkmatterTargeting.hurt(level, target, source, damage);
-            var existing = armor.getModifier(ARMOR_PENETRATION_ID);
-            if (existing != null) armor.removeModifier(ARMOR_PENETRATION_ID);
-            armor.addTransientModifier(new AttributeModifier(
-                    ARMOR_PENETRATION_ID,
-                    -Math.clamp(penetration, 0.0f, 0.5f),
-                    AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
-            try {
-                return DarkmatterTargeting.hurt(level, target, source, damage);
-            } finally {
-                armor.removeModifier(ARMOR_PENETRATION_ID);
-                if (existing != null) armor.addTransientModifier(existing);
-            }
+            return DarkmatterModifierRuntime.hurtWithArmorModifier(level, target, source, damage,
+                    ARMOR_PENETRATION_ID, Math.clamp(penetration, 0.0f, 0.5f));
         }
 
         private static boolean isStructurallyBreakable(
@@ -501,7 +475,7 @@ public final class DarkmatterDisassemble extends Skill {
             return !event.isCanceled();
         }
 
-        static float maximumHardness(float alpha, int milestone) {
+        static float maximumHardness(float alpha, int ignoredMilestone) {
             return 10.0f + Math.max(0.0f, alpha) * 10.0f;
         }
 
@@ -521,7 +495,7 @@ public final class DarkmatterDisassemble extends Skill {
             }
             var skill = AddonSkills.DARKMATTER_DISASSEMBLE.get();
             var applied = new boolean[1];
-            var executed = skill.executeActive(player, (context, actualCost) -> {
+            var executed = skill.executeActive(player, (context, unused) -> {
                 var phase = DarkmatterPhase.weights(player);
                 var damageRadius = skill.scaledRange(player, damageRadius(phase.alpha()));
                 var targets = level.getEntitiesOfClass(
@@ -539,13 +513,7 @@ public final class DarkmatterDisassemble extends Skill {
                 for (var target : targets) {
                     var wasAlive = target.isAlive();
                     float healthBefore = target.getHealth();
-                    var detonation = DarkmatterLawMark.detonate(player, target);
-                    if (detonation > 0.0f) {
-                        target.invulnerableTime = 0;
-                        DarkmatterLawMark.damageDetonation(target, source, detonation);
-                        target.invulnerableTime = 0;
-                        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
-                    }
+                    DarkmatterModifierRuntime.detonateAndWeaken(player, target, source);
                     if (target.isAlive()) {
                         var hurt = hurtWithArmorPenetration(
                                 target, level, source, damage,
@@ -560,7 +528,7 @@ public final class DarkmatterDisassemble extends Skill {
                     if (wasAlive && !target.isAlive()) {
                         Darkmatter.resourceService().creditEarnedMatter(
                                 player, target.getMaxHealth() / 10.0f);
-                                AddonSkillSounds.DARKMATTER_DISASSEMBLE_RECOVER.pulse(player, player.position(), 6);
+                        AddonSkillSounds.DARKMATTER_DISASSEMBLE_RECOVER.pulse(player, player.position(), 6);
                     }
                     if (target.getHealth() < healthBefore || wasAlive && !target.isAlive()) {
                         DarkmatterGraphEffects.disassemble(player, target, impact);
@@ -690,8 +658,7 @@ public final class DarkmatterDisassemble extends Skill {
                 int limit,
                 Predicate<BlockPos> matches
         ) {
-            return traverseConnected(
-                    origin, limit, List.of(Direction.values()), matches);
+            return traverseConnected(origin, limit, List.of(Direction.values()), matches);
         }
 
         static List<BlockPos> connectedTargets(
@@ -702,8 +669,7 @@ public final class DarkmatterDisassemble extends Skill {
         ) {
             if (neighborOrder == null || neighborOrder.size() != Direction.values().length
                     || new HashSet<>(neighborOrder).size() != Direction.values().length) {
-                return traverseConnected(
-                        origin, limit, List.of(Direction.values()), matches);
+                return connectedTargets(origin, limit, matches);
             }
             var surface = traverseConnected(
                     origin, limit,
@@ -791,14 +757,6 @@ public final class DarkmatterDisassemble extends Skill {
             }
         }
 
-        public enum ProgramBlockDestroyStatus {
-            ALLOWED,
-            INVALID_TARGET,
-            OUT_OF_RANGE,
-            DESTRUCTION_DISABLED,
-            UNBREAKABLE_OR_PROTECTED
-        }
-
         public static ItemStack createLootTool(@Nullable RegistryAccess access, int fortune) {
             var tool = new ItemStack(
                     AddonItems.DARKMATTER_TOOL.get());
@@ -809,21 +767,23 @@ public final class DarkmatterDisassemble extends Skill {
             return tool;
         }
 
+        public enum ProgramBlockDestroyStatus {
+            ALLOWED,
+            INVALID_TARGET,
+            OUT_OF_RANGE,
+            DESTRUCTION_DISABLED,
+            UNBREAKABLE_OR_PROTECTED
+        }
+
         private record Hit(@Nullable LivingEntity entity, @Nullable BlockHitResult block, Vec3 location) {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class CastPacket extends Packet<ServerGamePacketListenerImpl, CastPacket> {
+    public static final class CastPacket implements Serverbound {
         public static final CastPacket INSTANCE = new CastPacket();
         public static final StreamCodec<ByteBuf, CastPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private CastPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
-            return AddonPacketTypes.DARKMATTER_DISASSEMBLE_CAST.get();
         }
     }
 }

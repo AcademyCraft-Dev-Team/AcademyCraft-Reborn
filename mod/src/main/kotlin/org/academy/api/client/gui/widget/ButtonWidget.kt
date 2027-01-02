@@ -35,6 +35,15 @@ open class ButtonWidget() : FrameLayoutWidget() {
         }
     }
 
+    internal override fun cancelPointer() {
+        if (isPointerDown) {
+            isPointerDown = false
+            updateStateAnimator()
+            invalidate()
+        }
+        super.cancelPointer()
+    }
+
     override fun onMouseReleased(event: MouseEvent) {
         if (event.button == InputConstants.MOUSE_BUTTON_LEFT && isPointerDown) {
             isPointerDown = false

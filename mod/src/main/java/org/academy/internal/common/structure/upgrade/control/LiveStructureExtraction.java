@@ -318,8 +318,12 @@ public final class LiveStructureExtraction implements StructureExtraction {
         return LiveExtractionMotion.terrainBounds(host, reference, bounds, duration);
     }
     public static void beforeSubstep(ServerLevel host, double seconds) {
+        beforeSubstep(host, false, seconds);
+    }
+
+    public static void beforeSubstep(ServerLevel host, boolean sable, double seconds) {
         requireThread(host);
-        LiveExtractionMotion.beforeSubstep(host, seconds);
+        LiveExtractionMotion.beforeSubstep(host, sable, seconds);
     }
     public static void cancel(ServerLevel host, StructureRef reference, UUID control) {
         requireThread(host);

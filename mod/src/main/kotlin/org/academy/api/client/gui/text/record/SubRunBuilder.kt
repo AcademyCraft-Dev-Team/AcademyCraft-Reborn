@@ -1,10 +1,10 @@
 package org.academy.api.client.gui.text.record
 
-import org.academy.api.client.render.gpu.GpuTextureView
 import org.academy.api.client.gui.text.atlas.AtlasSpec
 import org.academy.api.client.gui.text.device.GlyphExpander
 import org.academy.api.client.gui.text.model.GlyphKind
 import org.academy.api.client.gui.text.model.TextBlob
+import org.academy.api.client.render.gpu.GpuTextureView
 
 object SubRunBuilder {
     fun make(
@@ -23,16 +23,13 @@ object SubRunBuilder {
             bitmapOriginX, bitmapOriginY
         )
 
-        val groups = LinkedHashMap<RunKey, MutableList<GlyphQuad>>()
-        for (g in deviceGlyphs) {
-            if (!g.x.isFinite() || !g.y.isFinite() || !g.width.isFinite() || !g.height.isFinite()) continue
-            val key = RunKey(g.kind, g.textureView)
-            groups.getOrPut(key) { ArrayList() }.add(
+        val groups = consecutiveRuns(deviceGlyphs, { RunKey(it.kind, it.textureView) }) { g ->
+            if (g.x.isFinite() && g.y.isFinite() && g.width.isFinite() && g.height.isFinite()) {
                 GlyphQuad(
                     g.x, g.y, g.width, g.height, g.u0, g.v0, g.u1, g.v1,
                     red, green, blue, alpha, g.fadeLeft, g.fadeRight
                 )
-            )
+            } else null
         }
 
         val commands: MutableList<GlyphRunDrawCommand> = ArrayList(groups.size)
@@ -48,6 +45,22 @@ object SubRunBuilder {
             )
         }
         return commands
+    }
+
+    internal inline fun <T, K, V : Any> consecutiveRuns(
+        items: List<T>,
+        keyOf: (T) -> K,
+        convert: (T) -> V?
+    ): List<Pair<K, MutableList<V>>> {
+        val runs = ArrayList<Pair<K, MutableList<V>>>()
+        for (item in items) {
+            val value = convert(item) ?: continue
+            val key = keyOf(item)
+            val last = runs.lastOrNull()
+            if (last == null || last.first != key) runs.add(key to arrayListOf(value))
+            else last.second.add(value)
+        }
+        return runs
     }
 
     private data class RunKey(val kind: GlyphKind, val texture: GpuTextureView)

@@ -7,8 +7,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
-import org.misaka.MisakaNetwork;
-
 import java.util.List;
 import java.util.Set;
 
@@ -33,6 +31,5 @@ public final class AcademyCraftClientData {
                 output, registries, List.of(new AcademyCraftAdvancementProvider())
         ));
         generator.addProvider(event.includeServer(), new AcademyCraftRecipeProvider(output, registries));
-        MisakaNetwork.shutdownExecutorService();
     }
 }

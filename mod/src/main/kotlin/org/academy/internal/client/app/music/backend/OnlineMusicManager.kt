@@ -20,15 +20,11 @@ import org.academy.internal.client.app.music.qq.QqAudioCache
 import org.academy.internal.client.app.music.qq.QqCredentialManager
 import org.academy.internal.client.app.music.qq.QqLoginService
 import org.academy.internal.client.app.music.session.JukeboxSessionController
+import org.academy.internal.client.app.music.session.MusicPlaybackSession
 import org.academy.internal.client.app.music.session.RoomSessionController
 import org.academy.internal.client.app.music.session.SharedAccountClient
-import org.academy.internal.client.app.music.session.MusicPlaybackSession
 import org.academy.internal.common.music.SharedTrackEntry
-import org.academy.internal.common.music.provider.AudioFormat
-import org.academy.internal.common.music.provider.HttpUtil
-import org.academy.internal.common.music.provider.MusicProviders
-import org.academy.internal.common.music.provider.MusicIoExecutor
-import org.academy.internal.common.music.provider.ProviderCredential
+import org.academy.internal.common.music.provider.*
 import org.academy.internal.common.network.MusicSyncPackets
 import org.misaka.MisakaNetworkClient
 import org.misaka.api.common.network.annotation.SubscribePacket
@@ -309,6 +305,7 @@ object OnlineMusicManager {
         loginProvider = null
         loginFuture = null
         loginState = LoginState.IDLE
+        AccountAvatarCache.cache.clear(selectedProvider)
         status = "${providerLabel(selectedProvider)}：已退出登录"
         bumpRevision()
     }
@@ -641,7 +638,8 @@ object OnlineMusicManager {
     private fun rootMessage(throwable: Throwable?): String {
         var current = throwable ?: return "未知错误"
         while (current.cause != null && (current is CompletionException || current is ExecutionException
-                    || current.javaClass == RuntimeException::class.java)) {
+                    || current.javaClass == RuntimeException::class.java)
+        ) {
             current = current.cause!!
         }
         return current.message?.takeIf(String::isNotBlank) ?: current.javaClass.simpleName

@@ -6,7 +6,6 @@ import org.academy.api.common.ability.program.ProgramNodeType;
 import org.academy.api.common.registries.Registries;
 import org.academy.internal.common.ability.program.ProgramFactorCatalog;
 import org.academy.internal.common.ability.program.ProgramGroupAction;
-
 import java.util.Comparator;
 import java.util.HashMap;
 
@@ -31,7 +30,7 @@ public final class AbilityProgramNodeTypes {
                 }));
         builtIns.entrySet().stream()
                 .sorted(Comparator.comparing(entry -> entry.getKey().toString()))
-                .forEach(entry -> REGISTER.register(entry.getKey().getPath(), entry::getValue));
+                .forEach(entry -> REGISTER.register(entry.getKey().getPath(), () -> entry.getValue()));
     }
 
     private AbilityProgramNodeTypes() {

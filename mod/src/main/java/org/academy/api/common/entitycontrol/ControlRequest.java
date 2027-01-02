@@ -3,7 +3,6 @@ package org.academy.api.common.entitycontrol;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -20,6 +19,10 @@ public record ControlRequest(
     public static final UUID DEFAULT_SCOPE = new UUID(0L, 0L);
 
     public ControlRequest {
+        Objects.requireNonNull(controller, "controller");
+        Objects.requireNonNull(subject, "subject");
+        Objects.requireNonNull(source, "source");
+        Objects.requireNonNull(scopeId, "scopeId");
         directives = List.copyOf(Objects.requireNonNull(directives, "directives"));
         if (expiresAt < 0L) {
             throw new IllegalArgumentException("expiresAt must not be negative");

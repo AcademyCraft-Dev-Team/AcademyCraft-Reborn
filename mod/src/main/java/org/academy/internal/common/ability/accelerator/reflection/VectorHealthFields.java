@@ -7,19 +7,19 @@ import net.minecraft.world.entity.player.Player;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
-
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.HashSet;
 
 public final class VectorHealthFields {
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
     private static final ClassValue<Set<String>> MERGED = new ClassValue<>() {
-        @Override protected Set<String> computeValue(Class<?> type) {
+        @Override
+        protected Set<String> computeValue(Class<?> type) {
             var signatures = new HashSet<String>();
             for (var method : type.getDeclaredMethods()) {
                 if (method.isAnnotationPresent(MixinMerged.class)) {
@@ -32,7 +32,8 @@ public final class VectorHealthFields {
     };
 
     private static final ClassValue<List<Field>> OWNER_FIELDS = new ClassValue<>() {
-        @Override protected List<Field> computeValue(Class<?> type) {
+        @Override
+        protected List<Field> computeValue(Class<?> type) {
             var fields = new ArrayList<Field>();
             for (var parent = type; parent != null && parent != Object.class; parent = parent.getSuperclass()) {
                 for (var field : parent.getDeclaredFields()) {
@@ -44,7 +45,8 @@ public final class VectorHealthFields {
         }
     };
 
-    private VectorHealthFields() {}
+    private VectorHealthFields() {
+    }
 
     public static float guardFloat(Object storage, float current, float requested, int direction) {
         return (towardDeath(Float.compare(requested, current), direction) || !Float.isFinite(requested))
@@ -94,13 +96,13 @@ public final class VectorHealthFields {
 
     private static boolean platformStateWrite() {
         return WALKER.walk(frames -> frames.dropWhile(frame -> frame.getDeclaringClass() == VectorHealthFields.class)
-                .findFirst().map(frame -> {
+                .limit(1).anyMatch(frame -> {
                     var type = frame.getDeclaringClass();
                     return (type == Entity.class || type == LivingEntity.class || type == Player.class
                             || type == ServerPlayer.class || type == VectorReflection.Server.class
                             || type == VectorReflectionRuntime.class)
                             && !MERGED.get(type).contains(frame.getMethodName() + frame.getDescriptor());
-                }).orElse(false));
+                }));
     }
 
     private static @Nullable Entity owner(Object storage) {

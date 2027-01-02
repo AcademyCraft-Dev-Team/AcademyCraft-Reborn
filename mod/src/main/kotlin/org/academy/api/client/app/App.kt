@@ -4,6 +4,10 @@ import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.widget.WidgetContext
 
 interface App {
+    enum class Transition { CROSSFADE, FADE_THROUGH }
+
+    val transition: Transition get() = Transition.CROSSFADE
+
     fun createContext(): WidgetContext
 
     fun name(): String

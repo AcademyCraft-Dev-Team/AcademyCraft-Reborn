@@ -65,7 +65,7 @@ final class TornadoVolumeBlock {
             if (!fired[0]) {
                 fired[0] = true;
                 var start = buf.count();
-                for (var index = 0; index < volumeCount; index++) {
+                for (var index = 0; index < volumeCount && buf.remainingSpawns() > 0; index++) {
                     var u = ((index + 0.5f) / volumeCount + BlockSim.stableUnit(index, 7.47f) * 0.08f) % 1f;
                     volumeHeightState[index] = u;
                     volumeDepthState[index] = 0.68f + BlockSim.stableUnit(index, 4.17f) * 0.30f;
@@ -82,7 +82,7 @@ final class TornadoVolumeBlock {
                     buf.setLifetime(particle, lifetime);
                     buf.setLayer(particle, volumeLayer);
                 }
-                for (var index = 0; index < dustCount; index++) {
+                for (var index = 0; index < dustCount && buf.remainingSpawns() > 0; index++) {
                     var u = ((index + 0.5f) / dustCount + BlockSim.stableUnit(index, 3.19f) * 0.05f) % 1f;
                     dustHeightState[index] = u;
                     dustDepthState[index] = 0.78f + BlockSim.stableUnit(index, 9.41f) * 0.21f;

@@ -5,7 +5,8 @@ import org.academy.api.client.render.gpu.Graphics
 import org.academy.api.client.gui.event.CharTypedEvent
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.KeyEvent
-import org.academy.api.client.gui.event.MouseEvent
+import com.google.common.io.Closer
+import java.io.Closeable
 import org.academy.api.client.gui.frame.UiFrame
 import org.academy.api.client.gui.render.UiContext
 import org.academy.api.client.gui.widget.WidgetContainer
@@ -15,37 +16,40 @@ import org.lwjgl.glfw.GLFW
 class DesktopUiHost(
     private val app: EditorApp,
     private val environment: DesktopEnvironment,
-) {
+) : AutoCloseable {
 
     private val uiContext = UiContext()
     private var window: DesktopWindow? = null
     var target: TextureTarget? = null
         private set
 
-    val root: WidgetContainer = app.createRoot()
+    private val session = DesktopUiSession(app, environment)
+    val root: WidgetContainer get() = session.root
 
     private var imGuiBackend: ImGuiBackend? = null
 
     val imgui: ImGuiBackend?
         get() = imGuiBackend
 
-    private var mouseX = 0.0
-    private var mouseY = 0.0
-    private val pressedButtons = HashSet<Int>()
-    private var autoTuned = false
-
-    init {
-        if (!root.isAttached()) root.dispatchAttached()
-    }
+    private var cursorX = 0.0
+    private var cursorY = 0.0
+    private var windowWidth = 0
+    private var windowHeight = 0
+    private var closed = false
 
     fun bind(window: DesktopWindow) {
         this.window = window
         val handle = window.handle
         environment.clipboardGetter = { GLFW.glfwGetClipboardString(handle) ?: "" }
         environment.clipboardSetter = { text -> GLFW.glfwSetClipboardString(handle, text) }
-        GLFW.glfwSetCursorPosCallback(handle) { _, x, y -> onCursorPos(x, y) }
-        GLFW.glfwSetMouseButtonCallback(handle) { _, button, action, _ -> onMouseButton(button, action) }
-        GLFW.glfwSetScrollCallback(handle) { _, _, y -> onScroll(y) }
+        GLFW.glfwSetWindowFocusCallback(handle) { _, focused -> session.focus(focused) }
+        GLFW.glfwSetCursorPosCallback(handle) { _, x, y ->
+            cursorX = x
+            cursorY = y
+            session.move(x, y)
+        }
+        GLFW.glfwSetMouseButtonCallback(handle) { _, button, action, _ -> session.button(cursorX, cursorY, button, action == GLFW.GLFW_PRESS) }
+        GLFW.glfwSetScrollCallback(handle) { _, _, y -> session.scroll(cursorX, cursorY, y) }
         GLFW.glfwSetKeyCallback(handle) { _, key, scancode, action, mods -> onKey(key, scancode, action, mods) }
         GLFW.glfwSetCharCallback(handle) { _, codepoint -> root.dispatchEvent(CharTypedEvent(codepoint)) }
         framebufferSizeChanged()
@@ -56,13 +60,14 @@ class DesktopUiHost(
     }
 
     private fun createTarget() {
-        target?.destroyBuffers()
+        target?.let { UiContext.retire(it::destroyBuffers) }
         target = Graphics.target("Editor", environment.physicalWidth, environment.physicalHeight, true)
     }
 
     fun frame(partialTick: Float) {
         val w = window ?: return
-        if (w.framebufferWidth != environment.physicalWidth || w.framebufferHeight != environment.physicalHeight) {
+        if (w.width != windowWidth || w.height != windowHeight ||
+            w.framebufferWidth != environment.physicalWidth || w.framebufferHeight != environment.physicalHeight) {
             framebufferSizeChanged()
         }
         environment.frameDeltaTicks = partialTick
@@ -70,63 +75,35 @@ class DesktopUiHost(
         environment.drainRenderThreadTasks()
         UiFrame.onFrame()
         app.onFrame(partialTick)
-        uiContext.perform(root, mouseX, mouseY, partialTick)
+        if (!session.drawable) return
+        uiContext.perform(root, session.mouseX, session.mouseY, partialTick)
         uiContext.upload(target!!, true)
         app.renderBackground(target!!)
         imGuiBackend?.render(target!!) { app.renderImGui() }
     }
 
-    fun close() {
-        imGuiBackend?.dispose()
-        imGuiBackend = null
-        target?.destroyBuffers()
-        target = null
-        uiContext.close()
-        environment.imguiBackend = null
+    override fun close() {
+        if (closed) return
+        closed = true
+        Closer.create().use { resources ->
+            resources.register(Closeable(uiContext::close))
+            target?.let { output -> resources.register(Closeable { UiContext.retire(output::destroyBuffers) }) }
+            target = null
+            imGuiBackend?.let { resources.register(Closeable(it::dispose)) }
+            imGuiBackend = null
+            environment.imguiBackend = null
+            environment.clipboardGetter = { "" }
+            environment.clipboardSetter = {}
+            session.close()
+        }
     }
 
     private fun framebufferSizeChanged() {
         val w = window ?: return
-        environment.physicalWidth = w.framebufferWidth
-        environment.physicalHeight = w.framebufferHeight
-        if (!autoTuned) {
-            autoTuned = true
-            environment.guiScale = (w.framebufferWidth / TARGET_LOGICAL_WIDTH).coerceIn(0.75f, 4f)
-        }
-        createTarget()
-        root.requestLayout()
-        app.onResize(environment.guiScaledWidth, environment.guiScaledHeight)
-    }
-
-    private fun onCursorPos(x: Double, y: Double) {
-        val w = window ?: return
-        val gx = x * w.framebufferWidth / w.width / environment.guiScale
-        val gy = y * w.framebufferHeight / w.height / environment.guiScale
-        val dx = gx - mouseX
-        val dy = gy - mouseY
-        mouseX = gx
-        mouseY = gy
-        val event = if (pressedButtons.isNotEmpty()) {
-            val button = pressedButtons.first()
-            MouseEvent.createDragEvent(gx, gy, button, dx, dy)
-        } else {
-            MouseEvent.createMoveEvent(gx, gy)
-        }
-        root.dispatchEvent(event)
-    }
-
-    private fun onMouseButton(button: Int, action: Int) {
-        if (action == GLFW.GLFW_PRESS) {
-            pressedButtons.add(button)
-            root.dispatchEvent(MouseEvent.createPressEvent(mouseX, mouseY, button))
-        } else {
-            pressedButtons.remove(button)
-            root.dispatchEvent(MouseEvent.createReleaseEvent(mouseX, mouseY, button))
-        }
-    }
-
-    private fun onScroll(y: Double) {
-        root.dispatchEvent(MouseEvent.createScrollEvent(mouseX, mouseY, y))
+        windowWidth = w.width
+        windowHeight = w.height
+        session.resize(w.width, w.height, w.framebufferWidth, w.framebufferHeight)
+        if (session.applyResize()) createTarget()
     }
 
     private fun onKey(key: Int, scancode: Int, action: Int, modifiers: Int) {
@@ -137,9 +114,5 @@ class DesktopUiHost(
             else -> return
         }
         root.dispatchEvent(KeyEvent(type, key, scancode, modifiers))
-    }
-
-    private companion object {
-        const val TARGET_LOGICAL_WIDTH = 720f
     }
 }

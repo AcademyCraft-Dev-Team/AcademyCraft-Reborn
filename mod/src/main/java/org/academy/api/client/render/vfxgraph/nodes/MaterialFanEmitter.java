@@ -4,13 +4,12 @@ import org.academy.api.client.render.graph.registry.PropertySpec;
 import org.academy.api.client.render.vfxgraph.model.VfxBlock;
 import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
-
 import java.util.List;
-
 import static org.academy.api.client.render.vfxgraph.nodes.FeatherArrayEmitter.*;
 
 public final class MaterialFanEmitter {
-    private MaterialFanEmitter() { }
+    private MaterialFanEmitter() {
+    }
 
     public static List<PropertySpec> properties() {
         return List.of(number("radius", 4.4f), number("arc", 2.2f), number("width", 0.9f),
@@ -35,6 +34,7 @@ public final class MaterialFanEmitter {
             float envelope = smooth(time / Math.min(0.035f, lifetime * 0.2f)) * smooth((lifetime - time) / (lifetime * 0.65f));
             envelope *= Math.clamp(curve(context, block, "opacity_curve", progress, 1), 0, 1);
             int particle = slots.index(0);
+            if (particle < 0) return;
             buffer.setPosition(particle, 0, live(context, "height", property(block, "height", 1.2f)), 0);
             buffer.setVelocity(particle, 0, 0, radius);
             buffer.setSurfaceNormal(particle, 0, 1, 0);

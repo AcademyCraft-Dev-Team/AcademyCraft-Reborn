@@ -21,5 +21,17 @@ public final class LightCoordsUtil {
                 Math.max(LightTexture.sky(first), LightTexture.sky(second)));
     }
 
+    public static int smoothPack(int block, int sky) {
+        return block & 255 | (sky & 255) << 16;
+    }
+
+    public static int smoothBlock(int light) {
+        return light & 255;
+    }
+
+    public static int smoothSky(int light) {
+        return light >>> 16 & 255;
+    }
+
     private LightCoordsUtil() {}
 }

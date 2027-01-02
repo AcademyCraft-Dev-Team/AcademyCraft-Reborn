@@ -1,11 +1,7 @@
 package org.academy.internal.client.gui.screen
 
-import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.platform.InputConstants
-import org.academy.api.client.render.gpu.FilterMode
-import org.academy.api.client.render.gpu.GpuTextureView
 import net.minecraft.client.Minecraft
-import org.academy.api.client.input.KeyEvent
 import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -18,6 +14,7 @@ import org.academy.api.client.gui.command.ImageDrawCommand
 import org.academy.api.client.gui.command.SkillProgressDrawCommand
 import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.event.MouseEvent
+import org.academy.api.client.gui.frame.UiClock
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.render.Canvas
@@ -25,16 +22,23 @@ import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.util.wirelessPanel
 import org.academy.api.client.gui.widget.*
+import org.academy.api.client.input.KeyEvent
+import org.academy.api.client.render.Render.RenderPipelines
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.RenderPipeline
 import org.academy.api.client.resources.R
 import org.academy.api.client.resources.R.textures.gui.developer.*
-import org.academy.api.client.resources.R.ui.ability_developer as DeveloperLayout
+import org.academy.api.client.resources.R.ui.ability_developer
 import org.academy.api.common.ability.*
 import org.academy.api.common.registries.Registries
 import org.academy.api.common.util.L10n
 import org.academy.api.common.wireless.GetCurrentNodePacket
 import org.academy.internal.common.ability.development.AbilityDevelopmentAccess
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy
 import org.academy.internal.common.ability.level0.Level0
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy
 import org.academy.internal.common.world.item.AbilityControlTabletItem
 import org.academy.internal.common.world.item.Items
 import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity
@@ -52,6 +56,55 @@ internal fun parsePropsConfirmation(input: String): PropsConfirmationAnswer = wh
     "y" -> PropsConfirmationAnswer.ACCEPT
     "n" -> PropsConfirmationAnswer.RANDOM
     else -> PropsConfirmationAnswer.INVALID
+}
+
+internal fun WidgetContainer.abilityLogo(icon: ResourceLocation, available: (ResourceLocation) -> Boolean) =
+    frame("logo_ability") {
+        lp {
+            gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+            size(32f, 32f)
+        }
+
+        val glow = icon.withPath(icon.path.removeSuffix(".png") + "_glow.png")
+
+        image(R.textures.gui.icon.icon_box, "icon_box") {
+            lp { matchParent() }
+        }
+
+        image(if (available(glow)) glow else icon, "icon") {
+            lp { matchParent() }
+        }
+    }
+
+internal fun animateSkillPage(nodes: Collection<Widget>, lines: Collection<Widget>) {
+    val initialDelay = 200L
+    val nodeStagger = 25L
+    val nodeDuration = 400L
+    val lineStagger = 60L
+    val lineDuration = 300L
+
+    nodes.forEachIndexed { index, node ->
+        node.startPlacementAnimation(
+            ObjectAnimator.ofFloat({ node.alpha = it }, 0f, node.alpha)
+                .setDuration(nodeDuration)
+                .setStartDelay(initialDelay + index * nodeStagger)
+                .setInterpolator(EasingFunctions.EASE_OUT_SINE)
+        )
+    }
+
+    val linesStart = initialDelay + (nodes.size - 1).coerceAtLeast(0) * nodeStagger + nodeDuration
+    lines.forEachIndexed { index, line ->
+        val targetAlpha = line.alpha
+        line.startPlacementAnimation(
+            ObjectAnimator.ofFloat({ progress ->
+                line.alpha = progress * targetAlpha
+                line.scaleX = progress
+            }, 0f, 1f)
+                .setDuration(lineDuration)
+                .setStartDelay(linesStart + index * lineStagger)
+                .setInterpolator(EasingFunctions.EASE_OUT_SINE)
+        )
+    }
 }
 
 class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScreen(Component.empty()) {
@@ -81,14 +134,12 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     private lateinit var consoleOutputs: LinearLayoutWidget
     private lateinit var consoleScrollPanel: ScrollPanelWidget
     private var pendingPropsRecommendation: ResourceLocation? = null
-    private var activeCover: FrameLayoutWidget? = null
+    private lateinit var covers: CoverHost
     private val skillLineBindings = mutableListOf<SkillLineBinding>()
     private var coursePage = CoursePage.ABILITY
     private var viewedSkillInfo: AbilitySystemClient.SkillInfo? = null
     private val consoleSteps = ArrayDeque<ConsoleStep>()
     private var consoleStepActive = false
-
-    private val maxDuSkills = 10f
 
     private fun currentEnergy(): Int {
         val developer = blockEntity
@@ -125,7 +176,6 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     }
 
     override fun onInit() {
-        activeCover = null
         isConsoleMode = false
         pendingPropsRecommendation = null
         skillLineBindings.clear()
@@ -133,70 +183,102 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         consoleSteps.clear()
         consoleStepActive = false
 
-        mainWidget = root.frame("main") {
-            gravity(Gravity.CENTER)
-            size(PANEL_MAIN_WIDTH, PANEL_MAIN_HEIGHT)
+        root.apply {
+            mainWidget = frame("main") {
+                lp {
+                    gravity(Gravity.CENTER)
+                    size(ability_developer.panel_main_width, ability_developer.panel_main_height)
+                }
 
-            frame("parent_left") {
-                gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
-                margin(4f, 0f, 0f, 0f)
-                size(DeveloperLayout.panel_left_width, PANEL_MAIN_HEIGHT)
-                image(
-                    parent_background_developerleft,
-                    "left_bg"
-                ) {
-                    matchParent()
-                }
-                image(ui_developerleft, "ui_left") {
-                    gravity(Gravity.RIGHT or Gravity.CENTER_VERTICAL)
-                    size(DeveloperLayout.panel_left_width, PANEL_MAIN_HEIGHT)
-                }
-                frame("panel_machine") {
-                    gravity(Gravity.TOP_LEFT)
-                    size(DeveloperLayout.panel_left_width, PANEL_MAIN_HEIGHT)
-                    fillMachinePanel(this)
-                }
-                frame("panel_ability") {
-                    gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
-                    margin(2f, -20f, 0f, 0f)
-                    size(104f, 32f)
-                    fillAbilityPanel(this)
-                }
-            }
+                frame("parent_left") {
+                    lp {
+                        gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                        margin(4f, 0f, 0f, 0f)
+                        size(ability_developer.panel_left_width, ability_developer.panel_main_height)
+                    }
 
-            frame("parent_right") {
-                gravity(Gravity.RIGHT or Gravity.CENTER_VERTICAL)
-                margin(0f, 0f, 4f, 0f)
-                size(DeveloperLayout.panel_right_width, PANEL_MAIN_HEIGHT)
-                image(
-                    parent_background_developerright,
-                    "right_bg"
-                ) {
-                    matchParent()
+                    image(
+                        parent_background_developerleft,
+                        "left_bg"
+                    ) {
+                        lp {
+                            matchParent()
+                        }
+                    }
+
+                    image(ui_developerleft, "ui_left") {
+                        lp {
+                            gravity(Gravity.RIGHT or Gravity.CENTER_VERTICAL)
+                            size(ability_developer.panel_left_width, ability_developer.panel_main_height)
+                        }
+                    }
+
+                    frame("panel_machine") {
+                        lp {
+                            gravity(Gravity.TOP_LEFT)
+                            size(ability_developer.panel_left_width, ability_developer.panel_main_height)
+                        }
+
+                        fillMachinePanel(this)
+                    }
+
+                    frame("panel_ability") {
+                        lp {
+                            gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                            margin(2f, -20f, 0f, 0f)
+                            size(104f, 32f)
+                        }
+
+                        fillAbilityPanel(this)
+                    }
                 }
-                image(ui_developerright, "ui_right") {
-                    gravity(Gravity.RIGHT or Gravity.CENTER_VERTICAL)
-                    size(DeveloperLayout.panel_right_width, PANEL_MAIN_HEIGHT)
-                }
-                val category = AbilitySystemClient.getCategory()
-                frame("area") {
-                    gravity(Gravity.TOP_LEFT)
-                    margin(10f, 18f, 0f, 0f)
-                    size(DeveloperLayout.tree_area_width, DeveloperLayout.tree_area_height)
-                    area = this
-                    if (category !is Level0) {
-                        fillSkillTreeArea(area)
-                    } else {
-                        isConsoleMode = true
-                        fillConsoleArea(area)
+
+                frame("parent_right") {
+                    lp {
+                        gravity(Gravity.RIGHT or Gravity.CENTER_VERTICAL)
+                        margin(0f, 0f, 4f, 0f)
+                        size(ability_developer.panel_right_width, ability_developer.panel_main_height)
+                    }
+
+                    image(
+                        parent_background_developerright,
+                        "right_bg"
+                    ) {
+                        lp {
+                            matchParent()
+                        }
+                    }
+
+                    image(ui_developerright, "ui_right") {
+                        lp {
+                            gravity(Gravity.RIGHT or Gravity.CENTER_VERTICAL)
+                            size(ability_developer.panel_right_width, ability_developer.panel_main_height)
+                        }
+                    }
+                    val category = AbilitySystemClient.getCategory()
+                    frame("area") {
+                        lp {
+                            gravity(Gravity.TOP_LEFT)
+                            margin(10f, 18f, 0f, 0f)
+                            size(ability_developer.tree_area_width, ability_developer.tree_area_height)
+                        }
+
+                        area = this
+                        if (category !is Level0) {
+                            fillSkillTreeArea(area)
+                        } else {
+                            isConsoleMode = true
+                            fillConsoleArea(area)
+                        }
                     }
                 }
             }
         }
 
+        covers = CoverHost(root, mainWidget, rebuildSkillTree = ::rebuildSkillTree)
         val anim = ObjectAnimator.ofFloat(
             { mainWidget.translationY = it },
-            -PANEL_MAIN_HEIGHT, 0f
+            -ability_developer.panel_main_height, 0f
         ).setDuration(500L).setInterpolator(EasingFunctions.EASE_OUT_EXPO)
         anim.addListener(object : AnimatorListener {
             override fun onAnimationEnd(animation: Animator) {
@@ -205,7 +287,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                 }
             }
         })
-        mainWidget.startAnimation(anim)
+        mainWidget.startPlacementAnimation(anim)
     }
 
     private fun fillAbilityPanel(panel: FrameLayoutWidget) {
@@ -215,48 +297,53 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         val displayedLevel = if (isLevel0) AbilityLevel.LEVEL0 else level
         val levelProgress = if (isLevel0) 0f else AbilitySystemClient.getAbilityProgress()
 
-        panel.frame("logo_ability") {
-            gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
-            size(32f, 32f)
-            val icon = if (isLevel0) R.textures.gui.icon.icon_nocategory else category.icon
-            image(icon, "icon") {
-                gravity(Gravity.CENTER)
-                size(32f, 32f)
-            }
-        }
+        panel.abilityLogo(category.icon) { requireNotNull(minecraft).resourceManager.getResource(it).isPresent }
 
         val translationKey = category.descriptionId
         val translatedName = Language.getInstance().getOrDefault(translationKey)
             .takeUnless { it == translationKey }
             ?: category.getDisplayName()
         panel.text(translatedName, "text_abilityname") {
+            lp {
+                gravity(Gravity.TOP_LEFT)
+                margin(31f, 2f, 0f, 0f)
+                size(70f, 12f)
+            }
+
             textSize = 13f
-            gravity(Gravity.TOP_LEFT)
             this.gravity = Gravity.TOP_LEFT
-            margin(31f, 2f, 0f, 0f)
-            size(70f, 12f)
         }
 
         panel.progress("logo_progress_back") {
-            gravity(Gravity.TOP_LEFT)
-            margin(31f, 13.25f, 0f, 0f)
-            size(70f, 1.5f)
+            lp {
+                gravity(Gravity.TOP_LEFT)
+                margin(31f, 13.25f, 0f, 0f)
+                size(70f, 1.5f)
+            }
+
             colors(0x4C666666, 0x4C666666)
             value(100f)
         }
+
         panel.progress("logo_progress") {
-            gravity(Gravity.TOP_LEFT)
-            margin(31f, 13.25f, 0f, 0f)
-            size(70f, 1.5f)
+            lp {
+                gravity(Gravity.TOP_LEFT)
+                margin(31f, 13.25f, 0f, 0f)
+                size(70f, 1.5f)
+            }
+
             colors(0x00000000, -0x1)
             value(levelProgress * 100f)
         }
 
         panel.text("EXP ${(levelProgress * 100f).toInt()}%", "text_exp") {
-            gravity(Gravity.TOP_LEFT)
+            lp {
+                gravity(Gravity.TOP_LEFT)
+                margin(30f, 15.5f, 0f, 0f)
+                size(42f, 10f)
+            }
+
             this.gravity = Gravity.TOP_LEFT
-            margin(30f, 15.5f, 0f, 0f)
-            size(42f, 10f)
         }
 
         if (!isLevel0 && AbilitySystemClient.canLevelUp()) {
@@ -264,27 +351,38 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             val machineRequired = !AbilityDevelopmentAccess.canDevelopAbilityLevel(
                 developmentSource, targetLevel
             )
+
             panel.button("btn_upgrade") {
-                gravity(Gravity.TOP_LEFT)
-                margin(60f, 14.5f, 0f, 0f)
-                size(48f, 15f)
+                lp {
+                    gravity(Gravity.TOP_LEFT)
+                    margin(60f, 14.5f, 0f, 0f)
+                    size(48f, 15f)
+                }
+
                 onClick { addCover(createLevelUpCover()) }
                 if (machineRequired) {
                     tooltipText = L10n["academy.ability_developer.portable.level_restricted"]
                 }
+
                 image(button_learn, "tex") {
-                    matchParent()
+                    lp {
+                        matchParent()
+                    }
+
                     alpha = if (machineRequired) 0.4f else 1.0f
                 }
             }
         } else {
             panel.text("Level ${displayedLevel.levelCode}", "text_level") {
+                lp {
+                    gravity(Gravity.TOP_RIGHT)
+                    margin(0f, 16f, 3f, 0f)
+                    size(42f, 12f)
+                }
+
                 textSize = 9f
                 rgb(0.09f, 0.46f, 0.84f)
-                gravity(Gravity.TOP_RIGHT)
                 this.gravity = Gravity.TOP_RIGHT
-                margin(0f, 16f, 3f, 0f)
-                size(42f, 12f)
             }
         }
     }
@@ -294,23 +392,31 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             parent_background_developermachine,
             "machine_bg"
         ) {
-            matchParent()
+            lp {
+                matchParent()
+            }
         }
 
         val developer = blockEntity
         if (developer != null) {
             panel.text("Current Node:", "text_wireless") {
-                gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                lp {
+                    gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                    margin(4.25f, 34f, 0f, 0f)
+                    size(100f, 12f)
+                }
+
                 this.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
                 this.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
-                margin(4.25f, 34f, 0f, 0f)
-                size(100f, 12f)
             }
 
             panel.button("button_wireless") {
-                gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
-                margin(4.25f, 58f, 0f, 0f)
-                size(100f, 16f)
+                lp {
+                    gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                    margin(4.25f, 58f, 0f, 0f)
+                    size(100f, 16f)
+                }
+
                 onClick {
                     val cover = createCover()
                     cover.wirelessPanel(developer.blockPos, true, "wireless_page") {
@@ -324,18 +430,27 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                     R.textures.gui.element.element_background300x32,
                     "bar"
                 ) {
-                    matchParent()
+                    lp {
+                        matchParent()
+                    }
                 }
+
                 val nodeName = text("N/A", "text_nodename") {
-                    gravity(Gravity.CENTER_LEFT)
+                    lp {
+                        gravity(Gravity.CENTER_LEFT)
+                        margin(26f, 0f, 0f, 0f)
+                        size(70f, 12f)
+                    }
+
                     this.gravity = Gravity.CENTER_LEFT
-                    margin(26f, 0f, 0f, 0f)
-                    size(70f, 12f)
                 }
+
                 image(R.textures.gui.icon.icon_node, "logo_node") {
-                    gravity(Gravity.TOP_LEFT)
-                    margin(7f, 2f, 0f, 0f)
-                    size(12f, 12f)
+                    lp {
+                        gravity(Gravity.TOP_LEFT)
+                        margin(7f, 2f, 0f, 0f)
+                        size(12f, 12f)
+                    }
                 }
 
                 MisakaNetworkClient.FUTURE_MANAGER.send(GetCurrentNodePacket(developer.blockPos)) {
@@ -344,28 +459,37 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             }
         } else {
             panel.text(L10n["academy.ability_developer.energy_source"], "text_energy_source") {
-                gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                lp {
+                    gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                    margin(4.25f, 34f, 0f, 0f)
+                    size(100f, 12f)
+                }
+
                 this.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
                 this.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
-                margin(4.25f, 34f, 0f, 0f)
-                size(100f, 12f)
             }
 
             panel.text(L10n["academy.ability_developer.energy_source.tablet"], "text_tablet") {
-                gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                lp {
+                    gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                    margin(4.25f, 58f, 0f, 0f)
+                    size(100f, 16f)
+                }
+
                 this.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
                 this.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
-                margin(4.25f, 58f, 0f, 0f)
-                size(100f, 16f)
             }
         }
 
         panel.text("Power:", "text_power") {
-            gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+            lp {
+                gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                margin(4.25f, 86f, 0f, 0f)
+                size(100f, 12f)
+            }
+
             this.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
             this.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
-            margin(4.25f, 86f, 0f, 0f)
-            size(100f, 12f)
         }
 
         panel.add("progress_power", ProgressBarWidget().apply {
@@ -379,24 +503,33 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                 true
             }
         }) {
-            gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
-            margin(5.75f, 111f, 0f, 0f)
-            size(97f, 8f)
+            lp {
+                gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                margin(5.75f, 111f, 0f, 0f)
+                size(97f, 8f)
+            }
+
             colors(0x40000000, 0xFFFFD45A.toInt())
         }
 
         panel.text("Sync Rate:", "text_syncrate") {
-            gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+            lp {
+                gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                margin(4.25f, 132f, 0f, 0f)
+                size(100f, 12f)
+            }
+
             this.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
             this.gravity = Gravity.LEFT or Gravity.CENTER_VERTICAL
-            margin(4.25f, 132f, 0f, 0f)
-            size(100f, 12f)
         }
 
         panel.progress("progress_syncrate") {
-            gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
-            margin(5.75f, 155f, 0f, 0f)
-            size(97f, 8f)
+            lp {
+                gravity(Gravity.LEFT or Gravity.CENTER_VERTICAL)
+                margin(5.75f, 155f, 0f, 0f)
+                size(97f, 8f)
+            }
+
             colors(0x40000000, 0xFF64C0FF.toInt())
             value(100f)
         }
@@ -404,12 +537,16 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
 
     private fun fillConsoleArea(area: FrameLayoutWidget) {
         consoleScrollPanel = area.scrollPanel(name = "scroll_panel") {
-            matchParent()
-        }
-        consoleOutputs = consoleScrollPanel.column("outputs", spacing = 4f) {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .padding(4f)
+            lp {
+                matchParent()
+            }
+
+            consoleOutputs = column("outputs", spacing = 4f) {
+                lp {
+                    matchParent()
+                    padding(4f)
+                }
+            }
         }
     }
 
@@ -425,7 +562,10 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                     val progressSequence = (1..6).map { it * 10 + (-3..2).random() } + (64..67).random()
 
                     val label = outputs.text("", "label_progress") {
-                        gravity(Gravity.BOTTOM_LEFT)
+                        lp {
+                            gravity(Gravity.BOTTOM_LEFT)
+                        }
+
                         this.gravity = Gravity.BOTTOM_LEFT
                     }
 
@@ -454,6 +594,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                             }
                         }
                     })
+
                     label.startAnimation(bootAnim)
                 }
             }
@@ -465,7 +606,9 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             "label_${text.hashCode()}_${RandomStringUtils.randomAlphabetic(4)}",
             TextWidget(text)
         ) {
-            gravity(Gravity.BOTTOM_LEFT)
+            lp {
+                gravity(Gravity.BOTTOM_LEFT)
+            }
         }
 
         label.startConsoleReveal {
@@ -475,7 +618,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     }
 
     private fun TextWidget.startConsoleReveal(onEnd: () -> Unit = {}) {
-        val len = CONSOLE_REVEAL_FADE_LEN
+        val len = ability_developer.console_reveal_fade_len
         val textWidth = TextWidget.getTextWidth(text, textSize)
         val viewportWidth = textWidth + len * 2f
 
@@ -488,7 +631,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         val anim = ObjectAnimator.ofFloat(
             { p -> fadeViewportLeft = p }, -viewportWidth, 0f
         )
-            .setDuration(text.length * CONSOLE_CHAR_DELAY_MS)
+            .setDuration(text.length * ability_developer.console_char_delay_ms)
             .addListener(object : AnimatorListener {
                 override fun onAnimationEnd(animation: Animator) {
                     fadeLength = 0f
@@ -500,22 +643,33 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         startAnimation(anim)
     }
 
-    private fun createCommandInputArea(outputs: LinearLayoutWidget): LinearLayoutWidget {
-        return standaloneRow {
-            gravity(Gravity.BOTTOM_LEFT)
-            height(12f)
-            widthMode(SizeMode.MATCH_PARENT)
-            text(L10n["academy.ability_developer.console.prompt"], "label") {
+    private fun attachCommandInputNow(outputs: LinearLayoutWidget) {
+        outputs.removeChild("input_area")
+
+        outputs.row("input_area") {
+            lp {
                 gravity(Gravity.BOTTOM_LEFT)
+                height(12f)
+                widthMode(SizeMode.MATCH_PARENT)
+            }
+
+            text(L10n["academy.ability_developer.console.prompt"], "label") {
+                lp {
+                    gravity(Gravity.BOTTOM_LEFT)
+                }
+
                 this.gravity = Gravity.BOTTOM_LEFT
             }
 
-            textBox(8, "text_box") {
+            val command = textBox(8, "text_box") {
+                lp {
+                    gravity(Gravity.BOTTOM_LEFT)
+                    width(0f)
+                    heightMode(SizeMode.MATCH_PARENT)
+                    weight(1f)
+                }
+
                 gravity = Gravity.BOTTOM_LEFT
-                gravity(Gravity.BOTTOM_LEFT)
-                width(0f)
-                heightMode(SizeMode.MATCH_PARENT)
-                weight(1f)
                 background = null
                 enter { input ->
                     outputs.removeChild("input_area")
@@ -565,7 +719,11 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                     }
                 }
             }
+
+            focusedChild = command
         }
+
+        scrollConsoleToEndAfterLayout()
     }
 
     private fun requestInitialDevelopment(
@@ -617,7 +775,10 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     private fun startInitialDevelopmentProgress(outputs: LinearLayoutWidget) {
         pendingPropsRecommendation = null
         val progressLabel = outputs.text(L10n["academy.ability_developer.progress"] + " 0%", "dev_progress") {
-            gravity(Gravity.BOTTOM_LEFT)
+            lp {
+                gravity(Gravity.BOTTOM_LEFT)
+            }
+
             this.gravity = Gravity.BOTTOM_LEFT
         }
         consoleScrollPanel.scrollToEnd()
@@ -659,16 +820,12 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         enqueueConsoleAction { attachCommandInputNow(outputs) }
     }
 
-    private fun attachCommandInputNow(outputs: LinearLayoutWidget) {
-        outputs.removeChild("input_area")
-        val inputArea = outputs.add("input_area", createCommandInputArea(outputs))
-        inputArea.children["text_box"]?.let { inputArea.focusedChild = it }
-        scrollConsoleToEndAfterLayout()
-    }
-
     private fun addConsoleLineInstant(outputs: LinearLayoutWidget, text: String) {
         outputs.text(text) {
-            gravity(Gravity.BOTTOM_LEFT)
+            lp {
+                gravity(Gravity.BOTTOM_LEFT)
+            }
+
             this.gravity = Gravity.BOTTOM_LEFT
         }
         scrollConsoleToEndAfterLayout()
@@ -691,7 +848,10 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             is ConsoleStep.Line -> {
                 consoleStepActive = true
                 val label = step.outputs.text(step.text) {
-                    gravity(Gravity.BOTTOM_LEFT)
+                    lp {
+                        gravity(Gravity.BOTTOM_LEFT)
+                    }
+
                     this.gravity = Gravity.BOTTOM_LEFT
                 }
                 label.startConsoleReveal {
@@ -736,18 +896,24 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         val category = AbilitySystemClient.getCategory()
 
         area.add("area_bg", object : ParallaxImageWidget(skill_panel_back) {
-            override fun render(context: Canvas) {
+            override fun updateParallax() {
                 setParallaxEnabled(!AbilityDeveloperLayoutEditor.isDebugMode())
-                super.render(context)
+                super.updateParallax()
             }
         }) {
+            lp {
+                matchParent()
+            }
+
             imageToViewRatio(0.9f, 0.9f)
-            matchParent()
             sampler(FilterMode.LINEAR, true)
         }
 
         val pager = area.add("pager", PagerLayoutWidget()) {
-            matchParent()
+            lp {
+                matchParent()
+            }
+
             switchDuration(150)
             interpolator(EasingFunctions.EASE_OUT_CUBIC)
         }
@@ -755,18 +921,31 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         skillLineBindings.clear()
         for (page in CoursePage.entries) {
             val pageContainer = pager.add("page_${page.name.lowercase()}", FrameLayoutWidget()) {
-                matchParent()
+                lp {
+                    matchParent()
+                }
             }
             fillSkillPage(pageContainer, page, category)
         }
 
         pager.jumpToPage(coursePage.ordinal)
 
-        val leftBtn = createSkillPagerButton(-1) { switchSkillPage(pager, -1) }
-        val rightBtn = createSkillPagerButton(1) { switchSkillPage(pager, 1) }
-        area.add("pager_left", leftBtn)
-        area.add("pager_right", rightBtn)
-        updatePagerButtons(pager, leftBtn, rightBtn)
+        lateinit var buttonLeft: ButtonWidget
+        lateinit var buttonRight: ButtonWidget
+
+        fun switchPage(delta: Int) {
+            val target = (pager.currentPage + delta).coerceIn(0, pager.pageCount - 1)
+            if (target == pager.currentPage) return
+            coursePage = CoursePage.entries[target]
+            pager.switchToPage(target)
+            updatePagerButtons(pager, buttonLeft, buttonRight)
+        }
+
+        buttonLeft = area.add("pager_left", createSkillPagerButton(-1) { switchPage(-1) })
+
+        buttonRight = area.add("pager_right", createSkillPagerButton(1) { switchPage(1) })
+
+        updatePagerButtons(pager, buttonLeft, buttonRight)
     }
 
     private fun fillSkillPage(
@@ -786,6 +965,14 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             )
         }
 
+        val nodeMap = mutableMapOf<String, Widget>()
+        for (info in skillInfos) {
+            val node = createSkillNode(category, info)
+            val key = "node_${info.skill.getKeyString()}"
+            container.add(key, node)
+            nodeMap[key] = node
+        }
+
         val lineMap = mutableMapOf<String, Widget>()
         for (info in skillInfos) {
             for (dep in info.dependencies) {
@@ -797,23 +984,17 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             }
         }
 
-        val nodeMap = mutableMapOf<String, Widget>()
-        for (idx in skillInfos.indices) {
-            val info = skillInfos[idx]
-            val node = createSkillNode(category, info)
-            val key = "node_${info.skill.getKeyString()}"
-            container.add(key, node)
-            nodeMap[key] = node
-        }
-
         val layoutDebugStatus = TextWidget("")
         container.add("layout_debug_status", layoutDebugStatus) {
+            lp {
+                gravity(Gravity.TOP_LEFT)
+                margin(2f, 1f, 0f, 0f)
+                size(250f, 8f)
+            }
+
             textSize = 6f
             isEnabled = false
-            gravity(Gravity.TOP_LEFT)
             this.gravity = Gravity.TOP_LEFT
-            margin(2f, 1f, 0f, 0f)
-            size(250f, 8f)
         }
         layoutDebugStatus.setFrameUpdate {
             val status = if (AbilityDeveloperLayoutEditor.isDebugMode()) {
@@ -825,39 +1006,20 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             true
         }
 
-        val nodeStagger = 50L
-        val nodeFadeDuration = 400L
-        for (idx in skillInfos.indices) {
-            val info = skillInfos[idx]
-            val key = "node_${info.skill.getKeyString()}"
-            val node = nodeMap[key] ?: continue
-            val targetAlpha = node.alpha
-            node.alpha = 0f
-            val fadeIn = ObjectAnimator.ofFloat({ node.alpha = it }, 0f, targetAlpha)
-                .setDuration(nodeFadeDuration)
-                .setStartDelay(nodeStagger * idx + 200L)
-                .setInterpolator(EasingFunctions.EASE_OUT_SINE)
-            node.startAnimation(fadeIn)
-        }
+        animateSkillPage(nodeMap.values, lineMap.values)
+    }
 
-        val lineStagger = 60L
-        val lineFadeDuration = 300L
-        var lineIdx = 0
-        for ((_, line) in lineMap) {
-            val targetAlpha = line.alpha
-            val targetWidth = line.layoutParams.width
-            line.alpha = 0f
-            line.width = 0f
-            val anim = ObjectAnimator.ofFloat({ p ->
-                line.alpha = p * targetAlpha
-                line.width = p * targetWidth
-            }, 0f, 1f)
-                .setDuration(lineFadeDuration)
-                .setStartDelay(lineStagger * lineIdx + 200L)
-                .setInterpolator(EasingFunctions.EASE_OUT_SINE)
-            line.startAnimation(anim)
-            lineIdx++
-        }
+    internal class SkillTreeImage(texture: ResourceLocation, private val pipeline: RenderPipeline) :
+        ImageWidget(IdentifierTextureSource(texture)) {
+        override val stableImage = true
+
+        override fun generateDrawCommand(
+            texture: GpuTextureView, sampler: GpuSampler, width: Float, height: Float,
+            u0: Float, v0: Float, u1: Float, v1: Float, u2: Float, v2: Float, u3: Float, v3: Float,
+            red: Float, green: Float, blue: Float, alpha: Float
+        ) = ImageDrawCommand(
+            texture, sampler, width, height, u0, v0, u1, v1, u2, v2, u3, v3, red, green, blue, alpha, pipeline
+        )
     }
 
     private fun createSkillLine(
@@ -874,22 +1036,16 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         }
         val alpha = mAlpha * (if (isChildLearned) 1.0f else 0.4f)
 
-        val line = object : ImageWidget(IdentifierTextureSource(R.textures.gui.element.line)) {
-            override fun render(context: Canvas) {
-                updateSkillLineGeometry(this, category, child, dep)
-                if (AbilityDeveloperLayoutEditor.isDebugMode()) {
-                    translationX = 0f
-                    translationY = 0f
-                } else {
-                    applySkillTreeParallax(this)
-                }
-                super.render(context)
+        val line = SkillTreeImage(R.textures.gui.element.line, RenderPipelines.SKILL_LINE)
+        line.isEnabled = false
+        line.setFrameUpdate {
+            if (AbilityDeveloperLayoutEditor.isDebugMode()) {
+                line.translationX = 0f
+                line.translationY = 0f
+            } else {
+                applySkillTreeParallax(line)
             }
-
-            override fun onMouseMoved(event: MouseEvent) {
-                super.onMouseMoved(event)
-                invalidate()
-            }
+            true
         }
         line.lp {
             gravity(Gravity.TOP_LEFT)
@@ -910,20 +1066,18 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
     ) {
         val childPos = AbilityDeveloperLayoutEditor.getPosition(category, child)
         val depPos = AbilityDeveloperLayoutEditor.getPosition(category, dep)
-        val childCx = childPos.x() + 8f
-        val childCy = childPos.y() + 8f
-        val depCx = depPos.x() + 8f
-        val depCy = depPos.y() + 8f
+        val childCx = childPos.x + 8f
+        val childCy = childPos.y + 8f
+        val depCx = depPos.x + 8f
+        val depCy = depPos.y + 8f
         val dx = depCx - childCx
         val dy = depCy - childCy
         val dist = Mth.sqrt(dx * dx + dy * dy)
-        val shortDist = (dist - 24.4f).coerceAtLeast(0f)
-        val ux = if (dist > 0f) dx / dist * 12.2f else 0f
-        val uy = if (dist > 0f) dy / dist * 12.2f else 0f
-        val lp = line.layoutParams
-        lp.marginLeft = childCx + ux
-        lp.marginTop = childCy + uy - 2.25f
-        line.width = shortDist
+        line.lp {
+            marginLeft = childCx
+            marginTop = childCy - height / 2f
+            width(dist)
+        }
         line.rotation = if (dist > 0f) (Mth.atan2(dy.toDouble(), dx.toDouble()) * Mth.RAD_TO_DEG).toFloat() else 0f
     }
 
@@ -941,14 +1095,8 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         val mouseY = mh.ypos() * w.guiScaledHeight / w.screenHeight
         val skillTreeMouseX = (mouseX / w.width).toFloat().coerceIn(0f, 1f)
         val skillTreeMouseY = (mouseY / w.height).toFloat().coerceIn(0f, 1f)
-        widget.translationX = -((skillTreeMouseX - 0.5f) * maxDuSkills)
-        widget.translationY = -((skillTreeMouseY - 0.5f) * maxDuSkills)
-    }
-
-    private fun Widget.hasPaddedArea(): Boolean {
-        val paddedWidth = width - layoutParams.paddingLeft - layoutParams.paddingRight
-        val paddedHeight = height - layoutParams.paddingTop - layoutParams.paddingBottom
-        return paddedWidth > 0 && paddedHeight > 0
+        widget.translationX = -((skillTreeMouseX - 0.5f) * ability_developer.max_du_skills)
+        widget.translationY = -((skillTreeMouseY - 0.5f) * ability_developer.max_du_skills)
     }
 
     private fun createSkillNode(category: AbilityCategory, info: AbilitySystemClient.SkillInfo): ButtonWidget {
@@ -960,9 +1108,10 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         private val info: AbilitySystemClient.SkillInfo
     ) : ButtonWidget() {
         private val isLearned = AbilitySystemClient.isSkillLearned(info.skill)
-        private val machineRequired = !isLearned && info.skill !is ProgressionReward && !AbilityDevelopmentAccess.canLearnSkill(
-            developmentSource, info.skill.recommendedLevel.levelCode
-        )
+        private val machineRequired =
+            !isLearned && info.skill !is ProgressionReward && !AbilityDevelopmentAccess.canLearnSkill(
+                developmentSource, info.skill.recommendedLevel.levelCode
+            )
         private val hasDepsLearned = info.dependencies.isEmpty() || info.dependencies.all {
             AbilitySystemClient.isSkillLearned(it.skill)
         }
@@ -973,6 +1122,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         }
         private val mAlpha = if (machineRequired) minOf(baseAlpha, 0.4f) else baseAlpha
 
+        private var skillProgress = if (isLearned) AbilitySystemClient.getSkillProficiencyProgress(info.skill) else 0f
         private var isLayoutDragging = false
         private var dragOffsetX = 0f
         private var dragOffsetY = 0f
@@ -980,53 +1130,58 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         private lateinit var maskTexView: GpuTextureView
 
         fun buildNode() {
-            clipChildren = false
-            val initialPosition = AbilityDeveloperLayoutEditor.getPosition(category, info)
             lp {
+                val initialPosition = AbilityDeveloperLayoutEditor.getPosition(category, info)
                 gravity(Gravity.TOP_LEFT)
-                margin(initialPosition.x(), initialPosition.y(), 0f, 0f)
+                margin(initialPosition.x, initialPosition.y, 0f, 0f)
                 size(16f, 16f)
             }
+
+            clipChildren = false
             alpha = mAlpha
 
-            image(skill_back, "icon_bg") {
-                gravity(Gravity.CENTER)
-                size(23f, 23f)
+            add("icon_bg", SkillTreeImage(skill_back, RenderPipelines.SKILL_NODE)) {
+                lp {
+                    gravity(Gravity.CENTER)
+                    size(23f, 23f)
+                }
             }
 
             if (isLearned) {
-                image(skill_back, "learned_highlight") {
-                    gravity(Gravity.CENTER)
-                    size(25f, 25f)
+                add("learned_highlight", SkillTreeImage(skill_back, RenderPipelines.SKILL_NODE)) {
+                    lp {
+                        gravity(Gravity.CENTER)
+                        size(25f, 25f)
+                    }
+
                     brightnessOf(1.25f)
                     alpha = 0.32f
                 }
             }
 
-            add("outline_bg", ImageWidget(IdentifierTextureSource(skill_outline)).apply {
-                setFrameUpdate {
-                    val full = isLearned && AbilitySystemClient.getSkillProficiencyProgress(info.skill) >= 1f
-                    setBrightness(if (full) 1.4f else 0.2f)
-                    alpha = if (full) 1f else mAlpha * 0.6f
-                    true
+            val outline = add("outline_bg", SkillTreeImage(skill_outline, RenderPipelines.SKILL_NODE)) {
+                lp {
+                    gravity(Gravity.CENTER)
+                    size(31f, 31f)
                 }
-            }) {
-                gravity(Gravity.CENTER)
-                size(31f, 31f)
+
                 brightnessOf(0.2f)
                 alpha = mAlpha * 0.6f
             }
 
-            add("icon", CircleImageWidget(info.texture)) {
-                gravity(Gravity.CENTER)
-                size(14f, 14f)
+            add("icon", SkillTreeImage(info.texture, RenderPipelines.SKILL_NODE_ICON)) {
+                lp {
+                    gravity(Gravity.CENTER)
+                    size(14f, 14f)
+                }
             }
 
             add("outline", object : AbstractWidget() {
                 override fun renderInternal(context: Canvas) {
-                    if (!isLearned) return
-                    val skillProgress = AbilitySystemClient.getSkillProficiencyProgress(info.skill)
-                    if (skillProgress <= 0f) return
+                    val lp = layoutParams
+                    if (skillProgress <= 0f || width <= lp.paddingLeft + lp.paddingRight ||
+                        height <= lp.paddingTop + lp.paddingBottom
+                    ) return
 
                     val texManager = Minecraft.getInstance().textureManager
                     if (!::outlineTexView.isInitialized || outlineTexView.isClosed) {
@@ -1036,23 +1191,23 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                         maskTexView = Graphics.textureView(texManager.getTexture(skill_radial_mask))
                     }
 
-                    if (!hasPaddedArea()) return
-
-                    val finalAlpha = alpha * context.accumulatedAlpha
+                    val finalAlpha = context.accumulatedAlpha
 
                     context.pose().pushPose()
-                    context.pose().translate(layoutParams.paddingLeft, layoutParams.paddingTop)
+                    context.pose().translate(lp.paddingLeft, lp.paddingTop)
                     context.submit(
                         SkillProgressDrawCommand(
                             outlineTexView, maskTexView,
-                            width, height, skillProgress, finalAlpha
+                            width, height, skillProgress, finalAlpha, RenderPipelines.SKILL_NODE_PROGRESS
                         )
                     )
                     context.pose().popPose()
                 }
             }) {
-                gravity(Gravity.CENTER)
-                size(31f, 31f)
+                lp {
+                    gravity(Gravity.CENTER)
+                    size(31f, 31f)
+                }
             }
 
             val progressRef = AtomicReference(0f)
@@ -1075,26 +1230,25 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             )
             stateListAnimator = animator
 
+            setFrameUpdate {
+                val position = AbilityDeveloperLayoutEditor.getPosition(category, info)
+                if (layoutParams.marginLeft != position.x || layoutParams.marginTop != position.y) {
+                    applyPosition(position.x, position.y)
+                }
+                if (isLearned) skillProgress = AbilitySystemClient.getSkillProficiencyProgress(info.skill)
+                val full = skillProgress >= 1f
+                outline.setBrightness(if (full) 1.4f else 0.2f)
+                outline.alpha = if (full) 1f else mAlpha * 0.6f
+                val tooltip = buildTooltip()
+                if (tooltipText != tooltip) tooltipText = tooltip
+                updateParallax()
+                true
+            }
             onClick {
                 viewedSkillInfo = info
                 area.clearChildren()
                 area.add("skill_view", createSkillViewCover(info))
             }
-        }
-
-        override fun render(context: Canvas) {
-            val position = AbilityDeveloperLayoutEditor.getPosition(category, info)
-            if (layoutParams.marginLeft != position.x() || layoutParams.marginTop != position.y()) {
-                applyPosition(position.x(), position.y())
-            }
-            tooltipText = buildTooltip()
-            updateParallax()
-            super.render(context)
-        }
-
-        override fun onMouseMoved(event: MouseEvent) {
-            super.onMouseMoved(event)
-            invalidate()
         }
 
         override fun onMousePressed(event: MouseEvent) {
@@ -1104,8 +1258,8 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             }
             if (event.button == InputConstants.MOUSE_BUTTON_LEFT && isMouseOver(event.x, event.y)) {
                 val position = AbilityDeveloperLayoutEditor.getPosition(category, info)
-                dragOffsetX = event.x.toFloat() - area.getAbsoluteX() - position.x()
-                dragOffsetY = event.y.toFloat() - area.getAbsoluteY() - position.y()
+                dragOffsetX = event.x.toFloat() - area.getAbsoluteX() - position.x
+                dragOffsetY = event.y.toFloat() - area.getAbsoluteY() - position.y
                 isLayoutDragging = true
                 event.consume()
             }
@@ -1136,8 +1290,11 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         }
 
         private fun applyPosition(x: Float, y: Float) {
-            layoutParams.marginLeft = x
-            layoutParams.marginTop = y
+            lp {
+                marginLeft = x
+                marginTop = y
+            }
+
             updateSkillLines()
             area.requestLayout()
         }
@@ -1145,7 +1302,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         private fun buildTooltip(): String {
             if (AbilityDeveloperLayoutEditor.isDebugMode()) {
                 val position = AbilityDeveloperLayoutEditor.getPosition(category, info)
-                return "${category.key}\n${info.skill.getKeyString()}  (${position.x()}, ${position.y()})"
+                return "${category.key}\n${info.skill.getKeyString()}  (${position.x}, ${position.y})"
             }
             if (info.skill is ProgressionReward) return info.skill.translatedName
             if (isLearned) {
@@ -1182,62 +1339,100 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         ABILITY
     }
 
-    private fun addCover(cover: FrameLayoutWidget) {
-        if (activeCover != null) return
-        activeCover = cover
-        root.addChild("cover", cover)
-        mainWidget.isEnabled = false
-        val blur = cover.children[BLUR_KEY] as BlurPanelWidget
-        cover.startAnimation(
-            ObjectAnimator.ofFloat({ cover.alpha = it }, 0f, 1f)
-                .setDuration(COVER_ANIM_MS)
-                .setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
-        )
-        blur.startAnimation(
-            ObjectAnimator.ofFloat({ blur.blurRadius = it }, 0f, BLUR_MAX_RADIUS)
-                .setDuration(COVER_ANIM_MS)
-                .setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
-        )
-    }
+    private fun addCover(cover: Cover) = covers.show(cover)
 
     private fun removeCover(rebuild: Boolean = false) {
-        val cover = activeCover ?: return
+        if (!covers.dismiss(rebuild)) return
         if (AbilitySystemClient.getDevState() == DevState.DEVELOPING) {
             MisakaNetworkClient.send(StopDevPacket(developmentSource))
             AbilitySystemClient.resetDevState()
         }
-        val blur = cover.children[BLUR_KEY] as BlurPanelWidget
-        cover.cancelAnimations()
-        blur.cancelAnimations()
-        cover.isEnabled = false
-        cover.startAnimation(
-            ObjectAnimator.ofFloat({ cover.alpha = it }, cover.alpha, 0f)
-                .setDuration(COVER_ANIM_MS / 2)
-                .addListener(object : AnimatorListener {
-                    override fun onAnimationEnd(animation: Animator) {
-                        root.removeChild("cover")
-                        activeCover = null
-                        mainWidget.isEnabled = true
-                        if (rebuild) rebuildSkillTree()
-                    }
-                })
-        )
-        blur.startAnimation(
-            ObjectAnimator.ofFloat({ blur.blurRadius = it }, blur.blurRadius, 0f)
-                .setDuration(COVER_ANIM_MS / 2)
-        )
     }
 
-    private fun createCover(onClick: () -> Unit = { removeCover() }): FrameLayoutWidget =
-        standaloneFrame {
-            matchParent()
-            blurPanel(name = BLUR_KEY) {
-                matchParent()
-                onClick {
-                    onClick()
+    internal class CoverHost(
+        private val root: FrameLayoutWidget,
+        private val main: FrameLayoutWidget,
+        private val millis: () -> Long = UiClock::millis,
+        private val rebuildSkillTree: () -> Unit
+    ) {
+        var activeCover: Cover? = null
+            private set
+        private var closing = false
+        private var rebuildRequested = false
+
+        fun show(cover: Cover) {
+            if (activeCover != null) return
+            closing = false
+            rebuildRequested = false
+            activeCover = cover
+            main.isEnabled = false
+            cover.isEnabled = true
+            cover.alpha = 0f
+            cover.blur.blurRadius = 0f
+            cover.addOnDetach {
+                if (activeCover === cover) {
+                    activeCover = null
+                    main.isEnabled = true
                 }
             }
+            root.add("cover", cover)
+            val start = millis()
+            cover.setFrameUpdate {
+                val elapsed = (millis() - start).toFloat() / ability_developer.cover_anim_ms
+                val progress = EasingFunctions.EASE_OUT_CUBIC.getInterpolation(elapsed.coerceIn(0f, 1f))
+                cover.alpha = progress
+                cover.blur.blurRadius = ability_developer.blur_max_radius * progress
+                elapsed < 1f
+            }
         }
+
+        fun dismiss(rebuild: Boolean = false): Boolean {
+            val cover = activeCover ?: return false
+            rebuildRequested = rebuildRequested || rebuild
+            if (closing) return false
+            closing = true
+            val start = millis()
+            val alpha = cover.alpha
+            val radius = cover.blur.blurRadius
+            cover.isEnabled = false
+            cover.cancelAnimations()
+            cover.blur.cancelAnimations()
+            cover.setFrameUpdate {
+                val elapsed = (millis() - start).toFloat() / (ability_developer.cover_anim_ms / 2)
+                val remaining = 1f - elapsed.coerceIn(0f, 1f)
+                cover.alpha = alpha * remaining
+                cover.blur.blurRadius = radius * remaining
+                if (remaining > 0f) return@setFrameUpdate true
+                if (activeCover === cover && root.children["cover"] === cover) {
+                    val shouldRebuild = rebuildRequested
+                    root.removeChild("cover")
+                    if (shouldRebuild) rebuildSkillTree()
+                }
+                false
+            }
+            return true
+        }
+    }
+
+    internal class Cover(dismiss: () -> Unit) : FrameLayoutWidget() {
+        val blur: BlurPanelWidget
+
+        init {
+            lp {
+                matchParent()
+            }
+
+            blur = blurPanel {
+                lp {
+                    matchParent()
+                }
+
+                onClick = dismiss
+            }
+        }
+    }
+
+    private fun createCover(dismiss: () -> Unit = { removeCover() }) = Cover(dismiss)
 
     private fun rebuildSkillTree() {
         viewedSkillInfo = null
@@ -1257,18 +1452,6 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         }
     }
 
-    private fun switchSkillPage(pager: PagerLayoutWidget, delta: Int) {
-        val target = (pager.currentPage + delta).coerceIn(0, pager.pageCount - 1)
-        if (target == pager.currentPage) return
-        coursePage = CoursePage.entries[target]
-        pager.switchToPage(target)
-        val leftBtn = area.children["pager_left"] as? ButtonWidget
-        val rightBtn = area.children["pager_right"] as? ButtonWidget
-        if (leftBtn != null && rightBtn != null) {
-            updatePagerButtons(pager, leftBtn, rightBtn)
-        }
-    }
-
     private fun updatePagerButtons(pager: PagerLayoutWidget, left: ButtonWidget, right: ButtonWidget) {
         left.visibility = if (pager.currentPage > 0) Widget.Visibility.VISIBLE else Widget.Visibility.GONE
         right.visibility =
@@ -1277,9 +1460,11 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
 
     private fun createSkillPagerButton(direction: Int, onClick: () -> Unit): ButtonWidget {
         return ButtonWidget().apply {
-            gravity(if (direction < 0) Gravity.LEFT or Gravity.CENTER_VERTICAL else Gravity.RIGHT or Gravity.CENTER_VERTICAL)
-            margin(2f, 0f, 2f, 0f)
-            size(10f, 16f)
+            lp {
+                gravity(if (direction < 0) Gravity.LEFT or Gravity.CENTER_VERTICAL else Gravity.RIGHT or Gravity.CENTER_VERTICAL)
+                margin(2f, 0f, 2f, 0f)
+                size(10f, 16f)
+            }
 
             tooltipText = if (direction < 0) {
                 L10n["academy.ability_developer.course.common"]
@@ -1290,27 +1475,33 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
             onClick { onClick() }
 
             image(if (direction < 0) R.textures.gui.icon.arrow_back else R.textures.gui.icon.arrow_foward) {
-                matchParent()
+                lp {
+                    matchParent()
+                }
+
                 isEnabled = false
             }
         }
     }
 
-    private fun createDevButton(brightnessRef: AtomicReference<Float> = AtomicReference(0.85f)): ButtonWidget {
+    private fun createDevButton(): ButtonWidget {
         val btnTex = ImageWidget(IdentifierTextureSource(button))
-        val btnWid = object : ButtonWidget() {
-            override fun render(context: Canvas) {
-                val target = if (isHovered || isFocused || isPressed) 1.1f else 0.85f
-                if (btnTex.red != target) {
-                    brightnessRef.set(target)
-                    btnTex.setBrightness(target)
-                }
-                super.render(context)
+        val btnWid = ButtonWidget().apply {
+            setFrameUpdate {
+                btnTex.setBrightness(if (isHovered || isFocused || isPressed) 1.1f else 0.85f)
+                true
             }
         }
-        btnWid.size(32f, 16f)
+        btnWid.lp {
+            size(32f, 16f)
+            gravity(Gravity.CENTER_HORIZONTAL)
+        }
+
         btnWid.add("tex", btnTex) {
-            matchParent()
+            lp {
+                matchParent()
+            }
+
             brightnessOf(0.85f)
         }
         return btnWid
@@ -1330,8 +1521,10 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         label.textSize = 9f
         label.isEnabled = false
         button.add("label", label) {
-            gravity(Gravity.CENTER)
-            size(10f, 10f)
+            lp {
+                gravity(Gravity.CENTER)
+                size(10f, 10f)
+            }
         }
         return button
     }
@@ -1402,70 +1595,100 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         )
 
         val cover = standaloneFrame {
-            matchParent()
-            button("bg") {
+            lp {
                 matchParent()
+            }
+
+            button("bg") {
+                lp {
+                    matchParent()
+                }
+
                 onClick { rebuildSkillTree() }
             }
         }
+
         cover.startAnimation(
             ObjectAnimator.ofFloat({ cover.alpha = it }, 0f, 1f).setDuration(500)
                 .setInterpolator(EasingFunctions.EASE_OUT_SINE)
         )
 
         val proficiency = AbilitySystemClient.getSkillProficiency(skill)
-        val iconProgressRef = AtomicReference(
-            if (isLearned) AbilitySystemClient.getSkillProficiencyProgress(skill) else 0f
-        )
+        val initialProgress = if (isLearned) AbilitySystemClient.getSkillProficiencyProgress(skill) else 0f
 
         cover.column("cover_center") {
-            sizeMode(SizeMode.MATCH_PARENT, SizeMode.MATCH_PARENT)
-            add("skill_wid", object : FrameLayoutWidget() {
-                override fun render(context: Canvas) {
-                    val finalAlpha = alpha * context.accumulatedAlpha
-                    val tracksDevelopment = AbilitySystemClient.getDevTargetId() == skillId
-                    val progress = if (tracksDevelopment) {
-                        when (AbilitySystemClient.getDevState()) {
-                            DevState.DONE -> 1.0f
-                            DevState.DEVELOPING -> AbilitySystemClient.getDevProgress()
-                            else -> iconProgressRef.get()
-                        }
-                    } else {
-                        iconProgressRef.get()
+            lp {
+                matchParent()
+            }
+
+            add("skill_wid", object : AbstractWidget() {
+                private var progress = sampleProgress()
+
+                init {
+                    setFrameUpdate {
+                        progress = sampleProgress()
+                        true
                     }
-                    renderSkillIcon(context, finalAlpha, progress, info.texture)
+                }
+
+                private fun sampleProgress(): Float {
+                    if (AbilitySystemClient.getDevTargetId() != skillId) return initialProgress
+                    return when (AbilitySystemClient.getDevState()) {
+                        DevState.DONE -> 1f
+                        DevState.DEVELOPING -> AbilitySystemClient.getDevProgress()
+                        else -> initialProgress
+                    }
+                }
+
+                override fun renderInternal(context: Canvas) {
+                    renderSkillIcon(context, context.accumulatedAlpha, progress, info.texture)
                 }
             }) {
-                gravity(Gravity.CENTER)
-                size(50f, 50f)
+                lp {
+                    gravity(Gravity.CENTER)
+                    size(50f, 50f)
+                }
             }
 
             column("text_area") {
-                gravity(Gravity.CENTER)
+                lp {
+                    gravity(Gravity.CENTER)
+                    weight(1f)
+                }
+
                 setGravity(Gravity.CENTER)
-                weight(1f)
                 if (skill is ProgressionReward) {
                     text(skill.translatedName, "name") {
+                        lp {
+                            gravity(Gravity.CENTER)
+                            width(240f)
+                        }
+
                         textSize = 10f
                         singleLine = false
-                        gravity(Gravity.CENTER)
                         this.gravity = Gravity.CENTER
-                        width(240f)
                     }
+
                     text(AbilityDescriptionResolver.resolveSkillDescription(skill), "desc") {
+                        lp {
+                            gravity(Gravity.CENTER)
+                            width(228f)
+                        }
+
                         textSize = 8f
                         singleLine = false
-                        gravity(Gravity.CENTER)
                         this.gravity = Gravity.CENTER
-                        width(228f)
                     }
                 } else if (isLearned) {
                     text(skill.translatedName, "name") {
+                        lp {
+                            gravity(Gravity.CENTER)
+                            width(240f)
+                        }
+
                         textSize = 10f
                         singleLine = false
-                        gravity(Gravity.CENTER)
                         this.gravity = Gravity.CENTER
-                        width(240f)
                     }
 
                     text(
@@ -1473,27 +1696,32 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                                 String.format("%.2f/3000 (%.2f%%)", proficiency, proficiency / 30f),
                         "exp"
                     ) {
+                        lp {
+                            gravity(Gravity.CENTER)
+                            width(240f)
+                        }
+
                         textSize = 8f
                         rgb(0.63f, 0.88f, 1.0f)
-                        gravity(Gravity.CENTER)
                         this.gravity = Gravity.CENTER
-                        width(240f)
                     }
 
                     val details = standaloneColumn(spacing = 2f) {
-                        sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
                         lp {
-                            paddingLeft = 6f
-                            paddingRight = 6f
+                            sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+                            paddingHorizontal(6f)
                         }
                     }
 
                     details.text(AbilityDescriptionResolver.resolveSkillDescription(skill), "desc") {
+                        lp {
+                            gravity(Gravity.CENTER)
+                            width(228f)
+                        }
+
                         textSize = 8f
                         singleLine = false
-                        gravity(Gravity.CENTER)
                         this.gravity = Gravity.CENTER
-                        width(228f)
                     }
 
                     if (SkillProficiencyProfiles.isDeclared(skill.keyString)) {
@@ -1507,10 +1735,13 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                                 "$marker $threshold  $resolvedText",
                                 "proficiency_$threshold"
                             ) {
+                                lp {
+                                    gravity(Gravity.LEFT)
+                                    width(228f)
+                                }
+
                                 textSize = 7f
                                 singleLine = false
-                                gravity(Gravity.LEFT)
-                                width(228f)
                                 when {
                                     reached -> rgb(0.35f, 0.95f, 1.0f)
                                     next -> rgb(1.0f, 0.78f, 0.25f)
@@ -1523,37 +1754,49 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                                 L10n["academy.ability_developer.proficiency_restricted"],
                                 "proficiency_restricted"
                             ) {
+                                lp {
+                                    gravity(Gravity.LEFT)
+                                    width(228f)
+                                }
+
                                 textSize = 7f
                                 singleLine = false
                                 rgb(1.0f, 0.38f, 0.3f)
-                                gravity(Gravity.LEFT)
-                                width(228f)
                             }
                         }
                     }
+
                     scrollPanel(name = "details", content = details) {
-                        gravity(Gravity.CENTER)
-                        width(240f)
-                        height(0f)
-                        weight(1f)
-                        lp { marginBottom = 4f }
+                        lp {
+                            gravity(Gravity.CENTER)
+                            width(240f)
+                            height(0f)
+                            weight(1f)
+                            marginBottom(4f)
+                        }
                     }
                 } else {
                     text("${skill.translatedName} (LV ${skill.recommendedLevel.levelCode})", "lvl_name") {
+                        lp {
+                            gravity(Gravity.CENTER)
+                            width(240f)
+                        }
+
                         textSize = 10f
                         singleLine = false
-                        gravity(Gravity.CENTER)
                         this.gravity = Gravity.CENTER
-                        width(240f)
                     }
 
                     text(L10n["academy.ability_developer.skill_not_learned"], "not_learned") {
+                        lp {
+                            gravity(Gravity.CENTER)
+                            width(240f)
+                        }
+
                         textSize = 10f
                         singleLine = false
                         rgb(1.0f, 0.33f, 0.33f)
-                        gravity(Gravity.CENTER)
                         this.gravity = Gravity.CENTER
-                        width(240f)
                     }
 
                     val conditions = skill.devConditions.filter { it.shouldDisplay() }
@@ -1561,10 +1804,21 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                     val condBindings = mutableListOf<Triple<FrameLayoutWidget, DevCondition, Boolean>>()
 
                     row("req") {
-                        gravity(Gravity.CENTER)
-                        empty("left") { weight(1f) }
+                        lp {
+                            gravity(Gravity.CENTER)
+                        }
+
+                        empty("left") {
+                            lp {
+                                weight(1f)
+                            }
+                        }
+
                         text(L10n["academy.ability_developer.req"], "label") {
-                            gravity(Gravity.CENTER_BOTTOM)
+                            lp {
+                                gravity(Gravity.CENTER_BOTTOM)
+                            }
+
                             this.gravity = Gravity.CENTER_BOTTOM
                             textSize = 9f
                             alpha = 0.66f
@@ -1572,27 +1826,45 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                         for ((idx, cond) in conditions.withIndex()) {
                             val accepted = cond.accepts()
                             val condWid = frame("cond_$idx") {
-                                gravity(Gravity.CENTER)
-                                size(14f, 14f)
+                                lp {
+                                    gravity(Gravity.CENTER)
+                                    size(14f, 14f)
+                                }
+
                                 if (accepted) {
-                                    image(cond.getIcon() ?: R.textures.gui.icon.close, "icon") { matchParent() }
+                                    image(cond.getIcon() ?: R.textures.gui.icon.close, "icon") {
+                                        lp {
+                                            matchParent()
+                                        }
+                                    }
                                 } else {
                                     monochromeImage(
                                         cond.getIcon() ?: R.textures.gui.icon.close,
                                         "icon"
                                     ) {
-                                        matchParent()
+                                        lp {
+                                            matchParent()
+                                        }
                                     }
                                 }
                             }
                             condBindings += Triple(condWid, cond, accepted)
                         }
-                        empty("right") { weight(1f) }
+
+                        empty("right") {
+                            lp {
+                                weight(1f)
+                            }
+                        }
+
                         text("", "hint") {
+                            lp {
+                                gravity(Gravity.BOTTOM)
+                                size(0f, 0f)
+                            }
+
                             textSize = 9f
-                            gravity(Gravity.BOTTOM)
                             this.gravity = Gravity.BOTTOM
-                            size(0f, 0f)
                             setFrameUpdate {
                                 val hovered = condBindings.firstOrNull { (widget, _, _) -> widget.isHovered }
                                 if (hovered != null) {
@@ -1651,17 +1923,20 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                             true
                         }
                     }
+
                     add("message", messageLabel) {
+                        lp {
+                            gravity(Gravity.CENTER_HORIZONTAL)
+                            width(240f)
+                        }
+
                         textSize = if (machineRequired) 8f else 10f
                         singleLine = false
                         alpha = 0.66f
-                        gravity(Gravity.CENTER_HORIZONTAL)
-                        width(240f)
                     }
 
                     if (!AbilitySystemClient.isDevelopmentActive() && !machineRequired) {
                         val learnBtn = createDevButton()
-                        learnBtn.layoutParams.gravity(Gravity.CENTER_HORIZONTAL)
                         learnBtn.onClick {
                             if (AbilitySystemClient.getDevTargetId() == skillId
                                 && AbilitySystemClient.getDevState() == DevState.FAILED
@@ -1718,6 +1993,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                 action()
             }
         })
+
         startAnimation(anim)
     }
 
@@ -1730,7 +2006,7 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         }
     }
 
-    private fun createLevelUpCover(): FrameLayoutWidget {
+    private fun createLevelUpCover(): Cover {
         val level = AbilitySystemClient.getLevel()
         val targetLevel = level.levelCode + 1
         val machineRequired = !AbilityDevelopmentAccess.canDevelopAbilityLevel(
@@ -1754,15 +2030,20 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         }
 
         cover.apply {
-            gravity(Gravity.CENTER)
-            column("cover_center") {
+            lp {
                 gravity(Gravity.CENTER)
-                sizeMode(SizeMode.WRAP_CONTENT)
+            }
 
-                add("skill_wid", object : FrameLayoutWidget() {
+            column("cover_center") {
+                lp {
+                    gravity(Gravity.CENTER)
+                    sizeMode(SizeMode.WRAP_CONTENT)
+                }
+
+                add("skill_wid", object : AbstractWidget() {
                     override fun renderInternal(context: Canvas) {
                         super.renderInternal(context)
-                        val finalAlpha = alpha * context.accumulatedAlpha
+                        val finalAlpha = context.accumulatedAlpha
                         val progress = iconProgressRef.get()
                         try {
                             renderSkillIcon(context, finalAlpha, progress, levelIconPath)
@@ -1770,23 +2051,34 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                         }
                     }
                 }) {
-                    gravity(Gravity.CENTER)
-                    size(50f, 50f)
+                    lp {
+                        gravity(Gravity.CENTER)
+                        size(50f, 50f)
+                    }
                 }
 
                 column("text_area") {
-                    gravity(Gravity.CENTER)
+                    lp {
+                        gravity(Gravity.CENTER)
+                    }
+
                     text(L10n["academy.ability_developer.uplevel"].format(targetLevel), "title") {
+                        lp {
+                            gravity(Gravity.CENTER_HORIZONTAL)
+                            width(240f)
+                        }
+
                         textSize = 10f
                         singleLine = false
-                        gravity(Gravity.CENTER_HORIZONTAL)
                         this.gravity = Gravity.CENTER_HORIZONTAL
-                        width(240f)
                     }
 
                     text(L10n["academy.ability_developer.req"] + " " + cost, "req") {
+                        lp {
+                            gravity(Gravity.CENTER_HORIZONTAL)
+                        }
+
                         textSize = 9f
-                        gravity(Gravity.CENTER_HORIZONTAL)
                         this.gravity = Gravity.CENTER_HORIZONTAL
                     }
 
@@ -1798,16 +2090,18 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
                         },
                         "hint"
                     ) {
+                        lp {
+                            gravity(Gravity.CENTER_HORIZONTAL)
+                            width(240f)
+                        }
+
                         textSize = if (machineRequired) 8f else 9f
                         singleLine = false
                         gravity = Gravity.CENTER
-                        gravity(Gravity.CENTER_HORIZONTAL)
-                        width(240f)
                     }
 
                     if (!machineRequired) {
                         val upgBtn = createDevButton()
-                        upgBtn.layoutParams.gravity(Gravity.CENTER_HORIZONTAL)
                         upgBtn.onClick {
                             if (!AbilityDevelopmentAccess.canDevelopAbilityLevel(
                                     developmentSource, targetLevel
@@ -1865,13 +2159,4 @@ class AbilityDeveloperScreen(val developmentSource: DevelopmentSource) : UiScree
         return cover
     }
 
-    companion object {
-        const val PANEL_MAIN_WIDTH: Float = DeveloperLayout.panel_main_width
-        const val PANEL_MAIN_HEIGHT: Float = DeveloperLayout.panel_main_height
-        private const val BLUR_KEY = "blur"
-        private const val COVER_ANIM_MS = DeveloperLayout.cover_anim_ms
-        private const val BLUR_MAX_RADIUS = DeveloperLayout.blur_max_radius
-        private const val CONSOLE_CHAR_DELAY_MS: Long = DeveloperLayout.console_char_delay_ms
-        private const val CONSOLE_REVEAL_FADE_LEN: Float = DeveloperLayout.console_reveal_fade_len
-    }
 }

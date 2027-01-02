@@ -2,6 +2,7 @@ package org.academy.addon.common.mentalout.control;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -14,12 +15,13 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.academy.api.common.entitycontrol.AttackDecision;
-import org.academy.api.common.entitycontrol.MentalImmunity;
-import org.academy.api.common.entitycontrol.PlayerNavigationRuntime;
+import org.academy.addon.common.mentalout.precision.PrecisionOperationManager;
 import org.academy.addon.common.mentalout.precision.PrecisionOperationRuntime;
 import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
+import org.academy.api.common.entitycontrol.AttackDecision;
+import org.academy.api.common.entitycontrol.MentalImmunity;
+import org.academy.api.common.entitycontrol.PlayerNavigationRuntime;
 
 @EventBusSubscriber
 public final class MentalControlEvents {
@@ -80,7 +82,7 @@ public final class MentalControlEvents {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onServerTick(ServerTickEvent.Pre event) {
         PlayerNavigationRuntime.beginServerTick(event.getServer().overworld().getGameTime());
-        ImpressionRidingManager.tick(event.getServer());
+        ImpressionRidingManager.tick();
         MentalControlRuntime.tick(event.getServer());
         MentalIntrusionManager.tick(event.getServer());
         PlayerControlSessionManager.tick(event.getServer());
@@ -96,20 +98,7 @@ public final class MentalControlEvents {
         var entityId = event.getEntity().getUUID();
         ImpressionRidingManager.releaseEntity(entityId);
         MentaloutControlContext.releaseMisidentificationTarget(entityId);
-        MentaloutControlContext.releaseSubject(entityId);
-        MentalControlRuntime.releaseBySubject(level.getServer(), entityId);
-        MentalIntrusionManager.releaseEntity(entityId);
-        PlayerControlSessionManager.releaseEntity(entityId);
-        PrecisionOperationRuntime.releaseEntity(level.getServer(), entityId);
-        MindDestruction.releaseEntity(entityId);
-        MentalResistanceManager.releaseEntity(entityId);
-        if (event.getEntity() instanceof ServerPlayer) {
-            MentalControlRecall.releaseController(entityId);
-            MentaloutControlContext.releaseController(entityId);
-            MentalControlRuntime.releaseByController(level.getServer(), entityId);
-            MentalIntrusionManager.releaseController(entityId);
-            PrecisionOperationRuntime.releaseController((ServerPlayer) event.getEntity());
-        }
+        releaseEntity(level, event.getEntity());
     }
 
     @SubscribeEvent
@@ -118,6 +107,11 @@ public final class MentalControlEvents {
         var entityId = event.getEntity().getUUID();
         ImpressionRidingManager.releaseEntity(entityId);
         MentaloutControlContext.onMisidentificationTargetDeath(event.getEntity());
+        releaseEntity(level, event.getEntity());
+    }
+
+    private static void releaseEntity(ServerLevel level, Entity entity) {
+        var entityId = entity.getUUID();
         MentaloutControlContext.releaseSubject(entityId);
         MentalControlRuntime.releaseBySubject(level.getServer(), entityId);
         MentalIntrusionManager.releaseEntity(entityId);
@@ -125,12 +119,12 @@ public final class MentalControlEvents {
         PrecisionOperationRuntime.releaseEntity(level.getServer(), entityId);
         MindDestruction.releaseEntity(entityId);
         MentalResistanceManager.releaseEntity(entityId);
-        if (event.getEntity() instanceof ServerPlayer) {
+        if (entity instanceof ServerPlayer player) {
             MentalControlRecall.releaseController(entityId);
             MentaloutControlContext.releaseController(entityId);
             MentalControlRuntime.releaseByController(level.getServer(), entityId);
             MentalIntrusionManager.releaseController(entityId);
-            PrecisionOperationRuntime.releaseController((ServerPlayer) event.getEntity());
+            PrecisionOperationManager.releaseController(player);
         }
     }
 
@@ -148,13 +142,7 @@ public final class MentalControlEvents {
         MentalControlRecall.releaseController(player.getUUID());
         MentaloutControlContext.releaseController(player.getUUID());
         MentalControlRuntime.releaseByController(player.serverLevel().getServer(), player.getUUID());
-        MentalIntrusionManager.releaseEntity(player.getUUID());
-        PlayerControlSessionManager.releaseEntity(player.getUUID());
-        MentalIntrusionManager.releaseController(player.getUUID());
-        PrecisionOperationRuntime.releaseEntity(player.serverLevel().getServer(), player.getUUID());
-        MindDestruction.releaseEntity(player.getUUID());
-        MentalResistanceManager.releaseEntity(player.getUUID());
-        PrecisionOperationRuntime.releaseController(player);
+        releasePlayerSessions(player);
     }
 
     @SubscribeEvent
@@ -166,13 +154,17 @@ public final class MentalControlEvents {
         MentaloutControlContext.releaseController(player.getUUID());
         MentalControlRuntime.releaseByController(player.serverLevel().getServer(), player.getUUID());
         MentalControlRuntime.releaseBySubject(player.serverLevel().getServer(), player.getUUID());
+        releasePlayerSessions(player);
+    }
+
+    private static void releasePlayerSessions(ServerPlayer player) {
         MentalIntrusionManager.releaseEntity(player.getUUID());
         PlayerControlSessionManager.releaseEntity(player.getUUID());
         MentalIntrusionManager.releaseController(player.getUUID());
         PrecisionOperationRuntime.releaseEntity(player.serverLevel().getServer(), player.getUUID());
         MindDestruction.releaseEntity(player.getUUID());
         MentalResistanceManager.releaseEntity(player.getUUID());
-        PrecisionOperationRuntime.releaseController(player);
+        PrecisionOperationManager.releaseController(player);
     }
 
     @SubscribeEvent
@@ -187,6 +179,6 @@ public final class MentalControlEvents {
         MindDestruction.clear();
         MentalResistanceManager.clear();
         MentalImmunity.clear();
-        PrecisionOperationRuntime.clear(event.getServer());
+        PrecisionOperationManager.clear(event.getServer());
     }
 }

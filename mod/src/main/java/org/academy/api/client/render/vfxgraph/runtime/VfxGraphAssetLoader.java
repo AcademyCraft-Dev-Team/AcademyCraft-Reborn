@@ -1,28 +1,26 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.profiling.ProfilerFiller;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.PreparableReloadListener;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.util.profiling.ProfilerFiller;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import org.academy.AcademyCraft;
 import org.slf4j.Logger;
-
 import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class VfxGraphAssetLoader implements PreparableReloadListener {
-    private static final Logger LOGGER = AcademyCraft.getLogger();
     public static final VfxGraphAssetLoader INSTANCE = new VfxGraphAssetLoader();
-
+    private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final String DIRECTORY = "vfxgraph";
     private static final Gson GSON = new Gson();
 
@@ -37,38 +35,28 @@ public final class VfxGraphAssetLoader implements PreparableReloadListener {
     @Override
     public CompletableFuture<Void> reload(
             PreparationBarrier preparationBarrier,
-            ResourceManager manager,
+            ResourceManager resourcesManager,
             ProfilerFiller preparationProfiler,
             ProfilerFiller reloadProfiler,
             Executor taskExecutor,
             Executor reloadExecutor
     ) {
-        var resources = manager.listResources(DIRECTORY,
+        var manager = VfxGraphManager.INSTANCE;
+        var resources = resourcesManager.listResources(DIRECTORY,
                 path -> path.getPath().endsWith(".json") && !path.getPath().endsWith(".editor.json"));
         return CompletableFuture.supplyAsync(() -> {
-                    var parsed = new LinkedHashMap<ResourceLocation, JsonObject>();
+                    var prepared = new LinkedHashMap<ResourceLocation, VfxGraphManager.Definition>();
                     for (var entry : resources.entrySet()) {
                         try (var reader = entry.getValue().openAsReader()) {
-                            parsed.put(entry.getKey(), GSON.fromJson(reader, JsonObject.class));
+                            var json = Objects.requireNonNull(GSON.fromJson(reader, JsonObject.class));
+                            prepared.put(entry.getKey(), manager.decode(json));
                         } catch (Exception exception) {
-                            LOGGER.error("Unable to parse vfx graph asset: {}", entry.getKey(), exception);
+                            LOGGER.error("Unable to prepare vfx graph asset: {}", entry.getKey(), exception);
                         }
                     }
-                    return parsed;
+                    return prepared;
                 }, taskExecutor)
                 .thenCompose(preparationBarrier::wait)
-                .thenAcceptAsync(VfxGraphAssetLoader::applyOnMainThread, reloadExecutor);
-    }
-
-    private static void applyOnMainThread(Map<ResourceLocation, JsonObject> parsed) {
-        var manager = VfxGraphManager.INSTANCE;
-        manager.invalidateAll();
-        for (var entry : parsed.entrySet()) {
-            var id = entry.getKey();
-            if (id.getPath().endsWith(".json")) {
-                id = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath().substring(0, id.getPath().length() - 5));
-            }
-            manager.registerAsset(id, entry.getValue());
-        }
+                .thenAcceptAsync(prepared -> manager.replacePack(resources.keySet(), prepared), reloadExecutor);
     }
 }

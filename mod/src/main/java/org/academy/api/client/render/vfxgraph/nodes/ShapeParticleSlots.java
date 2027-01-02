@@ -2,23 +2,33 @@ package org.academy.api.client.render.vfxgraph.nodes;
 
 import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
 import org.academy.api.client.render.vfxgraph.sim.SimContext;
-
 import java.util.Arrays;
 import java.util.HashMap;
 
-final class ShapeParticleSlots {
+public final class ShapeParticleSlots {
     private final int[] indices;
     private final float[] seeds;
     private final HashMap<Float, Integer> owned = new HashMap<>();
 
-    ShapeParticleSlots(int count) {
+    public ShapeParticleSlots(int count) {
         indices = new int[count];
         Arrays.fill(indices, -1);
         seeds = new float[count];
     }
-    int index(int ordinal) { return indices[ordinal]; }
 
-    void update(ParticleBuffer buffer, SimContext context) {
+    public int index(int ordinal) {
+        return indices[ordinal];
+    }
+
+    public void clear(ParticleBuffer buffer) {
+        for (int i = buffer.count() - 1; i >= 0; i--) {
+            if (owned.containsKey(buffer.seed(i))) buffer.kill(i);
+        }
+        owned.clear();
+        Arrays.fill(indices, -1);
+    }
+
+    public void update(ParticleBuffer buffer, SimContext context) {
         boolean unchanged = true;
         for (int ordinal = 0; ordinal < indices.length; ordinal++) {
             int index = indices[ordinal];
@@ -37,10 +47,11 @@ final class ShapeParticleSlots {
         int start = buffer.count();
         for (int i = 0; i < indices.length; i++) {
             if (indices[i] >= 0) continue;
+            if (buffer.remainingSpawns() == 0) break;
             indices[i] = buffer.spawn();
+            seeds[i] = buffer.seed(indices[i]);
             owned.put(buffer.seed(indices[i]), i);
         }
-        for (int ordinal = 0; ordinal < indices.length; ordinal++) seeds[ordinal] = buffer.seed(indices[ordinal]);
         context.emitBatch(start, buffer.count());
     }
 }

@@ -1,4 +1,8 @@
 {
+    "command.academy.ysm.created": "%s を作成しました。YSM モデルを再読み込みし、ACR 付きのモデルを選択してください。",
+    "command.academy.ysm.failed": "YSM モデル %s の変換に失敗しました。%s",
+    "effect.academy.cast_animation": "スキルモーション",
+    "effect.academy.flight_animation": "飛行モーション",
     "block.academy.aerospace_signal_cabin":  "航空信号キャビン",
     "block.academy.energy_laser_tower":  "エネルギーレーザー塔",
     "block.academy.hibernation_pod":  "休眠ポッド",

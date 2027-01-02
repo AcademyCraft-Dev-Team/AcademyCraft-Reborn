@@ -25,6 +25,11 @@ public final class SkillTuningCore implements SkillTuning.Provider {
     }
 
     @Override
+    public boolean skillEnabled(MinecraftServer server, String skillId) {
+        return isSkillEnabled(config(server), skillId);
+    }
+
+    @Override
     public float globalDamageMultiplier(MinecraftServer server) {
         var config = config(server);
         return config == null ? 1.0f : config.damageMultiplier;
@@ -88,7 +93,8 @@ public final class SkillTuningCore implements SkillTuning.Provider {
     }
 
     public static boolean isSkillEnabled(@Nullable AbilityConfig config, @Nullable String skillId) {
-        return entry(config, skillId).map(SkillTuning.Entry::enabled).orElse(true);
+        var settings = settings(config, skillId);
+        return settings == null || settings.enabled;
     }
 
     public static boolean allowBlockDestruction(@Nullable AbilityConfig config, @Nullable String skillId) {

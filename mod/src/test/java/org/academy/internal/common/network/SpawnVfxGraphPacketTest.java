@@ -5,17 +5,22 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
-
 import java.util.Map;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.util.Optional;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.*;
 
 class SpawnVfxGraphPacketTest {
     private static SpawnVfxGraphPacket roundTrip(SpawnVfxGraphPacket packet) {
         var buf = Unpooled.buffer();
-        SpawnVfxGraphPacket.CODEC.encode(buf, packet);
-        return SpawnVfxGraphPacket.CODEC.decode(buf);
+        try {
+            SpawnVfxGraphPacket.CODEC.encode(buf, packet);
+            var decoded = SpawnVfxGraphPacket.CODEC.decode(buf);
+            assertFalse(buf.isReadable());
+            return decoded;
+        } finally {
+            buf.release();
+        }
     }
 
     @Test
@@ -93,5 +98,84 @@ class SpawnVfxGraphPacketTest {
         var initialized = SpawnVfxGraphPacket.class.getDeclaredField("clientInitialized");
         initialized.setAccessible(true);
         assertTrue(initialized.getBoolean(null));
+    }
+
+    @Test
+    void legacyBytesCannotDistinguishWorldSubjectOrCastAndRevision() {
+        var graph = ResourceLocation.parse("academy:vfxgraph/lightning_nova");
+        var first = new SpawnVfxGraphPacket(graph, Vec3.ZERO, Vec3.ZERO, 42, 1f, 1f, Map.of("instance_id", 1f));
+        var wrapped = new SpawnVfxGraphPacket(graph, Vec3.ZERO, Vec3.ZERO, 42, 1f, 1f,
+                Map.of("instance_id", (float) ((1L + (1L << 24)) & 0xffffff)));
+        var a = Unpooled.buffer();
+        var b = Unpooled.buffer();
+        try {
+            SpawnVfxGraphPacket.CODEC.encode(a, first);
+            SpawnVfxGraphPacket.CODEC.encode(b, wrapped);
+            assertEquals(a, b);
+            assertTrue(SpawnVfxGraphPacket.CODEC.decode(a).source().isEmpty());
+        } finally {
+            a.release();
+            b.release();
+        }
+    }
+
+    @Test
+    void scopedRefreshSurvivesWrapAndRejectsWrongWorldReusedIdsAndLateUpdates() {
+        var graph = ResourceLocation.parse("academy:vfxgraph/lightning_nova");
+        var world = ResourceLocation.parse("minecraft:overworld");
+        var subject = Optional.of(UUID.randomUUID());
+        var packet = new SpawnVfxGraphPacket(graph, Vec3.ZERO, Vec3.ZERO, 42, 1f, 1f, Map.of("instance_id", 1f));
+        var a = new GraphPlayback.Tracker(4);
+        var b = new GraphPlayback.Tracker(4);
+        var cast = (1L << 48) + 1;
+        var source = new GraphPlayback(world, subject, Optional.of(new GraphPlayback.Refresh(cast, 3, 100)));
+        var decoded = roundTrip(packet.from(source)).source().orElseThrow();
+        assertEquals(source, decoded);
+        assertFalse(a.accept(graph, decoded, ResourceLocation.parse("minecraft:the_nether"), subject, 88));
+        assertFalse(a.accept(graph, decoded, world, Optional.of(UUID.randomUUID()), 88));
+        assertFalse(a.accept(graph, decoded, world, Optional.empty(), 88));
+        assertTrue(a.accept(graph, decoded, world, subject, 88));
+        assertFalse(a.accept(graph, decoded, world, subject, 88));
+        var older = new GraphPlayback(world, subject, Optional.of(new GraphPlayback.Refresh(cast, 2, 100)));
+        assertFalse(a.accept(graph, older, world, subject, 89));
+        assertTrue(b.accept(graph, older, world, subject, 89));
+        assertTrue(b.accept(graph, decoded, world, subject, 89));
+        assertTrue(a.accept(graph, new GraphPlayback(world, subject, Optional.of(new GraphPlayback.Refresh(1, 1, 100))),
+                world, subject, 89));
+        a.clear();
+        assertFalse(a.accept(graph, decoded, world, subject, 100));
+        assertTrue(a.accept(graph, older, world, subject, 95));
+    }
+
+    @Test
+    void untrackedOneShotsKeepDimensionAndSubjectChecksWithoutDeduplication() {
+        var graph = ResourceLocation.parse("academy:vfxgraph/arc_generate");
+        var world = ResourceLocation.parse("minecraft:overworld");
+        var packet = new SpawnVfxGraphPacket(graph, Vec3.ZERO, Vec3.ZERO, -1, 1f, 1f, Map.of());
+        var source = new GraphPlayback(world, Optional.empty(), Optional.empty());
+        var decoded = roundTrip(packet.from(source)).source().orElseThrow();
+        assertEquals(source, decoded);
+        var tracker = new GraphPlayback.Tracker(1);
+        assertFalse(tracker.accept(graph, decoded, ResourceLocation.parse("minecraft:the_end"), Optional.empty(), 88));
+        assertTrue(tracker.accept(graph, decoded, world, Optional.empty(), 88));
+        assertTrue(tracker.accept(graph, decoded, world, Optional.empty(), 88));
+    }
+
+    @Test
+    void revisionHistoryRetainsRecentlyRefreshedCastsUnderPressure() {
+        var graph = ResourceLocation.parse("academy:vfxgraph/lightning_nova");
+        var world = ResourceLocation.parse("minecraft:overworld");
+        var tracker = new GraphPlayback.Tracker(2);
+        var owner = Optional.of(UUID.randomUUID());
+        var first = new GraphPlayback(world, owner, Optional.of(new GraphPlayback.Refresh(1, 1, 100)));
+        var second = new GraphPlayback(world, owner, Optional.of(new GraphPlayback.Refresh(2, 1, 100)));
+        var third = new GraphPlayback(world, owner, Optional.of(new GraphPlayback.Refresh(3, 1, 100)));
+        var update = new GraphPlayback(world, owner, Optional.of(new GraphPlayback.Refresh(1, 2, 100)));
+        assertTrue(tracker.accept(graph, first, world, owner, 90));
+        assertTrue(tracker.accept(graph, second, world, owner, 91));
+        assertTrue(tracker.accept(graph, update, world, owner, 92));
+        assertTrue(tracker.accept(graph, third, world, owner, 93));
+        assertFalse(tracker.accept(graph, first, world, owner, 94));
+        assertTrue(tracker.accept(graph, second, world, owner, 95));
     }
 }

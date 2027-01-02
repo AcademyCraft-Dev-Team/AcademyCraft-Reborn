@@ -1,22 +1,17 @@
 package org.academy.api.client.gui.text
 
-import net.minecraft.util.profiling.ProfilerFiller
-import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.PreparableReloadListener
+import net.minecraft.server.packs.resources.ResourceManager
+import net.minecraft.util.profiling.ProfilerFiller
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent
 import org.academy.AcademyCraft
-import org.academy.api.client.gui.text.atlas.GlyphSignal
 import org.academy.api.client.gui.text.font.AwtFaceCache
+import org.academy.api.client.gui.text.font.FontFace
 import org.academy.api.client.gui.text.font.FontRepository
-import org.academy.api.client.gui.text.glyph.GlyphPrewarm
-import org.academy.api.client.gui.text.glyph.bitmap.BitmapFacePool
-import org.academy.api.client.gui.text.glyph.bitmap.GlyphStrikeCache
-import org.academy.api.client.gui.text.glyph.msdf.MsdfGlyphCache
-import org.academy.api.client.gui.text.shape.ShapingCache
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
 
@@ -38,44 +33,44 @@ object TextReloadListener : PreparableReloadListener {
         taskExecutor: Executor,
         reloadExecutor: Executor
     ): CompletableFuture<Void> {
-        val resources = manager.listResources("fonts") { FontRepository.isFont(it) }.keys
-        LOGGER.info(
-            "[TextReloadListener] reload start: discovered {} font resource(s) {}; fontsReady(before)={}",
-            resources.size, resources, FontRepository.isFontsReady()
-        )
+        val prepared = PreparedFonts()
+        return CompletableFuture.runAsync({
+            val resources = manager.listResources("fonts", FontRepository::isFont)
+            prepared.read(resources.keys) { id -> resources.getValue(id).open().use { it.readAllBytes() } }
+        }, taskExecutor).thenCompose {
+            preparationBarrier.wait(prepared)
+        }.thenAcceptAsync({
+            it.publish()
+            LOGGER.info("[TextReloadListener] fonts ready: {}", FontRepository.snapshot())
+        }, reloadExecutor).whenComplete { _, _ -> prepared.close() }
+    }
+}
 
-        val futures = resources.map { loadFont(it, taskExecutor) }.toTypedArray()
-        val all = CompletableFuture.allOf(*futures)
-        all.whenComplete { _, error ->
-            if (error != null) {
-                LOGGER.error("[TextReloadListener] one or more fonts failed to load", error)
-            }
+internal class PreparedFonts : AutoCloseable {
+    private var faces = linkedMapOf<ResourceLocation, FontFace>()
+    private var awt = AwtFaceCache.Faces()
+
+    fun read(ids: Set<ResourceLocation>, readBytes: (ResourceLocation) -> ByteArray) {
+        check(faces.isEmpty())
+        val default = FontRepository.DEFAULT_FONT_ID
+        require(default in ids) { "Missing default font: $default" }
+        for (id in listOf(default) + (ids - default)) {
+            val bytes = readBytes(id)
+            faces[id] = FontRepository.prepare(id, bytes)
+            awt.prepare(id, bytes)
         }
-        return all.thenCompose { preparationBarrier.wait(it) }.thenRunAsync({
-            FontRepository.setFontSearchOrder(resources.toList())
-
-            GlyphStrikeCache.clear()
-            BitmapFacePool.clear()
-            MsdfGlyphCache.clear()
-            AwtFaceCache.clear()
-            ShapingCache.clear()
-            LOGGER.info("[TextReloadListener] face caches cleared (strike/bitmapFace/msdf/awt/shaping)")
-
-            FontRepository.markFontsReady()
-            GlyphSignal.bump()
-            GlyphPrewarm.onFontsReady()
-            LOGGER.info("[TextReloadListener] reload prepared; state={}", FontRepository.snapshot())
-        }, reloadExecutor)
     }
 
-    private fun loadFont(resource: ResourceLocation, taskExecutor: Executor): CompletableFuture<Void> =
-        CompletableFuture.runAsync({
-            try {
-                LOGGER.info("[TextReloadListener] loading font face '{}'", resource)
-                FontRepository.loadFont(resource)
-            } catch (e: Exception) {
-                LOGGER.error("[TextReloadListener] failed to load font face '{}'", resource, e)
-                throw e
-            }
-        }, taskExecutor)
+    fun publish() {
+        check(faces.isNotEmpty())
+        FontRepository.replace(faces, faces.keys.toList(), awt)
+        faces = linkedMapOf()
+        awt = AwtFaceCache.Faces()
+    }
+
+    override fun close() {
+        faces.values.forEach(FontFace::close)
+        faces.clear()
+        awt = AwtFaceCache.Faces()
+    }
 }

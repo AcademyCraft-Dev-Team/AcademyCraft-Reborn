@@ -1,5 +1,6 @@
 package org.academy.api.client.gui.animation
 
+import org.academy.api.client.gui.frame.UiClock
 import java.util.concurrent.CopyOnWriteArrayList
 
 object AnimationManager {
@@ -16,7 +17,7 @@ object AnimationManager {
     }
 
     fun onFrameUpdate() {
-        val currentTime = System.nanoTime() / 1000000
+        val currentTime = UiClock.millis()
 
         if (pendingAdditions.isNotEmpty()) {
             for (anim in pendingAdditions) {

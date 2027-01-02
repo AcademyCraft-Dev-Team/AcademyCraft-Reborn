@@ -14,11 +14,13 @@ import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.ability.SyncTypes;
 import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.api.server.ability.SkillAvailability;
+import org.academy.api.server.damage.HealthDamageObservations;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.IronSandTuning;
 import org.academy.internal.common.ability.electromaster.migration.ElectromasterSkillMigration;
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.server.ability.electromaster.IronSandResourceService;
 import org.academy.internal.server.damage.DefenseFeedbackSuppression;
@@ -57,6 +59,7 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
             }
             data.setElectromasterMigrated(true);
         }
+        cpManager.releaseMaintenanceOccupation(player.getUUID(), Skills.FORCED_EVOLUTION.get().getKeyString());
         cpManager.releaseMaintenanceOccupation(player.getUUID(), ElectromasterSkillMigration.SHIELD);
         cpManager.releaseMaintenanceOccupation(player.getUUID(), ElectromasterSkillMigration.IRON_SAND);
         PlayerAttributeRuntime.syncTrueResistanceModifier(player,
@@ -84,15 +87,14 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
         var now = (long) player.serverLevel().getServer().getTickCount();
         var previous = recoveryTicks.put(player.getUUID(), now);
         if (previous == null || previous != now) {
+            int age = ForcedEvolution.age(player);
             account(player).recover(IronSandTuning.recoveryPerTick(cpManager.getAbilityPowerMultiplier(player.getUUID()),
-                    player.level().getBiome(player.blockPosition()).is(RICH_BIOMES)));
+                    player.level().getBiome(player.blockPosition()).is(RICH_BIOMES)) * ForcedEvolution.Phase.at(age).recovery(age));
         }
         if (isDefenseActive(player)) {
             if (maintainDefense(player)) {
                 ControlSovereignty.maintain(player, Skills.IRON_SAND_ARSENAL.get().getKey(), true);
-                HealthLossGuards.set(player, DEFENSE_SOURCE, account(player),
-                        IronSandTuning.massCostMultiplier(Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player)), true,
-                        resolution -> onAbsorbed(player, resolution));
+                installGuard(player);
                 IronSandArsenal.Server.interceptNearby(player);
             } else {
                 setDefense(player, false);
@@ -112,6 +114,8 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
         var cp = data.getCpData();
         var capacity = available(player) ? (float) IronSandTuning.capacity(cpManager.getAbilityPowerMultiplier(player.getUUID()),
                 Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player)) : 0;
+        int age = ForcedEvolution.age(player);
+        capacity *= ForcedEvolution.Phase.at(age).capacity(age);
         var current = cp.getCurrMP();
         if (capacity > 0 && !data.isIronSandInitialized()) {
             data.setIronSandInitialized(true);
@@ -178,14 +182,36 @@ public final class IronSandResourceManager implements AbilitySubsystem, IronSand
             cpManager.releaseMaintenanceOccupation(player.getUUID(), ElectromasterSkillMigration.IRON_SAND);
         }
         ControlSovereignty.maintain(player, Skills.IRON_SAND_ARSENAL.get().getKey(), enabled);
-        HealthLossGuards.set(player, DEFENSE_SOURCE, account(player), IronSandTuning.massCostMultiplier(
-                        Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player)), enabled,
-                resolution -> onAbsorbed(player, resolution));
+        if (enabled) installGuard(player);
+        else HealthLossGuards.remove(player, DEFENSE_SOURCE);
         IronSandArsenal.Server.syncData(player);
         return true;
     }
 
+    private void installGuard(ServerPlayer player) {
+        double rate = IronSandTuning.massCostMultiplier(Skills.IRON_SAND_ARSENAL.get().getEffectiveProficiencyMilestone(player));
+        HealthLossGuards.set(player, DEFENSE_SOURCE, account(player), (current, requested, available) ->
+                        ForcedEvolution.age(player) < 0 ? HealthLossGuards.resolve(current, requested, available, rate)
+                                : guardHit(current, requested, available, rate, cpManager.getMaxMP(player.getUUID()),
+                                HealthDamageObservations.guardPayment(player, DEFENSE_SOURCE)),
+                resolution -> onAbsorbed(player, resolution), () -> isDefenseActive(player));
+    }
+
+    static HealthLossGuards.Resolution guardHit(double current, double requested, double available,
+                                                double rate, double capacity, double paid) {
+        var normal = HealthLossGuards.resolve(current, requested, available, rate);
+        double remaining = Math.max(0, capacity * .30 - paid);
+        double loss = current - Math.max(0, requested);
+        if (!(capacity > 0) || !Double.isFinite(capacity) || !(loss > 0) || !Double.isFinite(loss)
+                || !(rate > 0) || !Double.isFinite(rate) || !Double.isFinite(available)
+                || available < remaining || loss * rate <= remaining) return normal;
+        return new HealthLossGuards.Resolution(current, loss, remaining, true);
+    }
+
     private static void onAbsorbed(ServerPlayer player, HealthLossGuards.Resolution resolution) {
+        if (ForcedEvolution.age(player) >= 0) {
+            HealthDamageObservations.recordGuardPayment(player, DEFENSE_SOURCE, resolution.cost());
+        }
         if (resolution.fullyAbsorbed()) DefenseFeedbackSuppression.suppress(player);
         IronSandArsenal.Server.absorbed(player, PlayerAttributeRuntime.currentDamageSource());
     }

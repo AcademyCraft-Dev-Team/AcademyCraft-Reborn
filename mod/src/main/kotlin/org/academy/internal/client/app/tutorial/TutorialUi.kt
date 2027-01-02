@@ -1,6 +1,5 @@
 package org.academy.internal.client.app.tutorial
 
-import org.academy.api.client.render.gpu.FilterMode
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.ItemLike
 import org.academy.api.client.gui.drawable.ColorDrawable
@@ -10,6 +9,7 @@ import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
+import org.academy.api.client.render.gpu.FilterMode
 import org.academy.api.client.resources.R
 import org.academy.api.common.util.L10n
 import java.util.function.Consumer
@@ -116,6 +116,7 @@ object TutorialUi {
                         size(iconSize, iconSize)
                         gravity(Gravity.CENTER)
                     }
+
                     tooltipText = tooltip
                 }
                 if (count > 1) {
@@ -126,6 +127,7 @@ object TutorialUi {
                             gravity(Gravity.BOTTOM_RIGHT)
                             margin(0f, 0f, 1f, 0f)
                         }
+
                         textSize = 5.5f
                         gravity = Gravity.BOTTOM_RIGHT
                     }
@@ -137,6 +139,7 @@ object TutorialUi {
                     lp {
                         size(slotSize, slotSize)
                     }
+
                     background = clickableSlotDrawable()
                     tooltipText = tooltip
                     addIconAndCount(item)
@@ -156,6 +159,7 @@ object TutorialUi {
                     lp {
                         size(slotSize, slotSize)
                     }
+
                     background = ColorDrawable(if (item == null) 0x10000000 else R.ui.tutorial.row_fill)
                     if (item != null) {
                         addIconAndCount(item)
@@ -256,6 +260,7 @@ object TutorialUi {
                                 size(10f, 16f)
                                 gravity(Gravity.CENTER)
                             }
+
                             textSize = 6f
                             alpha = 0.78f
                             gravity = Gravity.CENTER
@@ -267,8 +272,9 @@ object TutorialUi {
                             lp {
                                 height(16f)
                                 gravity(Gravity.CENTER_RIGHT)
+                                weight(1f)
                             }
-                            weight(1f)
+
                             textSize = 5.5f
                             alpha = 0.72f
                             gravity = Gravity.CENTER_RIGHT
@@ -295,8 +301,9 @@ object TutorialUi {
                         button("variant_$index") {
                             lp {
                                 heightMode(SizeMode.MATCH_PARENT)
+                                weight(1f)
                             }
-                            weight(1f)
+
                             background = StateListDrawable().apply {
                                 if (selected) {
                                     setDefault(ColorDrawable(0x661177D6))
@@ -306,11 +313,13 @@ object TutorialUi {
                                     setDefault(ColorDrawable(0x22000000))
                                 }
                             }
+
                             text(option.keyLabel?.let(L10n::get) ?: "${index + 1}", "label") {
                                 lp {
                                     matchParent()
                                     gravity(Gravity.CENTER)
                                 }
+
                                 textSize = 5.5f
                                 gravity = Gravity.CENTER
                             }
@@ -385,6 +394,7 @@ object TutorialUi {
                         heightMode(SizeMode.WRAP_CONTENT)
                         padding(4f, 3f)
                     }
+
                     background = ColorDrawable(R.ui.tutorial.row_fill)
 
                     text(L10n["app.academy.tutorial.omni.energy"].format(variant.energyCost), "req_energy") {
@@ -392,6 +402,7 @@ object TutorialUi {
                             widthMode(SizeMode.MATCH_PARENT)
                             heightMode(SizeMode.WRAP_CONTENT)
                         }
+
                         textSize = 5.8f
                         alpha = 0.92f
                     }
@@ -404,6 +415,7 @@ object TutorialUi {
                             widthMode(SizeMode.MATCH_PARENT)
                             heightMode(SizeMode.WRAP_CONTENT)
                         }
+
                         textSize = 5.8f
                         alpha = 0.92f
                     }
@@ -415,6 +427,7 @@ object TutorialUi {
                     widthMode(SizeMode.MATCH_PARENT)
                     heightMode(SizeMode.WRAP_CONTENT)
                 }
+
                 textSize = 5.5f
                 singleLine = false
                 alpha = 0.68f
@@ -449,9 +462,9 @@ object TutorialUi {
                 lp {
                     heightMode(SizeMode.MATCH_PARENT)
                     gravity(Gravity.CENTER)
+                    weight(1f)
                 }
 
-                weight(1f)
                 textSize = 6.5f
                 alpha = 0.7f
                 gravity = Gravity.CENTER
@@ -493,7 +506,9 @@ object TutorialUi {
                     }
 
                     val eyebrow = if (page.stage != null && page.stage > 0) {
-                        "${L10n[page.keyEyebrow]} · ${page.stage.toString().padStart(2, '0')}/${TutorialCatalog.TOTAL_STAGES.toString().padStart(2, '0')}"
+                        "${L10n[page.keyEyebrow]} · ${
+                            page.stage.toString().padStart(2, '0')
+                        }/${TutorialCatalog.TOTAL_STAGES.toString().padStart(2, '0')}"
                     } else {
                         L10n[page.keyEyebrow]
                     }
@@ -528,8 +543,9 @@ object TutorialUi {
                             lp {
                                 heightMode(SizeMode.WRAP_CONTENT)
                                 padding(2f, 3f, 4f, 3f)
+                                weight(1f)
                             }
-                            weight(1f)
+
                             textSize = R.ui.tutorial.font_body
                             singleLine = false
                             alpha = 0.92f
@@ -578,8 +594,9 @@ object TutorialUi {
                                         button("jump_${target.id}") {
                                             lp {
                                                 heightMode(SizeMode.MATCH_PARENT)
+                                                weight(1f)
                                             }
-                                            weight(1f)
+
                                             background = chipDrawable()
                                             text("→ ${L10n[target.keyNav]}", "label") {
                                                 lp {
@@ -587,6 +604,7 @@ object TutorialUi {
                                                     padding(3f, 0f)
                                                     gravity(Gravity.CENTER_LEFT)
                                                 }
+
                                                 textSize = 5.8f
                                                 gravity = Gravity.CENTER_LEFT
                                             }
@@ -600,8 +618,8 @@ object TutorialUi {
                                         empty("pad") {
                                             lp {
                                                 heightMode(SizeMode.MATCH_PARENT)
+                                                weight(1f)
                                             }
-                                            weight(1f)
                                         }
                                     }
                                 }
@@ -651,8 +669,8 @@ object TutorialUi {
             empty("spacer") {
                 lp {
                     widthMode(SizeMode.MATCH_PARENT)
+                    weight(1f)
                 }
-                weight(1f)
             }
 
             add("navigation", createNavigationPreview())
@@ -679,6 +697,7 @@ object TutorialUi {
                         matchParent()
                         paddingRight(5f)
                     }
+
                     scrollSpeed(15f)
 
                     group = radioGroup("group_nav") {
@@ -686,6 +705,7 @@ object TutorialUi {
                             widthMode(SizeMode.MATCH_PARENT)
                             heightMode(SizeMode.WRAP_CONTENT)
                         }
+
                         orientation = Orientation.VERTICAL
                         spacing = 2f
 
@@ -695,6 +715,7 @@ object TutorialUi {
                                     widthMode(SizeMode.MATCH_PARENT)
                                     height(13f)
                                 }
+
                                 background = StateListDrawable().apply {
                                     addState(Widget.SELECTED, ColorDrawable(0x661177D6))
                                     addState(Widget.PRESSED, ColorDrawable(0x4FFFFFFF))
@@ -702,12 +723,14 @@ object TutorialUi {
                                     addState(Widget.HOVERED, ColorDrawable(0x28FFFFFF))
                                     setDefault(ColorDrawable(0x10000000))
                                 }
+
                                 text(L10n[page.keyNav], "text") {
                                     lp {
                                         sizeMode(SizeMode.MATCH_PARENT)
                                         padding(4f, 1f, 3f, 1f)
                                         gravity(Gravity.CENTER_LEFT)
                                     }
+
                                     textSize = 6.5f
                                     alpha = 0.88f
                                     gravity = Gravity.CENTER_LEFT
@@ -723,6 +746,7 @@ object TutorialUi {
                         heightMode(SizeMode.MATCH_PARENT)
                         gravity(Gravity.RIGHT)
                     }
+
                     trackColor(0x20000000)
                     thumbColor(0x90FFFFFF.toInt())
                 }
@@ -748,7 +772,7 @@ object TutorialUi {
 
         refreshPreview = {
             containerPreview.clearChildren()
-            containerPreview.addChild("page", createPreview(currentPage))
+            containerPreview.add("page", createPreview(currentPage))
         }
 
         openPage = { pageId, recordHistory ->
@@ -775,14 +799,15 @@ object TutorialUi {
                     updateSectionTabVisuals()
                 }
 
-                buttonHistoryBack.visibility = if (history.isEmpty()) Widget.Visibility.GONE else Widget.Visibility.VISIBLE
+                buttonHistoryBack.visibility =
+                    if (history.isEmpty()) Widget.Visibility.GONE else Widget.Visibility.VISIBLE
                 val globalIndex = TutorialCatalog.pages.indexOfFirst { it.id == target.id } + 1
                 labelPositionHeader.text = "$globalIndex/${TutorialCatalog.pages.size}"
 
                 containerArticle.clearChildren()
                 containerPreview.clearChildren()
-                containerArticle.addChild("page", createArticle(target))
-                containerPreview.addChild("page", createPreview(target))
+                containerArticle.add("page", createArticle(target))
+                containerPreview.add("page", createPreview(target))
             }
         }
 
@@ -798,6 +823,7 @@ object TutorialUi {
                     size(15f, 15f)
                     gravity(Gravity.CENTER_VERTICAL)
                 }
+
                 tooltipText = L10n["app.academy.tutorial.close"]
                 onClick { onBack() }
                 image(R.textures.gui.icon.arrow_back, "icon")
@@ -808,6 +834,7 @@ object TutorialUi {
                     size(34f, 13f)
                     gravity(Gravity.CENTER_VERTICAL)
                 }
+
                 visibility = Widget.Visibility.GONE
                 background = chipDrawable()
                 text(L10n["app.academy.tutorial.back_history"], "label") {
@@ -815,6 +842,7 @@ object TutorialUi {
                         matchParent()
                         gravity(Gravity.CENTER)
                     }
+
                     textSize = 5.8f
                     gravity = Gravity.CENTER
                 }
@@ -830,8 +858,9 @@ object TutorialUi {
                 lp {
                     height(15f)
                     gravity(Gravity.CENTER)
+                    weight(1f)
                 }
-                weight(1f)
+
                 textSize = 7.5f
                 gravity = Gravity.CENTER
             }
@@ -842,6 +871,7 @@ object TutorialUi {
                     height(15f)
                     gravity(Gravity.CENTER_RIGHT)
                 }
+
                 textSize = 6f
                 alpha = 0.62f
                 gravity = Gravity.CENTER_RIGHT
@@ -859,28 +889,33 @@ object TutorialUi {
                 val tab = button("tab_${section.id}") {
                     lp {
                         heightMode(SizeMode.MATCH_PARENT)
+                        weight(1f)
                     }
-                    weight(1f)
+
                     background = StateListDrawable().apply {
                         addState(Widget.SELECTED, ColorDrawable(0x401177D6))
                         addState(Widget.PRESSED, ColorDrawable(0x50FFFFFF))
                         addState(Widget.HOVERED, ColorDrawable(0x28FFFFFF))
                         setDefault(ColorDrawable(0x18000000))
                     }
+
                     text(L10n[section.keyLabel], "label") {
                         lp {
                             matchParent()
                             gravity(Gravity.CENTER)
                         }
+
                         textSize = 6.2f
                         gravity = Gravity.CENTER
                     }
+
                     val bar = fill(R.ui.tutorial.progression_blue, "active_bar") {
                         lp {
                             widthMode(SizeMode.MATCH_PARENT)
                             height(1.5f)
                             gravity(Gravity.BOTTOM)
                         }
+
                         visibility = Widget.Visibility.GONE
                     }
                     sectionBars[section] = bar
@@ -906,9 +941,8 @@ object TutorialUi {
         row("body", spacing = 1f) {
             lp {
                 widthMode(SizeMode.MATCH_PARENT)
+                weight(1f)
             }
-
-            weight(1f)
 
             column("navigation", spacing = 2f) {
                 lp {
@@ -941,8 +975,8 @@ object TutorialUi {
                 containerNavList = frame("area_entries") {
                     lp {
                         widthMode(SizeMode.MATCH_PARENT)
+                        weight(1f)
                     }
-                    weight(1f)
                 }
             }
 
@@ -957,8 +991,8 @@ object TutorialUi {
             containerArticle = frame("article") {
                 lp {
                     heightMode(SizeMode.MATCH_PARENT)
+                    weight(1f)
                 }
-                weight(1f)
             }
 
             fill(R.ui.tutorial.rule_faint, "rule_preview") {

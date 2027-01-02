@@ -7,11 +7,10 @@ import org.academy.api.client.render.vfxgraph.nodes.VfxBlocks;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.operator.VfxOperators;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>阈值取宽松预算避免 CI 抖动；重点记录跑分（System.nanoTime 输出到测试日志），
  * 断言只拦极端回归。</p>
  */
+@Tag("slow")
 class VfxSystemSimulatorPerfTest {
     private static final long SINGLE_STEP_BUDGET_NS = 50_000_000L; // 50ms（宽松）
     private static final long BURST_TOTAL_BUDGET_NS = 500_000_000L; // 500ms
@@ -28,20 +28,20 @@ class VfxSystemSimulatorPerfTest {
     private VfxBlockRegistry blocks;
     private VfxOperatorRegistry ops;
 
-    @BeforeEach
-    void setUp() {
-        blocks = new VfxBlockRegistry();
-        ops = new VfxOperatorRegistry();
-        VfxBlocks.registerAll(new SimpleNodeRegistry(), blocks);
-        VfxOperators.registerAll(new SimpleNodeRegistry(), ops);
-    }
-
     private static VfxBlock block(String id, String type, Map<String, String> props) {
         return new VfxBlock(id, type, props, List.of());
     }
 
     private static VfxContext ctx(String id, VfxContextType type, VfxBlock... blocks) {
         return new VfxContext(id, type, "", List.of(blocks), 0f, 0f);
+    }
+
+    @BeforeEach
+    void setUp() {
+        blocks = new VfxBlockRegistry();
+        ops = new VfxOperatorRegistry();
+        VfxBlocks.registerAll(new SimpleNodeRegistry(), blocks);
+        VfxOperators.registerAll(new SimpleNodeRegistry(), ops);
     }
 
     @Test

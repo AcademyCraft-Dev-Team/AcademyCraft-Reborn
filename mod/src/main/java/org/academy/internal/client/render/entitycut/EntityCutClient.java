@@ -1,10 +1,9 @@
 package org.academy.internal.client.render.entitycut;
 
-import org.academy.api.client.render.state.PoseTransforms;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
@@ -15,9 +14,9 @@ import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.LevelRenderEvent;
@@ -31,12 +30,12 @@ import org.academy.api.client.render.entitycut.EntityVisualSnapshotProvider;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshots;
 import org.academy.api.client.render.entitycut.physics.CollisionWorld;
 import org.academy.api.client.render.entitycut.physics.FragmentBody;
+import org.academy.api.client.render.state.PoseTransforms;
 import org.academy.api.common.effect.EntityCutEffectRequest;
 import org.academy.internal.common.network.EntityCutEffectPacket;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-
 import java.util.*;
 
 @EventBusSubscriber(Dist.CLIENT)
@@ -56,7 +55,8 @@ public final class EntityCutClient {
     private static double maximumSpeed;
     private static boolean initialized;
 
-    private EntityCutClient() {}
+    private EntityCutClient() {
+    }
 
     public static void init() {
         if (initialized) return;
@@ -68,16 +68,10 @@ public final class EntityCutClient {
         EntitySnapshotCapture.register(provider);
     }
 
-    public record Diagnostics(long prepared, long committed, long renderedFrames, int activeEffects,
-                              int activePieces, int lastCapTriangles, int lastInputTriangles,
-                              int lastOutputTriangles, int lastOmittedSubmissions) {}
-
     public static Diagnostics diagnostics() {
         return new Diagnostics(prepared, committed, renderedFrames, ACTIVE.size(), (int) ACTIVE.values().stream().filter(Effect::split).count() * 2,
                 lastCapTriangles, lastInputTriangles, lastOutputTriangles, lastOmittedSubmissions);
     }
-
-    public record PhysicsDiagnostics(int activeBodies, int sleepingBodies, long collisionContacts, double maximumSpeed) {}
 
     public static PhysicsDiagnostics physicsDiagnostics() {
         int sleeping = 0;
@@ -97,10 +91,12 @@ public final class EntityCutClient {
         updateScene();
         var request = packet.request();
         if (scene == null || !scene.dimension().location().equals(request.dimension())
-                || request.expiresAtGameTime() < scene.getGameTime() || FINISHED.containsKey(request.sessionId())) return;
+                || request.expiresAtGameTime() < scene.getGameTime() || FINISHED.containsKey(request.sessionId()))
+            return;
         switch (request.phase()) {
             case PREPARE -> {
-                if (PENDING.containsKey(request.sessionId()) || ACTIVE.containsKey(request.sessionId()) || PENDING.size() >= MAX_PENDING) return;
+                if (PENDING.containsKey(request.sessionId()) || ACTIVE.containsKey(request.sessionId()) || PENDING.size() >= MAX_PENDING)
+                    return;
                 var pending = new Pending(request);
                 PENDING.put(request.sessionId(), pending);
                 capture(pending);
@@ -129,10 +125,12 @@ public final class EntityCutClient {
     private static void capture(Pending pending) {
         if (scene == null) return;
         var entity = scene.getEntity(pending.request.entityId());
-        if (entity instanceof LivingEntity living && entity.getUUID().equals(pending.request.targetId())) pending.target = living;
+        if (entity instanceof LivingEntity living && entity.getUUID().equals(pending.request.targetId()))
+            pending.target = living;
         if (pending.target == null) {
             var retained = RETAINED.get(pending.request.targetId());
-            if (retained != null && retained.target.getId() == pending.request.entityId()) pending.target = retained.target;
+            if (retained != null && retained.target.getId() == pending.request.entityId())
+                pending.target = retained.target;
         }
         if (pending.target != null && pending.target.level() == scene) {
             EntityVisualSnapshots.capture(pending.target, 1).ifPresent(snapshot -> pending.snapshot = snapshot);
@@ -216,8 +214,9 @@ public final class EntityCutClient {
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post ignored) {
         updateScene();
-        if (scene == null || Minecraft.getInstance().isPaused()) return;
-        long now = scene.getGameTime();
+        var level = scene;
+        if (level == null || Minecraft.getInstance().isPaused()) return;
+        long now = level.getGameTime();
         PENDING.values().removeIf(pending -> (pending.commit == null ? pending.request : pending.commit).expiresAtGameTime() <= now);
         for (var pending : List.copyOf(PENDING.values())) {
             if (pending.snapshot == null) capture(pending);
@@ -235,7 +234,7 @@ public final class EntityCutClient {
                 throw new IllegalArgumentException("Entity cut terrain query budget exceeded");
             }
             var boxes = new ArrayList<AABB>();
-            for (var shape : scene.getBlockCollisions(null, bounds)) {
+            for (var shape : level.getBlockCollisions(null, bounds)) {
                 for (var box : shape.toAabbs()) {
                     if (boxes.size() >= FragmentBody.MAX_COLLISION_BOXES) {
                         throw new IllegalArgumentException("Entity cut collision budget exceeded");
@@ -329,10 +328,17 @@ public final class EntityCutClient {
 
     private static void updateScene() {
         var level = Minecraft.getInstance().level;
-        if (level != scene) { clear(); scene = level; }
+        if (level != scene) {
+            clear();
+            scene = level;
+        }
     }
 
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) { clear(); scene = null; }
+    @SubscribeEvent
+    public static void logout(ClientPlayerNetworkEvent.LoggingOut ignored) {
+        clear();
+        scene = null;
+    }
 
     @SubscribeEvent
     public static void playerJoined(EntityJoinLevelEvent event) {
@@ -369,17 +375,35 @@ public final class EntityCutClient {
                 barrier.wait(null).thenRunAsync(EntityCutClient::clear, apply));
     }
 
-    public static void clear() { PENDING.clear(); ACTIVE.clear(); FINISHED.clear(); RETAINED.clear(); }
+    public static void clear() {
+        PENDING.clear();
+        ACTIVE.clear();
+        FINISHED.clear();
+        RETAINED.clear();
+    }
+
+    public record Diagnostics(long prepared, long committed, long renderedFrames, int activeEffects,
+                              int activePieces, int lastCapTriangles, int lastInputTriangles,
+                              int lastOutputTriangles, int lastOmittedSubmissions) {
+    }
+
+    public record PhysicsDiagnostics(int activeBodies, int sleepingBodies, long collisionContacts,
+                                     double maximumSpeed) {
+    }
 
     private static final class Pending {
         final EntityCutEffectRequest request;
         @Nullable EntityVisualSnapshot snapshot;
         @Nullable LivingEntity target;
         @Nullable EntityCutEffectRequest commit;
-        Pending(EntityCutEffectRequest request) { this.request = request; }
+
+        Pending(EntityCutEffectRequest request) {
+            this.request = request;
+        }
     }
 
-    private record RetainedTarget(LivingEntity target, long expires) {}
+    private record RetainedTarget(LivingEntity target, long expires) {
+    }
 
     private record MaterialGroup(RenderType material, boolean cap, boolean quads, List<CutTriangle> triangles) {
         private MaterialGroup {
@@ -402,7 +426,8 @@ public final class EntityCutClient {
             for (var entry : grouped.entrySet()) {
                 boolean cap = entry.getKey() < 0;
                 var material = cap ? Render.RenderTypes.POS_COLOR_QUADS_NO_DEPTH_WRITE : snapshot.materials().get(entry.getKey());
-                if (material == null) throw new IllegalArgumentException("Missing entity cut material " + entry.getKey());
+                if (material == null)
+                    throw new IllegalArgumentException("Missing entity cut material " + entry.getKey());
                 for (var element : material.format().getElements()) {
                     if (!DefaultVertexFormat.NEW_ENTITY.contains(element)) {
                         throw new IllegalArgumentException("Unsupported entity cut vertex attribute " + element);
@@ -436,7 +461,6 @@ public final class EntityCutClient {
             frozen = new FrozenEntityVisual(snapshot);
         }
 
-        boolean split() { return splitStarted >= 0; }
         static Effect prepare(EntityCutEffectRequest request, EntityVisualSnapshot snapshot,
                               CutMesh positiveMesh, CutMesh negativeMesh, long started) {
             var positive = HalfGeometry.prepare(positiveMesh, snapshot);
@@ -453,6 +477,10 @@ public final class EntityCutClient {
             positive.body.addImpulse(impulse, impulsePoint);
             negative.body.addImpulse(impulse.scale(-1), impulsePoint);
             return effect;
+        }
+
+        boolean split() {
+            return splitStarted >= 0;
         }
     }
 }

@@ -55,7 +55,6 @@ import org.academy.internal.server.wireless.WirelessManager;
 import org.academy.internal.server.world.level.storage.WorldData;
 import org.academy.internal.server.world.level.storage.WorldDataStore;
 import org.slf4j.Logger;
-
 import java.nio.file.Path;
 
 @EventBusSubscriber
@@ -64,6 +63,7 @@ public final class AcademyCraftServer {
     private static final long SAVE_INTERVAL_TICKS = 20 * 60;
     private static final long SAVE_RETRY_TICKS = 20 * 30;
     private static final long SAVE_REQUEST_DELAY_TICKS = 20;
+    private static Object activeToken = new Object();
     private final MinecraftServer server;
     private final AcademyCraftConfig serverConfig;
     private final WorldDataStore worldDataStore;
@@ -75,10 +75,11 @@ public final class AcademyCraftServer {
     private final DimensionEffectsConfig dimensionEffectsConfig;
     private final VectorReflectionRuntime vectorReflectionRuntime;
     private final TemporalRuntime temporalRuntime;
+    private final Object token = new Object();
+    private boolean stopped;
     private long nextSaveTick = SAVE_INTERVAL_TICKS;
 
     private AcademyCraftServer(MinecraftServerContext context) {
-        context.setAcademyCraftServer(this);
         server = context.getMinecraftServer();
         dimensionEffectsConfig = DimensionEffectsConfig.load(server.getServerDirectory()
                 .resolve("config").resolve(DimensionEffectsConfig.FILE_NAME));
@@ -101,38 +102,46 @@ public final class AcademyCraftServer {
         worldDataStore = new WorldDataStore(worldData, worldDataFile.toPath());
         temporalRuntime = new TemporalRuntime(server);
         vectorReflectionRuntime = new VectorReflectionRuntime(server);
-        abilitySystemServer = new AbilitySystemServer(context, worldData, abilityConfig);
-        abilitySystemServer.init();
         damageCompletionTracker = new DamageCompletionTracker();
-        WirelessManager.initServer();
-        EntityAbilityRuntime.install();
-        NativeStructureUsePacket.initServer();
-        NativeStructureMinePacket.initServer();
-        SubLevelInteractPacket.initServer();
-        SubLevelMiningPacket.initServer();
-        EntityExecutionAckPacket.initServer();
-        MisakaPackets.initServer();
-        MisakaNAT.install(WirelessForwardingMisakaNAT.INSTANCE);
-        MisakaRelayAccess.install(SatelliteMisakaRelayAccess.INSTANCE);
-        MisakaComputeAccess.install(ServerMisakaComputeAccess.INSTANCE);
-        ServerMisakaComputeAccess.INSTANCE.bindServer(server);
-        MisakaComputeDevicesBootstrap.registerBuiltins();
-
-        PvpSetting.initServer();
-        FriendlyFireSetting.initServer();
-        DestroyBlocksSetting.initServer();
-        ProficiencySkillSettings.initServer();
-        MusicSyncPackets.initServer();
         musicConfig = serverConfig.getConfig(MusicConfig.KEY);
-        MusicRoomManager.initServer(server, musicConfig);
-        ServerJukeboxManager.initServer(server, musicConfig);
-        SharedAccountService.init(musicConfig);
-        ResolveService.init(musicConfig);
-        MusicAccountPackets.initServer();
-        PlayerLeftClickSwingPacket.initServer();
-        CoinItem.initServer();
-        MagneticHookActionPacket.initServer();
-        AbilityProgramManager.initServer();
+        try {
+            abilitySystemServer = new AbilitySystemServer(context, worldData, abilityConfig);
+            activeToken = token;
+            context.setAcademyCraftServer(this);
+            abilitySystemServer.init();
+            WirelessManager.initServer();
+            EntityAbilityRuntime.install();
+            NativeStructureUsePacket.initServer();
+            NativeStructureMinePacket.initServer();
+            SubLevelInteractPacket.initServer();
+            SubLevelMiningPacket.initServer();
+            EntityExecutionAckPacket.initServer();
+            MisakaPackets.initServer();
+            MisakaNAT.install(WirelessForwardingMisakaNAT.INSTANCE);
+            MisakaRelayAccess.install(SatelliteMisakaRelayAccess.INSTANCE);
+            MisakaComputeAccess.install(ServerMisakaComputeAccess.INSTANCE);
+            ServerMisakaComputeAccess.INSTANCE.bindServer(server);
+            MisakaComputeDevicesBootstrap.registerBuiltins();
+
+            PvpSetting.initServer();
+            FriendlyFireSetting.initServer();
+            DestroyBlocksSetting.initServer();
+            ProficiencySkillSettings.initServer();
+            MusicSyncPackets.initServer();
+            MusicRoomManager.initServer(server, musicConfig);
+            ServerJukeboxManager.initServer(server, musicConfig);
+            SharedAccountService.init(musicConfig);
+            ResolveService.init(musicConfig);
+            MusicAccountPackets.initServer();
+            PlayerLeftClickSwingPacket.initServer();
+            CoinItem.initServer();
+            MagneticHookActionPacket.initServer();
+            AbilityProgramManager.initServer();
+        } catch (RuntimeException | Error failure) {
+            if (activeToken == token) stop(false);
+            else cleanup(temporalRuntime::shutdown);
+            throw failure;
+        }
     }
 
     public static AcademyCraftConfig loadServerConfig(Path serverDirectory) {
@@ -161,33 +170,25 @@ public final class AcademyCraftServer {
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
-        var context = event.getServer();
-        var instance = context.getAcademyCraftServer();
-        ServerProgramScheduler.clear(event.getServer());
-        AbilityProgramManager.clear();
-        ServerAddonHooks.onServerStopping(event.getServer());
-        VectorReflectionRuntime.shutdown(event.getServer());
-        instance.abilitySystemServer.onServerStopping();
-        MisakaNAT.install(null);
-        MisakaRelayAccess.install(null);
-        MisakaComputeAccess.install(null);
-        ServerMisakaComputeAccess.INSTANCE.clearServer();
+        var server = event.getServer();
+        if (server.hasAcademyCraftServer()) server.getAcademyCraftServer().stop(true);
+    }
 
-        SurvivalDefenseRuntime.shutdown();
-        instance.temporalRuntime.shutdown();
-        LOGGER.info("Server stopping. Performing final data saves...");
-        instance.serverConfig.save();
-        MusicRoomManager.saveState();
-        AcademyProfiler.stopSampling();
-        AcademyProfiler.stopZoneCapture();
-        AcademyProfiler.unregisterThread(context.getRunningThread());
+    private static void cleanup(Runnable step) {
+        try {
+            step.run();
+        } catch (Throwable failure) {
+            LOGGER.error("Server cleanup failed", failure);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onServerStopped(ServerStoppedEvent event) {
         var server = event.getServer();
         if (!server.hasAcademyCraftServer()) return;
-        var store = server.getAcademyCraftServer().worldDataStore;
+        var instance = server.getAcademyCraftServer();
+        instance.stop(true);
+        var store = instance.worldDataStore;
         try {
             store.finishSave();
         } catch (RuntimeException error) {
@@ -201,26 +202,6 @@ public final class AcademyCraftServer {
         }
     }
 
-    public AbilitySystemServer getAbilitySystemServer() {
-        return abilitySystemServer;
-    }
-
-    public DamageCompletionTracker getDamageCompletionTracker() {
-        return damageCompletionTracker;
-    }
-
-    public GenericConfig getGenericConfig() {
-        return genericConfig;
-    }
-
-    public MusicConfig getMusicConfig() {
-        return musicConfig;
-    }
-
-    public DimensionEffectsConfig getDimensionEffectsConfig() {
-        return dimensionEffectsConfig;
-    }
-
     public static boolean isImagPhaseGenerationEnabled(ServerLevel level) {
         return isImagPhaseGenerationEnabledForServer(level.getServer());
     }
@@ -228,14 +209,6 @@ public final class AcademyCraftServer {
     static boolean isImagPhaseGenerationEnabledForServer(MinecraftServerContext context) {
         return context.getAcademyCraftServerConfig().<GenericConfig>getConfig(GenericConfig.KEY)
                 .worldgen.generateImagPhaseLakes;
-    }
-
-    public TemporalService getTemporalService() {
-        return temporalRuntime;
-    }
-
-    public AbilityConfig getAbilityConfig() {
-        return abilityConfig;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -267,6 +240,63 @@ public final class AcademyCraftServer {
         if (!(event.getEntity() instanceof ServerPlayer player)
                 || !player.serverLevel().getServer().hasAcademyCraftServer()) return;
         player.serverLevel().getServer().getAcademyCraftServer().requestWorldDataSave();
+    }
+
+    private void stop(boolean save) {
+        if (stopped) return;
+        stopped = true;
+        var active = activeToken == token;
+        cleanup(() -> ServerProgramScheduler.clear(server));
+        if (active) {
+            cleanup(AbilityProgramManager::clear);
+            cleanup(() -> ServerAddonHooks.onServerStopping(server));
+        }
+        cleanup(() -> VectorReflectionRuntime.shutdown(server));
+        cleanup(abilitySystemServer::onServerStopping);
+        if (active) {
+            cleanup(() -> MisakaNAT.install(null));
+            cleanup(() -> MisakaRelayAccess.install(null));
+            cleanup(() -> MisakaComputeAccess.install(null));
+            cleanup(ServerMisakaComputeAccess.INSTANCE::clearServer);
+            cleanup(SurvivalDefenseRuntime::shutdown);
+        }
+        cleanup(temporalRuntime::shutdown);
+        if (save && active) cleanup(serverConfig::save);
+        cleanup(() -> MusicRoomManager.shutdown(server, save));
+        cleanup(() -> ServerJukeboxManager.shutdown(server));
+        if (active) {
+            cleanup(AcademyProfiler::stopSampling);
+            cleanup(AcademyProfiler::stopZoneCapture);
+        }
+        cleanup(() -> AcademyProfiler.unregisterThread(server.getRunningThread()));
+    }
+
+    public AbilitySystemServer getAbilitySystemServer() {
+        return abilitySystemServer;
+    }
+
+    public DamageCompletionTracker getDamageCompletionTracker() {
+        return damageCompletionTracker;
+    }
+
+    public GenericConfig getGenericConfig() {
+        return genericConfig;
+    }
+
+    public MusicConfig getMusicConfig() {
+        return musicConfig;
+    }
+
+    public DimensionEffectsConfig getDimensionEffectsConfig() {
+        return dimensionEffectsConfig;
+    }
+
+    public TemporalService getTemporalService() {
+        return temporalRuntime;
+    }
+
+    public AbilityConfig getAbilityConfig() {
+        return abilityConfig;
     }
 
     private void requestWorldDataSave() {

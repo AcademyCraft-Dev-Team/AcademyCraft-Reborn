@@ -1,6 +1,5 @@
 package org.academy.internal.server.ability;
 
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.AbilityCategory;
@@ -17,7 +16,6 @@ import org.misaka.MisakaNetworkServer;
 import org.slf4j.Logger;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 public final class PlayerDataManager implements AbilitySubsystem, AbilityPlayers {
@@ -49,20 +47,19 @@ public final class PlayerDataManager implements AbilitySubsystem, AbilityPlayers
     }
 
     public AbilityCategory getPlayerAbilityCategory(UUID uuid) {
-        return registeredCategory(uuid).orElse(AbilityCategories.LEVEL0.get());
+        var category = registeredCategory(getData(uuid));
+        return category == null ? AbilityCategories.LEVEL0.get() : category;
     }
 
     boolean hasMissingCategory(UUID uuid) {
         var player = getData(uuid);
         var key = player == null ? null : player.getAbilityCategory();
-        return key != null && !key.isBlank() && registeredCategory(uuid).isEmpty();
+        return key != null && !key.isBlank() && registeredCategory(player) == null;
     }
 
-    private Optional<AbilityCategory> registeredCategory(UUID uuid) {
-        return Optional.ofNullable(getData(uuid))
-                .map(PlayerData::getAbilityCategory)
-                .map(ResourceLocation::tryParse)
-                .map(Registries.ABILITY_CATEGORIES::get);
+    private static @Nullable AbilityCategory registeredCategory(@Nullable PlayerData player) {
+        var id = player == null ? null : player.getAbilityCategoryId();
+        return id == null ? null : Registries.ABILITY_CATEGORIES.get(id);
     }
 
     public void setPlayerAbilityCategory(UUID uuid, AbilityCategory abilityCategory) {

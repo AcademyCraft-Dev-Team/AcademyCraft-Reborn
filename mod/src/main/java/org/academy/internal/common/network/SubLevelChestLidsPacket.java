@@ -1,7 +1,6 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -11,17 +10,13 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class SubLevelChestLidsPacket extends Packet<ClientPacketListener, SubLevelChestLidsPacket> {
+public final class SubLevelChestLidsPacket implements Clientbound {
     private static final StreamCodec<ByteBuf, Set<BlockPos>> POSITIONS = BlockPos.STREAM_CODEC
             .apply(ByteBufCodecs.list(NativeStructureView.MAX_CELLS)).map(Set::copyOf, List::copyOf);
     public static final StreamCodec<ByteBuf, SubLevelChestLidsPacket> CODEC = StreamCodec.composite(
@@ -42,10 +37,5 @@ public final class SubLevelChestLidsPacket extends Packet<ClientPacketListener, 
     public static void send(ServerPlayer recipient, SubLevelId id, Set<BlockPos> openPositions) {
         MisakaNetworkServer.send(recipient, new SubLevelChestLidsPacket(
                 recipient.level().dimension().location(), id, openPositions));
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, SubLevelChestLidsPacket> getPacketType() {
-        return PacketTypes.SUBLEVEL_CHEST_LIDS.get();
     }
 }

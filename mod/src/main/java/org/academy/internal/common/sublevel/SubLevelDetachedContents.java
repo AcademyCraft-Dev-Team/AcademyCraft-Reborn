@@ -3,13 +3,12 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
-
+import net.neoforged.neoforge.common.CommonHooks;
 import java.util.ArrayList;
 
 final class SubLevelDetachedContents {
-    private SubLevelDetachedContents() {}
+    private SubLevelDetachedContents() {
+    }
 
     static void dropIfMassless(SubLevelRuntime runtime, SubLevel subLevel, ServerPlayer actor) {
         var storage = runtime.storage();
@@ -34,12 +33,14 @@ final class SubLevelDetachedContents {
             var host = runtime.host();
             if (actor.serverLevel() != host || !actor.isAlive() || actor.isRemoved()) return;
             if (!host.mayInteract(actor, hostPosition)
-                    || !SubLevelMiningRules.canMine(actor, level, position, state, level.getBlockEntity(position))) continue;
-            var event = new BreakEvent(level, position, state, actor);
-            if (NeoForge.EVENT_BUS.post(event).isCanceled()) continue;
+                    || !SubLevelMiningRules.canMine(actor, level, position, state, level.getBlockEntity(position)))
+                continue;
+            if (CommonHooks.fireBlockBreak(level, actor.gameMode.getGameModeForPlayer(), actor, position, state).isCanceled())
+                continue;
             if (actor.serverLevel() != host || !actor.isAlive() || actor.isRemoved()) return;
             if (level.getBlockState(position) != state || !host.mayInteract(actor, hostPosition)
-                    || !SubLevelMiningRules.canMine(actor, level, position, state, level.getBlockEntity(position))) continue;
+                    || !SubLevelMiningRules.canMine(actor, level, position, state, level.getBlockEntity(position)))
+                continue;
             level.destroyBlock(position, !actor.getAbilities().instabuild, actor);
         }
     }

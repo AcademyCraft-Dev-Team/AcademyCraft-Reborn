@@ -9,16 +9,55 @@ import org.academy.api.common.structure.*;
 import org.academy.internal.common.structure.physics.NativePhysicsRuntime;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.jspecify.annotations.Nullable;
-
 import java.io.IOException;
 import java.util.*;
 
 public final class RuntimeStructureRegions implements StructureServices.Regions {
+    private static @Nullable AABB publishedBounds(ServerLevel host, StructureHandle handle) {
+        var origin = handle.pose().worldOrigin();
+        AABB occupied = null;
+        for (var projection : host.getEntitiesOfClass(NativeStructureProjectionEntity.class,
+                new AABB(origin, origin).inflate(32))) {
+            if (projection.isRemoved() || !projection.viewState().reference().equals(handle.reference())) continue;
+            for (var box : projection.worldCollisionBoxes()) occupied = occupied == null ? box : occupied.minmax(box);
+        }
+        return occupied;
+    }
+
+    private static @Nullable AABB requireAdoptableCohort(ServerLevel host, NativeStructureRuntime runtime,
+                                                         StructurePhysicsRegion region) {
+        if (region.status() != StructurePhysicsRegion.Status.READY
+                && !List.of("awaiting_saved_geometry", "awaiting_geometry", "awaiting_rebound_geometry")
+                .contains(region.diagnostic())) {
+            throw new IllegalStateException("The overlapping physics region cannot currently resume: " + region.diagnostic());
+        }
+        AABB required = null;
+        for (var member : runtime.savedPhysicsEntries(host, region.id())) {
+            var handle = runtime.resolve(member.reference()).orElse(null);
+            var attachment = member.physicsAttachment();
+            if (!member.active() || member.quarantined() || attachment == null || !attachment.resumeAllowed()
+                    || handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE) {
+                throw new IllegalStateException("The overlapping physics region has an unavailable saved member");
+            }
+            var occupied = publishedBounds(host, handle);
+            if (occupied == null)
+                throw new IllegalStateException("The overlapping physics region has unpublished geometry");
+            required = required == null ? occupied : required.minmax(occupied);
+        }
+        return required;
+    }
+
+    private static boolean contains(AABB outer, AABB inner) {
+        return outer.minX <= inner.minX && outer.minY <= inner.minY && outer.minZ <= inner.minZ
+                && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ;
+    }
+
     @Override
     public Optional<String> physicalBackendProblem(MinecraftServer server) {
         Objects.requireNonNull(server, "server");
         var status = StructureBackendRouter.status(server);
         return switch (status.mode()) {
+            case SABLE -> Optional.empty();
             case NATIVE -> {
                 try {
                     NativePhysicsRuntime.configuredArtifact();
@@ -61,7 +100,8 @@ public final class RuntimeStructureRegions implements StructureServices.Regions 
         var handle = runtime.resolve(reference).orElseThrow(
                 () -> new IllegalStateException("The retained structure is not active"));
         var occupied = publishedBounds(host, handle);
-        if (occupied == null) throw new IllegalStateException("The retained structure has no published collision geometry");
+        if (occupied == null)
+            throw new IllegalStateException("The retained structure has no published collision geometry");
         var candidates = new LinkedHashMap<UUID, StructurePhysicsRegion>();
         for (var candidate : runtime.loadedReferences()) {
 
@@ -111,8 +151,11 @@ public final class RuntimeStructureRegions implements StructureServices.Regions 
             region.attach(handle);
             return region;
         } catch (RuntimeException failure) {
-            try { region.close(); }
-            catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
+            try {
+                region.close();
+            } catch (RuntimeException cleanup) {
+                failure.addSuppressed(cleanup);
+            }
             throw failure;
         }
     }
@@ -173,42 +216,5 @@ public final class RuntimeStructureRegions implements StructureServices.Regions 
         Objects.requireNonNull(host, "host");
         Objects.requireNonNull(regionId, "regionId");
         return NativeStructureRuntime.backend(host.getServer()).discardSavedPhysicsRegion(host, regionId);
-    }
-
-    private static @Nullable AABB publishedBounds(ServerLevel host, StructureHandle handle) {
-        var origin = handle.pose().worldOrigin();
-        AABB occupied = null;
-        for (var projection : host.getEntitiesOfClass(NativeStructureProjectionEntity.class,
-                new AABB(origin, origin).inflate(32))) {
-            if (projection.isRemoved() || !projection.viewState().reference().equals(handle.reference())) continue;
-            for (var box : projection.worldCollisionBoxes()) occupied = occupied == null ? box : occupied.minmax(box);
-        }
-        return occupied;
-    }
-
-    private static @Nullable AABB requireAdoptableCohort(ServerLevel host, NativeStructureRuntime runtime,
-                                               StructurePhysicsRegion region) {
-        if (region.status() != StructurePhysicsRegion.Status.READY
-                && !List.of("awaiting_saved_geometry", "awaiting_geometry", "awaiting_rebound_geometry")
-                        .contains(region.diagnostic())) {
-            throw new IllegalStateException("The overlapping physics region cannot currently resume: " + region.diagnostic());
-        }
-        AABB required = null;
-        for (var member : runtime.savedPhysicsEntries(host, region.id())) {
-            var handle = runtime.resolve(member.reference()).orElse(null);
-            if (!member.active() || member.quarantined() || !member.physicsAttachment().resumeAllowed()
-                    || handle == null || handle.lifecycle() != StructureLifecycle.ACTIVE) {
-                throw new IllegalStateException("The overlapping physics region has an unavailable saved member");
-            }
-            var occupied = publishedBounds(host, handle);
-            if (occupied == null) throw new IllegalStateException("The overlapping physics region has unpublished geometry");
-            required = required == null ? occupied : required.minmax(occupied);
-        }
-        return required;
-    }
-
-    private static boolean contains(AABB outer, AABB inner) {
-        return outer.minX <= inner.minX && outer.minY <= inner.minY && outer.minZ <= inner.minZ
-                && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ;
     }
 }

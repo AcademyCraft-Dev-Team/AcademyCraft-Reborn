@@ -1,15 +1,16 @@
 package org.academy.desktop.platform
 
-import org.academy.api.client.render.gpu.Graphics
-import org.academy.api.client.render.gpu.AddressMode
-import org.academy.api.client.render.gpu.FilterMode
-import org.academy.api.client.render.gpu.GpuSampler
-import org.academy.api.client.render.gpu.GpuTextureView
 import net.minecraft.resources.ResourceLocation
+import org.academy.api.client.gui.environment.DynamicUiTextures
 import org.academy.api.client.gui.environment.ResolvedTexture
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.texture.TextureSource
+import org.academy.api.client.render.gpu.AddressMode
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
+import org.academy.api.client.render.gpu.Graphics
 import org.academy.internal.client.gui.imgui.ImGuiBackend
 import java.io.InputStream
 import java.nio.file.Files
@@ -20,8 +21,10 @@ class DesktopEnvironment(
     val workingDir: Path,
     initialWidth: Int,
     initialHeight: Int,
-    initialGuiScale: Float = 2f,
+    initialGuiScale: Float? = null,
 ) : UiEnvironment {
+    private var autoScale = initialGuiScale == null
+
     @Volatile
     override var physicalWidth: Int = initialWidth
         internal set
@@ -31,15 +34,26 @@ class DesktopEnvironment(
         internal set
 
     @Volatile
-    override var guiScale: Float = initialGuiScale
+    override var guiScale: Float = initialGuiScale ?: 2f
+        private set
+
+    internal fun resize(width: Int, height: Int) {
+        require(width > 0 && height > 0)
+        physicalWidth = width
+        physicalHeight = height
+        if (autoScale) {
+            guiScale = (width / 720f).coerceIn(0.75f, 4f)
+            autoScale = false
+        }
+    }
 
     private val mainThreadTasks = ConcurrentLinkedQueue<Runnable>()
     private val renderThreadTasks = ConcurrentLinkedQueue<Runnable>()
 
     private val loopThread: Thread = Thread.currentThread()
 
-    override val guiScaledWidth: Int get() = (physicalWidth / guiScale).toInt()
-    override val guiScaledHeight: Int get() = (physicalHeight / guiScale).toInt()
+    override val guiScaledWidth: Int get() = Math.nextUp(physicalWidth / guiScale).toInt()
+    override val guiScaledHeight: Int get() = Math.nextUp(physicalHeight / guiScale).toInt()
     override val gameDirectory: Path get() = workingDir
 
     override fun runOnMainThread(task: Runnable) {
@@ -91,9 +105,12 @@ class DesktopEnvironment(
         return javaClass.getResourceAsStream("/assets/$namespace/$path")
     }
 
+    override val dynamicTextures = DynamicUiTextures()
+    internal val textures = DesktopTextures()
+
     override fun loadTexture(identifier: ResourceLocation): GpuTextureView {
-        val input = openResource(identifier.namespace, identifier.path)
-        return DesktopTextures.load(identifier, input)
+        dynamicTextures[identifier]?.let { return it.view }
+        return textures.load(identifier) { openResource(identifier.namespace, identifier.path) }
     }
 
     /** 与 `AbstractTexture` 默认采样器一致（REPEAT/REPEAT，NEAREST/LINEAR）。 */
@@ -106,7 +123,12 @@ class DesktopEnvironment(
         ResolvedTexture(loadTexture(identifier), textureSampler)
 
     override fun createDynamicTextureSource(identifier: ResourceLocation, bytes: ByteArray): TextureSource {
-        DesktopTextures.register(identifier, bytes)
+        val view = textures.createDynamic(bytes)
+        dynamicTextures.stage(identifier, ResolvedTexture(view, textureSampler)) {
+            val texture = view.texture()
+            view.close()
+            texture.close()
+        }
         return IdentifierTextureSource(identifier, this)
     }
 }

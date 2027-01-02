@@ -18,10 +18,8 @@ import org.academy.api.server.ability.program.ProgramSkillCasting;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 import java.util.function.Function;
-
 import static org.academy.api.common.ability.program.ProgramPortDefinition.*;
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 
@@ -31,7 +29,7 @@ public final class ProgramFactorNodes {
     private static final Codec<String> TARGET_KIND = Codec.STRING.validate(kind -> switch (kind) {
         case "any", "entity", "block", "structure" -> DataResult.success(kind);
         default -> DataResult.error(() -> "Unknown factor target kind");
-    }).optionalFieldOf("kind").xmap(value -> value.orElse("any"), Optional::of).codec();
+    }).optionalFieldOf("kind").<String>xmap(value -> value.orElse("any"), Optional::of).codec();
     private static final Codec<String> SKILL = Codec.STRING.validate(name ->
             ResourceLocation.tryParse(name) != null ? DataResult.success(name)
                     : DataResult.error(() -> "Invalid skill identifier")).fieldOf("skill").codec();
@@ -71,10 +69,10 @@ public final class ProgramFactorNodes {
             new Entry<>("collection/factor_random", TARGET_KIND, "entity",
                     ignored -> schema(List.of(requiredInput("collection", FACTOR_COLLECTION)), output("value", FACTOR)),
                     ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, (context, kind, inputs) -> {
-                        var choices = targets(inputs, kind);
-                        return data(choices.isEmpty() ? ProgramFactor.Empty.INSTANCE
-                                : choices.get(player(context).getRandom().nextInt(choices.size())));
-                    }),
+                var choices = targets(inputs, kind);
+                return data(choices.isEmpty() ? ProgramFactor.Empty.INSTANCE
+                        : choices.get(player(context).getRandom().nextInt(choices.size())));
+            }),
             new Entry<>("collection/factor_nearest_point", TARGET_KIND, "entity",
                     ignored -> schema(List.of(requiredInput("collection", FACTOR_COLLECTION),
                             requiredInput("position", VECTOR)), output("value", FACTOR)),
@@ -99,9 +97,9 @@ public final class ProgramFactorNodes {
                     ignored -> schema(List.of(flowInput(), requiredInput("value", FACTOR)),
                             flowOutput("flow"), output("value", FACTOR)),
                     ProgramNodeRole.CONTROL, ProgramNodePurity.STATE, (context, config, inputs) ->
-                            ProgramNodeStep.next("flow", Map.of("value", new ProgramValue<>(FACTOR, factor(inputs, "value"))))),
+                    ProgramNodeStep.next("flow", Map.of("value", new ProgramValue<>(FACTOR, factor(inputs, "value"))))),
             pure("logic/factor_select", schema(List.of(requiredInput("condition", BOOLEAN),
-                            requiredInput("true_value", FACTOR), requiredInput("false_value", FACTOR)),
+                                    requiredInput("true_value", FACTOR), requiredInput("false_value", FACTOR)),
                             output("value", FACTOR)),
                     (context, config, inputs) -> data(factor(inputs,
                             selectedPort((Boolean) inputs.require("condition", BOOLEAN).value())))),
@@ -114,34 +112,34 @@ public final class ProgramFactorNodes {
             new Entry<>("action/chat_text", Codec.BOOL.fieldOf("public").codec(), false,
                     ignored -> schema(List.of(flowInput(), requiredInput("text", TEXT)), flowOutput("flow")),
                     ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, (context, publicly, inputs) -> {
-                        var player = player(context);
-                        var text = (String) inputs.requireCompatible("text", TEXT).value();
-                        frame(context).stage(context, () -> {
-                            ProgramChatActions.send(player, text, publicly);
-                            return ProgramActionTransaction.Undo.NONE;
-                        });
-                        return ProgramNodeStep.next("flow");
-                    }),
+                var player = player(context);
+                var text = (String) inputs.requireCompatible("text", TEXT).value();
+                frame(context).stage(context, () -> {
+                    ProgramChatActions.send(player, text, publicly);
+                    return ProgramActionTransaction.Undo.NONE;
+                });
+                return ProgramNodeStep.next("flow");
+            }),
             new Entry<>("action/chat_prefix", UNIT, VoidConfig.INSTANCE,
                     ignored -> schema(List.of(flowInput(), requiredInput("text", TEXT)), flowOutput("flow")),
                     ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, (context, config, inputs) -> {
-                        var player = player(context);
-                        var prefix = (String) inputs.requireCompatible("text", TEXT).value();
-                        frame(context).stage(context, () -> ProgramChatActions.replacePrefix(player.getUUID(), prefix));
-                        return ProgramNodeStep.next("flow");
-                    }),
+                var player = player(context);
+                var prefix = (String) inputs.requireCompatible("text", TEXT).value();
+                frame(context).stage(context, () -> ProgramChatActions.replacePrefix(player.getUUID(), prefix));
+                return ProgramNodeStep.next("flow");
+            }),
             new Entry<>("action/mute", UNIT, VoidConfig.INSTANCE,
                     ignored -> schema(List.of(flowInput()), flowOutput("flow")),
                     ProgramNodeRole.ACTION, ProgramNodePurity.STATE, (context, config, inputs) -> {
-                        frame(context).muteSounds();
-                        return ProgramNodeStep.next("flow");
-                    }),
+                frame(context).muteSounds();
+                return ProgramNodeStep.next("flow");
+            }),
             new Entry<>("action/silence_errors", UNIT, VoidConfig.INSTANCE,
                     ignored -> schema(List.of(flowInput()), flowOutput("flow")),
                     ProgramNodeRole.ACTION, ProgramNodePurity.STATE, (context, config, inputs) -> {
-                        frame(context).invocation().ifPresent(ProgramInvocationContext::silenceErrors);
-                        return ProgramNodeStep.next("flow");
-                    }),
+                frame(context).invocation().ifPresent(ProgramInvocationContext::silenceErrors);
+                return ProgramNodeStep.next("flow");
+            }),
             new Entry<>("flow/resource_threshold", ProgramTriggers.ThresholdConfiguration.CODEC,
                     new ProgramTriggers.ThresholdConfiguration("hp", false, 10),
                     ignored -> schema(List.of(), flowOutput("flow")), ProgramNodeRole.ENTRY,
@@ -156,23 +154,23 @@ public final class ProgramFactorNodes {
                             .value()).doubleValue()).floorToInt(0, Integer.MAX_VALUE))),
             new Entry<>("flow/end_run", UNIT, VoidConfig.INSTANCE, ignored -> schema(List.of(flowInput())),
                     ProgramNodeRole.CONTROL, ProgramNodePurity.STATE, (context, config, inputs) -> {
-                        frame(context).invocation().ifPresent(ProgramInvocationContext::requestLoopStop);
-                        return ProgramNodeStep.stop();
-                    }),
+                frame(context).invocation().ifPresent(ProgramInvocationContext::requestLoopStop);
+                return ProgramNodeStep.stop();
+            }),
             new Entry<>("action/cast_skill", SKILL, "academy:vortex_pull",
                     ignored -> schema(List.of(flowInput(), optionalInput("skill", TEXT)), flowOutput("flow")),
                     ProgramNodeRole.ACTION, ProgramNodePurity.ACTION, (context, config, inputs) -> {
-                        var player = player(context);
-                        var skill = ResourceLocation.parse(inputs.first("skill").map(value -> (String) value.value()).orElse(config));
-                        frame(context).stage(context, () -> {
-                            if (!ProgramSkillCasting.tryCast(player, skill)) {
-                                throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
-                                        "Skill is unavailable for program casting");
-                            }
-                            return ProgramActionTransaction.Undo.NONE;
-                        });
-                        return ProgramNodeStep.next("flow");
-                    })
+                var player = player(context);
+                var skill = ResourceLocation.parse(inputs.first("skill").map(value -> (String) value.value()).orElse(config));
+                frame(context).stage(context, () -> {
+                    if (!ProgramSkillCasting.tryCast(player, skill)) {
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED,
+                                "Skill is unavailable for program casting");
+                    }
+                    return ProgramActionTransaction.Undo.NONE;
+                });
+                return ProgramNodeStep.next("flow");
+            })
     );
 
     private ProgramFactorNodes() {
@@ -219,7 +217,7 @@ public final class ProgramFactorNodes {
                 : schema(inputs, output("value", FACTOR), output("exists", BOOLEAN));
         return new Entry<>(path, NAME, "value", ignored -> schema,
                 action ? ProgramNodeRole.ACTION : ProgramNodeRole.QUERY,
-                    action ? (shared ? ProgramNodePurity.ACTION : ProgramNodePurity.STATE) : ProgramNodePurity.WORLD_QUERY,
+                action ? (shared ? ProgramNodePurity.ACTION : ProgramNodePurity.STATE) : ProgramNodePurity.WORLD_QUERY,
                 (context, configured, values) -> {
                     var name = values.first("name").map(value -> (String) value.value()).orElse(configured);
                     ProgramSharedVariables.validateName(name);
@@ -234,7 +232,7 @@ public final class ProgramFactorNodes {
                     var factor = stored.map(ProgramValue::value).filter(ProgramFactor.class::isInstance)
                             .map(ProgramFactor.class::cast);
                     return ProgramNodeStep.data(Map.of(
-                            "value", new ProgramValue<>(FACTOR, factor.orElse(ProgramFactor.Empty.INSTANCE)),
+                            "value", new ProgramValue<ProgramFactor>(FACTOR, factor.orElse(ProgramFactor.Empty.INSTANCE)),
                             "exists", new ProgramValue<>(BOOLEAN, factor.isPresent())));
                 });
     }
@@ -327,7 +325,8 @@ public final class ProgramFactorNodes {
             return schema(inputs, output("result", FACTOR_COLLECTION));
         }, ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, (context, kind, inputs) -> {
             var order = Comparator.comparingDouble(Measured::distance);
-            if (inputs.first("descending").map(value -> (boolean) value.value()).orElse(false)) order = order.reversed();
+            if (inputs.first("descending").map(value -> (boolean) value.value()).orElse(false))
+                order = order.reversed();
             return result(new ProgramFactor.Collection(measured(context, kind, inputs, ray, false).stream().sorted(order)
                     .map(Measured::factor).toList()));
         });
@@ -401,28 +400,6 @@ public final class ProgramFactorNodes {
         return ProgramNodeStep.data(Map.of("result", new ProgramValue<>(FACTOR_COLLECTION, value)));
     }
 
-    private enum TemplateFactor implements StringRepresentable {
-        BLOCK("block"), POSITION("position"), ENTITIES("entities");
-
-        static final Codec<TemplateFactor> CODEC = StringRepresentable
-                .fromEnum(TemplateFactor::values).fieldOf("kind").codec();
-        private final String name;
-
-        TemplateFactor(String name) { this.name = name; }
-
-        ProgramValueType input() {
-            return switch (this) {
-                case BLOCK -> BLOCK_POSITION;
-                case POSITION -> WORLD_POSITION;
-                case ENTITIES -> ENTITY_SET;
-            };
-        }
-
-        ProgramValueType output() { return this == ENTITIES ? FACTOR_COLLECTION : VECTOR; }
-
-        @Override public String getSerializedName() { return name; }
-    }
-
     private static ProgramNodeStep convertTemplateFactor(ProgramVmContext context, TemplateFactor kind, ProgramInputView inputs) {
         var value = inputs.require("value", kind.input()).value();
         var result = switch (kind) {
@@ -434,97 +411,37 @@ public final class ProgramFactorNodes {
         return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(kind.output(), result)));
     }
 
+    private enum TemplateFactor implements StringRepresentable {
+        BLOCK("block"), POSITION("position"), ENTITIES("entities");
+
+        static final Codec<TemplateFactor> CODEC = StringRepresentable
+                .fromEnum(TemplateFactor::values).fieldOf("kind").codec();
+        private final String name;
+
+        TemplateFactor(String name) {
+            this.name = name;
+        }
+
+        ProgramValueType input() {
+            return switch (this) {
+                case BLOCK -> BLOCK_POSITION;
+                case POSITION -> WORLD_POSITION;
+                case ENTITIES -> ENTITY_SET;
+            };
+        }
+
+        ProgramValueType output() {
+            return this == ENTITIES ? FACTOR_COLLECTION : VECTOR;
+        }
+
+        @Override
+        public String getSerializedName() {
+            return name;
+        }
+    }
+
     public enum BridgeKind {
         DIRECTION, COORDINATE, BLOCK, ENTITY, LIVING, STRUCTURE;
-
-        public ProgramFactor pack(ProgramVmContext context, Object value) {
-            return switch (this) {
-                case DIRECTION -> new ProgramFactor.Vector(ProgramVector.of((ProgramDirection) value));
-                case COORDINATE -> fromPosition(context, (ProgramWorldPosition) value);
-                case BLOCK -> fromPosition(context, ((ProgramBlockPosition) value).center());
-                case ENTITY, LIVING -> {
-                    var entity = (Entity) value;
-                    if (entity.level() instanceof ServerLevel world && world != level(context))
-                        yield ProgramProjection.entityFactor(context, player(context), world, entity.position(), entity);
-                    yield new ProgramFactor.Entity(entity.getUUID());
-                }
-                case STRUCTURE -> new ProgramFactor.Structure((ProgramStructureReference) value);
-            };
-        }
-
-        public Object unpack(ProgramVmContext context, ProgramFactor factor) {
-            return switch (this) {
-                case DIRECTION -> require(factor, ProgramFactor.Vector.class).value().direction();
-                case COORDINATE -> {
-                    if (factor instanceof ProgramFactor.Projection phase) {
-                        var handle = ProgramProjection.resolve(context, phase);
-                        if (handle.isEntityProjection()) {
-                            var entity = handle.requireEntity(player(context));
-                            yield new ProgramWorldPosition(entity.level().dimension().location(),
-                                    entity.getX(), entity.getY(), entity.getZ());
-                        }
-                        if (!handle.blockAvailable(player(context), false)) {
-                            throw ProgramProjection.unavailable();
-                        }
-                        yield phase.address();
-                    }
-                    yield position(context, factor);
-                }
-                case BLOCK -> {
-                    if (factor instanceof ProgramFactor.Projection phase) {
-                        var handle = ProgramProjection.resolve(context, phase);
-                        if (handle.isEntityProjection()) {
-                            var entity = handle.requireEntity(player(context));
-                            yield ProgramBlockPosition.containing(new ProgramWorldPosition(
-                                    entity.level().dimension().location(), entity.getX(), entity.getY(), entity.getZ()));
-                        }
-                        if (!handle.blockAvailable(player(context), false)) {
-                            throw ProgramProjection.unavailable();
-                        }
-                        yield ProgramBlockPosition.containing(phase.address());
-                    }
-                    yield ProgramBlockPosition.containing(position(context, factor));
-                }
-                case ENTITY, LIVING -> {
-                    var node = ProgramFactorCatalog.source(context.nodeType());
-                    var actor = player(context);
-                    if (factor instanceof ProgramFactor.Entity(var entityId) && node.getNamespace().equals(AcademyCraft.MOD_ID)
-                            && projectedAction(node.getPath())) {
-                        var candidate = findEntity(actor, entityId);
-                        if (candidate != null && ProgramSpacePolicy.canProject(actor)
-                                && (candidate.level() != actor.level() || !ProgramReach.action(actor).contains(candidate.position()))
-                                && candidate.level() instanceof ServerLevel targetLevel) {
-                            var projection = ProgramProjection.targetAny(actor, targetLevel, candidate.position(), candidate);
-                            if (projection == null) throw ProgramProjection.unavailable();
-                            yield projection;
-                        }
-                    }
-                    if (factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
-                        var handle = frame(context).projections().require(phase);
-                        if (node.getNamespace().equals(AcademyCraft.MOD_ID) && projectedAction(node.getPath())) {
-                            yield handle;
-                        }
-                        yield this == LIVING ? handle.requireLiving(actor) : handle.requireEntity(actor);
-                    }
-                    if (factor instanceof ProgramFactor.Projection) {
-                        throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entity", "projection");
-                    }
-                    var entity = findEntity(actor, require(factor, ProgramFactor.Entity.class).id());
-                    if (entity == null || entity.isRemoved() || (this == LIVING
-                            && !(entity instanceof LivingEntity))) {
-                        throw new IllegalArgumentException("Factor entity is unavailable in this dimension");
-                    }
-                    yield entity;
-                }
-                case STRUCTURE -> {
-                    var structure = require(factor, ProgramFactor.Structure.class).value();
-                    if (!context.targetResolver().orElseThrow().isStructureValid(structure)) {
-                        throw new IllegalArgumentException("Factor structure is unavailable or has been reactivated");
-                    }
-                    yield structure;
-                }
-            };
-        }
 
         private static @Nullable Entity findEntity(ServerPlayer actor, UUID id) {
             var local = actor.serverLevel().getEntity(id);
@@ -580,9 +497,100 @@ public final class ProgramFactorNodes {
             if (!type.isInstance(factor)) throw new IllegalArgumentException("Factor does not match the chosen kind");
             return type.cast(factor);
         }
+
+        public ProgramFactor pack(ProgramVmContext context, Object value) {
+            return switch (this) {
+                case DIRECTION -> new ProgramFactor.Vector(ProgramVector.of((ProgramDirection) value));
+                case COORDINATE -> fromPosition(context, (ProgramWorldPosition) value);
+                case BLOCK -> fromPosition(context, ((ProgramBlockPosition) value).center());
+                case ENTITY, LIVING -> {
+                    var entity = (Entity) value;
+                    if (entity.level() instanceof ServerLevel world && world != level(context))
+                        yield ProgramProjection.entityFactor(context, player(context), world, entity.position(), entity);
+                    yield new ProgramFactor.Entity(entity.getUUID());
+                }
+                case STRUCTURE -> new ProgramFactor.Structure((ProgramStructureReference) value);
+            };
+        }
+
+        public Object unpack(ProgramVmContext context, ProgramFactor factor) {
+            return switch (this) {
+                case DIRECTION -> require(factor, ProgramFactor.Vector.class).value().direction();
+                case COORDINATE -> {
+                    if (factor instanceof ProgramFactor.Projection phase) {
+                        var handle = ProgramProjection.resolve(context, phase);
+                        if (handle.isEntityProjection()) {
+                            var entity = handle.requireEntity(player(context));
+                            yield new ProgramWorldPosition(entity.level().dimension().location(),
+                                    entity.getX(), entity.getY(), entity.getZ());
+                        }
+                        if (!handle.blockAvailable(player(context), false)) {
+                            throw ProgramProjection.unavailable();
+                        }
+                        yield phase.address();
+                    }
+                    yield position(context, factor);
+                }
+                case BLOCK -> {
+                    if (factor instanceof ProgramFactor.Projection phase) {
+                        var handle = ProgramProjection.resolve(context, phase);
+                        if (handle.isEntityProjection()) {
+                            var entity = handle.requireEntity(player(context));
+                            yield ProgramBlockPosition.containing(new ProgramWorldPosition(
+                                    entity.level().dimension().location(), entity.getX(), entity.getY(), entity.getZ()));
+                        }
+                        if (!handle.blockAvailable(player(context), false)) {
+                            throw ProgramProjection.unavailable();
+                        }
+                        yield ProgramBlockPosition.containing(phase.address());
+                    }
+                    yield ProgramBlockPosition.containing(position(context, factor));
+                }
+                case ENTITY, LIVING -> {
+                    var node = ProgramFactorCatalog.source(context.nodeType());
+                    var actor = player(context);
+                    if (factor instanceof ProgramFactor.Entity(
+                            var entityId
+                    ) && node.getNamespace().equals(AcademyCraft.MOD_ID)
+                            && projectedAction(node.getPath())) {
+                        var candidate = findEntity(actor, entityId);
+                        if (candidate != null && ProgramSpacePolicy.canProject(actor)
+                                && (candidate.level() != actor.level() || !ProgramReach.action(actor).contains(candidate.position()))
+                                && candidate.level() instanceof ServerLevel targetLevel) {
+                            var projection = ProgramProjection.targetAny(actor, targetLevel, candidate.position(), candidate);
+                            if (projection == null) throw ProgramProjection.unavailable();
+                            yield projection;
+                        }
+                    }
+                    if (factor instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
+                        var handle = frame(context).projections().require(phase);
+                        if (node.getNamespace().equals(AcademyCraft.MOD_ID) && projectedAction(node.getPath())) {
+                            yield handle;
+                        }
+                        yield this == LIVING ? handle.requireLiving(actor) : handle.requireEntity(actor);
+                    }
+                    if (factor instanceof ProgramFactor.Projection) {
+                        throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_TYPE_UNSUPPORTED, "entity", "projection");
+                    }
+                    var entity = findEntity(actor, require(factor, ProgramFactor.Entity.class).id());
+                    if (entity == null || entity.isRemoved() || (this == LIVING
+                            && !(entity instanceof LivingEntity))) {
+                        throw new IllegalArgumentException("Factor entity is unavailable in this dimension");
+                    }
+                    yield entity;
+                }
+                case STRUCTURE -> {
+                    var structure = require(factor, ProgramFactor.Structure.class).value();
+                    if (!context.targetResolver().orElseThrow().isStructureValid(structure)) {
+                        throw new IllegalArgumentException("Factor structure is unavailable or has been reactivated");
+                    }
+                    yield structure;
+                }
+            };
+        }
     }
 
-    private enum VoidConfig { INSTANCE }
+    private enum VoidConfig {INSTANCE}
 
     private record Iteration(List<ProgramFactor> values, int index) {
     }
@@ -591,8 +599,8 @@ public final class ProgramFactorNodes {
     }
 
     public record Entry<C>(String path, Codec<C> configurationCodec, C defaultValue,
-                            Function<C, ProgramNodeSchema> schemas, ProgramNodeRole role, ProgramNodePurity purity,
-                            ProgramNodeExecutor<C> executor, ProgramNodeScope scope) implements ProgramNodeType<C> {
+                           Function<C, ProgramNodeSchema> schemas, ProgramNodeRole role, ProgramNodePurity purity,
+                           ProgramNodeExecutor<C> executor, ProgramNodeScope scope) implements ProgramNodeType<C> {
         Entry(String path, Codec<C> configurationCodec, C defaultValue,
               Function<C, ProgramNodeSchema> schemas, ProgramNodeRole role, ProgramNodePurity purity,
               ProgramNodeExecutor<C> executor) {
@@ -608,8 +616,19 @@ public final class ProgramFactorNodes {
                     .getOrThrow().getAsJsonObject();
         }
 
-        @Override public int schemaVersion() { return 1; }
-        @Override public ProgramNodeSchema schema(C configuration) { return schemas.apply(configuration); }
-        @Override public List<ProgramConfigurationPort> configurationPorts(C configuration) { return List.of(); }
+        @Override
+        public int schemaVersion() {
+            return 1;
+        }
+
+        @Override
+        public ProgramNodeSchema schema(C configuration) {
+            return schemas.apply(configuration);
+        }
+
+        @Override
+        public List<ProgramConfigurationPort> configurationPorts(C configuration) {
+            return List.of();
+        }
     }
 }

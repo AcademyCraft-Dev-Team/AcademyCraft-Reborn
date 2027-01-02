@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 
 import static org.lwjgl.opengl.GL32C.*;
 
-public final class GpuBuffer implements AutoCloseable {
+public class GpuBuffer implements AutoCloseable {
     public static final int USAGE_COPY_DST = 1;
     public static final int USAGE_INDEX = 2;
     public static final int USAGE_MAP_READ = 4;
@@ -16,9 +16,13 @@ public final class GpuBuffer implements AutoCloseable {
     private final long size;
     private int id;
 
-    GpuBuffer(int usage, long size) {
+    GpuBuffer(long size) {
         if (size <= 0) throw new IllegalArgumentException("Invalid buffer size " + size);
         this.size = size;
+    }
+
+    GpuBuffer(int usage, long size) {
+        this(size);
         id = glGenBuffers();
         int previous = glGetInteger(GL_COPY_WRITE_BUFFER);
         glBindBuffer(GL_COPY_WRITE_BUFFER, id);
@@ -55,7 +59,7 @@ public final class GpuBuffer implements AutoCloseable {
             int flags = (read ? GL_MAP_READ_BIT : 0) | (write ? GL_MAP_WRITE_BIT : 0);
             var bytes = glMapBufferRange(GL_COPY_WRITE_BUFFER, slice.offset(), slice.length(), flags);
             if (bytes == null) throw new IllegalStateException("Could not map " + length + " bytes");
-            return new MappedView(bytes);
+            return new MappedView(bytes, slice, this::unmap);
         } finally {
             glBindBuffer(GL_COPY_WRITE_BUFFER, previous);
         }
@@ -71,12 +75,32 @@ public final class GpuBuffer implements AutoCloseable {
         id = 0;
     }
 
-    public final class MappedView implements AutoCloseable {
+    private void unmap() {
+        int previous = glGetInteger(GL_COPY_WRITE_BUFFER);
+        glBindBuffer(GL_COPY_WRITE_BUFFER, id());
+        try {
+            if (!glUnmapBuffer(GL_COPY_WRITE_BUFFER)) throw new IllegalStateException("Mapped buffer contents lost");
+        } finally {
+            glBindBuffer(GL_COPY_WRITE_BUFFER, previous);
+        }
+    }
+
+    public static final class MappedView implements AutoCloseable {
         private final ByteBuffer bytes;
         private boolean mapped = true;
 
-        private MappedView(ByteBuffer bytes) {
+        private final GpuBufferSlice slice;
+
+        private final Runnable unmap;
+
+        MappedView(ByteBuffer bytes, GpuBufferSlice slice, Runnable unmap) {
+            this.unmap = unmap;
             this.bytes = bytes;
+            this.slice = slice;
+        }
+
+        public GpuBufferSlice slice() {
+            return slice;
         }
 
         public ByteBuffer data() {
@@ -88,11 +112,7 @@ public final class GpuBuffer implements AutoCloseable {
         public void close() {
             if (!mapped) return;
             mapped = false;
-            int previous = glGetInteger(GL_COPY_WRITE_BUFFER);
-            glBindBuffer(GL_COPY_WRITE_BUFFER, id());
-            boolean valid = glUnmapBuffer(GL_COPY_WRITE_BUFFER);
-            glBindBuffer(GL_COPY_WRITE_BUFFER, previous);
-            if (!valid) throw new IllegalStateException("Mapped buffer contents lost");
+            unmap.run();
         }
     }
 }

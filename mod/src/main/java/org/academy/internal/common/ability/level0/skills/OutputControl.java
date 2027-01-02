@@ -7,7 +7,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,27 +29,23 @@ import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.program.ProgramPowerScale;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.skilldata.OutputControlData;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.gui.screen.OutputControlScreen;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.program.ProgramPowerScale;
-import org.academy.internal.common.network.PacketTypes;
-import org.academy.api.common.skilldata.OutputControlData;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -86,16 +81,6 @@ public final class OutputControl extends Skill {
                 .devCondition(new DevCondition.LevelCondition(AbilityLevel.LEVEL3))
                 .withCustomData(OutputControlData.ID, OutputControlData.class, OutputControlData::new)
         );
-    }
-
-    @Override
-    public void initClient() {
-        Client.initialize();
-    }
-
-    @Override
-    public void initServer(MinecraftServerContext context) {
-        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
     public static float adjustCpCost(
@@ -302,6 +287,16 @@ public final class OutputControl extends Skill {
         ));
     }
 
+    @Override
+    public void initClient() {
+        Client.initialize();
+    }
+
+    @Override
+    public void initServer(MinecraftServerContext context) {
+        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+    }
+
     public static final class Client {
         public static final String CONFIG_KEY = "output_control_keybindings";
         public static final AbilitySystemClient.SkillInfo SKILL_INFO =
@@ -379,8 +374,8 @@ public final class OutputControl extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(SettingsPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(SettingsPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.OUTPUT_CONTROL.get();
             if (!skill.isEnabled(player)) return;
             AbilitySystemServer.getSystem(player).updatePlayerSkillData(
@@ -389,20 +384,20 @@ public final class OutputControl extends Skill {
                     OutputControlData.class,
                     data -> {
                         var previousOutput = data.getAbilityOutput();
-                            var previousSpeed = data.getMovementSpeed();
-                            var previousJump = data.getJumpHeight();
-                            var previous = previousOutput + previousSpeed + previousJump;
+                        var previousSpeed = data.getMovementSpeed();
+                        var previousJump = data.getJumpHeight();
+                        var previous = previousOutput + previousSpeed + previousJump;
                         data.setAbilityOutput(packet.abilityOutput);
                         data.setMovementSpeed(packet.movementSpeed);
                         data.setJumpHeight(packet.jumpHeight);
                         var current = data.getAbilityOutput() + data.getMovementSpeed() + data.getJumpHeight();
-                            if (previous != current) {
-                                var reset = previousOutput != DEFAULT_VALUE && data.getAbilityOutput() == DEFAULT_VALUE
-                                        || previousSpeed != DEFAULT_VALUE && data.getMovementSpeed() == DEFAULT_VALUE
-                                        || previousJump != DEFAULT_VALUE && data.getJumpHeight() == DEFAULT_VALUE;
-                                var sound = reset ? SkillSounds.OUTPUT_CONTROL_RESET : current > previous ? SkillSounds.OUTPUT_CONTROL_UP : SkillSounds.OUTPUT_CONTROL_DOWN;
-                                sound.pulse(player, player.position(), 3);
-                            }
+                        if (previous != current) {
+                            var reset = previousOutput != DEFAULT_VALUE && data.getAbilityOutput() == DEFAULT_VALUE
+                                    || previousSpeed != DEFAULT_VALUE && data.getMovementSpeed() == DEFAULT_VALUE
+                                    || previousJump != DEFAULT_VALUE && data.getJumpHeight() == DEFAULT_VALUE;
+                            var sound = reset ? SkillSounds.OUTPUT_CONTROL_RESET : current > previous ? SkillSounds.OUTPUT_CONTROL_UP : SkillSounds.OUTPUT_CONTROL_DOWN;
+                            sound.pulse(player, player.position(), 3);
+                        }
                     }
             );
             syncAttributeScales(player);
@@ -436,9 +431,8 @@ public final class OutputControl extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
     public static final class SettingsPacket
-            extends Packet<ServerGamePacketListenerImpl, SettingsPacket> {
+            implements Serverbound {
         public static final StreamCodec<ByteBuf, SettingsPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.FLOAT.encode(buf, packet.abilityOutput);
@@ -460,11 +454,6 @@ public final class OutputControl extends Skill {
             this.abilityOutput = abilityOutput;
             this.movementSpeed = movementSpeed;
             this.jumpHeight = jumpHeight;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SettingsPacket> getPacketType() {
-            return PacketTypes.OUTPUT_CONTROL_SETTINGS.get();
         }
     }
 }

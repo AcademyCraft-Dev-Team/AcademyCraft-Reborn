@@ -5,21 +5,28 @@ import cpw.mods.modlauncher.api.ITransformerActivity;
 import cpw.mods.modlauncher.api.ITransformerVotingContext;
 import cpw.mods.modlauncher.api.TargetType;
 import cpw.mods.modlauncher.api.TransformerVoteResult;
+import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.neoforgespi.coremod.ICoreMod;
 import org.objectweb.asm.tree.ClassNode;
 
 import java.nio.file.Path;
 import java.util.HashSet;
-import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 public final class AcademyCoremodProvider implements ICoreMod {
-    static final ClassTransformer TRANSFORMER = new ClassTransformer(new StartupClassIndexes().get());
+    static final Optional<ClassTransformer> TRANSFORMER = createTransformer();
+
+    private static Optional<ClassTransformer> createTransformer() {
+        var mods = FMLLoader.getLoadingModList();
+        if (mods != null && mods.hasErrors()) return Optional.empty();
+        return Optional.of(new ClassTransformer(new StartupClassIndexes().get()));
+    }
 
     @Override
     public Iterable<? extends ITransformer<?>> getTransformers() {
-        return List.of(TRANSFORMER);
+        return TRANSFORMER.stream().toList();
     }
 
     static final class ClassTransformer implements ITransformer<ClassNode> {

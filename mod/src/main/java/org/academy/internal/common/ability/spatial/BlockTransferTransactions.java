@@ -1,11 +1,11 @@
 package org.academy.internal.common.ability.spatial;
 
-import org.academy.api.common.data.TagValues;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
@@ -17,23 +17,13 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.server.ability.spatial.TransferBlockData;
+import org.academy.api.common.data.TagValues;
 import org.academy.api.server.ability.spatial.BlockSpatialTransfers;
-import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
+import org.academy.api.server.ability.spatial.TransferBlockData;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
-import org.academy.internal.common.ability.spatial.BlockTransferState;
-import org.academy.internal.common.ability.spatial.PayloadIsolation;
-import org.academy.internal.common.ability.spatial.TransferCellPayload;
-import org.academy.internal.common.ability.spatial.TransferJournal;
-
+import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
+import java.util.*;
 import static org.academy.api.server.ability.spatial.BlockSpatialTransfers.Status;
 import static org.academy.internal.common.ability.spatial.TransferJournal.Stage;
 
@@ -43,12 +33,16 @@ public final class BlockTransferTransactions {
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
     private static final Map<MinecraftServer, Context> CONTEXTS = new HashMap<>();
 
-    private BlockTransferTransactions() {}
+    private BlockTransferTransactions() {
+    }
 
     static BlockSpatialTransfers.Result commit(BlockTransferRuntime.Plan plan) {
         Context context;
-        try { context = context(plan.server()); }
-        catch (IOException unavailable) { return BlockTransferRuntime.failure(Status.UNAVAILABLE, "journal_unavailable"); }
+        try {
+            context = context(plan.server());
+        } catch (IOException unavailable) {
+            return BlockTransferRuntime.failure(Status.UNAVAILABLE, "journal_unavailable");
+        }
         if (!context.journal.healthy()) return BlockTransferRuntime.failure(Status.UNAVAILABLE, "journal_unavailable");
         var id = plan.preview().id();
         var sourceWrites = new BlockTransferState(false);
@@ -78,7 +72,8 @@ public final class BlockTransferTransactions {
                 throw new IllegalStateException("Spatial block payload changed during transfer");
             }
             for (var cell : plan.cells()) {
-                if (!cell.after().state().canSurvive(plan.destination(), cell.to())) throw new IllegalStateException("Destination support missing");
+                if (!cell.after().state().canSurvive(plan.destination(), cell.to()))
+                    throw new IllegalStateException("Destination support missing");
             }
             record = record.withStage(Stage.COPIED);
             context.journal.persist(record);
@@ -104,14 +99,19 @@ public final class BlockTransferTransactions {
                         PayloadIsolation.release(plan.server(), id);
                         return BlockTransferRuntime.failure(Status.UNAVAILABLE, "transfer_rolled_back");
                     }
-                } catch (RuntimeException | IOException rollbackFailure) { failure.addSuppressed(rollbackFailure); }
+                } catch (RuntimeException | IOException rollbackFailure) {
+                    failure.addSuppressed(rollbackFailure);
+                }
             }
             if (!decided) {
                 context.quarantined.add(id);
                 var evidence = new CompoundTag();
                 evidence.putBoolean("requires_review", true);
-                try { context.journal.persist(record.withEvidence(evidence)); }
-                catch (IOException journalFailure) { failure.addSuppressed(journalFailure); }
+                try {
+                    context.journal.persist(record.withEvidence(evidence));
+                } catch (IOException journalFailure) {
+                    failure.addSuppressed(journalFailure);
+                }
             }
             AcademyCraft.LOGGER.error("Spatial block transfer {} retains both endpoint locks for recovery", id, failure);
             return BlockTransferRuntime.failure(Status.RECOVERY_REQUIRED, "ownership_recovery_required");
@@ -142,7 +142,7 @@ public final class BlockTransferTransactions {
         var directory = server.getWorldPath(LevelResource.ROOT).resolve("data/academy/zero_dimension_transfers");
         var result = new Context(TransferJournal.atomicOnly(directory));
         CONTEXTS.put(server, result);
-        for (var record : result.journal.records()) {
+        for (var record : result.journal.currentSnapshot().records()) {
             try {
                 var recovery = decode(server, record);
                 lock(recovery.source, recovery.destination, recovery.cells, record.transactionId());
@@ -170,7 +170,8 @@ public final class BlockTransferTransactions {
             var tag = image.payload();
             var level = server.getLevel(ResourceKey.create(Registries.DIMENSION,
                     ResourceLocation.parse(TagValues.getString(tag, "destination_dimension").orElseThrow())));
-            if (level == null || destination != null && destination != level) throw new IllegalStateException("Destination world missing");
+            if (level == null || destination != null && destination != level)
+                throw new IllegalStateException("Destination world missing");
             destination = level;
             var position = new BlockPos(TagValues.getInt(tag, "destination_x").orElseThrow(), TagValues.getInt(tag, "destination_y").orElseThrow(),
                     TagValues.getInt(tag, "destination_z").orElseThrow());
@@ -180,6 +181,7 @@ public final class BlockTransferTransactions {
                     TransferCellPayload.decode(level, TagValues.getCompound(tag, "before").orElseThrow()),
                     TransferCellPayload.decode(level, TagValues.getCompound(tag, "after").orElseThrow())));
         }
+        if (destination == null) throw new IllegalStateException("Spatial block journal has no destination cells");
         return new Recovery(source, destination, cells);
     }
 
@@ -251,38 +253,55 @@ public final class BlockTransferTransactions {
         }
     }
 
-    @SubscribeEvent public static void started(ServerStartedEvent event) {
-        try { context(event.getServer()); }
-        catch (IOException unavailable) { AcademyCraft.LOGGER.error("Cannot open spatial block journal", unavailable); }
+    @SubscribeEvent
+    public static void started(ServerStartedEvent event) {
+        try {
+            context(event.getServer());
+        } catch (IOException unavailable) {
+            AcademyCraft.LOGGER.error("Cannot open spatial block journal", unavailable);
+        }
     }
 
-    @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post event) {
         var context = CONTEXTS.get(event.getServer());
         if (context == null || event.getServer().getTickCount() % 20 != 0) return;
-        for (var record : context.journal.records()) {
+        var snapshot = context.journal.pollSnapshot(Util.ioPool());
+        if (!snapshot.readable()) return;
+        for (var record : snapshot.records()) {
             if (context.quarantined.contains(record.transactionId())) continue;
-            try { recover(event.getServer(), context, record); }
-            catch (RuntimeException | IOException failure) {
+            try {
+                recover(event.getServer(), context, record);
+            } catch (RuntimeException | IOException failure) {
                 context.quarantined.add(record.transactionId());
                 var evidence = new CompoundTag();
                 evidence.putBoolean("requires_review", true);
-                try { context.journal.persist(record.withEvidence(evidence)); }
-                catch (IOException journalFailure) { failure.addSuppressed(journalFailure); }
+                try {
+                    context.journal.persist(record.withEvidence(evidence));
+                } catch (IOException journalFailure) {
+                    failure.addSuppressed(journalFailure);
+                }
                 AcademyCraft.LOGGER.error("Spatial block journal {} requires recovery review", record.transactionId(), failure);
             }
             break;
         }
     }
 
-    @SubscribeEvent public static void stopped(ServerStoppedEvent event) {
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
         CONTEXTS.remove(event.getServer());
         PayloadIsolation.stop(event.getServer());
     }
 
-    private record Recovery(ServerLevel source, ServerLevel destination, List<BlockTransferRuntime.Cell> cells) {}
+    private record Recovery(ServerLevel source, ServerLevel destination, List<BlockTransferRuntime.Cell> cells) {
+    }
+
     private static final class Context {
         final TransferJournal journal;
         final HashSet<UUID> quarantined = new HashSet<>();
-        Context(TransferJournal journal) { this.journal = journal; }
+
+        Context(TransferJournal journal) {
+            this.journal = journal;
+        }
     }
 }

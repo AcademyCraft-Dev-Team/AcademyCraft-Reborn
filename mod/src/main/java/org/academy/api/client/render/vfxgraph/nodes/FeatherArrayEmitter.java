@@ -1,8 +1,8 @@
 package org.academy.api.client.render.vfxgraph.nodes;
 
 import org.academy.api.client.render.graph.registry.PropertySpec;
-import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.graph.type.CurveSampler;
+import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.graph.type.ValueType;
 import org.academy.api.client.render.vfxgraph.model.VfxBlock;
 import org.academy.api.client.render.vfxgraph.shape.FeatherArrayGeometry;
@@ -12,12 +12,12 @@ import org.academy.api.client.render.vfxgraph.sim.SimContext;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-
 import java.util.List;
 import java.util.Optional;
 
 public final class FeatherArrayEmitter {
-    private FeatherArrayEmitter() { }
+    private FeatherArrayEmitter() {
+    }
 
     public static List<PropertySpec> properties() {
         return List.of(number("pairs", 3), number("feathers", 14), number("coverts", 8),
@@ -87,6 +87,7 @@ public final class FeatherArrayEmitter {
                         int count = covert ? coverts : primaries;
                         for (int feather = 0; feather < count; feather++) {
                             int particle = slots.index(ordinal++);
+                            if (particle < 0) continue;
                             buffer.setSurfaceDetail(particle, surfaceDetail);
                             buffer.setLayer(particle, ParticleBuffer.layerByte("feather"));
                             buffer.setAge(particle, edgeActivity);
@@ -115,7 +116,8 @@ public final class FeatherArrayEmitter {
                             buffer.setColor(particle, shade, shade * 0.995f, shade * 0.985f, opacity * near);
                         }
                     }
-                    if (occlusion != null && opacity > 0) {
+                    if (occlusion != null && opacity > 0 && slots.index(wingStart) >= 0
+                            && slots.index(wingStart + primaries - 1) >= 0) {
                         int first = slots.index(wingStart), last = slots.index(wingStart + primaries - 1);
                         queryRoot.set(buffer.positionX(first), buffer.positionY(first), buffer.positionZ(first));
                         queryTip.set(buffer.positionX(last) + buffer.velocityX(last),
@@ -130,6 +132,7 @@ public final class FeatherArrayEmitter {
                         float halfWidth = 0;
                         for (int feather = wingStart; feather < ordinal; feather++) {
                             int particle = slots.index(feather);
+                            if (particle < 0) continue;
                             if (buffer.alpha(particle) <= 0) continue;
                             root.set(buffer.positionX(particle), buffer.positionY(particle), buffer.positionZ(particle));
                             axis.set(buffer.velocityX(particle), buffer.velocityY(particle), buffer.velocityZ(particle));
@@ -138,10 +141,22 @@ public final class FeatherArrayEmitter {
                             featherTip.set(root).add(axis);
                             float rootAcross = querySide.dot(root) - rootProjection;
                             float tipAcross = querySide.dot(featherTip) - rootProjection;
-                            if (rootAcross < lowProjection) { lowProjection = rootAcross; queryEdgeA.set(root); }
-                            if (tipAcross < lowProjection) { lowProjection = tipAcross; queryEdgeA.set(featherTip); }
-                            if (rootAcross > highProjection) { highProjection = rootAcross; queryEdgeB.set(root); }
-                            if (tipAcross > highProjection) { highProjection = tipAcross; queryEdgeB.set(featherTip); }
+                            if (rootAcross < lowProjection) {
+                                lowProjection = rootAcross;
+                                queryEdgeA.set(root);
+                            }
+                            if (tipAcross < lowProjection) {
+                                lowProjection = tipAcross;
+                                queryEdgeA.set(featherTip);
+                            }
+                            if (rootAcross > highProjection) {
+                                highProjection = rootAcross;
+                                queryEdgeB.set(root);
+                            }
+                            if (tipAcross > highProjection) {
+                                highProjection = tipAcross;
+                                queryEdgeB.set(featherTip);
+                            }
                         }
                         if (!occlusion.sampleFan(pair * 2 + sideIndex, queryRoot, queryTip, queryEdgeA, queryEdgeB,
                                 normal, halfWidth, clipPlane)
@@ -149,6 +164,7 @@ public final class FeatherArrayEmitter {
                     }
                     for (int feather = wingStart; feather < ordinal; feather++) {
                         int particle = slots.index(feather);
+                        if (particle < 0) continue;
                         buffer.setSurfaceClipPlane(particle, clipPlane.x, clipPlane.y, clipPlane.z, clipPlane.w);
                     }
                 }
@@ -164,7 +180,9 @@ public final class FeatherArrayEmitter {
         float x = camera.x - root.x, y = camera.y - root.y, z = camera.z - root.z;
         float t = axis.lengthSquared() > 0.000001f
                 ? Math.clamp((x * axis.x + y * axis.y + z * axis.z) / axis.lengthSquared(), 0, 1) : 0;
-        x -= axis.x * t; y -= axis.y * t; z -= axis.z * t;
+        x -= axis.x * t;
+        y -= axis.y * t;
+        z -= axis.z * t;
         float distance = (float) Math.sqrt(x * x + y * y + z * z);
         return smooth((distance - Math.max(0, halfWidth) - 0.65f) / 0.55f);
     }
@@ -178,7 +196,9 @@ public final class FeatherArrayEmitter {
         try {
             float value = Float.parseFloat(block.properties().getOrDefault(key, Float.toString(fallback)));
             return Float.isFinite(value) ? value : fallback;
-        } catch (NumberFormatException ignored) { return fallback; }
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 
     static float smooth(float value) {

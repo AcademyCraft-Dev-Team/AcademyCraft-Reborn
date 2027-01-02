@@ -7,19 +7,21 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Type;
-import org.objectweb.asm.tree.*;
-
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import java.io.IOException;
 import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.BiConsumer;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class ExternalVitalRestrictionTest {
     private static byte[] bytes(Class<?> type) throws IOException {
@@ -90,13 +92,14 @@ class ExternalVitalRestrictionTest {
         assertEquals(1, ExternalVitalRestrictionTransformer.apply(owner, index));
         assertEquals(0, ExternalVitalRestrictionTransformer.apply(owner, index));
         int sites = 0;
-        for (var method : owner.methods) for (var instruction : method.instructions) {
-            if (instruction instanceof MethodInsnNode call && call.name.equals("visibleExternalRestriction")) {
-                assertEquals("part", method.name);
-                call.owner = Type.getInternalName(Probe.class);
-                sites++;
+        for (var method : owner.methods)
+            for (var instruction : method.instructions) {
+                if (instruction instanceof MethodInsnNode call && call.name.equals("visibleExternalRestriction")) {
+                    assertEquals("part", method.name);
+                    call.owner = Type.getInternalName(Probe.class);
+                    sites++;
+                }
             }
-        }
         assertEquals(2, sites);
         var writer = new ClassWriter(ClassWriter.COMPUTE_FRAMES);
         owner.accept(writer);
@@ -124,10 +127,13 @@ class ExternalVitalRestrictionTest {
         var index = index(Payload.class, State.class, Updates.class, Registry.class, Overlay.class);
         for (boolean wrongAxis : new boolean[]{true, false}) {
             var owner = node(Overlay.class);
-            for (var method : owner.methods) for (var instruction : method.instructions) {
-                if (wrongAxis && instruction instanceof FieldInsnNode field && field.name.equals("x")) field.name = "y";
-                if (!wrongAxis && instruction instanceof MethodInsnNode call && call.name.equals("vector")) call.name = "position";
-            }
+            for (var method : owner.methods)
+                for (var instruction : method.instructions) {
+                    if (wrongAxis && instruction instanceof FieldInsnNode field && field.name.equals("x"))
+                        field.name = "y";
+                    if (!wrongAxis && instruction instanceof MethodInsnNode call && call.name.equals("vector"))
+                        call.name = "position";
+                }
             assertEquals(0, ExternalVitalRestrictionTransformer.apply(owner, index));
         }
     }
@@ -136,33 +142,56 @@ class ExternalVitalRestrictionTest {
         static final List<String> calls = new ArrayList<>();
         static int value;
         static boolean active;
-        static int read(ServerPlayer player) { calls.add("read"); return value; }
-        static void write(ServerPlayer player, int next) { calls.add("write:" + next); value = next; }
-        static void clamp(ServerPlayer player, int next) { calls.add("limit:" + next); }
+
+        static int read(ServerPlayer player) {
+            calls.add("read");
+            return value;
+        }
+
+        static void write(ServerPlayer player, int next) {
+            calls.add("write:" + next);
+            value = next;
+        }
+
+        static void clamp(ServerPlayer player, int next) {
+            calls.add("limit:" + next);
+        }
+
         static boolean blockExternalIncrease(ServerPlayer player, int previous, int increment, int next) {
             calls.add("check:" + previous + ":" + increment + ":" + next);
             return increment > 0;
         }
-        static int visibleExternalRestriction(int value) { return active ? 0 : value; }
+
+        static int visibleExternalRestriction(int value) {
+            return active ? 0 : value;
+        }
     }
 
     record Payload(ResourceLocation channel, int id, Vec3 position, Vec3 vector) implements CustomPacketPayload {
-        @Override public CustomPacketPayload.Type<Payload> type() { throw new UnsupportedOperationException(); }
+        @Override
+        public CustomPacketPayload.Type<Payload> type() {
+            throw new UnsupportedOperationException();
+        }
     }
 
     static final class State {
-        static ResourceLocation channel;
-        static ResourceLocation other;
-        static void send(ServerPlayer player, CustomPacketPayload payload) {}
+        static final ResourceLocation channel = ResourceLocation.fromNamespaceAndPath("test", "channel");
+        static final ResourceLocation other = ResourceLocation.fromNamespaceAndPath("test", "other");
+
+        static void send(ServerPlayer player, CustomPacketPayload payload) {
+        }
+
         static int read(ServerPlayer player) {
             for (var tag : player.getTags()) if (tag.startsWith("x:")) return Integer.parseInt(tag.substring(2));
             return 0;
         }
+
         static void write(ServerPlayer player, int next) {
             for (var tag : new ArrayList<>(player.getTags())) if (tag.startsWith("x:")) player.removeTag(tag);
             if (next > 0) player.addTag("x:" + next);
             send(player, new Payload(channel, player.getId(), player.position(), new Vec3(next, 0, 0)));
         }
+
         static void clamp(ServerPlayer player, int next) {
             float limit = Math.max(1, player.getMaxHealth() - next);
             if (player.getHealth() > limit) player.setHealth(limit);
@@ -170,49 +199,58 @@ class ExternalVitalRestrictionTest {
     }
 
     static final class Updates {
-        static Iterator<Integer> queue;
+        static Iterator<Integer> queue = Collections.emptyIterator();
+
         static void periodic(ServerPlayer player, int delta) {
             var next = Math.min(23, State.read(player) + delta);
             State.write(player, next);
             State.clamp(player, next);
         }
+
         static void reversed(ServerPlayer player, int delta) {
             var next = delta + State.read(player);
             State.write(player, next);
             State.clamp(player, next);
         }
+
         static void sync(ServerPlayer player) {
             var next = State.read(player);
             State.write(player, next);
             State.clamp(player, next);
         }
+
         static void reconcile(ServerPlayer player, int authoritative) {
             var old = State.read(player);
             var next = old + (authoritative - old);
             State.write(player, next);
             State.clamp(player, next);
         }
+
         static void repay(ServerPlayer player) {
             var next = State.read(player) - 1;
             State.write(player, next);
             State.clamp(player, next);
         }
+
         static void mixed(ServerPlayer player) {
             var next = State.read(player) + 1;
             State.write(player, next);
             State.clamp(player, next);
             sync(player);
         }
+
         static void mismatch(ServerPlayer player) {
             var next = State.read(player) + 1;
             State.write(player, next);
             State.clamp(player, next + 1);
         }
+
         static void narrowed(ServerPlayer player) {
             var next = (byte) (State.read(player) + 1);
             State.write(player, next);
             State.clamp(player, next);
         }
+
         static void unrelatedWork(ServerPlayer player) {
             var next = State.read(player) + 1;
             State.write(player, next);
@@ -236,22 +274,28 @@ class ExternalVitalRestrictionTest {
     }
 
     static final class Other {
-        static void receive(ClientLevel level, Payload payload) {}
+        static void receive(ClientLevel level, Payload payload) {
+        }
     }
 
     static final class Overlay {
         static int amount;
         static int paid;
-        static LocalPlayer player;
+        static @Nullable LocalPlayer player;
+
         static void receive(ClientLevel level, Payload payload) {
             int next = (int) payload.vector().x;
-            if (next < amount) paid = (int) Math.floor(player.getMaxHealth()) - amount;
+            if (next < amount && player != null) paid = (int) Math.floor(player.getMaxHealth()) - amount;
             amount = next;
         }
+
         static int part(int heart, int count, int max) {
             if (amount <= 0 || heart >= count) return 0;
             return heart * 2 >= max - amount ? 1 : 0;
         }
-        static boolean render(GuiGraphics graphics, int count, int max) { return part(0, count, max) > 0; }
+
+        static boolean render(GuiGraphics graphics, int count, int max) {
+            return part(0, count, max) > 0;
+        }
     }
 }

@@ -7,17 +7,27 @@ import org.academy.addon.common.darkmatter.DarkmatterShape;
 import org.academy.addon.common.darkmatter.DarkmatterShapingRegistries;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-
+import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterShapingTest {
+    private static void assertModifierLevel(int expected, String... ids) {
+        for (var id : ids)
+            assertEquals(expected, DarkmatterShapingRegistries.modifier(id)
+                    .orElseThrow().requiredAbilityLevel(), id);
+    }
+
     @Test
     void shapingNeverBypassesIntegrityRepairContract() {
-        assertFalse(DarkmatterShaping.Server.repairsOnEnchant(0));
-        assertFalse(DarkmatterShaping.Server.repairsOnEnchant(3));
-        assertFalse(DarkmatterShaping.Server.unlocksAutoRepair(3));
+        for (var milestone : new int[]{0, 3}) {
+            for (var modifier : List.of("mending", "auto_repair")) {
+                var validation = DarkmatterShaping.Server.validateModifiers(
+                        DarkmatterShape.TOOL, Map.of(modifier, 1), 5, milestone);
+                assertFalse(validation.valid());
+                assertTrue(validation.modifiers().isEmpty());
+            }
+        }
     }
 
     @Test
@@ -177,12 +187,6 @@ class DarkmatterShapingTest {
         assertFalse(DarkmatterShaping.Server.validateModifiers(
                 DarkmatterShape.SPEAR,
                 Map.of(DarkmatterModifiers.RETURNING, 1), 3, 0).valid());
-    }
-
-    private static void assertModifierLevel(int expected, String... ids) {
-        for (var id : ids)
-            assertEquals(expected, DarkmatterShapingRegistries.modifier(id)
-                    .orElseThrow().requiredAbilityLevel(), id);
     }
 
     @Test

@@ -10,8 +10,8 @@ import org.academy.api.common.vanilla.OpenScreenPacket;
 import org.academy.internal.common.world.inventory.MenuTypes;
 import org.academy.internal.common.world.level.block.*;
 import org.misaka.MisakaNetworkClient;
+import org.misaka.api.client.network.ClientReceiveContext;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -146,11 +146,11 @@ public final class Screens {
     }
 
     @SubscribePacket
-    public static void handle(OpenScreenPacket packet) {
+    public static void handle(OpenScreenPacket packet, ClientReceiveContext received) {
         var handler = SCREEN_HANDLERS.get(packet.getScreenName());
         if (handler != null) {
             var buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(packet.getDataPayload()));
-            handler.accept(packet.getPacketListener(), buffer);
+            handler.accept(received.listener(), buffer);
         }
     }
 }

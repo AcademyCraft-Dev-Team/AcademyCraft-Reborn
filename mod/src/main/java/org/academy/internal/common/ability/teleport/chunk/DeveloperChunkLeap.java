@@ -20,13 +20,13 @@ import org.academy.internal.common.ability.teleport.TeleportDevices;
 import org.academy.internal.common.world.level.block.AbilityDeveloperBlock;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.internal.common.world.level.block.entity.AbilityDeveloperBlockEntity;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
 final class DeveloperChunkLeap {
-    private DeveloperChunkLeap() {}
+    private DeveloperChunkLeap() {
+    }
 
     static void place(ServerPlayer player, BlockPos pos) {
         var level = player.serverLevel();
@@ -35,10 +35,14 @@ final class DeveloperChunkLeap {
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
         level.setBlock(pos, state, 2);
         block.setPlacedBy(level, pos, state, player, ItemStack.EMPTY);
-        var main = (AbilityDeveloperBlockEntity) level.getBlockEntity(pos);
+        if (!(level.getBlockEntity(pos) instanceof AbilityDeveloperBlockEntity main)) {
+            throw new IllegalStateException("Missing ability developer at " + pos);
+        }
         main.receiveEnergy(123, false);
         level.setBlock(pos.east(2), Blocks.CHEST.defaultBlockState(), 2);
-        var chest = (ChestBlockEntity) level.getBlockEntity(pos.east(2));
+        if (!(level.getBlockEntity(pos.east(2)) instanceof ChestBlockEntity chest)) {
+            throw new IllegalStateException("Missing chest at " + pos.east(2));
+        }
         chest.setItem(0, new ItemStack(Items.APPLE, 7));
     }
 
@@ -87,8 +91,8 @@ final class DeveloperChunkLeap {
         level.destroyBlock(parts.getFirst(), true, player);
         helper.assertTrue(parts.stream().allMatch(level::isEmptyBlock), "Orphaned developer parts after removal");
         helper.assertTrue(level.isEmptyBlock(source.east(2))
-                        && level.getBlockEntity(dest.east(2)) instanceof ChestBlockEntity chest
-                        && chest.countItem(Items.APPLE) == 7, "Chest inventory changed during leap");
+                && level.getBlockEntity(dest.east(2)) instanceof ChestBlockEntity chest
+                && chest.countItem(Items.APPLE) == 7, "Chest inventory changed during leap");
         var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(dest).inflate(4));
         var machines = drops.stream().map(ItemEntity::getItem).filter(stack -> stack.is(block.asItem()))
                 .mapToInt(ItemStack::getCount).sum();

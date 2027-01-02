@@ -1,7 +1,8 @@
 package org.academy.api.client.gui.text.shape
 
-import net.minecraft.resources.ResourceLocation
+import org.academy.api.client.gui.frame.UiSampleWindow
 import org.academy.api.client.gui.text.font.AwtFaceCache
+import org.academy.api.client.gui.text.font.FontFace
 import org.academy.api.client.gui.text.font.FontLineMetrics
 import org.academy.api.client.gui.text.font.FontRepository
 import org.academy.api.client.gui.text.model.*
@@ -11,114 +12,82 @@ import java.awt.font.LineMetrics
 import java.awt.font.TextAttribute
 import java.text.AttributedString
 import java.text.Bidi
+import java.text.BreakIterator
+import java.util.*
 
 object TextShaper {
-    private const val HUGE = 1e9f
-
     fun shape(text: String, fontSize: Float, options: TextShapingOptions = TextShapingOptions.DEFAULT): TextBlob {
         if (text.isEmpty()) return TextBlob(text, emptyList(), emptyList(), 0f, 0f)
+        FontRepository.checkLayout()
 
         val lines = ArrayList<TextLine>()
         val runs = ArrayList<GlyphRun>()
         var top = 0f
         var maxRight = 0f
         var charBase = 0
-        var firstLine = true
-        var lastLineIndex = -1
         var lastLineBottom = 0f
 
         for (paragraph in text.split('\n')) {
+            var lineTop = 0f
+            var lineAscent = 0f
+            var lineDescent = 0f
+            var lineBottom = 0f
+            var lineLeading = 0f
+            var x = 0f
             if (paragraph.isEmpty()) {
                 val flm = defaultFontLineMetrics(fontSize)
-                val above = if (firstLine && options.includeFontPadding) flm.top else flm.ascent
-                val below = flm.descent
-                lines.add(TextLine(charBase, charBase, top + above, above, below, flm.leading))
-                lastLineIndex = lines.size - 1
-                lastLineBottom = flm.bottom
-                top += lineAdvance(above, below, options)
-                firstLine = false
-                charBase += 1
-                continue
+                lineTop = flm.top
+                lineAscent = flm.ascent
+                lineDescent = flm.descent
+                lineBottom = flm.bottom
+                lineLeading = flm.leading
             }
+            forEachFontRun(paragraph, fontSize, options) { face, font, start, end ->
+                val flm = face.lineMetrics(fontSize)
+                lineTop = maxOf(lineTop, flm.top)
+                lineAscent = maxOf(lineAscent, flm.ascent)
+                lineDescent = maxOf(lineDescent, flm.descent)
+                lineBottom = maxOf(lineBottom, flm.bottom)
+                lineLeading = maxOf(lineLeading, flm.leading)
 
-            val attributed = buildAttributed(paragraph, fontSize, options)
-            val measurer = LineBreakMeasurer(attributed.iterator, AwtFaceCache.renderContext)
-            while (measurer.position < paragraph.length) {
-                val start = measurer.position
-                measurer.nextLayout(HUGE) ?: break
-                val end = measurer.position
-                if (end <= start) break
-
-                var lineTop = 0f
-                var lineAscent = 0f
-                var lineDescent = 0f
-                var lineBottom = 0f
-                var lineLeading = 0f
-                var x = 0f
-                var i = start
-
-                while (i < end) {
-                    val cp = paragraph.codePointAt(i)
-                    val fontId = resolveFontId(cp, options)
-                    var j = i + Character.charCount(cp)
-                    while (j < end) {
-                        val cp2 = paragraph.codePointAt(j)
-                        if (resolveFontId(cp2, options) != fontId) break
-                        j += Character.charCount(cp2)
+                val segment = paragraph.substring(start, end)
+                if (font == null) {
+                    x += fallbackAdvance(segment, fontSize)
+                } else {
+                    val chars = segment.toCharArray()
+                    val rtl = Bidi.requiresBidi(chars, 0, chars.size) && !Bidi(segment, 0).baseIsLeftToRight()
+                    val flags = if (rtl) Font.LAYOUT_RIGHT_TO_LEFT else Font.LAYOUT_LEFT_TO_RIGHT
+                    val gv = font.layoutGlyphVector(AwtFaceCache.renderContext, chars, 0, chars.size, flags)
+                    val n = gv.numGlyphs
+                    val indices = gv.getGlyphCodes(0, n, null)
+                    val charIndices = gv.getGlyphCharIndices(0, n, null)
+                    val points = gv.getGlyphPositions(0, n + 1, null)
+                    val positions = FloatArray(n)
+                    val advances = FloatArray(n)
+                    val spacing = options.letterSpacing * fontSize
+                    for (g in 0 until n) {
+                        val pos = points[g * 2] - points[0]
+                        val next = points[g * 2 + 2] - points[0]
+                        positions[g] = x + pos * options.textScaleX + spacing * g
+                        advances[g] = (next - pos) * options.textScaleX + spacing
+                        charIndices[g] += charBase + start
                     }
-
-                    val flm = FontRepository.getFont(fontId).lineMetrics(fontSize)
-                    if (flm.top > lineTop) lineTop = flm.top
-                    if (flm.ascent > lineAscent) lineAscent = flm.ascent
-                    if (flm.descent > lineDescent) lineDescent = flm.descent
-                    if (flm.bottom > lineBottom) lineBottom = flm.bottom
-                    if (flm.leading > lineLeading) lineLeading = flm.leading
-
-                    val awtFont = AwtFaceCache.font(fontId, fontSize, options.fontStyle.awtStyle())
-                    if (awtFont != null) {
-                        val chars = paragraph.substring(i, j).toCharArray()
-                        val flags = if (isRtl(chars)) Font.LAYOUT_RIGHT_TO_LEFT else Font.LAYOUT_LEFT_TO_RIGHT
-                        val gv = awtFont.layoutGlyphVector(AwtFaceCache.renderContext, chars, 0, chars.size, flags)
-                        val n = gv.numGlyphs
-                        val indices = IntArray(n)
-                        val positions = FloatArray(n)
-                        val advances = FloatArray(n)
-                        val charIndices = IntArray(n)
-                        val ls = options.letterSpacing * fontSize
-                        val baseX = gv.getGlyphPosition(0).x.toFloat()
-                        for (g in 0 until n) {
-                            indices[g] = gv.getGlyphCode(g)
-                            val pos = gv.getGlyphPosition(g).x.toFloat() - baseX
-                            positions[g] = x + pos * options.textScaleX + ls * g
-                            val endPos =
-                                (if (g + 1 < n) gv.getGlyphPosition(g + 1).x.toFloat() else gv.getGlyphPosition(n).x.toFloat()) - baseX
-                            advances[g] = (endPos - pos) * options.textScaleX + ls
-                            charIndices[g] = charBase + i + gv.getGlyphCharIndex(g)
-                        }
-                        runs.add(GlyphRun(fontId, indices, positions, advances, charIndices))
-                        x += (gv.getGlyphPosition(n).x.toFloat() - baseX) * options.textScaleX + ls * n
-                    } else {
-                        x += fallbackAdvance(paragraph.substring(i, j), fontSize)
-                    }
-                    i = j
+                    runs.add(GlyphRun(face.descriptor.identifier, indices, positions, advances, charIndices))
+                    x += (points[n * 2] - points[0]) * options.textScaleX + spacing * n
                 }
-
-                if (x > maxRight) maxRight = x
-                val above = if (firstLine && options.includeFontPadding) lineTop else lineAscent
-                val below = lineDescent
-                lines.add(TextLine(charBase + start, charBase + end, top + above, above, below, lineLeading))
-                lastLineIndex = lines.size - 1
-                lastLineBottom = lineBottom
-                top += lineAdvance(above, below, options)
-                firstLine = false
             }
+            if (x > maxRight) maxRight = x
+            val above = if (lines.isEmpty() && options.includeFontPadding) lineTop else lineAscent
+            lines.add(TextLine(charBase, charBase + paragraph.length, top + above, above, lineDescent, lineLeading))
+            lastLineBottom = lineBottom
+            top += lineAdvance(above, lineDescent, options)
             charBase += paragraph.length + 1
         }
 
-        if (options.includeFontPadding && lastLineIndex >= 0) {
-            val last = lines[lastLineIndex]
+        if (options.includeFontPadding) {
+            val last = lines.last()
             if (lastLineBottom > last.descent) {
-                lines[lastLineIndex] =
+                lines[lines.lastIndex] =
                     TextLine(last.charStart, last.charEnd, last.baselineY, last.ascent, lastLineBottom, last.leading)
                 top += lastLineBottom - last.descent
             }
@@ -134,6 +103,21 @@ object TextShaper {
         options: TextShapingOptions = TextShapingOptions.DEFAULT
     ): String {
         if (text.isEmpty() || maxWidth <= 0f || !maxWidth.isFinite()) return text
+        FontRepository.checkLayout()
+        UiSampleWindow.count("textWraps", 1)
+        return UiSampleWindow.timed(UiSampleWindow.Detail.WRAP) {
+            ShapingCache.wrapped(
+                text,
+                fontSize,
+                maxWidth,
+                options
+            )
+        }
+    }
+
+    internal fun wrapParagraphs(
+        text: String, fontSize: Float, maxWidth: Float, options: TextShapingOptions, locale: Locale
+    ): String {
         val out = StringBuilder(text.length + 8)
         var firstParagraph = true
         for (paragraph in text.split('\n')) {
@@ -141,47 +125,52 @@ object TextShaper {
             firstParagraph = false
             if (paragraph.isEmpty()) continue
 
-            val attributed = buildAttributed(paragraph, fontSize, options)
-            val measurer = LineBreakMeasurer(attributed.iterator, AwtFaceCache.renderContext)
-            var last = 0
+            val attributed = AttributedString(paragraph)
+            forEachFontRun(paragraph, fontSize, options) { _, font, start, end ->
+                if (font != null) attributed.addAttribute(TextAttribute.FONT, font, start, end)
+            }
+            val measurer = LineBreakMeasurer(
+                attributed.iterator,
+                BreakIterator.getLineInstance(locale),
+                AwtFaceCache.renderContext
+            )
             while (measurer.position < paragraph.length) {
                 val start = measurer.position
-                measurer.nextLayout(maxWidth) ?: break
-                val end = measurer.position
+                val end = measurer.nextOffset(maxWidth)
                 if (end <= start) break
-                if (last > 0) out.append('\n')
+                if (start > 0) out.append('\n')
                 out.append(paragraph, start, end)
-                last = end
+                measurer.position = end
             }
         }
         return out.toString()
     }
 
-    private fun buildAttributed(text: String, fontSize: Float, options: TextShapingOptions): AttributedString {
-        val attributed = AttributedString(text)
+    private inline fun forEachFontRun(
+        text: String, fontSize: Float, options: TextShapingOptions,
+        visit: (FontFace, Font?, Int, Int) -> Unit
+    ) {
+        if (text.isEmpty()) return
+        val preferred = options.preferredFont?.let { FontRepository.getFont(it) }
+        val style = options.fontStyle.awtStyle()
         var i = 0
+        var cp = text.codePointAt(i)
+        var face = resolveFont(cp, preferred)
         while (i < text.length) {
-            val cp = text.codePointAt(i)
-            val fontId = resolveFontId(cp, options)
-            var j = i + Character.charCount(cp)
-            while (j < text.length) {
-                val cp2 = text.codePointAt(j)
-                if (resolveFontId(cp2, options) != fontId) break
-                j += Character.charCount(cp2)
-            }
-            AwtFaceCache.font(fontId, fontSize, options.fontStyle.awtStyle())?.let {
-                attributed.addAttribute(TextAttribute.FONT, it, i, j)
-            }
-            i = j
+            val start = i
+            val current = face
+            do {
+                i += Character.charCount(cp)
+                if (i == text.length) break
+                cp = text.codePointAt(i)
+                face = resolveFont(cp, preferred)
+            } while (face === current)
+            visit(current, AwtFaceCache.font(current.descriptor.identifier, fontSize, style), start, i)
         }
-        return attributed
     }
 
-    private fun resolveFontId(cp: Int, options: TextShapingOptions): ResourceLocation {
-        val preferred = options.preferredFont
-        if (preferred != null && FontRepository.getFont(preferred).hasGlyph(cp)) return preferred
-        return FontRepository.getFont(cp).descriptor.identifier
-    }
+    private fun resolveFont(cp: Int, preferred: FontFace?): FontFace =
+        if (preferred != null && preferred.hasGlyph(cp)) preferred else FontRepository.getFont(cp)
 
     private fun lineAdvance(above: Float, below: Float, options: TextShapingOptions): Float =
         (above + below) * options.lineSpacingMultiplier + options.lineSpacingExtra
@@ -198,8 +187,6 @@ object TextShaper {
         val font = AwtFaceCache.font(FontRepository.DEFAULT_FONT_ID, fontSize) ?: return 0f
         return font.getStringBounds(text, AwtFaceCache.renderContext).width.toFloat()
     }
-
-    private fun isRtl(chars: CharArray): Boolean = !Bidi(String(chars), 0).baseIsLeftToRight()
 
     private fun FontStyle.awtStyle(): Int = when (this) {
         FontStyle.NORMAL -> Font.PLAIN

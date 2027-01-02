@@ -36,17 +36,18 @@ final class BatchedBlockGeometry {
             cachedAmbientOcclusion = ambientOcclusion;
             cachedCutoutLeaves = cutoutLeaves;
         }
-        return CACHE.computeIfAbsent(view, ignored -> build(blocks, ambientOcclusion));
+        return CACHE.computeIfAbsent(view, local -> build(local, blocks, ambientOcclusion));
     }
 
-    private static Batch build(List<NativeStructureProjectionRenderState.BlockRenderData> blocks,
+    private static Batch build(NativeStructureView view, List<NativeStructureProjectionRenderState.BlockRenderData> blocks,
                                boolean ambientOcclusion) {
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
         var random = RandomSource.create();
         var cells = new ArrayList<Cell>();
         var included = new HashSet<BlockPos>();
         for (var block : blocks) {
-            var input = block.renderState();
+            if (view.erosionAt(block.localPosition()) != null) continue;
+            var input = new NativeStructureProjectionRenderState.LocalMovingBlockRenderState(view, block.localPosition());
             var state = input.blockState;
             if (state.hasBlockEntity() && !NativeStructureView.isSupportedState(state)
                     || !state.getFluidState().isEmpty()) continue;

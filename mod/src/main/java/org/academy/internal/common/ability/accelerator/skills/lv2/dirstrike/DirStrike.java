@@ -1,17 +1,13 @@
 package org.academy.internal.common.ability.accelerator.skills.lv2.dirstrike;
 
-import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import org.academy.api.client.render.state.MovingBlockRenderState;
-import org.academy.api.client.render.state.ChunkSectionLayer;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -20,15 +16,16 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.FastColor.ARGB32;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -42,6 +39,8 @@ import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.compatibility.IrisIntegration;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
+import org.academy.api.client.render.state.ChunkSectionLayer;
+import org.academy.api.client.render.state.MovingBlockRenderState;
 import org.academy.api.client.render.vfxgraph.block.BlockGeometryFrame;
 import org.academy.api.client.render.vfxgraph.block.EffectBlockGeometrySource;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
@@ -56,6 +55,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.render.effect.VfxContexts;
 import org.academy.internal.client.time.TemporalEffectHistory;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.client.time.TemporalReplayClient;
@@ -65,7 +65,6 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv1.VectorBlast;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
@@ -78,12 +77,9 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.BufferUtils;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -122,6 +118,31 @@ public class DirStrike extends Skill {
         return BASE_DAMAGE * Math.max(0.0f, abilityPower) * Math.max(0.0f, damageMultiplier);
     }
 
+    static @Nullable BlockPos findSurface(Level level, BlockPos origin, int xOffset, int zOffset) {
+        for (var yOffset = EFFECT_MAX_Y_OFFSET; yOffset >= EFFECT_MIN_Y_OFFSET; yOffset--) {
+            var pos = origin.offset(xOffset, yOffset, zOffset);
+            if (!level.isLoaded(pos)) continue;
+            var state = level.getBlockState(pos);
+            if (!renderableGround(level, pos, state)) continue;
+            var above = pos.above();
+            if (level.getBlockState(above).getCollisionShape(level, above).isEmpty()) return pos.immutable();
+        }
+        return null;
+    }
+
+    private static boolean renderableGround(Level level, BlockPos pos, BlockState state) {
+        return !state.isAir()
+                && !state.hasBlockEntity()
+                && state.getRenderShape() == RenderShape.MODEL
+                && state.getDestroySpeed(level, pos) >= 0.0f
+                && state.getFluidState().isEmpty()
+                && !state.getCollisionShape(level, pos).isEmpty();
+    }
+
+    static BlockPos liftedLightPosition(BlockPos ground) {
+        return ground.above();
+    }
+
     @Override
     public void initClient() {
         DirStrikeVisualPacket.initClient();
@@ -149,31 +170,6 @@ public class DirStrike extends Skill {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    static @Nullable BlockPos findSurface(Level level, BlockPos origin, int xOffset, int zOffset) {
-        for (var yOffset = EFFECT_MAX_Y_OFFSET; yOffset >= EFFECT_MIN_Y_OFFSET; yOffset--) {
-            var pos = origin.offset(xOffset, yOffset, zOffset);
-            if (!level.isLoaded(pos)) continue;
-            var state = level.getBlockState(pos);
-            if (!renderableGround(level, pos, state)) continue;
-            var above = pos.above();
-            if (level.getBlockState(above).getCollisionShape(level, above).isEmpty()) return pos.immutable();
-        }
-        return null;
-    }
-
-    private static boolean renderableGround(Level level, BlockPos pos, BlockState state) {
-        return !state.isAir()
-                && !state.hasBlockEntity()
-                && state.getRenderShape() == RenderShape.MODEL
-                && state.getDestroySpeed(level, pos) >= 0.0f
-                && state.getFluidState().isEmpty()
-                && !state.getCollisionShape(level, pos).isEmpty();
-    }
-
-    static BlockPos liftedLightPosition(BlockPos ground) {
-        return ground.above();
-    }
-
     public static final class Client {
         public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.ACCELERATOR.get(),
@@ -190,6 +186,10 @@ public class DirStrike extends Skill {
         public static Config CONFIG = new Config();
 
         private Client() {
+        }
+
+        public static void onAction(boolean pressed) {
+            MisakaNetworkClient.send(new ActionPacket(pressed));
         }
 
         public static final class DirStrikeGroundEffect implements EffectBlockGeometrySource {
@@ -253,93 +253,6 @@ public class DirStrike extends Skill {
                 }
                 ACTIVE.add(timeline);
                 spawnDebris(level, samples, seed);
-            }
-
-            @Override
-            public @Nullable BlockGeometryFrame sample(float timeSeconds) {
-                var minecraft = Minecraft.getInstance();
-                var level = minecraft.level;
-                if (level == null) {
-                    clear();
-                    return null;
-                }
-
-                long nowNanos = TemporalPresentationClock.frameNanos();
-                boolean paused = minecraft.isPaused();
-                boolean hasLocalSpheres = TemporalSpatialPresentation.hasLocalSpheres(level);
-                boolean recording = TemporalReplayClient.active();
-                var timelines = new ArrayList<GroundFrame>(MAX_ACTIVE_TIMELINES);
-                if (recording) HISTORY.beginFrame();
-                for (var timeline : ACTIVE) {
-                    if (timeline.level != level) continue;
-                    double realDt = TemporalPresentationClock.sampleRealDeltaSeconds(timeline.lastNanos, nowNanos, paused);
-                    timeline.lastNanos = nowNanos;
-                    if (realDt > 0.0D) {
-                        if (!hasLocalSpheres) {
-                            double dtTicks = TemporalPresentationClock.spatialDeltaTicks(
-                                    level,
-                                    TemporalVisualFields.BLOCK_ENTITY,
-                                    timeline.center.x,
-                                    timeline.center.y,
-                                    timeline.center.z,
-                                    realDt
-                            );
-                            if (dtTicks > 0.0D) {
-                                for (int i = 0; i < timeline.sampleAges.length; i++) {
-                                    timeline.sampleAges[i] += dtTicks;
-                                }
-                            }
-                        } else {
-                            for (int i = 0; i < timeline.sampleAges.length; i++) {
-                                var pos = timeline.samples.get(i).position();
-                                timeline.sampleAges[i] += TemporalPresentationClock.spatialDeltaTicks(
-                                        level,
-                                        TemporalVisualFields.BLOCK_ENTITY,
-                                        pos.getX() + 0.5,
-                                        pos.getY() + 0.5,
-                                        pos.getZ() + 0.5,
-                                        realDt
-                                );
-                            }
-                        }
-                    }
-                }
-                ACTIVE.removeIf(timeline -> timeline.level != level || timeline.isFinished());
-                for (var timeline : ACTIVE) {
-                    if (!recording || HISTORY.live(timeline.center, 128L + 8L * timeline.sampleAges.length,
-                            timeline.geometry, timeline.frame::snapshot)) {
-                        timelines.add(timeline.frame);
-                    }
-                }
-                if (recording) HISTORY.replay(minecraft.getTimer().getGameTimeDeltaPartialTick(false), timelines::add);
-                if (timelines.isEmpty()) return null;
-
-                var requiredVertices = countLayerVertices(timelines);
-                if (requiredVertices == 0) return null;
-                ensureCapacity(requiredVertices);
-                vertexData.clear();
-                var vertices = new ByteBuffer[ChunkSectionLayer.values().length];
-                var counts = new int[ChunkSectionLayer.values().length];
-                var transformNormals = IrisIntegration.isShaderPackInUse();
-                for (var layer : ChunkSectionLayer.values()) {
-                    var start = vertexData.position();
-                    var vertexCount = renderLayer(vertexData, timelines, layer, transformNormals);
-                    if (vertexCount == 0) continue;
-                    var end = vertexData.position();
-                    var layerVertices = vertexData.duplicate();
-                    layerVertices.position(start).limit(end);
-                    vertices[layer.ordinal()] = layerVertices.slice().order(vertexData.order());
-                    counts[layer.ordinal()] = vertexCount;
-                }
-                return new BlockGeometryFrame(vertices, counts);
-            }
-
-            private void ensureCapacity(int requiredVertices) {
-                var requiredBytes = (long) requiredVertices * VERTEX_STRIDE;
-                if (vertexData.capacity() >= requiredBytes) return;
-                var newCapacity = Math.max(requiredVertices,
-                        (vertexData.capacity() / VERTEX_STRIDE) * 2);
-                vertexData = BufferUtils.createByteBuffer(Math.toIntExact((long) newCapacity * VERTEX_STRIDE));
             }
 
             private static int countLayerVertices(List<GroundFrame> timelines) {
@@ -420,8 +333,8 @@ public class DirStrike extends Skill {
             }
 
             static int putVertices(PoseStack.Pose pose, ByteBuffer target,
-                                           List<CachedVertex> vertices, Vector3f position,
-                                           boolean transformNormals) {
+                                   List<CachedVertex> vertices, Vector3f position,
+                                   boolean transformNormals) {
                 var positionMatrix = pose.pose();
                 var normal = transformNormals ? new Vector3f() : null;
                 var count = 0;
@@ -674,6 +587,104 @@ public class DirStrike extends Skill {
                 HISTORY.clear();
             }
 
+            @Override
+            public boolean ownsTimeline() {
+                return true;
+            }
+
+            @Override
+            public @Nullable BlockGeometryFrame sample(float timeSeconds) {
+                var minecraft = Minecraft.getInstance();
+                var level = minecraft.level;
+                if (level == null) {
+                    clear();
+                    return null;
+                }
+
+                long nowNanos = TemporalPresentationClock.frameNanos();
+                boolean paused = minecraft.isPaused();
+                boolean hasLocalSpheres = TemporalSpatialPresentation.hasLocalSpheres(level);
+                boolean recording = TemporalReplayClient.active();
+                var timelines = new ArrayList<GroundFrame>(MAX_ACTIVE_TIMELINES);
+                if (recording) HISTORY.beginFrame();
+                for (var timeline : ACTIVE) {
+                    if (timeline.level != level) continue;
+                    double realDt = TemporalPresentationClock.sampleRealDeltaSeconds(timeline.lastNanos, nowNanos, paused);
+                    timeline.lastNanos = nowNanos;
+                    if (recording) {
+                        var center = timeline.center;
+                        var track = TemporalReplayClient.track(center.x, center.y, center.z);
+                        if (track != null && track.playing()) continue;
+                    }
+                    if (realDt > 0.0D) {
+                        if (!hasLocalSpheres) {
+                            double dtTicks = TemporalPresentationClock.spatialDeltaTicks(
+                                    level,
+                                    TemporalVisualFields.BLOCK_ENTITY,
+                                    timeline.center.x,
+                                    timeline.center.y,
+                                    timeline.center.z,
+                                    realDt
+                            );
+                            if (dtTicks > 0.0D) {
+                                for (int i = 0; i < timeline.sampleAges.length; i++) {
+                                    timeline.sampleAges[i] += dtTicks;
+                                }
+                            }
+                        } else {
+                            for (int i = 0; i < timeline.sampleAges.length; i++) {
+                                var pos = timeline.samples.get(i).position();
+                                timeline.sampleAges[i] += TemporalPresentationClock.spatialDeltaTicks(
+                                        level,
+                                        TemporalVisualFields.BLOCK_ENTITY,
+                                        pos.getX() + 0.5,
+                                        pos.getY() + 0.5,
+                                        pos.getZ() + 0.5,
+                                        realDt
+                                );
+                            }
+                        }
+                    }
+                }
+                ACTIVE.removeIf(timeline -> timeline.level != level || timeline.isFinished());
+                for (var timeline : ACTIVE) {
+                    if (!recording || HISTORY.live(timeline.center, 128L + 8L * timeline.sampleAges.length,
+                            timeline.geometry, timeline.frame::snapshot)) {
+                        timelines.add(timeline.frame);
+                    }
+                }
+                if (recording)
+                    HISTORY.replay(minecraft.getTimer().getGameTimeDeltaPartialTick(false), timelines::add);
+                if (timelines.isEmpty()) return null;
+
+                var requiredVertices = countLayerVertices(timelines);
+                if (requiredVertices == 0) return null;
+                ensureCapacity(requiredVertices);
+                vertexData.clear();
+                var vertices = new ByteBuffer[ChunkSectionLayer.values().length];
+                var counts = new int[ChunkSectionLayer.values().length];
+                var transformNormals = IrisIntegration.isShaderPackInUse();
+                for (var layer : ChunkSectionLayer.values()) {
+                    var start = vertexData.position();
+                    var vertexCount = renderLayer(vertexData, timelines, layer, transformNormals);
+                    if (vertexCount == 0) continue;
+                    var end = vertexData.position();
+                    var layerVertices = vertexData.duplicate();
+                    layerVertices.position(start).limit(end);
+                    vertices[layer.ordinal()] = layerVertices.slice().order(vertexData.order());
+                    counts[layer.ordinal()] = vertexCount;
+                }
+                return new BlockGeometryFrame(vertices, counts);
+            }
+
+            private void ensureCapacity(int requiredVertices) {
+                var requiredBytes = (long) requiredVertices * VERTEX_STRIDE;
+                if (vertexData.capacity() >= requiredBytes) return;
+                var newCapacity = Math.max(requiredVertices,
+                        (vertexData.capacity() / VERTEX_STRIDE) * 2);
+                vertexData = BufferUtils.createByteBuffer(Math.toIntExact((long) newCapacity * VERTEX_STRIDE));
+            }
+
             private static final class Timeline {
                 private final ClientLevel level;
                 private final Vec3 center;
@@ -797,17 +808,21 @@ public class DirStrike extends Skill {
             private DirStrikeGroundVfxClient() {
             }
 
+            public static void init() {
+                VfxContexts.onWorldReset(() -> {
+                    DirStrikeGroundEffect.clear();
+                    if (effect != null) effect.stop();
+                    effect = null;
+                });
+            }
+
             public static void register() {
-                if (effect != null && !effect.isStopped() && VfxGraphManager.INSTANCE.activeEffects().contains(effect)) return;
+                if (effect != null && !effect.isStopped()) return;
                 var spawned = VfxGraphManager.INSTANCE.spawn(ASSET, new Vector3f());
                 spawned.setAlwaysVisible(true);
                 spawned.bindBlockGeometry(new DirStrikeGroundEffect());
                 effect = spawned;
             }
-        }
-
-        public static void onAction(boolean pressed) {
-            MisakaNetworkClient.send(new ActionPacket(pressed));
         }
 
         public static class Config extends KeyBindingConfig {
@@ -831,70 +846,71 @@ public class DirStrike extends Skill {
     }
 
     public static final class Server {
-        public static void strike(LivingEntity player, ServerLevel level, boolean airborne,
-                                  int milestone, float rangeScale, float damage, Predicate<LivingEntity> permitted) {
-                var skill = Skills.DIR_STRIKE.get();
-                var playerPos = player.blockPosition();
-                var baseRadius = milestone >= 2 ? 14 : ATTACK_RADIUS;
-                var radius = airborne ? baseRadius + AIRBORNE_RADIUS_BONUS : baseRadius;
-                var targetRadius = rangeScale * radius;
-                var look = horizontalLook(player);
-                (airborne ? SkillSounds.DIR_STRIKE_AIR : SkillSounds.DIR_STRIKE_STOMP).play(player);
-                SkillSounds.DIR_STRIKE_SPREAD.play(player);
-                AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_GROUND_STOMP, 12);
-                DirStrikeVisualPacket.broadcast(
-                        level, player.position(), playerPos, radius, airborne, look);
-
-                var minY = playerPos.getY() + EFFECT_MIN_Y_OFFSET;
-                var maxY = playerPos.getY() + EFFECT_MAX_Y_OFFSET + 1;
-                var center = player.position();
-                var area = new AABB(
-                        center.x - targetRadius, minY, center.z - targetRadius,
-                        center.x + targetRadius, maxY, center.z + targetRadius
-                );
-                var source = SkillDamageSource.of(
-                        player,
-                        skill,
-                        DamageTypes.VEC
-                );
-                var targets = level.getEntitiesOfClass(LivingEntity.class, area,
-                        target -> target != player
-                                && target.isAlive()
-                                && !target.isSpectator()
-                                && permitted.test(target)
-                                && target.getY() >= minY
-                                && target.getY() <= maxY
-                                && isInsideStrikeArea(
-                                target.getX() - center.x,
-                                target.getZ() - center.z,
-                                targetRadius,
-                                airborne,
-                                look
-                        ));
-                for (var target : targets) {
-                    SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
-                    var velocity = target.getDeltaMovement();
-                    var centerTarget = milestone >= 3
-                            && target.distanceToSqr(center) <= 16.0;
-                    target.setDeltaMovement(velocity.x, centerTarget ? -0.35 : 0.5, velocity.z);
-                    target.hasImpulse = true;
-                    if (centerTarget) {
-                        TimedSkillEffectRuntime.schedule(player, 6, () -> {
-                            if (!target.isAlive() || target.level() != level || !permitted.test(target)) return;
-                            SkillDamageUtil.applyVerifiedTrueHealth(
-                                    target, source, damage * 0.4f);
-                        });
-                    }
-                }
-        }
         private static final Set<UUID> DIVING_PLAYERS = ConcurrentHashMap.newKeySet();
 
         private Server() {
         }
 
+        public static void strike(LivingEntity player, ServerLevel level, boolean airborne,
+                                  int milestone, float rangeScale, float damage, Predicate<LivingEntity> permitted) {
+            var skill = Skills.DIR_STRIKE.get();
+            var playerPos = player.blockPosition();
+            var baseRadius = milestone >= 2 ? 14 : ATTACK_RADIUS;
+            var radius = airborne ? baseRadius + AIRBORNE_RADIUS_BONUS : baseRadius;
+            var targetRadius = rangeScale * radius;
+            var look = horizontalLook(player);
+            (airborne ? SkillSounds.DIR_STRIKE_AIR : SkillSounds.DIR_STRIKE_STOMP).play(player);
+            SkillSounds.DIR_STRIKE_SPREAD.play(player);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_GROUND_STOMP, 12);
+            DirStrikeVisualPacket.broadcast(
+                    level, player.position(), playerPos, radius, airborne, look);
+
+            var minY = playerPos.getY() + EFFECT_MIN_Y_OFFSET;
+            var maxY = playerPos.getY() + EFFECT_MAX_Y_OFFSET + 1;
+            var center = player.position();
+            var area = new AABB(
+                    center.x - targetRadius, minY, center.z - targetRadius,
+                    center.x + targetRadius, maxY, center.z + targetRadius
+            );
+            var source = SkillDamageSource.of(
+                    player,
+                    skill,
+                    DamageTypes.VEC
+            );
+            var targets = level.getEntitiesOfClass(LivingEntity.class, area,
+                    target -> target != player
+                            && target.isAlive()
+                            && !target.isSpectator()
+                            && permitted.test(target)
+                            && target.getY() >= minY
+                            && target.getY() <= maxY
+                            && isInsideStrikeArea(
+                            target.getX() - center.x,
+                            target.getZ() - center.z,
+                            targetRadius,
+                            airborne,
+                            look
+                    ));
+            for (var target : targets) {
+                SkillDamageUtil.applyVerifiedTrueHealth(target, source, damage);
+                var velocity = target.getDeltaMovement();
+                var centerTarget = milestone >= 3
+                        && target.distanceToSqr(center) <= 16.0;
+                target.setDeltaMovement(velocity.x, centerTarget ? -0.35 : 0.5, velocity.z);
+                target.hasImpulse = true;
+                if (centerTarget) {
+                    TimedSkillEffectRuntime.schedule(player, 6, () -> {
+                        if (!target.isAlive() || target.level() != level || !permitted.test(target)) return;
+                        SkillDamageUtil.applyVerifiedTrueHealth(
+                                target, source, damage * 0.4f);
+                    });
+                }
+            }
+        }
+
         @SubscribePacket
-        public static void onAction(ActionPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void onAction(ActionPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!packet.pressed()) {
                 if (DIVING_PLAYERS.remove(player.getUUID())) {
                     EntityMotionGuard.runWithMotionSource(
@@ -951,7 +967,7 @@ public class DirStrike extends Skill {
             skill.executeActive(player, (ctx, actualCost) ->
                     strike(player, player.serverLevel(), airborne, skill.getEffectiveProficiencyMilestone(player),
                             skill.scaledRange(player, 1), getDamage(ctx.system().getPlayerAbilityPowerMultiplier(player.getUUID()),
-                            ctx.system().getPlayerDamageMultiplier(player.getUUID())), target -> !TeamRelations.areAllied(player, target)
+                                    ctx.system().getPlayerDamageMultiplier(player.getUUID())), target -> !TeamRelations.areAllied(player, target)
                                     && !PvpSetting.shouldPrevent(player, target)));
         }
 
@@ -990,8 +1006,7 @@ public class DirStrike extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActionPacket extends Packet<ServerGamePacketListenerImpl, ActionPacket> {
+    public static final class ActionPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ActionPacket> CODEC = ByteBufCodecs.BOOL
                 .map(ActionPacket::new, ActionPacket::pressed);
         private final boolean pressed;
@@ -1002,11 +1017,6 @@ public class DirStrike extends Skill {
 
         public boolean pressed() {
             return pressed;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActionPacket> getPacketType() {
-            return PacketTypes.DIR_STRIKE.get();
         }
     }
 }

@@ -2,6 +2,8 @@ package org.academy.internal.common.network;
 
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.common.ability.accelerator.PlasmaChargeVisuals;
+import java.util.Optional;
+import java.util.UUID;
 
 public sealed interface SkillVfxState {
     Vec3 position();
@@ -36,11 +38,29 @@ public sealed interface SkillVfxState {
             implements SkillVfxState {
     }
 
+    record BeamAnchor(UUID owner, float forward, float drop, float side, float focusDistance) {
+    }
+
     record Beam(Vec3 position, float xRot, float yRot, float length, float scale, float sideOffset,
                 int chargeTicks, int delayTicks, int remainingTicks, int flags,
                 float reflectionDistance, float returnLength, Vec3 returnDirection, float tickRate,
-                int ownerEntityId, int orbitIndex, int orbitCount)
+                int ownerEntityId, int orbitIndex, int orbitCount, Optional<BeamAnchor> anchor)
             implements SkillVfxState {
+        public Beam(Vec3 position, float xRot, float yRot, float length, float scale, float sideOffset,
+                    int chargeTicks, int delayTicks, int remainingTicks, int flags,
+                    float reflectionDistance, float returnLength, Vec3 returnDirection, float tickRate,
+                    int ownerEntityId, int orbitIndex, int orbitCount) {
+            this(position, xRot, yRot, length, scale, sideOffset, chargeTicks, delayTicks, remainingTicks,
+                    flags, reflectionDistance, returnLength, returnDirection, tickRate,
+                    ownerEntityId, orbitIndex, orbitCount, Optional.empty());
+        }
+
+        public Beam {
+            if (anchor.isPresent() && (flags & (2 | 16)) != 2) {
+                throw new IllegalArgumentException("Only continuous non-orbit beams can follow a hand");
+            }
+        }
+
         public boolean fired() {
             return (flags & 1) != 0;
         }

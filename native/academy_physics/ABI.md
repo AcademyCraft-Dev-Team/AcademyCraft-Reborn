@@ -54,15 +54,15 @@ required; this ABI does not promise a Java cleaner or automatic finalization.
 
 ## Status codes
 
-| Value | Name | Meaning |
-| --- | --- | --- |
-| 0 | OK | Complete success; output, if any, is valid. |
-| 1 | INVALID_ARGUMENT | Non-finite/out-of-range value, invalid enum/flag, zero quaternion, null or misaligned pointer. |
-| 2 | INVALID_HANDLE | Unknown world/body, wrong owner, or already closed/removed. |
-| 3 | LIMIT_EXCEEDED | World, body, shape or monotonic-handle capacity exhausted. |
-| 4 | BUFFER_SIZE | Negative, incorrect or non-integral array layout length. |
-| 5 | WORLD_FAILED | This world was already failed, or invalid solver output failed it now. |
-| 6 | PANIC | This call caught a Rust unwind; the addressed world is now failed. |
+| Value | Name             | Meaning                                                                                        |
+|-------|------------------|------------------------------------------------------------------------------------------------|
+| 0     | OK               | Complete success; output, if any, is valid.                                                    |
+| 1     | INVALID_ARGUMENT | Non-finite/out-of-range value, invalid enum/flag, zero quaternion, null or misaligned pointer. |
+| 2     | INVALID_HANDLE   | Unknown world/body, wrong owner, or already closed/removed.                                    |
+| 3     | LIMIT_EXCEEDED   | World, body, shape or monotonic-handle capacity exhausted.                                     |
+| 4     | BUFFER_SIZE      | Negative, incorrect or non-integral array layout length.                                       |
+| 5     | WORLD_FAILED     | This world was already failed, or invalid solver output failed it now.                         |
+| 6     | PANIC            | This call caught a Rust unwind; the addressed world is now failed.                             |
 
 Ordinary validation errors do not fail the world or change its contents. Validation
 precedes insertion/mutation. Once an engine operation begins, a panic may leave
@@ -104,20 +104,20 @@ pause internally uses a position-based kinematic while retaining the original ki
 
 `description` has exactly 21 doubles:
 
-| Offset | Count | Field |
-| --- | --- | --- |
-| 0 | 3 | Body frame position relative to the Java-owned world origin. |
-| 3 | 4 | Body orientation quaternion, x/y/z/w. |
-| 7 | 3 | Initial linear velocity at the center of mass, in units/second. |
-| 10 | 3 | Initial angular velocity in world axes, radians/second. |
-| 13 | 1 | Uniform collider density; positive for dynamic bodies, nonnegative for fixed bodies. |
-| 14 | 1 | Friction. |
-| 15 | 1 | Restitution. |
-| 16 | 1 | Linear damping. |
-| 17 | 1 | Angular damping. |
-| 18 | 1 | Gravity scale. |
-| 19 | 1 | Explicit per-body CCD enabled: exactly 0 or 1; see the solver defaults below. |
-| 20 | 1 | Automatic sleeping allowed: exactly 0 or 1. |
+| Offset | Count | Field                                                                                |
+|--------|-------|--------------------------------------------------------------------------------------|
+| 0      | 3     | Body frame position relative to the Java-owned world origin.                         |
+| 3      | 4     | Body orientation quaternion, x/y/z/w.                                                |
+| 7      | 3     | Initial linear velocity at the center of mass, in units/second.                      |
+| 10     | 3     | Initial angular velocity in world axes, radians/second.                              |
+| 13     | 1     | Uniform collider density; positive for dynamic bodies, nonnegative for fixed bodies. |
+| 14     | 1     | Friction.                                                                            |
+| 15     | 1     | Restitution.                                                                         |
+| 16     | 1     | Linear damping.                                                                      |
+| 17     | 1     | Angular damping.                                                                     |
+| 18     | 1     | Gravity scale.                                                                       |
+| 19     | 1     | Explicit per-body CCD enabled: exactly 0 or 1; see the solver defaults below.        |
+| 20     | 1     | Automatic sleeping allowed: exactly 0 or 1.                                          |
 
 `cuboids` contains 1 to 256 consecutive 10-double records: local center x/y/z,
 local quaternion x/y/z/w, then positive half-extents x/y/z. The entire shape is
@@ -127,18 +127,18 @@ overlap. Collider orientations do not fill holes between boxes.
 
 `out_state` has exactly 26 doubles:
 
-| Offset | Count | Field |
-| --- | --- | --- |
-| 0 | 3 | Body frame position (not center of mass), relative to the world origin. |
-| 3 | 4 | Body orientation quaternion, x/y/z/w. |
-| 7 | 3 | World-axis linear velocity at center of mass. |
-| 10 | 3 | World-axis angular velocity. |
-| 13 | 1 | Mass. Fixed bodies report 0 as an explicit infinite-mass sentinel. |
-| 14 | 3 | Center of mass relative to the body frame. |
-| 17 | 3 | Principal moments of inertia about the center of mass. Fixed bodies report zero. |
-| 20 | 4 | Principal-inertia frame quaternion in the body frame, x/y/z/w. Fixed bodies report identity. |
-| 24 | 1 | Sleeping: exactly 0 or 1. Fixed bodies report 0. |
-| 25 | 1 | Body kind: 0 or 1. |
+| Offset | Count | Field                                                                                        |
+|--------|-------|----------------------------------------------------------------------------------------------|
+| 0      | 3     | Body frame position (not center of mass), relative to the world origin.                      |
+| 3      | 4     | Body orientation quaternion, x/y/z/w.                                                        |
+| 7      | 3     | World-axis linear velocity at center of mass.                                                |
+| 10     | 3     | World-axis angular velocity.                                                                 |
+| 13     | 1     | Mass. Fixed bodies report 0 as an explicit infinite-mass sentinel.                           |
+| 14     | 3     | Center of mass relative to the body frame.                                                   |
+| 17     | 3     | Principal moments of inertia about the center of mass. Fixed bodies report zero.             |
+| 20     | 4     | Principal-inertia frame quaternion in the body frame, x/y/z/w. Fixed bodies report identity. |
+| 24     | 1     | Sleeping: exactly 0 or 1. Fixed bodies report 0.                                             |
+| 25     | 1     | Body kind: 0 or 1.                                                                           |
 
 Every successful snapshot is finite. Initial mass properties are available before
 the first step. The principal frame can have a different equivalent orientation
@@ -171,8 +171,8 @@ Resume restores the dynamic kind and saved velocities/sleep. Pause is not sleep.
 
 While paused, `out_state` reports the current pose, original kind 1, original
 positive mass/inertia, and the saved velocities/sleeping flag. The reported
-velocity is a prediction for resumed motion, **not** actual paused solver motion
-(which is zero). This permits swept-terrain coverage planning before resuming.
+velocity is a prediction for resumed motion, **not** actual paused solver motion (which is zero). This permits
+swept-terrain coverage planning before resuming.
 The owning Java wrapper exposes `isSimulationPaused()` separately. Velocity,
 impulse, sleep and wake commands reject a paused body with `INVALID_ARGUMENT`,
 without failing the world or changing saved motion. Explicit `set_pose` remains
@@ -253,12 +253,12 @@ restrictive native access policy must permit JNI for the calling module.
 
 Both `x86_64` and `aarch64` are supported by the packaging contract:
 
-| Platform | Rust target | Library |
-| --- | --- | --- |
-| windows | `<arch>-pc-windows-msvc` | `academy_physics.dll` |
-| linux | `<arch>-unknown-linux-gnu` | `libacademy_physics.so` |
-| macos | `<arch>-apple-darwin` | `libacademy_physics.dylib` |
-| android | `<arch>-linux-android` | `libacademy_physics.so` |
+| Platform | Rust target                | Library                    |
+|----------|----------------------------|----------------------------|
+| windows  | `<arch>-pc-windows-msvc`   | `academy_physics.dll`      |
+| linux    | `<arch>-unknown-linux-gnu` | `libacademy_physics.so`    |
+| macos    | `<arch>-apple-darwin`      | `libacademy_physics.dylib` |
+| android  | `<arch>-linux-android`     | `libacademy_physics.so`    |
 
 Run `:native:testNativePhysicsRust` to test on the host, `:native:buildNativePhysics`
 to build a release, and `:native:prepareNativePhysics` to regenerate its envelope

@@ -1,13 +1,13 @@
 package org.academy.api.client.gui.widget
 
-import org.academy.api.client.render.gpu.GpuSampler
-import org.academy.api.client.render.gpu.GpuTextureView
-import org.academy.api.client.render.gpu.Graphics
-import org.academy.api.client.render.gpu.FilterMode
 import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.command.ImageDrawCommand
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.render.Canvas
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
+import org.academy.api.client.render.gpu.Graphics
 
 /**
  * 九宫格控件喵. 把纹理按四边分割为 9 块: 四角原尺寸, 四边与中心拉伸,
@@ -78,12 +78,11 @@ open class NineSliceWidget(
         return this
     }
 
-    override fun render(context: Canvas) {
-        if (!isVisible() || width <= 0f || height <= 0f) return
+    override fun renderInternal(context: Canvas) {
+        val finalAlpha = context.accumulatedAlpha
+        if (finalAlpha == 0f || width <= 0f || height <= 0f) return
         val texture = texture ?: return
         val textureView = UiEnvironment.get().loadTexture(texture)
-        val finalAlpha = alpha * context.accumulatedAlpha
-        if (finalAlpha == 0f) return
 
         val textureWidth = textureView.getWidth(0).coerceAtLeast(1)
         val textureHeight = textureView.getHeight(0).coerceAtLeast(1)

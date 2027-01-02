@@ -1,24 +1,18 @@
 package org.academy.internal.common.network;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.academy.api.server.entity.EntityExecutionContext;
 import org.academy.internal.client.ability.EntityExecutionClient;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Clientbound;
 import java.util.UUID;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class EntityExecutionStatePacket extends Packet<ClientPacketListener, EntityExecutionStatePacket> {
+public final class EntityExecutionStatePacket implements Clientbound {
     public static final int PREPARING = 0;
     public static final int REMOVED = 1;
     public static final int CANCELLED = 2;
@@ -36,7 +30,7 @@ public final class EntityExecutionStatePacket extends Packet<ClientPacketListene
     public final int delayTicks;
 
     public EntityExecutionStatePacket(UUID executionId, UUID targetId, ResourceLocation dimension, int entityId,
-            int phase, Vec3 position, float yaw, float width, float height, int delayTicks) {
+                                      int phase, Vec3 position, float yaw, float width, float height, int delayTicks) {
         this.executionId = executionId;
         this.targetId = targetId;
         this.dimension = dimension;
@@ -54,15 +48,6 @@ public final class EntityExecutionStatePacket extends Packet<ClientPacketListene
         return new EntityExecutionStatePacket(context.executionId(), target.getUUID(),
                 target.level().dimension().location(), target.getId(), phase, target.position(),
                 target.getYRot(), target.getBbWidth(), target.getBbHeight(), ticks);
-    }
-
-    private void write(ByteBuf buffer) {
-        writeUuid(buffer, executionId);
-        writeUuid(buffer, targetId);
-        ResourceLocation.STREAM_CODEC.encode(buffer, dimension);
-        buffer.writeInt(entityId).writeByte(phase);
-        AcademyStreamCodecs.VEC3.encode(buffer, position);
-        buffer.writeFloat(yaw).writeFloat(width).writeFloat(height).writeInt(delayTicks);
     }
 
     private static EntityExecutionStatePacket read(ByteBuf buffer) {
@@ -91,14 +76,18 @@ public final class EntityExecutionStatePacket extends Packet<ClientPacketListene
         return new UUID(buffer.readLong(), buffer.readLong());
     }
 
-    @Override
-    public PacketType<ClientPacketListener, EntityExecutionStatePacket> getPacketType() {
-        return PacketTypes.ENTITY_EXECUTION_STATE.get();
-    }
-
     public static void initClient() {
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
         EntityExecutionClient.initialize();
+    }
+
+    private void write(ByteBuf buffer) {
+        writeUuid(buffer, executionId);
+        writeUuid(buffer, targetId);
+        ResourceLocation.STREAM_CODEC.encode(buffer, dimension);
+        buffer.writeInt(entityId).writeByte(phase);
+        AcademyStreamCodecs.VEC3.encode(buffer, position);
+        buffer.writeFloat(yaw).writeFloat(width).writeFloat(height).writeInt(delayTicks);
     }
 
     public static final class Client {

@@ -1,8 +1,8 @@
 package org.academy.api.client.gui.widget
 
+import kotlin.math.max
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.layout.SizeMode
-import kotlin.math.max
 
 open class AspectLayoutWidget(aspectRatio: Float = 1f) : AbstractWidgetContainer() {
     var aspectRatio: Float = aspectRatio
@@ -13,24 +13,13 @@ open class AspectLayoutWidget(aspectRatio: Float = 1f) : AbstractWidgetContainer
             }
         }
 
-    private var content: Widget? = null
+    private val content: Widget? get() = children.values.firstOrNull()
 
     override fun addChild(name: String, child: Widget) {
-        check(content == null) { "AspectLayoutWidget can host only one direct child." }
-        content = child
-        super.addChild(name, child)
-    }
-
-    override fun removeChild(name: String) {
-        if (content != null && content!!.name == name) {
-            super.removeChild(name)
-            content = null
+        check(content == null || children[name] === content || content === child) {
+            "Only one direct child is allowed"
         }
-    }
-
-    override fun clearChildren() {
-        content = null
-        super.clearChildren()
+        super.addChild(name, child)
     }
 
     override fun generateDefaultLayoutParams(): WidgetContainer.LayoutParams {

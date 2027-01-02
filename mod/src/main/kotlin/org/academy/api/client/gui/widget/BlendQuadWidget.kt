@@ -1,21 +1,21 @@
 package org.academy.api.client.gui.widget
 
-import org.academy.api.client.render.gpu.Graphics
-import org.academy.api.client.render.gpu.Std140Builder
-import org.academy.api.client.render.gpu.Std140SizeCalculator
-import org.academy.api.client.render.gpu.FilterMode
-import org.academy.api.client.render.gpu.DynamicGpuData
+import kotlin.math.max
 import org.academy.api.client.gui.command.ImageDrawCommand
 import org.academy.api.client.gui.command.PosTexRectDrawCommand
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.UniformPayload
+import org.academy.api.client.render.gpu.DynamicGpuData
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.Std140Builder
+import org.academy.api.client.render.gpu.Std140SizeCalculator
 import org.academy.api.client.resources.R
 import org.joml.Vector2f
 import org.joml.Vector4f
 import java.nio.ByteBuffer
-import kotlin.math.max
 
 class BlendQuadWidget : AbstractWidget() {
     var marginTop: Float = 4f
@@ -76,9 +76,7 @@ class BlendQuadWidget : AbstractWidget() {
             }
         }
 
-    override fun render(context: Canvas) {
-        if (!isVisible()) return
-
+    override fun renderInternal(context: Canvas) {
         val lp = layoutParams
         val paddedWidth = width - lp.paddingLeft - lp.paddingRight
         val paddedHeight = height - lp.paddingTop - lp.paddingBottom
@@ -86,7 +84,7 @@ class BlendQuadWidget : AbstractWidget() {
         // paddedHeight == 0 是预期行为喵
         if (paddedWidth <= 0 || paddedHeight < 0) return
 
-        val finalAlpha = alpha * context.accumulatedAlpha
+        val finalAlpha = context.accumulatedAlpha
 
         context.pose().pushPose()
         context.pose().translate(lp.paddingLeft, lp.paddingTop)
@@ -119,7 +117,7 @@ class BlendQuadWidget : AbstractWidget() {
                 context.submit(sdfCommand)
             }
             if (drawLine) {
-                renderLines(context, context.accumulatedAlpha, paddedWidth, paddedHeight)
+                renderLines(context, finalAlpha, paddedWidth, paddedHeight)
             }
         }
         context.pose().popPose()

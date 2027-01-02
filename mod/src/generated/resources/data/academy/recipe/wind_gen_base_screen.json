@@ -1,8 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
+  "category": "misc",
   "key": {
     "G": {
-      "item": "minecraft:gray_stained_glass_pane"
+      "tag": "c:glass_panes"
     },
     "I": {
       "item": "academy:imag_phase_ingot"
@@ -20,6 +21,7 @@
     "PRP"
   ],
   "result": {
+    "count": 1,
     "id": "academy:wind_gen_base_screen"
   }
 }

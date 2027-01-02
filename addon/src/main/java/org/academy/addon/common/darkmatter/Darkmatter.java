@@ -2,9 +2,12 @@ package org.academy.addon.common.darkmatter;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -12,7 +15,6 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.Cow;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
@@ -24,14 +26,13 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.addon.client.AddonResources;
 import org.academy.addon.client.renderer.entity.layers.DarkmatterSixWingLayer;
-import org.academy.addon.common.network.DarkmatterVisualPacket;
 import org.academy.addon.common.network.DarkmatterVisualPacket.Kind;
+import org.academy.addon.common.network.DarkmatterVisualPacket;
 import org.academy.addon.common.world.entity.projectile.DarkmatterFeatherProjectile;
 import org.academy.addon.common.world.entity.skill.DarkmatterCutSlash;
 import org.academy.addon.registry.AddonAbilityProfiles;
 import org.academy.addon.server.ability.DarkmatterResourceManager;
 import org.academy.api.client.ability.AbilityPresentation;
-import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.post.DirectionalFieldRenderer;
 import org.academy.api.client.render.post.DirectionalFieldStyle;
 import org.academy.api.client.render.post.WorldSurfaceMasks;
@@ -44,25 +45,29 @@ import org.academy.api.client.render.vfxgraph.shape.SurfaceDetailSelector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.AbilityResourceSpec;
+import org.academy.api.common.ability.Skill;
 import org.academy.api.common.util.DirectionalArea;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
-
+import java.util.function.Consumer;
 import static org.academy.AcademyPresentation.PRESENTATION;
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.COMBAT;
 
 public final class Darkmatter extends AbilityCategory {
-    private static @Nullable DarkmatterResourceService resourceService;
     public static final AbilityResourceSpec MATTER_RESOURCE = new AbilityResourceSpec(0.20f, 2.0f);
+    private static @Nullable DarkmatterResourceService resourceService;
 
     public Darkmatter() {
         super(0.1f, AddonAbilityProfiles.MATTER_PROFILE);
+    }
+
+    public static DarkmatterResourceService resourceService() {
+        return Objects.requireNonNull(resourceService);
     }
 
     @Override
@@ -90,12 +95,41 @@ public final class Darkmatter extends AbilityCategory {
         var system = ABILITIES.system(context);
         var ledger = new DarkmatterResourceManager(system.getPlayerDataManager(), system.getPlayerCPManager(),
                 system.getSyncManager());
-        ABILITIES.registerSubsystem(ledger, AddonAbilityProfiles.DARKMATTER_STATE);
+        system.bindSubsystem(ledger, AddonAbilityProfiles.DARKMATTER_STATE, () -> {
+            if (resourceService == ledger) resourceService = null;
+        });
         resourceService = ledger;
     }
 
-    public static DarkmatterResourceService resourceService() {
-        return Objects.requireNonNull(resourceService);
+    public static final class Channel {
+        private final ServerLevel level;
+        private final long duration;
+        private long lastProcessedAt;
+        private long expiresAt;
+
+        public Channel(ServerLevel level, long now, long duration) {
+            this.level = level;
+            this.duration = duration;
+            lastProcessedAt = now;
+            expiresAt = now + duration;
+        }
+
+        public boolean renewIn(ServerLevel current, long now) {
+            if (level != current) return false;
+            expiresAt = now + duration;
+            return true;
+        }
+
+        public long advance(ServerPlayer player, Skill skill, long now, Consumer<ServerPlayer> clear) {
+            if (!player.isAlive() || player.hasDisconnected() || level != player.level()
+                    || !skill.isEnabled(player) || now > expiresAt) {
+                clear.accept(player);
+                return 0;
+            }
+            long elapsed = now - lastProcessedAt;
+            if (elapsed > 0) lastProcessedAt = now;
+            return elapsed;
+        }
     }
 
     public static final class Client {
@@ -105,7 +139,9 @@ public final class Darkmatter extends AbilityCategory {
         @EventBusSubscriber(Dist.CLIENT)
         public static final class DarkmatterSlashVfx {
             private static final Map<DarkmatterCutSlash, ActiveEffect> LEGACY = new IdentityHashMap<>();
-            private DarkmatterSlashVfx() { }
+
+            private DarkmatterSlashVfx() {
+            }
 
             public static ActiveEffect spawn(AbilityPresentation.Slash state) {
                 var level = Minecraft.getInstance().level;
@@ -114,28 +150,35 @@ public final class Darkmatter extends AbilityCategory {
                 effect.setRotation(new Quaternionf().rotateY((float) Math.toRadians(-state.yRot())).rotateX((float) Math.toRadians(state.xRot())));
                 effect.setRenderDistance(96);
                 effect.setCullingSphere(state.position().toVector3f(), state.scale() * 5 + 1);
-                effect.bindFrame((active, camera, partialTick) -> {
+                var params = new EffectParameterCache();
+                effect.bindFrame((active, camera, unused) -> {
                     if (level == null || Minecraft.getInstance().level != level) return false;
-                    active.effect().setLiveParam("time", Value.of(active.gameAgeSeconds()));
-                    active.effect().setLiveParam("radius", Value.of(state.scale() * 4.4f));
-                    active.effect().setLiveParam("width", Value.of(state.scale() * 1.936f));
-                    active.effect().setLiveParam("height", Value.of(0f));
-                    active.effect().setLiveParam("reverse", Value.of(state.direction() < 0 ? 1f : 0));
-                    active.effect().setLiveParam("camera", Value.of(new Vector3f(camera.position()).sub(state.position().toVector3f())));
+                    if (params.begin(active.effect())) {
+                        params.putFloat("radius", state.scale() * 4.4f);
+                        params.putFloat("width", state.scale() * 1.936f);
+                        params.putFloat("height", 0f);
+                        params.putFloat("reverse", state.direction() < 0 ? 1f : 0);
+                    }
+                    params.putFloat("time", active.gameAgeSeconds());
+                    params.putVec3("camera", new Vector3f(camera.position()).sub(state.position().toVector3f()));
                     return true;
                 });
                 return effect;
             }
 
-            @SubscribeEvent public static void entityTick(EntityTickEvent.Post event) {
+            @SubscribeEvent
+            public static void entityTick(EntityTickEvent.Post event) {
                 if (!(event.getEntity() instanceof DarkmatterCutSlash slash) || !slash.level().isClientSide()
                         || slash.isRemoved() || LEGACY.containsKey(slash)) return;
                 LEGACY.put(slash, spawn(new AbilityPresentation.Slash(slash.position(), slash.getXRot(), slash.getYRot(),
                         slash.getScale(), slash.getSwingDirection(), slash.getDuration())));
             }
-            @SubscribeEvent public static void tick(ClientTickEvent.Post ignored) {
+
+            @SubscribeEvent
+            public static void tick(ClientTickEvent.Post ignored) {
                 LEGACY.entrySet().removeIf(entry -> {
-                    if (!entry.getKey().isRemoved() && entry.getKey().level() == Minecraft.getInstance().level && !entry.getValue().isStopped()) return false;
+                    if (!entry.getKey().isRemoved() && entry.getKey().level() == Minecraft.getInstance().level && !entry.getValue().isStopped())
+                        return false;
                     entry.getValue().stop();
                     return true;
                 });
@@ -144,13 +187,9 @@ public final class Darkmatter extends AbilityCategory {
 
         @EventBusSubscriber(Dist.CLIENT)
         public static final class DarkmatterVfxClient {
-            private record Key(Kind kind, int entity, BlockPos block, long pulse) {
-            }
-
             private static final int MAX_EFFECTS = 64;
             private static final Map<Key, Visual> EFFECTS = new LinkedHashMap<>();
             private static @Nullable ClientLevel world;
-
             private DarkmatterVfxClient() {
             }
 
@@ -225,6 +264,9 @@ public final class Darkmatter extends AbilityCategory {
                 if (previous != null) previous.effect.stop();
             }
 
+            private record Key(Kind kind, int entity, BlockPos block, long pulse) {
+            }
+
             private static final class Visual {
                 static final int[] FACE_ORDER = {2, 3, 4, 5, 0, 1};
                 static final String[] REPAIR_PROGRESS_KEYS = {"repair_progress_0", "repair_progress_1", "repair_progress_2",
@@ -242,9 +284,6 @@ public final class Darkmatter extends AbilityCategory {
                 final Vector3f[] bodyMin = new Vector3f[6], bodyMax = new Vector3f[6];
                 final Vector3f handMin = new Vector3f(-.05f, -.05f, -.02f), handMax = new Vector3f(.05f, .05f, .02f);
                 final int[] bodyChoices = new int[6], exposedFaces = new int[6];
-                int bodyChoiceCount, exposedCount, frameParts;
-                boolean constantsDirty = true;
-                float density;
                 final ClientLevel level;
                 final long[] partTicks = new long[7];
                 final RepairVisualTimeline repairTimeline = new RepairVisualTimeline();
@@ -255,6 +294,10 @@ public final class Darkmatter extends AbilityCategory {
                 final Vector3f contactPoint = new Vector3f(), surfaceNormal = new Vector3f();
                 final float[] repairProgress = new float[RepairVisualTimeline.PATCH_COUNT];
                 final float[] bodyPadding = new float[RepairVisualTimeline.PATCH_COUNT];
+                final Matrix4f modelRoot;
+                int bodyChoiceCount, exposedCount, frameParts;
+                boolean constantsDirty = true;
+                float density;
                 int equippedArmorParts;
                 double frameTick;
                 boolean contactBound, contactPosed;
@@ -269,7 +312,6 @@ public final class Darkmatter extends AbilityCategory {
                 Vec3 origin;
                 boolean firstPerson, posedAvailable;
                 Matrix4f @Nullable [] bones;
-                final Matrix4f modelRoot;
                 float progress;
                 float visualAge;
 
@@ -279,13 +321,39 @@ public final class Darkmatter extends AbilityCategory {
                     state = packet;
                     origin = packet.position;
                     modelRoot = new Matrix4f();
-                    for (int i = 0; i < posed.length; i++) { posed[i] = new Matrix4f(); bodyMin[i] = new Vector3f(); bodyMax[i] = new Vector3f(); }
+                    for (int i = 0; i < posed.length; i++) {
+                        posed[i] = new Matrix4f();
+                        bodyMin[i] = new Vector3f();
+                        bodyMax[i] = new Vector3f();
+                    }
                     Arrays.fill(partTicks, Long.MIN_VALUE / 2);
                     effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/" + state.kind.graph), origin.toVector3f());
                     effect.bindReplaySubject(subject);
                     effect.setRenderDistance(96);
                     effect.bindSurfaceSampler("surface", this::sampleSubject);
                     effect.bindFrame(this::frame);
+                }
+
+                static float fraction(float value, float min, float max) {
+                    return (value - min) / Math.max(.001f, max - min);
+                }
+
+                static int dominantFace(Vector3f normal) {
+                    if (Math.abs(normal.x) >= Math.abs(normal.y) && Math.abs(normal.x) >= Math.abs(normal.z))
+                        return normal.x < 0 ? 0 : 1;
+                    if (Math.abs(normal.y) >= Math.abs(normal.z)) return normal.y < 0 ? 2 : 3;
+                    return normal.z < 0 ? 4 : 5;
+                }
+
+                static int directionOrdinal(int face) {
+                    return switch (face) {
+                        case 0 -> 4;
+                        case 1 -> 5;
+                        case 2 -> 0;
+                        case 3 -> 1;
+                        case 4 -> 2;
+                        default -> 3;
+                    };
                 }
 
                 boolean maintained() {
@@ -296,7 +364,8 @@ public final class Darkmatter extends AbilityCategory {
                     constantsDirty |= state.width != packet.width || state.height != packet.height || state.range != packet.range
                             || state.alpha != packet.alpha || state.beta != packet.beta || state.gamma != packet.gamma
                             || state.variant != packet.variant || state.seed != packet.seed || state.finished != packet.finished;
-                    if (packet.kind == Kind.DISASSEMBLE || !Objects.equals(state.surfaceContact, packet.surfaceContact)) contactBound = false;
+                    if (packet.kind == Kind.DISASSEMBLE || !Objects.equals(state.surfaceContact, packet.surfaceContact))
+                        contactBound = false;
                     state = packet;
                     density = packet.alpha + packet.beta > 0 ? packet.alpha / (packet.alpha + packet.beta) : .5f;
                     updated = level.getGameTime();
@@ -304,7 +373,8 @@ public final class Darkmatter extends AbilityCategory {
                         updatedAge = PRESENTATION.sampleAge(subject, 0);
                         if (!Double.isFinite(startedAge)) startedAge = updatedAge;
                     }
-                    for (int i = 0; i < partTicks.length; i++) if ((packet.parts & (1 << i)) != 0) partTicks[i] = updated;
+                    for (int i = 0; i < partTicks.length; i++)
+                        if ((packet.parts & (1 << i)) != 0) partTicks[i] = updated;
                     if (packet.kind == Kind.REPAIR) repairTimeline.pulse(RepairVisualTimeline.patchMask(packet.parts,
                             subject == null || subject.getMainArm() == HumanoidArm.RIGHT), updated);
                 }
@@ -378,8 +448,11 @@ public final class Darkmatter extends AbilityCategory {
                         params.putFloat("range", state.range);
                         params.putFloat("seed", (float) (state.seed & 65535));
                         params.putFloat("finished", state.finished ? 1 : 0);
-                        params.putFloat("alpha", state.alpha); params.putFloat("beta", state.beta); params.putFloat("gamma", state.gamma);
-                        params.putFloat("density", density); params.putFloat("flexibility", 1 - density);
+                        params.putFloat("alpha", state.alpha);
+                        params.putFloat("beta", state.beta);
+                        params.putFloat("gamma", state.gamma);
+                        params.putFloat("density", density);
+                        params.putFloat("flexibility", 1 - density);
                         params.putFloat("edge_activity", .15f + (1 - density) * .7f);
                         params.putFloat("shape", state.variant);
                         params.putFloat("radius", state.kind == Kind.CUT ? state.range * (.88f + density * .18f) : state.kind == Kind.WING_STRIKE ? state.range : 1);
@@ -389,13 +462,14 @@ public final class Darkmatter extends AbilityCategory {
                         params.putFloat("surface_patches", state.kind == Kind.REPAIR || subject == null ? 6 : 1);
                         constantsDirty = false;
                     }
-                    params.putFloat("time", visualAge); params.putFloat("progress", progress);
+                    params.putFloat("time", visualAge);
+                    params.putFloat("progress", progress);
                     if (state.kind == Kind.REPAIR) for (int i = 0; i < repairProgress.length; i++)
                         params.putFloat(REPAIR_PROGRESS_KEYS[i], repairProgress[i]);
                     if (state.kind == Kind.REPAIR || state.kind == Kind.DISASSEMBLE) {
-                        float featureLength = Math.max(.05f, Math.min(state.width * .64f, state.height * .30f));
+                        float featureLength = Math.min(state.width * .64f, state.height * .30f);
                         float completeRadius = Math.max(state.width, state.height) + .4f;
-                        int detail = reconstructionDetail.update(featureLength, completeRadius,
+                        int detail = reconstructionDetail.update(Math.max(.05f, featureLength), completeRadius,
                                 viewPosition.length(), camera.projection());
                         params.putInt("surface_detail", detail);
                         params.putFloat("lod", switch (detail) {
@@ -411,7 +485,8 @@ public final class Darkmatter extends AbilityCategory {
                     params.putFloat("strength", state.kind == Kind.WING_STRIKE && firstPerson ? .40f : 1);
                     params.putFloat("attack", state.kind == Kind.WING_STRIKE ? (float) Math.sin(progress * Math.PI) : 0);
                     params.putFloat("view_first_person", mc.options.getCameraType().isFirstPerson() ? 1 : 0);
-                    params.putVec3("camera", viewPosition); params.putVec3("camera_forward", viewDirection);
+                    params.putVec3("camera", viewPosition);
+                    params.putVec3("camera_forward", viewDirection);
                     active.setCullingSphere(position, state.kind == Kind.CUT || state.kind == Kind.WING_STRIKE ? state.range + 2 : Math.max(state.width, state.height) + 1);
                     return true;
                 }
@@ -439,39 +514,78 @@ public final class Darkmatter extends AbilityCategory {
                                 && armor.getEquipmentSlot() == EquipmentSlot.FEET) equippedArmorParts |= RepairVisualParts.FEET;
                     }
                     bodyChoiceCount = 0;
-                    if (state.kind != Kind.REPAIR || (frameParts & (RepairVisualParts.BODY | RepairVisualParts.CHEST)) != 0) bodyChoices[bodyChoiceCount++] = 0;
-                    if (state.kind != Kind.REPAIR || (frameParts & RepairVisualParts.HEAD) != 0) bodyChoices[bodyChoiceCount++] = 1;
+                    if (state.kind != Kind.REPAIR || (frameParts & (RepairVisualParts.BODY | RepairVisualParts.CHEST)) != 0)
+                        bodyChoices[bodyChoiceCount++] = 0;
+                    if (state.kind != Kind.REPAIR || (frameParts & RepairVisualParts.HEAD) != 0)
+                        bodyChoices[bodyChoiceCount++] = 1;
                     boolean rightMain = subject == null || subject.getMainArm() == HumanoidArm.RIGHT;
-                    if (state.kind != Kind.REPAIR || (frameParts & (RepairVisualParts.BODY | (rightMain ? RepairVisualParts.MAIN_HAND : RepairVisualParts.OFF_HAND))) != 0) bodyChoices[bodyChoiceCount++] = 2;
-                    if (state.kind != Kind.REPAIR || (frameParts & (RepairVisualParts.BODY | (rightMain ? RepairVisualParts.OFF_HAND : RepairVisualParts.MAIN_HAND))) != 0) bodyChoices[bodyChoiceCount++] = 3;
-                    if (state.kind != Kind.REPAIR || (frameParts & (RepairVisualParts.LEGS | RepairVisualParts.FEET)) != 0) { bodyChoices[bodyChoiceCount++] = 4; bodyChoices[bodyChoiceCount++] = 5; }
+                    if (state.kind != Kind.REPAIR || (frameParts & (RepairVisualParts.BODY | (rightMain ? RepairVisualParts.MAIN_HAND : RepairVisualParts.OFF_HAND))) != 0)
+                        bodyChoices[bodyChoiceCount++] = 2;
+                    if (state.kind != Kind.REPAIR || (frameParts & (RepairVisualParts.BODY | (rightMain ? RepairVisualParts.OFF_HAND : RepairVisualParts.MAIN_HAND))) != 0)
+                        bodyChoices[bodyChoiceCount++] = 3;
+                    if (state.kind != Kind.REPAIR || (frameParts & (RepairVisualParts.LEGS | RepairVisualParts.FEET)) != 0) {
+                        bodyChoices[bodyChoiceCount++] = 4;
+                        bodyChoices[bodyChoiceCount++] = 5;
+                    }
                     for (int i = 0; i < 6; i++) {
                         bodyMin[i].set(BODY_MIN[i][0], BODY_MIN[i][1], BODY_MIN[i][2]);
                         bodyMax[i].set(BODY_MAX[i][0], BODY_MAX[i][1], BODY_MAX[i][2]);
-                        if (i >= 4 && (frameParts & RepairVisualParts.FEET) != 0 && (frameParts & RepairVisualParts.LEGS) == 0) bodyMin[i].y = 8;
-                        bodyMin[i].div(16); bodyMax[i].div(16);
+                        if (i >= 4 && (frameParts & RepairVisualParts.FEET) != 0 && (frameParts & RepairVisualParts.LEGS) == 0)
+                            bodyMin[i].y = 8;
+                        bodyMin[i].div(16);
+                        bodyMax[i].div(16);
                         boolean feetRegion = state.kind == Kind.REPAIR
                                 ? (frameParts & RepairVisualParts.FEET) != 0 && (frameParts & RepairVisualParts.LEGS) == 0
                                 : contactBound && contactPosed && contactPart == i && contactFeetRegion;
                         bodyPadding[i] = reconstruction ? ReconstructionSurfacePadding.forPart(i, equippedArmorParts, feetRegion) : 0;
                         float padding = bodyPadding[i];
-                        bodyMin[i].sub(padding, padding, padding); bodyMax[i].add(padding, padding, padding);
+                        bodyMin[i].sub(padding, padding, padding);
+                        bodyMax[i].add(padding, padding, padding);
                     }
                     exposedCount = 0;
-                    for (int i = 0; i < 6; i++) if ((state.parts & (1 << i)) != 0) exposedFaces[exposedCount++] = FACE_ORDER[i];
-                    boxMin.set(-state.width / 2, 0, -state.width / 2); boxMax.set(state.width / 2, state.height, state.width / 2);
-                    formationMin.set(-.08f); formationMax.set(.08f);
+                    for (int i = 0; i < 6; i++)
+                        if ((state.parts & (1 << i)) != 0) exposedFaces[exposedCount++] = FACE_ORDER[i];
+                    boxMin.set(-state.width / 2, 0, -state.width / 2);
+                    boxMax.set(state.width / 2, state.height, state.width / 2);
+                    formationMin.set(-.08f);
+                    formationMax.set(.08f);
                     if (state.kind == Kind.SHAPING) switch (state.variant) {
-                        case 0 -> { formationMin.set(-.045f, -.22f, -.03f); formationMax.set(.14f, .16f, .03f); }
-                        case 1, 7 -> { formationMin.set(-.025f, -.25f, -.018f); formationMax.set(.025f, .25f, .018f); }
-                        case 2, 3 -> { formationMin.set(-.022f, -.34f, -.018f); formationMax.set(.022f, .34f, .018f); }
-                        case 4, 5 -> { formationMin.set(-.14f, -.20f, -.022f); formationMax.set(.14f, .20f, .022f); }
-                        case 6 -> { formationMin.set(-.06f, -.24f, -.06f); formationMax.set(.06f, .20f, .06f); }
-                        case 8 -> { formationMin.set(-.17f, -.20f, -.08f); formationMax.set(.17f, .20f, .08f); }
-                        case 9 -> { formationMin.set(-.13f, -.13f, -.014f); formationMax.set(.13f, .13f, .014f); }
-                        default -> { formationMin.set(-.13f); formationMax.set(.13f); }
-                    } else if (state.kind == Kind.PHASE_TUNING) {
-                        formationMin.set(-.12f, -.16f, -.025f - density * .05f); formationMax.set(.12f, .16f, .025f + density * .05f);
+                        case 0 -> {
+                            formationMin.set(-.045f, -.22f, -.03f);
+                            formationMax.set(.14f, .16f, .03f);
+                        }
+                        case 1, 7 -> {
+                            formationMin.set(-.025f, -.25f, -.018f);
+                            formationMax.set(.025f, .25f, .018f);
+                        }
+                        case 2, 3 -> {
+                            formationMin.set(-.022f, -.34f, -.018f);
+                            formationMax.set(.022f, .34f, .018f);
+                        }
+                        case 4, 5 -> {
+                            formationMin.set(-.14f, -.20f, -.022f);
+                            formationMax.set(.14f, .20f, .022f);
+                        }
+                        case 6 -> {
+                            formationMin.set(-.06f, -.24f, -.06f);
+                            formationMax.set(.06f, .20f, .06f);
+                        }
+                        case 8 -> {
+                            formationMin.set(-.17f, -.20f, -.08f);
+                            formationMax.set(.17f, .20f, .08f);
+                        }
+                        case 9 -> {
+                            formationMin.set(-.13f, -.13f, -.014f);
+                            formationMax.set(.13f, .13f, .014f);
+                        }
+                        default -> {
+                            formationMin.set(-.13f);
+                            formationMax.set(.13f);
+                        }
+                    }
+                    else if (state.kind == Kind.PHASE_TUNING) {
+                        formationMin.set(-.12f, -.16f, -.025f - density * .05f);
+                        formationMax.set(.12f, .16f, .025f + density * .05f);
                     }
                     if (firstPerson) {
                         formationTransform.set(viewInverse).setTranslation(camera.position().x - position.x, camera.position().y - position.y, camera.position().z - position.z);
@@ -492,7 +606,8 @@ public final class Darkmatter extends AbilityCategory {
 
                 int parts() {
                     int result = 0;
-                    for (int i = 0; i < partTicks.length; i++) if (level.getGameTime() - partTicks[i] <= Kind.REPAIR.leaseTicks) result |= 1 << i;
+                    for (int i = 0; i < partTicks.length; i++)
+                        if (level.getGameTime() - partTicks[i] <= Kind.REPAIR.leaseTicks) result |= 1 << i;
                     return result;
                 }
 
@@ -553,7 +668,8 @@ public final class Darkmatter extends AbilityCategory {
                         SurfaceSampler.box(face, .12f + u * .76f, .12f + v * .76f, boxMin, boxMax, identity, p, n);
                         return true;
                     }
-                    if (!contactBound || contactPosed != posedAvailable || contactCowSurface != cowSurfaceAvailable) bindDisassemblyContact();
+                    if (!contactBound || contactPosed != posedAvailable || contactCowSurface != cowSurfaceAvailable)
+                        bindDisassemblyContact();
                     float sampleU = Math.clamp(contactU + (u - .5f) * .64f, .04f, .96f);
                     float sampleV = Math.clamp(contactV + (v - .5f) * .64f, .04f, .96f);
                     SurfaceSampler.box(contactFace, sampleU, sampleV,
@@ -604,14 +720,6 @@ public final class Darkmatter extends AbilityCategory {
                     contactBound = true;
                 }
 
-                static float fraction(float value, float min, float max) { return (value - min) / Math.max(.001f, max - min); }
-                static int dominantFace(Vector3f normal) {
-                    if (Math.abs(normal.x) >= Math.abs(normal.y) && Math.abs(normal.x) >= Math.abs(normal.z)) return normal.x < 0 ? 0 : 1;
-                    if (Math.abs(normal.y) >= Math.abs(normal.z)) return normal.y < 0 ? 2 : 3;
-                    return normal.z < 0 ? 4 : 5;
-                }
-                static int directionOrdinal(int face) { return switch (face) { case 0 -> 4; case 1 -> 5; case 2 -> 0; case 3 -> 1; case 4 -> 2; default -> 3; }; }
-
                 void sampleFormation(int index, float u, float v, Vector3f p, Vector3f n) {
                     SurfaceSampler.box(index, u, v, formationMin, formationMax, identity, p, n);
                     if (state.kind == Kind.GENERATION || state.kind == Kind.ELIMINATION) {
@@ -642,6 +750,7 @@ public final class Darkmatter extends AbilityCategory {
                         || feather.isRemoved() || BLADES.containsKey(feather)) return;
                 var effect = VfxGraphManager.INSTANCE.spawn(AcademyCraft.academy("vfxgraph/darkmatter_feather"), feather.position().toVector3f());
                 effect.setRenderDistance(96);
+                var params = new EffectParameterCache();
                 effect.bindFrame((active, camera, partialTick) -> {
                     if (feather.isRemoved() || feather.level() != Minecraft.getInstance().level) return false;
                     var position = feather.getPosition(partialTick).toVector3f();
@@ -651,9 +760,10 @@ public final class Darkmatter extends AbilityCategory {
                     active.setPosition(position);
                     active.setRotation(rotation);
                     active.setCullingSphere(position, 1.2f);
-                    active.effect().setLiveParam("time", Value.of(active.gameAgeSeconds()));
-                    active.effect().setLiveParam("camera", Value.of(new Quaternionf(rotation).conjugate()
-                            .transform(new Vector3f(camera.position()).sub(position))));
+                    params.begin(active.effect());
+                    params.putFloat("time", active.gameAgeSeconds());
+                    params.putVec3("camera", new Quaternionf(rotation).conjugate()
+                            .transform(new Vector3f(camera.position()).sub(position)));
                     return true;
                 });
                 BLADES.put(feather, effect);

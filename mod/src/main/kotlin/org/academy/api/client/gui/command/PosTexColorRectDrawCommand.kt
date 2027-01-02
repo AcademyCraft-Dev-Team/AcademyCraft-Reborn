@@ -1,13 +1,14 @@
 package org.academy.api.client.gui.command
 
 import com.mojang.blaze3d.vertex.PoseStack
-import org.academy.api.client.render.gpu.RenderPipeline
 import org.academy.api.client.gui.render.VertexWriter
 import org.academy.api.client.render.TextureBinding
 import org.academy.api.client.render.UniformPayload
+import org.academy.api.client.render.gpu.RenderPipeline
 import org.joml.Vector3f
 
 abstract class PosTexColorRectDrawCommand : DrawCommand {
+    protected open val premultiplied = false
     protected val width: Float
     protected val height: Float
     protected val u0: Float
@@ -93,10 +94,12 @@ abstract class PosTexColorRectDrawCommand : DrawCommand {
 
     override fun generateVertices(writer: VertexWriter, pose: PoseStack.Pose, alphaMul: Float) {
         val matrix = pose.pose()
-        val r = (red * 255.0f).toInt()
-        val g = (green * 255.0f).toInt()
-        val b = (blue * 255.0f).toInt()
-        val a = (alpha * alphaMul * 255.0f).toInt()
+        val opacity = alpha * alphaMul
+        val colorScale = if (premultiplied) opacity * 255f else 255f
+        val r = (red * colorScale).toInt()
+        val g = (green * colorScale).toInt()
+        val b = (blue * colorScale).toInt()
+        val a = (opacity * 255.0f).toInt()
         val dest = Vector3f()
 
         writer.beginVertex()

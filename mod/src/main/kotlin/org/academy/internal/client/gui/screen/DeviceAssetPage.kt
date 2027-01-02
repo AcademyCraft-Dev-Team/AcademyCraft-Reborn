@@ -1,6 +1,7 @@
 package org.academy.internal.client.gui.screen
 
 import net.minecraft.core.BlockPos
+import org.academy.api.client.gui.dsl.add
 import org.academy.api.client.gui.widget.FrameLayoutWidget
 import org.academy.api.client.gui.widget.RadioButtonWidget
 import org.academy.api.client.gui.widget.RadioGroupWidget
@@ -50,14 +51,14 @@ internal class DeviceAssetPage(
             val page = ui.build()
             page.visibility = Widget.Visibility.GONE
             page.isEnabled = false
-            content.addChild("page_asset", page)
+            content.add("page_asset", page)
 
             val button = createRailButton()
             MisakaMachineUi.sizeRailButton(button)
 
             button.visibility = Widget.Visibility.VISIBLE
             button.isEnabled = true
-            pageButtons.addChild("asset", button)
+            pageButtons.add("asset", button)
 
             val attached = DeviceAssetPage(ui, page, button, pageButtons, invButton)
             attached.tick(isOwner())

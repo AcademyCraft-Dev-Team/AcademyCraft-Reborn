@@ -1,10 +1,10 @@
 package org.academy.internal.gui.map;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import org.academy.internal.client.ability.teleport.ChunkMapTexture;
@@ -12,7 +12,6 @@ import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.jspecify.annotations.Nullable;
-
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -41,48 +40,108 @@ public final class ChunkMapRenderer implements AutoCloseable {
         entityThumbnails.close();
     }
 
-    public record Geometry(int left, int top, int width, int height,
-                           double centerChunkX, double centerChunkZ, double zoom) {
-        public int right() {
-            return left + width;
+    private static void renderContour(GuiGraphics graphics, Geometry g, Set<ChunkPos> chunks,
+                                      int fill, int stroke, boolean dashed) {
+        for (var chunk : chunks) {
+            var cx = chunk.x;
+            var cz = chunk.z;
+            var x0 = (int) Math.round(g.screenX(cx));
+            var y0 = (int) Math.round(g.screenZ(cz));
+            var x1 = (int) Math.round(g.screenX(cx + 1));
+            var y1 = (int) Math.round(g.screenZ(cz + 1));
+            if (x1 <= x0 || y1 <= y0 || x1 <= g.left() || x0 >= g.right() || y1 <= g.top() || y0 >= g.bottom())
+                continue;
+            graphics.fill(x0, y0, x1, y1, fill);
+            if (!chunks.contains(new ChunkPos(cx, cz - 1))) edge(graphics, x0, x1, y0, stroke, false, dashed);
+            if (!chunks.contains(new ChunkPos(cx, cz + 1))) edge(graphics, x0, x1, y1 - 1, stroke, false, dashed);
+            if (!chunks.contains(new ChunkPos(cx - 1, cz))) edge(graphics, y0, y1, x0, stroke, true, dashed);
+            if (!chunks.contains(new ChunkPos(cx + 1, cz))) edge(graphics, y0, y1, x1 - 1, stroke, true, dashed);
         }
+    }
 
-        public int bottom() {
-            return top + height;
+    private static void edge(GuiGraphics graphics, int start, int end, int fixed, int color,
+                             boolean vertical, boolean dashed) {
+        if (!dashed) {
+            if (vertical) graphics.fill(fixed, start, fixed + 1, end, color);
+            else graphics.fill(start, fixed, end, fixed + 1, color);
+            return;
         }
+        for (var dash = Math.floorDiv(start, 6) * 6; dash < end; dash += 6) {
+            var from = Math.max(start, dash);
+            var to = Math.min(end, dash + 4);
+            if (from >= to) continue;
+            if (vertical) graphics.fill(fixed, from, fixed + 1, to, color);
+            else graphics.fill(from, fixed, to, fixed + 1, color);
+        }
+    }
 
-        public double chunkSize() {
-            return Math.max(MIN_CHUNK_SIZE, 16.0 * zoom);
-        }
+    private static @Nullable ResourceLocation portraitFor(ChunkLeapPackets.Marker marker) {
+        if (marker.playerId() == null) return null;
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) return null;
+        var info = connection.getPlayerInfo(marker.playerId());
+        if (info == null) return null;
+        var skin = info.getSkin();
+        return skin == null ? null : skin.texture();
+    }
 
-        public double screenX(double chunkX) {
-            return left + width / 2.0 + (chunkX - centerChunkX) * chunkSize();
-        }
+    private static void blitFace(GuiGraphics graphics, ResourceLocation skin,
+                                 int centreX, int centreZ, int diameter) {
+        var left = centreX - diameter / 2;
+        var top = centreZ - diameter / 2;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        graphics.blit(skin, left, top, diameter, diameter, 8, 8, 8, 8, 64, 64);
+        graphics.blit(skin, left, top, diameter, diameter, 40, 8, 8, 8, 64, 64);
+        RenderSystem.disableBlend();
+    }
 
-        public double screenZ(double chunkZ) {
-            return top + height / 2.0 + (chunkZ - centerChunkZ) * chunkSize();
-        }
+    private static void fillSquare(GuiGraphics graphics, int centreX, int centreZ, int diameter,
+                                   int color) {
+        var half = diameter / 2;
+        var left = centreX - half;
+        var top = centreZ - half;
+        graphics.fill(left, top, left + diameter, top + diameter, color);
+    }
 
-        public int minVisibleChunkX() {
-            return (int) Math.floor(centerChunkX - width / 2.0 / chunkSize());
-        }
+    private static void bracket(GuiGraphics graphics, int centreX, int centreZ, int size,
+                                int color) {
+        var half = size / 2;
+        var left = centreX - half;
+        var top = centreZ - half;
+        var right = left + size;
+        var bottom = top + size;
+        var arm = Math.max(3, size / 3);
+        graphics.fill(left, top, left + arm, top + 1, color);
+        graphics.fill(left, top, left + 1, top + arm, color);
+        graphics.fill(right - arm, top, right, top + 1, color);
+        graphics.fill(right - 1, top, right, top + arm, color);
+        graphics.fill(left, bottom - 1, left + arm, bottom, color);
+        graphics.fill(left, bottom - arm, left + 1, bottom, color);
+        graphics.fill(right - arm, bottom - 1, right, bottom, color);
+        graphics.fill(right - 1, bottom - arm, right, bottom, color);
+    }
 
-        public int maxVisibleChunkX() {
-            return (int) Math.ceil(centerChunkX + width / 2.0 / chunkSize());
-        }
-
-        public int minVisibleChunkZ() {
-            return (int) Math.floor(centerChunkZ - height / 2.0 / chunkSize());
-        }
-
-        public int maxVisibleChunkZ() {
-            return (int) Math.ceil(centerChunkZ + height / 2.0 / chunkSize());
-        }
+    static int markerColor(byte category) {
+        return switch (category) {
+            case ChunkLeapPackets.CAT_HOSTILE -> 0xFFE16F68;
+            case ChunkLeapPackets.CAT_PASSIVE -> 0xFF79C58D;
+            case ChunkLeapPackets.CAT_NEUTRAL -> 0xFFF0CE7A;
+            case ChunkLeapPackets.CAT_PLAYER -> 0xFF9FD8F0;
+            case ChunkLeapPackets.CAT_ITEM -> 0xFFBFBFBF;
+            case ChunkLeapPackets.CAT_PROJECTILE -> 0xFFF0A45A;
+            default -> 0xFFB8B1A3;
+        };
     }
 
     public void applyTilePatches(@Nullable ResourceKey<Level> dimension) {
         if (dimension == null) return;
         var patches = ChunkMapClientState.drainTilePatches();
+        if (ChunkMapClientState.takeResync()) {
+            texture.reanchor(texture.originChunkX(), texture.originChunkZ());
+            resyncAll(dimension);
+            return;
+        }
         if (patches.isEmpty()) return;
         var map = ChunkMapClientState.map(dimension.location().toString());
         for (var patch : patches) {
@@ -163,40 +222,6 @@ public final class ChunkMapRenderer implements AutoCloseable {
         graphics.disableScissor();
     }
 
-    private static void renderContour(GuiGraphics graphics, Geometry g, Set<ChunkPos> chunks,
-                                      int fill, int stroke, boolean dashed) {
-        for (var chunk : chunks) {
-            var cx = chunk.x;
-            var cz = chunk.z;
-            var x0 = (int) Math.round(g.screenX(cx));
-            var y0 = (int) Math.round(g.screenZ(cz));
-            var x1 = (int) Math.round(g.screenX(cx + 1));
-            var y1 = (int) Math.round(g.screenZ(cz + 1));
-            if (x1 <= x0 || y1 <= y0 || x1 <= g.left() || x0 >= g.right() || y1 <= g.top() || y0 >= g.bottom()) continue;
-            graphics.fill(x0, y0, x1, y1, fill);
-            if (!chunks.contains(new ChunkPos(cx, cz - 1))) edge(graphics, x0, x1, y0, stroke, false, dashed);
-            if (!chunks.contains(new ChunkPos(cx, cz + 1))) edge(graphics, x0, x1, y1 - 1, stroke, false, dashed);
-            if (!chunks.contains(new ChunkPos(cx - 1, cz))) edge(graphics, y0, y1, x0, stroke, true, dashed);
-            if (!chunks.contains(new ChunkPos(cx + 1, cz))) edge(graphics, y0, y1, x1 - 1, stroke, true, dashed);
-        }
-    }
-
-    private static void edge(GuiGraphics graphics, int start, int end, int fixed, int color,
-                             boolean vertical, boolean dashed) {
-        if (!dashed) {
-            if (vertical) graphics.fill(fixed, start, fixed + 1, end, color);
-            else graphics.fill(start, fixed, end, fixed + 1, color);
-            return;
-        }
-        for (var dash = Math.floorDiv(start, 6) * 6; dash < end; dash += 6) {
-            var from = Math.max(start, dash);
-            var to = Math.min(end, dash + 4);
-            if (from >= to) continue;
-            if (vertical) graphics.fill(fixed, from, fixed + 1, to, color);
-            else graphics.fill(from, fixed, to, fixed + 1, color);
-        }
-    }
-
     public void renderMarkers(GuiGraphics graphics, Geometry g, @Nullable ResourceKey<Level> dimension,
                               int selectedEntityId, int hoveredEntityId,
                               @Nullable UUID localPlayerId) {
@@ -249,53 +274,6 @@ public final class ChunkMapRenderer implements AutoCloseable {
         graphics.disableScissor();
     }
 
-    private static @Nullable ResourceLocation portraitFor(ChunkLeapPackets.Marker marker) {
-        if (marker.playerId() == null) return null;
-        var connection = Minecraft.getInstance().getConnection();
-        if (connection == null) return null;
-        var info = connection.getPlayerInfo(marker.playerId());
-        if (info == null) return null;
-        var skin = info.getSkin();
-        return skin == null ? null : skin.texture();
-    }
-
-    private static void blitFace(GuiGraphics graphics, ResourceLocation skin,
-                                 int centreX, int centreZ, int diameter) {
-        var left = centreX - diameter / 2;
-        var top = centreZ - diameter / 2;
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        graphics.blit(skin, left, top, diameter, diameter, 8, 8, 8, 8, 64, 64);
-        graphics.blit(skin, left, top, diameter, diameter, 40, 8, 8, 8, 64, 64);
-        RenderSystem.disableBlend();
-    }
-
-    private static void fillSquare(GuiGraphics graphics, int centreX, int centreZ, int diameter,
-                                   int color) {
-        var half = diameter / 2;
-        var left = centreX - half;
-        var top = centreZ - half;
-        graphics.fill(left, top, left + diameter, top + diameter, color);
-    }
-
-    private static void bracket(GuiGraphics graphics, int centreX, int centreZ, int size,
-                                int color) {
-        var half = size / 2;
-        var left = centreX - half;
-        var top = centreZ - half;
-        var right = left + size;
-        var bottom = top + size;
-        var arm = Math.max(3, size / 3);
-        graphics.fill(left, top, left + arm, top + 1, color);
-        graphics.fill(left, top, left + 1, top + arm, color);
-        graphics.fill(right - arm, top, right, top + 1, color);
-        graphics.fill(right - 1, top, right, top + arm, color);
-        graphics.fill(left, bottom - 1, left + arm, bottom, color);
-        graphics.fill(left, bottom - arm, left + 1, bottom, color);
-        graphics.fill(right - arm, bottom - 1, right, bottom, color);
-        graphics.fill(right - 1, bottom - arm, right, bottom, color);
-    }
-
     public ChunkLeapPackets.@Nullable Marker pickMarker(Geometry g, double mouseX, double mouseY,
                                                         @Nullable ResourceKey<Level> dimension) {
         if (dimension == null) return null;
@@ -321,16 +299,43 @@ public final class ChunkMapRenderer implements AutoCloseable {
         return pickMarker(g, mouseX, mouseY, dimension);
     }
 
-    static int markerColor(byte category) {
-        return switch (category) {
-            case ChunkLeapPackets.CAT_HOSTILE -> 0xFFE16F68;
-            case ChunkLeapPackets.CAT_PASSIVE -> 0xFF79C58D;
-            case ChunkLeapPackets.CAT_NEUTRAL -> 0xFFF0CE7A;
-            case ChunkLeapPackets.CAT_PLAYER -> 0xFF9FD8F0;
-            case ChunkLeapPackets.CAT_ITEM -> 0xFFBFBFBF;
-            case ChunkLeapPackets.CAT_PROJECTILE -> 0xFFF0A45A;
-            default -> 0xFFB8B1A3;
-        };
+    public record Geometry(int left, int top, int width, int height,
+                           double centerChunkX, double centerChunkZ, double zoom) {
+        public int right() {
+            return left + width;
+        }
+
+        public int bottom() {
+            return top + height;
+        }
+
+        public double chunkSize() {
+            return Math.max(MIN_CHUNK_SIZE, 16.0 * zoom);
+        }
+
+        public double screenX(double chunkX) {
+            return left + width / 2.0 + (chunkX - centerChunkX) * chunkSize();
+        }
+
+        public double screenZ(double chunkZ) {
+            return top + height / 2.0 + (chunkZ - centerChunkZ) * chunkSize();
+        }
+
+        public int minVisibleChunkX() {
+            return (int) Math.floor(centerChunkX - width / 2.0 / chunkSize());
+        }
+
+        public int maxVisibleChunkX() {
+            return (int) Math.ceil(centerChunkX + width / 2.0 / chunkSize());
+        }
+
+        public int minVisibleChunkZ() {
+            return (int) Math.floor(centerChunkZ - height / 2.0 / chunkSize());
+        }
+
+        public int maxVisibleChunkZ() {
+            return (int) Math.ceil(centerChunkZ + height / 2.0 / chunkSize());
+        }
     }
 
 }

@@ -17,7 +17,7 @@ class TargetedInvalidationTest {
 
         override fun checkLayoutParams(p: WidgetContainer.LayoutParams): Boolean = p is FrameLayoutWidget.LayoutParams
 
-        override fun renderInternal(context: Canvas) {
+        override fun drawLocal(context: Canvas) {
             renderInternalCount++
             context.submit(FillRectDrawCommand(width, height, 1f, 1f, 1f, 1f))
         }

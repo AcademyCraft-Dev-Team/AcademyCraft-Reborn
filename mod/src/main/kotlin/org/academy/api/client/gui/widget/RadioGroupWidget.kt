@@ -39,11 +39,17 @@ open class RadioGroupWidget : LinearLayoutWidget() {
     }
 
     override fun addChild(name: String, child: Widget) {
+        val previous = children[name]
+        if (previous === child) return
+        super.addChild(name, child)
+        if (previous is RadioButtonWidget) {
+            if (previous === selectedButton) internalSelect(null)
+            previous.radioGroup = null
+        }
         if (child is RadioButtonWidget) {
             child.radioGroup = this
             child.setId(idCounter++)
         }
-        super.addChild(name, child)
     }
 
     override fun removeChild(name: String) {

@@ -1,17 +1,16 @@
 package org.academy.api.client.render.post;
 
-import org.academy.api.client.render.gpu.Graphics;
-import org.academy.api.client.render.gpu.RenderTargetDescriptor;
-import org.academy.api.client.render.gpu.GpuFormat;
-import org.academy.api.client.render.gpu.FilterMode;
-import org.academy.api.client.render.gpu.GpuTextureView;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
 import org.academy.api.client.render.UniformBinding;
+import org.academy.api.client.render.gpu.FilterMode;
+import org.academy.api.client.render.gpu.GpuFormat;
+import org.academy.api.client.render.gpu.GpuTextureView;
+import org.academy.api.client.render.gpu.Graphics;
+import org.academy.api.client.render.gpu.RenderTargetDescriptor;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -80,37 +79,43 @@ public final class BackdropBlur {
         try {
             var swapView = Graphics.colorView(swap);
             if (swapView == null) return;
-
-            var blurUboSlice = Render.BlurUniforms.getBlurUniformsBuffer().slice();
-            var gpuSampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-            var uniforms = List.of(new UniformBinding("BlurInfo", blurUboSlice));
-            var size = new Vector2f(width, height);
-            var quad = Render.Buffers.getInstance().getFSQuadVBNDC();
-
-            Render.BlurUniforms.writeBlurUniforms(size, 1f, 0f, radius);
-            Render.runBlitPass(
-                    swapView, null, false, false,
-                    Render.RenderPipelines.GAUSSIAN_BLUR,
-                    quad,
-                    List.of(new TextureBinding("Sampler0", sampler, gpuSampler)),
-                    uniforms
-            );
-
-            var verticalPipeline = depth != null
-                    ? Render.RenderPipelines.CUTOUT_GAUSSIAN_BLUR
-                    : Render.RenderPipelines.GAUSSIAN_BLUR;
-
-            Render.BlurUniforms.writeBlurUniforms(size, 0f, 1f, radius);
-            Render.runBlitPass(
-                    output, depth, false, false,
-                    verticalPipeline,
-                    quad,
-                    List.of(new TextureBinding("Sampler0", swapView, gpuSampler)),
-                    uniforms
-            );
+            applyGaussian(sampler, output, depth, swapView, width, height, radius);
         } finally {
             Render.Buffers.getResourcePool().release(desc, swap);
         }
+    }
+
+    public static void applyGaussian(
+            GpuTextureView sampler, GpuTextureView output, @Nullable GpuTextureView depth,
+            GpuTextureView swapView, int width, int height, float radius
+    ) {
+        var blurUboSlice = Render.BlurUniforms.getBlurUniformsBuffer().slice();
+        var gpuSampler = Graphics.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        var uniforms = List.of(new UniformBinding("BlurInfo", blurUboSlice));
+        var size = new Vector2f(width, height);
+        var quad = Render.Buffers.getInstance().getFSQuadVBNDC();
+
+        Render.BlurUniforms.writeBlurUniforms(size, 1f, 0f, radius);
+        Render.runBlitPass(
+                swapView, null, false, false,
+                Render.RenderPipelines.GAUSSIAN_BLUR,
+                quad,
+                List.of(new TextureBinding("Sampler0", sampler, gpuSampler)),
+                uniforms
+        );
+
+        var verticalPipeline = depth != null
+                ? Render.RenderPipelines.CUTOUT_GAUSSIAN_BLUR
+                : Render.RenderPipelines.GAUSSIAN_BLUR;
+
+        Render.BlurUniforms.writeBlurUniforms(size, 0f, 1f, radius);
+        Render.runBlitPass(
+                output, depth, false, false,
+                verticalPipeline,
+                quad,
+                List.of(new TextureBinding("Sampler0", swapView, gpuSampler)),
+                uniforms
+        );
     }
 
     public record LevelSpan(int lo, int hi, float frac) {

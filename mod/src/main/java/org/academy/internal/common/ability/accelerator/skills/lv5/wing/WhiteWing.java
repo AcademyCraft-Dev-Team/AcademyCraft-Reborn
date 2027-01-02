@@ -1,13 +1,10 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
-import org.jspecify.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -39,20 +36,17 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.flight.WingFlightRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.List;
 import java.util.function.Predicate;
-
 import static com.mojang.blaze3d.platform.InputConstants.*;
 
 public final class WhiteWing extends Skill {
@@ -85,10 +79,10 @@ public final class WhiteWing extends Skill {
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_B, RELEASE, GLFW.GLFW_MOD_SHIFT)
         ), unused -> Client.toggle());
         InputSystem.addKeyBinding(Client.KEY_NAME_DASH, Client.CONFIG.getKeyBinding(Client.KEY_NAME_DASH,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_V, PRESS, GLFW.GLFW_MOD_SHIFT)),
+                        InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_V, PRESS, GLFW.GLFW_MOD_SHIFT)),
                 unused -> Client.action(WhiteWingAction.DASH));
         InputSystem.addKeyBinding(Client.KEY_NAME_GUARD, Client.CONFIG.getKeyBinding(Client.KEY_NAME_GUARD,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_G, PRESS, GLFW.GLFW_MOD_SHIFT)),
+                        InputSystem.combo(InputSystem.InputType.KEYBOARD, KEY_G, PRESS, GLFW.GLFW_MOD_SHIFT)),
                 unused -> Client.action(WhiteWingAction.GUARD));
         ToggleStatusHud.Companion.registerStateProvider(Skills.WHITE_WING.get(), () -> {
             var player = Minecraft.getInstance().player;
@@ -101,14 +95,32 @@ public final class WhiteWing extends Skill {
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
         EntityAbilityService.register(new AbilitySkillExecutor() {
-            public Skill skill() { return Skills.WHITE_WING.get(); }
-            public int minimumLevel() { return 5; }
-            public int cooldownTicks() { return 0; }
-            public double range() { return 12; }
-            public boolean requiresTarget() { return false; }
-            public boolean permanent() { return true; }
+            public Skill skill() {
+                return Skills.WHITE_WING.get();
+            }
+
+            public int minimumLevel() {
+                return 5;
+            }
+
+            public int cooldownTicks() {
+                return 0;
+            }
+
+            public double range() {
+                return 12;
+            }
+
+            public boolean requiresTarget() {
+                return false;
+            }
+
+            public boolean permanent() {
+                return true;
+            }
+
             public AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
-                    Predicate<LivingEntity> permitted) {
+                                                Predicate<LivingEntity> permitted) {
                 WhiteWingActionsRuntime.activate(actor.subject());
                 return new AbilityExecutionHandle() {
                     public boolean tick() {
@@ -117,11 +129,15 @@ public final class WhiteWing extends Skill {
                         actor.subject().resetFallDistance();
                         return true;
                     }
-                    public void stop() { WhiteWingActionsRuntime.stop(actor.subject()); }
+
+                    public void stop() {
+                        WhiteWingActionsRuntime.stop(actor.subject());
+                    }
                 };
             }
+
             public AbilityCastResult tryAction(AbilityActorContext actor, ResourceLocation id,
-                    AbilityCastRequest request, Predicate<LivingEntity> permitted) {
+                                               AbilityCastRequest request, Predicate<LivingEntity> permitted) {
                 var action = WhiteWingAction.fromId(id);
                 if (action == null) return AbilityCastResult.UNSUPPORTED;
                 var result = WhiteWingActionsRuntime.check(actor, action, request.target(), 1);
@@ -145,8 +161,8 @@ public final class WhiteWing extends Skill {
         public static final String KEY_NAME_TOGGLE = SkillNames.WHITE_WING + "_toggle";
         public static final String KEY_NAME_DASH = SkillNames.WHITE_WING + "_dash";
         public static final String KEY_NAME_GUARD = SkillNames.WHITE_WING + "_guard";
-        public static Config CONFIG = new Config();
         private static final WingControlIntent.Sender CONTROL_SENDER = new WingControlIntent.Sender();
+        public static Config CONFIG = new Config();
         private static long controlSequence;
 
         private Client() {
@@ -204,8 +220,8 @@ public final class WhiteWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.WHITE_WING.get();
             var enabling = !skill.isEnabled(player);
             var upgradingFromBlack = enabling
@@ -228,15 +244,15 @@ public final class WhiteWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleAction(ActionPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleAction(ActionPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!isActive(player) || packet.epoch != WhiteWingActionsRuntime.epoch(player)) return;
             WhiteWingActionsRuntime.tryAction(player, packet.action, null, 1);
         }
 
         @SubscribePacket
-        public static void handleControl(ControlPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleControl(ControlPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (isActive(player)) WhiteWingActionsRuntime.control(player, packet.epoch, packet.sequence, packet.input);
         }
 
@@ -267,7 +283,10 @@ public final class WhiteWing extends Skill {
         }
 
         private static void tick(ServerPlayer player) {
-            if (player.hasDisconnected()) { suspend(player); return; }
+            if (player.hasDisconnected()) {
+                suspend(player);
+                return;
+            }
             WhiteWingActionsRuntime.tickGuard(player);
             var skill = Skills.WHITE_WING.get();
             boolean active = skill.isEnabled(player) && player.isAlive() && !player.hasDisconnected()
@@ -277,7 +296,10 @@ public final class WhiteWing extends Skill {
                     && CategoryDamageRuntime.electricalInterruptionTicks(player) == 0
                     && AbilitySystemServer.getSystem(player)
                     .ensurePermanentOccupation(player.getUUID(), skill.getMaintenanceCost(player), skill);
-            if (!active) { forceDeactivate(player); return; }
+            if (!active) {
+                forceDeactivate(player);
+                return;
+            }
             WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_WHITE_WING.get(), true);
             WhiteWingActionsRuntime.tick(player);
         }
@@ -288,30 +310,43 @@ public final class WhiteWing extends Skill {
         private Events() {
         }
 
-        @SubscribeEvent public static void onTracking(PlayerEvent.StartTracking event) {
+        @SubscribeEvent
+        public static void onTracking(PlayerEvent.StartTracking event) {
             if (event.getEntity() instanceof ServerPlayer observer && event.getTarget() instanceof LivingEntity subject)
                 WhiteWingActionsRuntime.sendSnapshot(observer, subject);
         }
-        @SubscribeEvent public static void onLeave(EntityLeaveLevelEvent event) {
+
+        @SubscribeEvent
+        public static void onLeave(EntityLeaveLevelEvent event) {
             if (!event.getLevel().isClientSide() && event.getEntity() instanceof LivingEntity subject)
                 WhiteWingActionsRuntime.close(subject);
         }
-        @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+
+        @SubscribeEvent
+        public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) Server.suspend(player);
         }
-        @SubscribeEvent public static void onOverload(AbilityOverloadEvent event) {
+
+        @SubscribeEvent
+        public static void onOverload(AbilityOverloadEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) {
                 WhiteWingActionsRuntime.close(player);
                 Server.forceDeactivate(player);
             }
         }
-        @SubscribeEvent public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+
+        @SubscribeEvent
+        public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
             if (event.getEntity() instanceof ServerPlayer player) {
                 Server.suspend(player);
                 Server.tick(player);
             }
         }
-        @SubscribeEvent public static void onStop(ServerStoppedEvent ignored) { WhiteWingActionsRuntime.clear(); }
+
+        @SubscribeEvent
+        public static void onStop(ServerStoppedEvent ignored) {
+            WhiteWingActionsRuntime.clear();
+        }
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
@@ -321,38 +356,41 @@ public final class WhiteWing extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActionPacket extends Packet<ServerGamePacketListenerImpl, ActionPacket> {
+    public static final class ActionPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ActionPacket> CODEC = StreamCodec.of(
-                (buf, packet) -> { buf.writeByte(packet.action.ordinal()); buf.writeLong(packet.epoch); }, buf -> {
+                (buf, packet) -> {
+                    buf.writeByte(packet.action.ordinal());
+                    buf.writeLong(packet.epoch);
+                }, buf -> {
                     int id = buf.readUnsignedByte();
-                    if (id >= WhiteWingAction.values().length) throw new IllegalArgumentException("Unknown white-wing action");
+                    if (id >= WhiteWingAction.values().length)
+                        throw new IllegalArgumentException("Unknown white-wing action");
                     return new ActionPacket(WhiteWingAction.values()[id], buf.readLong());
                 });
         final WhiteWingAction action;
         final long epoch;
-        public ActionPacket(WhiteWingAction action, long epoch) { this.action = action; this.epoch = epoch; }
-        public PacketType<ServerGamePacketListenerImpl, ActionPacket> getPacketType() { return PacketTypes.WHITE_WING_ACTION.get(); }
+
+        public ActionPacket(WhiteWingAction action, long epoch) {
+            this.action = action;
+            this.epoch = epoch;
+        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.WHITE_WING_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ControlPacket extends Packet<ServerGamePacketListenerImpl, ControlPacket> {
+    public static final class ControlPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ControlPacket> CODEC = StreamCodec.of(
-                (buf, packet) -> { WingControlIntent.CODEC.encode(buf, packet.input); buf.writeLong(packet.epoch); buf.writeLong(packet.sequence); },
+                (buf, packet) -> {
+                    WingControlIntent.CODEC.encode(buf, packet.input);
+                    buf.writeLong(packet.epoch);
+                    buf.writeLong(packet.sequence);
+                },
                 buf -> new ControlPacket(WingControlIntent.CODEC.decode(buf), buf.readLong(), buf.readLong()));
         private final WingControlIntent input;
         private final long epoch, sequence;
@@ -361,10 +399,6 @@ public final class WhiteWing extends Skill {
             this.input = input;
             this.epoch = epoch;
             this.sequence = sequence;
-        }
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ControlPacket> getPacketType() {
-            return PacketTypes.WHITE_WING_CONTROL.get();
         }
     }
 }

@@ -142,7 +142,8 @@ public final class LiveStructureOrientation implements StructureOrientation {
 
     public static boolean hasActive(ServerLevel host) {
         var registry = SERVERS.get(host.getServer());
-        return registry != null && registry.active.values().stream().anyMatch(entry -> entry.context.host() == host);
+        return registry != null && registry.active.values().stream().anyMatch(entry -> entry.context.host() == host
+                && !StructureBackendRouter.SABLE_ID.equals(entry.context.reference().backend()));
     }
 
     public static boolean controls(ServerLevel host, StructureRef reference) {
@@ -158,13 +159,18 @@ public final class LiveStructureOrientation implements StructureOrientation {
     }
 
     public static void beforeSubstep(ServerLevel host, double seconds) {
+        beforeSubstep(host, false, seconds);
+    }
+
+    public static void beforeSubstep(ServerLevel host, boolean sable, double seconds) {
         requireThread(host);
         var registry = SERVERS.get(host.getServer());
         if (registry == null || registry.active.isEmpty()) return;
         long sequence = ++registry.stepSequence;
         int[] cells = {65_536};
         for (var entry : List.copyOf(registry.active.values())) {
-            if (entry.context.host() != host) continue;
+            if (entry.context.host() != host
+                    || StructureBackendRouter.SABLE_ID.equals(entry.context.reference().backend()) != sable) continue;
             try {
                 if (!Double.isFinite(seconds) || seconds <= 0 || seconds > OrientationController.MAX_SUBSTEP_SECONDS) {
                     finish(registry, entry, StructureOperation.Status.BLOCKED, Phase.BLOCKED, "orientation_substep_invalid");

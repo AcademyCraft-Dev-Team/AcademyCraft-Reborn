@@ -1,182 +1,145 @@
 package org.misaka.api.common.network.future;
 
 import com.mojang.logging.LogUtils;
-import io.netty.buffer.Unpooled;
 import net.minecraft.network.PacketListener;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetwork;
 import org.misaka.api.common.network.NetworkSystem;
-import org.misaka.api.common.network.future.annotation.HandleFuture;
-import org.misaka.api.common.network.future.invoker.FutureHandler;
-import org.misaka.api.common.network.future.packet.FuturePacket;
 import org.misaka.api.common.network.future.packet.FutureRequestPacket;
-import org.misaka.api.common.network.future.packet.RequestPacket;
-import org.misaka.api.common.network.future.packet.ResponsePacket;
+import org.misaka.api.common.network.future.packet.FutureResponsePacket;
 import org.misaka.api.common.network.packet.PacketType;
-import org.misaka.internal.ListenerFactory;
+import org.misaka.api.common.network.packet.Rpc;
 import org.slf4j.Logger;
 
-import java.lang.reflect.Modifier;
-import java.util.Arrays;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
+import java.util.Objects;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
-public abstract class AbstractFutureManager {
+public abstract class AbstractFutureManager<C> {
     private static final Logger LOGGER = LogUtils.getLogger();
-    protected final Map<Integer, PendingFutureInfo> pendingFutures = new ConcurrentHashMap<>();
-    protected final Map<Integer, FutureHandler> requestHandlers = new ConcurrentHashMap<>();
-    private final AtomicInteger nextFutureId = new AtomicInteger(0);
-    protected static final long DEFAULT_TIMEOUT_MS = 60000;
+    protected static final long DEFAULT_TIMEOUT_MS = 60_000;
+    private final Map<Integer, Pending<?>> pending = new ConcurrentHashMap<>();
+    private final Map<PacketType<?>, BiFunction<FutureRequestPacket, C, FutureResponsePacket>> handlers = new ConcurrentHashMap<>();
+    private final AtomicInteger nextId = new AtomicInteger();
+    private @Nullable ScheduledFuture<?> cleanup;
 
-    protected record PendingFutureInfo(Consumer<? extends @Nullable Object> callback,
-                                       int expectedResponsePacketId,
-                                       long expireTime
-    ) {
-    }
-
-    protected AbstractFutureManager() {
-        MisakaNetwork.EXECUTOR_SERVICE.scheduleAtFixedRate(this::cleanupTimedOutFutures, 1, 1, TimeUnit.SECONDS);
-    }
-
-    public void clear() {
-        pendingFutures.clear();
-        requestHandlers.clear();
-    }
-
-    protected int generateFutureId() {
-        return nextFutureId.getAndIncrement();
-    }
-
-    protected <T_RESP extends ResponsePacket<?, T_RESP>> int createPendingFuture(
-            PacketType<?, T_RESP> responsePacketType, Consumer<@Nullable T_RESP> callback, long timeoutMillis
-    ) {
-        var futureId = generateFutureId();
-        var expectedResponsePacketId = responsePacketType.getPacketId();
-        if (expectedResponsePacketId == -1) {
-            LOGGER.error("Response packet type {} is not registered.", responsePacketType.packetClass().getName());
-            return -1;
-        }
-        var expireTime = System.currentTimeMillis() + timeoutMillis;
-        pendingFutures.put(futureId, new PendingFutureInfo(callback, expectedResponsePacketId, expireTime));
-        return futureId;
-    }
-
-    @SuppressWarnings("rawtypes")
-    public void register(Class<? extends RequestPacket> requestClass, FutureHandler handler) {
-        var id = NetworkSystem.getPacketType(requestClass).getPacketId();
-        requestHandlers.put(id, handler);
-    }
-
-    public void register(Object handlerInstance) {
-        var handlerClass = handlerInstance.getClass();
-        for (var method : handlerClass.getDeclaredMethods()) {
-            if (method.isAnnotationPresent(HandleFuture.class) && !Modifier.isStatic(method.getModifiers())) {
-                var requestType = method.getParameterTypes()[0];
-                var handler = ListenerFactory.createFutureHandler(method, handlerInstance);
-                register(requestType.asSubclass(RequestPacket.class), handler);
-            }
-        }
-    }
-
-    public void register(Class<?> handlerClass) {
-        for (var method : handlerClass.getDeclaredMethods()) {
-            if (method.isAnnotationPresent(HandleFuture.class) && Modifier.isStatic(method.getModifiers())) {
-                var requestType = method.getParameterTypes()[0];
-                var handler = ListenerFactory.createFutureHandler(method, null);
-                register(requestType.asSubclass(RequestPacket.class), handler);
-            }
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    protected <
-            REQ_L extends PacketListener,
-            RES_L extends PacketListener,
-            RES_P extends ResponsePacket<RES_L, RES_P>,
-            REQ_P extends RequestPacket<REQ_L, REQ_P, RES_L, RES_P>
-            > void handleRequest(FutureRequestPacket<REQ_L> futureRequestPacket, REQ_L packetListener, Consumer<RES_P> responseSender) {
-        var targetPacketTypeId = futureRequestPacket.getTargetPacketTypeId();
-
-        var handler = requestHandlers.get(targetPacketTypeId);
-        if (handler == null) {
-            LOGGER.error("No handler for request packet ID {}", targetPacketTypeId);
-            return;
-        }
-
-        var packetType = NetworkSystem.<PacketType<REQ_L, REQ_P>>getPacketTypeById(targetPacketTypeId);
-        var codec = packetType.codec();
-        var bytes = futureRequestPacket.getBytes();
-
-        if (NetworkSystem.isDebugInfo()) LOGGER.debug(Arrays.toString(bytes));
-
-        var instance = codec.decode(Unpooled.wrappedBuffer(bytes));
-        instance.setPacketListener(packetListener);
-
-        var responsePacket = handler.invoke(instance);
-        responseSender.accept((RES_P) responsePacket);
-    }
-
-    protected <
-            L extends PacketListener,
-            F_P extends FuturePacket<L, F_P>,
-            RES_P extends ResponsePacket<L, RES_P>
-            >
-    void handleResponse(F_P responsePacket, Consumer<RES_P> callbackExecutor) {
-        var targetPacketTypeId = responsePacket.getTargetPacketTypeId();
-        var info = pendingFutures.get(responsePacket.getFutureId());
-        if (info == null) {
-            LOGGER.warn("Received response for unknown/timed-out futureId: {}", responsePacket.getFutureId());
-            return;
-        }
-
-        if (info.expectedResponsePacketId != -1 && info.expectedResponsePacketId != targetPacketTypeId) {
-            LOGGER.error("Mismatched response packet. Expected ID {}, Got ID {}", info.expectedResponsePacketId, targetPacketTypeId);
-            return;
-        }
-
-        var codec = NetworkSystem.<PacketType<L, RES_P>>getPacketTypeById(targetPacketTypeId).codec();
-
-        try {
-            var buffer = Unpooled.buffer();
-            var bytes = responsePacket.getBytes();
-            if (NetworkSystem.isDebugInfo()) LOGGER.debug(Arrays.toString(bytes));
-            var resP = codec.decode(buffer.writeBytes(bytes));
-            resP.setPacketListener(responsePacket.getPacketListener());
-            callbackExecutor.accept(resP);
-        } catch (Exception e) {
-            LOGGER.error("Error processing response for futureId {}: {}", responsePacket.getFutureId(), e.getMessage(), e);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    protected void executeCallback(int futureId, ResponsePacket<?, ?> responsePacket) {
-        var info = pendingFutures.remove(futureId);
-        if (info != null) {
+    private record Pending<R>(PacketType<R> response, Consumer<@Nullable R> callback, PacketListener listener,
+                              Executor executor, long deadline, AtomicBoolean timeoutQueued) {
+        void deliver(@Nullable R value) {
             try {
-                ((Consumer<ResponsePacket<?, ?>>) info.callback()).accept(responsePacket);
+                callback.accept(value);
             } catch (Exception e) {
-                LOGGER.error("Error executing callback for futureId {}: {}", futureId, e.getMessage(), e);
+                LOGGER.error("Error executing future callback", e);
             }
-        } else {
-            LOGGER.warn("Response for futureId {} arrived, but future was already handled/timed out.", futureId);
         }
     }
 
-    private void cleanupTimedOutFutures() {
-        var now = System.currentTimeMillis();
-        pendingFutures.forEach((id, info) -> {
-            if (now > info.expireTime()) {
-                LOGGER.warn("Future {} timed out.", id);
-                if (pendingFutures.remove(id, info)) {
-                    try {
-                        info.callback().accept(null);
-                    } catch (Exception e) {
-                        LOGGER.error("Error executing timeout callback for futureId {}", id, e);
-                    }
-                }
+    private synchronized void updateCleanup() {
+        if (pending.isEmpty()) {
+            if (cleanup != null) cleanup.cancel(false);
+            cleanup = null;
+        } else if (cleanup == null) {
+            cleanup = MisakaNetwork.EXECUTOR_SERVICE.scheduleWithFixedDelay(
+                    () -> expire(System.nanoTime()), 1, 1, TimeUnit.SECONDS);
+        }
+    }
+
+    public final void clear() {
+        cancelPending();
+        handlers.clear();
+    }
+
+    public final void cancelPending() {
+        pending.clear();
+        updateCleanup();
+    }
+
+    public final void disconnect(PacketListener listener) {
+        pending.values().removeIf(info -> info.listener() == listener);
+        updateCleanup();
+    }
+
+    protected final <Q, R> void bind(Rpc<Q, R> rpc, BiFunction<Q, C, R> handler) {
+        Objects.requireNonNull(rpc, "rpc");
+        Objects.requireNonNull(handler, "handler");
+        var existing = handlers.putIfAbsent(rpc, (message, context) -> {
+            var reply = handler.apply(rpc.decode(message.bytes()), context);
+            var type = rpc.response();
+            if (reply == null || reply.getClass() != type.packetClass()) {
+                throw new IllegalArgumentException("RPC " + rpc.packetClass().getName() + " expected response "
+                        + type.packetClass().getName() + ", got " + (reply == null ? "null" : reply.getClass().getName()));
+            }
+            return new FutureResponsePacket(message.futureId(), type.getPacketId(), type.encode(reply));
+        });
+        if (existing != null) throw new IllegalStateException("Duplicate RPC handler for " + rpc.packetClass().getName());
+    }
+
+    protected final <Q, R> void sendRequest(Rpc<Q, R> rpc, Object request, Consumer<@Nullable R> callback,
+                                            long timeoutMillis, PacketListener listener, Executor executor,
+                                            Consumer<FutureRequestPacket> sender) {
+        if (request.getClass() != rpc.packetClass()) {
+            throw new IllegalArgumentException("Expected RPC request " + rpc.packetClass().getName()
+                    + ", got " + request.getClass().getName());
+        }
+        int requestId = rpc.getPacketId();
+        rpc.response().getPacketId();
+        var bytes = rpc.encode(rpc.packetClass().cast(request));
+        var info = new Pending<>(rpc.response(), Objects.requireNonNull(callback), listener, executor,
+                System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis), new AtomicBoolean());
+        int id;
+        do {
+            id = nextId.getAndUpdate(value -> value == Integer.MAX_VALUE ? 0 : value + 1);
+        } while (pending.putIfAbsent(id, info) != null);
+        try {
+            updateCleanup();
+            sender.accept(new FutureRequestPacket(id, requestId, bytes));
+        } catch (RuntimeException | Error e) {
+            remove(id, info);
+            throw e;
+        }
+    }
+
+    protected final void handleRequest(FutureRequestPacket message, C context, Consumer<FutureResponsePacket> sender) {
+        var type = NetworkSystem.getPacketTypeById(message.targetPacketTypeId());
+        var handler = handlers.get(type);
+        if (handler == null) {
+            LOGGER.warn("No RPC handler for request ID {}", message.targetPacketTypeId());
+            return;
+        }
+        sender.accept(handler.apply(message, context));
+    }
+
+    protected final void handleResponse(FutureResponsePacket message, PacketListener listener) {
+        var info = pending.get(message.futureId());
+        if (info == null || info.listener() != listener || !listener.isAcceptingMessages()) return;
+        if (NetworkSystem.getPacketTypeById(message.targetPacketTypeId()) != info.response()) return;
+        complete(message, info);
+    }
+
+    private <R> void complete(FutureResponsePacket message, Pending<R> info) {
+        var value = info.response().decode(message.bytes());
+        if (remove(message.futureId(), info)) info.deliver(value);
+    }
+
+    private boolean remove(int id, Pending<?> info) {
+        if (!pending.remove(id, info)) return false;
+        if (pending.isEmpty()) updateCleanup();
+        return true;
+    }
+
+    final void expire(long now) {
+        pending.forEach((id, info) -> {
+            if (now - info.deadline() < 0 || !info.timeoutQueued().compareAndSet(false, true)) return;
+            try {
+                info.executor().execute(() -> {
+                    if (remove(id, info) && info.listener().isAcceptingMessages()) info.deliver(null);
+                });
+            } catch (RejectedExecutionException ignored) {
+                remove(id, info);
             }
         });
     }

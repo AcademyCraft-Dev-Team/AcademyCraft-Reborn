@@ -13,14 +13,12 @@ import org.academy.addon.server.ability.mentalout.MentaloutEffects;
 import org.academy.api.common.ability.program.ProgramRuntime.Projection;
 import org.academy.api.common.entitycontrol.*;
 import org.jspecify.annotations.Nullable;
-
 import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
-
 import static org.academy.AcademyServices.COMBAT;
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
@@ -34,11 +32,24 @@ public final class MentalControlRuntime {
     private static final Object ADAPTER_LOCK = new Object();
     private static volatile List<AdapterRegistration> adapters = List.of();
 
+    @SuppressWarnings("unused")
     private MentalControlRuntime() {
     }
 
     public static ControlHandle apply(ControlRequest request) {
         Objects.requireNonNull(request, "request");
+        var directives = indexDirectives(request.directives());
+        var server = request.controller().level().getServer();
+        var handle = new RuntimeHandle(server, UUID.randomUUID(), directives.keySet());
+        install(request, directives, handle);
+        return handle;
+    }
+
+    private static void install(
+            ControlRequest request,
+            EnumMap<ControlDomain, ControlDirective> directives,
+            @Nullable RuntimeHandle handle
+    ) {
         var controller = request.controller();
         var subject = request.subject();
         var server = controller.serverLevel().getServer();
@@ -58,7 +69,6 @@ public final class MentalControlRuntime {
             throw new IllegalArgumentException("Control request must expire in the future");
         }
 
-        var directives = indexDirectives(request.directives());
         var selections = new EnumMap<ControlCapability, AdapterSelection>(ControlCapability.class);
         var bypassProtection = COMBAT.bypassesMentalProtection(controller, request.source());
         for (var directive : request.directives()) {
@@ -91,8 +101,9 @@ public final class MentalControlRuntime {
         }
 
         var state = state(server);
-        UUID leaseId;
+        var leaseId = handle == null ? UUID.randomUUID() : handle.id();
         synchronized (state) {
+            if (stateIfPresent(server) != state) throw new IllegalStateException("Control state was released");
             UUID guardianRelationLeaseId = null;
             if (request.source().equals(IMPRESSION_GUARD_SOURCE)) {
                 var relation = state.leases.effective(
@@ -124,8 +135,7 @@ public final class MentalControlRuntime {
                     guardianRelationLeaseId
             );
             var snapshot = state.leases.snapshotState();
-            var addition = state.leases.addWithRemoval(input);
-            leaseId = addition.leaseId();
+            var addition = state.leases.addWithRemoval(input, leaseId);
             var invalidGuards = state.leases.removeInvalidImpressionGuards(
                     Set.of(subject.getUUID()),
                     now
@@ -145,9 +155,10 @@ public final class MentalControlRuntime {
                         failure.getCause()
                 );
             }
-            recordTerminalStates(
-                    state, addition.replacement().leaseIds(), ControlState.CANCELLED);
             addition.replacement().merge(invalidGuards);
+            recordTerminalStates(state, addition.replacement().leaseIds(), ControlState.CANCELLED);
+            if (handle != null) state.track(handle);
+            if (projection != null) state.projections.put(leaseId, projection);
             reconcileTargets(server, state, addition.replacement());
         }
         if (subject instanceof Mob mob && directives.containsKey(ControlDomain.TARGET)) {
@@ -157,12 +168,6 @@ public final class MentalControlRuntime {
             enforceTargetWhitelist(mob);
         }
         MentalControlMemory.remember(controller, subject);
-        var handle = new RuntimeHandle(server, leaseId, Set.copyOf(directives.keySet()));
-        synchronized (state) {
-            state.handles.put(leaseId, new WeakReference<>(handle));
-            if (projection != null) state.projections.put(leaseId, projection);
-        }
-        return handle;
     }
 
     public static void registerAdapter(ResourceLocation id, int priority, MentalControlAdapter adapter) {
@@ -423,7 +428,7 @@ public final class MentalControlRuntime {
         if (takeover != null
                 && state.leases.forcedTarget(attacker.getUUID(), now) == null
                 && state.leases.effective(
-                        attacker.getUUID(), ControlCapability.GUARD_CONTROL, now) == null) {
+                attacker.getUUID(), ControlCapability.GUARD_CONTROL, now) == null) {
             return AttackDecision.DENY;
         }
         for (var capability : List.of(
@@ -670,14 +675,15 @@ public final class MentalControlRuntime {
             );
             if (expiresAt <= now) continue;
             try {
-                apply(new ControlRequest(
+                var guard = new ControlRequest(
                         controller,
                         subject,
                         IMPRESSION_GUARD_SOURCE,
                         IMPRESSION_GUARD_PRIORITY,
                         expiresAt,
                         List.of(new ControlDirective.ForceTarget(aggressor.getUUID()))
-                ));
+                );
+                install(guard, indexDirectives(guard.directives()), null);
             } catch (RuntimeException exception) {
                 AcademyCraft.LOGGER.debug(
                         "Impression guard could not redirect {} toward {}",
@@ -945,7 +951,7 @@ public final class MentalControlRuntime {
                 }
             }
         }
-        removeEmptyState(server, state);
+        state.removeIfEmpty(server);
     }
 
     public static void beforeNavigationTick(Mob mob) {
@@ -983,10 +989,10 @@ public final class MentalControlRuntime {
                 recordFailures(state, failedLeases, ControlFailureReason.ADAPTER_ERROR);
                 var failures = state.leases.removeAll(failedLeases);
                 reconcileRecovering(server, state, failures);
-                removeEmptyState(server, state);
+                state.removeIfEmpty(server);
             }
         }
-        removeEmptyState(server, state);
+        state.removeIfEmpty(server);
     }
 
     private static void runMovementHook(Mob mob, boolean moveControlHook) {
@@ -1021,10 +1027,10 @@ public final class MentalControlRuntime {
                 recordFailures(state, failedLeases, ControlFailureReason.ADAPTER_ERROR);
                 var failures = state.leases.removeAll(failedLeases);
                 reconcileRecovering(server, state, failures);
-                removeEmptyState(server, state);
+                state.removeIfEmpty(server);
             }
         }
-        removeEmptyState(server, state);
+        state.removeIfEmpty(server);
     }
 
     public static void releaseByController(UUID controllerId) {
@@ -1043,12 +1049,7 @@ public final class MentalControlRuntime {
             recordTerminalStates(state, removal.leaseIds(), ControlState.CANCELLED);
             reconcileRecovering(server, state, removal);
         }
-        removeEmptyState(server, state);
-    }
-
-    public static void releaseBySubject(UUID subjectId) {
-        Objects.requireNonNull(subjectId, "subjectId");
-        for (var entry : serverStateSnapshot()) releaseBySubject(entry.getKey(), subjectId);
+        state.removeIfEmpty(server);
     }
 
     public static void releaseBySubject(MinecraftServer server, UUID subjectId) {
@@ -1070,14 +1071,14 @@ public final class MentalControlRuntime {
             state.guardTargets.entrySet().removeIf(entry -> entry.getValue().equals(subjectId));
             var removal = preserveDebugControl
                     ? state.leases.removeBySubject(subjectId, lease -> {
-                        var controller = server.getPlayerList().getPlayer(lease.input().controllerId());
-                        return controller == null || !COMBAT.bypassesMentalProtection(controller, lease.input().source());
-                    })
+                var controller = server.getPlayerList().getPlayer(lease.input().controllerId());
+                return controller == null || !COMBAT.bypassesMentalProtection(controller, lease.input().source());
+            })
                     : state.leases.removeBySubject(subjectId);
             recordTerminalStates(state, removal.leaseIds(), ControlState.CANCELLED);
             reconcileRecovering(server, state, removal);
         }
-        removeEmptyState(server, state);
+        state.removeIfEmpty(server);
     }
 
     public static void releaseByControllerSourceAndSubject(
@@ -1097,7 +1098,7 @@ public final class MentalControlRuntime {
             recordTerminalStates(state, removal.leaseIds(), ControlState.CANCELLED);
             reconcileRecovering(server, state, removal);
         }
-        removeEmptyState(server, state);
+        state.removeIfEmpty(server);
     }
 
     public static void clear(MinecraftServer server) {
@@ -1293,14 +1294,13 @@ public final class MentalControlRuntime {
             LivingEntity subject,
             ControlDirective directive
     ) {
-        if (directive instanceof ControlDirective.ForceTarget(var uuid)) {
-            validateTarget(server, subject, uuid, directive.capability());
-        } else if (directive instanceof ControlDirective.MoveTo moveTo) {
-            validateDestination(server, subject, moveTo.destination(), directive.capability());
-        } else if (directive instanceof ControlDirective.LookAt(var targetUuid)) {
-            validateTarget(server, subject, targetUuid, directive.capability());
-        } else if (directive instanceof ControlDirective.Guard guard) {
-            validateDestination(server, subject, guard.destination(), directive.capability());
+        switch (directive) {
+            case ControlDirective.ForceTarget(var uuid) -> validateTarget(server, subject, uuid, directive.capability());
+            case ControlDirective.LookAt(var uuid) -> validateTarget(server, subject, uuid, directive.capability());
+            case ControlDirective.MoveTo move -> validateDestination(server, subject, move.destination(), directive.capability());
+            case ControlDirective.Guard guard -> validateDestination(server, subject, guard.destination(), directive.capability());
+            default -> {
+            }
         }
     }
 
@@ -1314,7 +1314,7 @@ public final class MentalControlRuntime {
             recordTerminalStates(state, removal.leaseIds(), ControlState.CANCELLED);
             reconcileRecovering(server, state, removal);
         }
-        removeEmptyState(server, state);
+        state.removeIfEmpty(server);
     }
 
     private static @Nullable UUID referencedTarget(ControlDirective directive) {
@@ -1373,7 +1373,7 @@ public final class MentalControlRuntime {
             var removal = state.leases.remove(leaseId);
             reconcileRecovering(server, state, removal);
         }
-        removeEmptyState(server, state);
+        state.removeIfEmpty(server);
     }
 
     private static void recordFailures(
@@ -1401,7 +1401,7 @@ public final class MentalControlRuntime {
     ) {
         for (var leaseId : leaseIds) {
             state.projections.remove(leaseId);
-            var reference = state.handles.get(leaseId);
+            var reference = state.handles.remove(leaseId);
             var handle = reference == null ? null : reference.get();
             if (handle != null) handle.recordTerminal(terminalState);
         }
@@ -1436,6 +1436,7 @@ public final class MentalControlRuntime {
                 seen.remove(subjectId);
             }
         }
+        recordTerminalStates(state, removal.leaseIds(), ControlState.CANCELLED);
         reconcileTargets(server, state, removal);
     }
 
@@ -1569,13 +1570,6 @@ public final class MentalControlRuntime {
         }
     }
 
-    private static void removeEmptyState(MinecraftServer server, ServerState state) {
-        if (!state.leases.isEmpty() || !state.activeBindings.isEmpty()) return;
-        synchronized (SERVER_STATES) {
-            SERVER_STATES.remove(server, state);
-        }
-    }
-
     record AdapterRegistration(ResourceLocation id, int priority, MentalControlAdapter adapter) {
     }
 
@@ -1619,6 +1613,18 @@ public final class MentalControlRuntime {
         private final TargetWhitelist targetWhitelist = new TargetWhitelist();
         private final Map<UUID, UUID> guardTargets = new HashMap<>();
         private final Map<UUID, WeakReference<RuntimeHandle>> handles = new HashMap<>();
+
+        private synchronized void removeIfEmpty(MinecraftServer server) {
+            if (leases.isEmpty() && activeBindings.isEmpty()) SERVER_STATES.remove(server, this);
+        }
+
+        private void track(RuntimeHandle handle) {
+            handles.put(handle.id(), new WeakReference<>(handle));
+        }
+
+        private synchronized Set<ControlDomain> effectiveDomains(UUID id, MinecraftServer server) {
+            return leases.effectiveDomains(id, server.overworld().getGameTime());
+        }
     }
 
     static final class TargetWhitelist {
@@ -1678,9 +1684,8 @@ public final class MentalControlRuntime {
 
     private static final class SafeBinding implements ControlBinding {
         private final ControlBinding delegate;
-        private boolean closed;
-
         private final @Nullable Mob equippedSubject;
+        private boolean closed;
 
         private SafeBinding(ControlBinding delegate, @Nullable Mob equippedSubject) {
             this.delegate = delegate;
@@ -1801,12 +1806,9 @@ public final class MentalControlRuntime {
         public Set<ControlDomain> effectiveDomains() {
             if (terminalState != null) return Set.of();
             var currentServer = server.get();
-            var state = currentServer == null ? null : stateIfPresent(currentServer);
-            if (state == null) return Set.of();
-            synchronized (state) {
-                return state.leases.effectiveDomains(
-                        id, currentServer.overworld().getGameTime());
-            }
+            if (currentServer == null) return Set.of();
+            var state = stateIfPresent(currentServer);
+            return state == null ? Set.of() : state.effectiveDomains(id, currentServer);
         }
 
         @Override
@@ -1814,12 +1816,12 @@ public final class MentalControlRuntime {
             return Optional.ofNullable(failureReason);
         }
 
-        private void recordFailure(ControlFailureReason reason) {
+        private synchronized void recordFailure(ControlFailureReason reason) {
             if (failureReason == null) failureReason = reason;
             terminalState = ControlState.FAILED;
         }
 
-        private void recordTerminal(ControlState state) {
+        private synchronized void recordTerminal(ControlState state) {
             if (!state.isTerminal()) throw new IllegalArgumentException("State must be terminal");
             if (terminalState == null) terminalState = state;
         }
@@ -1866,72 +1868,25 @@ public final class MentalControlRuntime {
                 long expiresAt,
                 ResourceLocation controllerDimension,
                 ResourceLocation subjectDimension,
-                EnumMap<ControlDomain, ControlDirective> directives
-        ) {
-            this(
-                    controllerId,
-                    subjectId,
-                    source,
-                    scopeId,
-                    priority,
-                    expiresAt,
-                    controllerDimension,
-                    subjectDimension,
-                    directives,
-                    Map.of(),
-                    null
-            );
-        }
-
-        LeaseInput(
-                UUID controllerId,
-                UUID subjectId,
-                ResourceLocation source,
-                int priority,
-                long expiresAt,
-                ResourceLocation controllerDimension,
-                ResourceLocation subjectDimension,
-                EnumMap<ControlDomain, ControlDirective> directives
-        ) {
-            this(
-                    controllerId,
-                    subjectId,
-                    source,
-                    ControlRequest.DEFAULT_SCOPE,
-                    priority,
-                    expiresAt,
-                    controllerDimension,
-                    subjectDimension,
-                    directives,
-                    Map.of(),
-                    null
-            );
-        }
-
-        LeaseInput(
-                UUID controllerId,
-                UUID subjectId,
-                ResourceLocation source,
-                int priority,
-                long expiresAt,
-                ResourceLocation controllerDimension,
-                ResourceLocation subjectDimension,
                 EnumMap<ControlDomain, ControlDirective> directives,
                 @Nullable UUID guardianRelationLeaseId
         ) {
-            this(
-                    controllerId,
-                    subjectId,
-                    source,
-                    ControlRequest.DEFAULT_SCOPE,
-                    priority,
-                    expiresAt,
-                    controllerDimension,
-                    subjectDimension,
-                    directives,
-                    Map.of(),
-                    guardianRelationLeaseId
-            );
+            this(controllerId, subjectId, source, scopeId, priority, expiresAt, controllerDimension,
+                    subjectDimension, directives, Map.of(), guardianRelationLeaseId);
+        }
+
+        LeaseInput(
+                UUID controllerId,
+                UUID subjectId,
+                ResourceLocation source,
+                int priority,
+                long expiresAt,
+                ResourceLocation controllerDimension,
+                ResourceLocation subjectDimension,
+                EnumMap<ControlDomain, ControlDirective> directives
+        ) {
+            this(controllerId, subjectId, source, ControlRequest.DEFAULT_SCOPE, priority, expiresAt,
+                    controllerDimension, subjectDimension, directives, null);
         }
     }
 
@@ -1964,11 +1919,10 @@ public final class MentalControlRuntime {
         private long sequence;
 
         synchronized UUID add(LeaseInput input) {
-            return addWithRemoval(input).leaseId();
+            return addWithRemoval(input, UUID.randomUUID()).leaseId();
         }
 
-        synchronized AddResult addWithRemoval(LeaseInput input) {
-            var leaseId = UUID.randomUUID();
+        synchronized AddResult addWithRemoval(LeaseInput input, UUID leaseId) {
             var leaseSequence = ++sequence;
             var record = new LeaseRecord(leaseId, input, leaseSequence);
             leases.put(leaseId, record);

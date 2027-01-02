@@ -7,7 +7,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -35,26 +34,20 @@ import org.academy.internal.common.network.SubLevelStatePacket;
 import org.academy.internal.common.structure.NativeStructureCollisionBoxes;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.physics.NativePhysicsRuntime;
-import org.academy.internal.common.util.ServerHost;
-import org.academy.nativebridge.physics.NativePhysicsLibrary;
-import org.academy.nativebridge.physics.NativePhysicsWorld;
-import org.academy.nativebridge.physics.PhysicsPose;
-import org.academy.nativebridge.physics.PhysicsQuaternion;
-import org.academy.nativebridge.physics.PhysicsVector;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
 import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.internal.common.util.ServerHost;
+import org.academy.nativebridge.physics.*;
 import org.jspecify.annotations.Nullable;
-
 import java.io.IOException;
 import java.util.*;
 
 @EventBusSubscriber
 public final class SubLevelServer {
+    public static final StructureInteractionController.Feedback MINING_FEEDBACK = SubLevelServer::publishMining;
     private static final Map<MinecraftServer, Runtime> RUNTIMES = new WeakHashMap<>();
     private static final Map<ServerPlayer, Map<SubLevelId, Sent>> SENT_VIEWS
             = new WeakHashMap<>();
-
-    public static final StructureInteractionController.Feedback MINING_FEEDBACK = SubLevelServer::publishMining;
     private static final boolean SEND_COLLISION_BOXES = Boolean.parseBoolean(
             System.getProperty("academy.sublevel.clientCollision", "true"));
     private static final int MAX_SYNC_BOXES = Math.clamp(Integer.getInteger(
@@ -62,6 +55,7 @@ public final class SubLevelServer {
 
     private static final int PLOT_PREWARM = Math.clamp(Integer.getInteger(
             "academy.sublevel.plotPrewarm", 2), 0, 4);
+    private static boolean snapshotLogged;
 
     private SubLevelServer() {
     }
@@ -106,17 +100,17 @@ public final class SubLevelServer {
             var manifests = SubLevelManifest.loadHosts(server.getWorldPath(LevelResource.ROOT)
                     .resolve("data/academy/sublevels"), hosts.stream().map(host -> host.dimension().location()).toList());
             var reservations = new HashMap<SubLevelId, PlotStorage.Lease>();
-            for (var saved : manifests.values()) for (var entry : saved.entries()) {
-                if (entry.state() == SubLevelState.REMOVED) continue;
-                var lease = storage.claim(entry.plot(), entry.localBounds()).orElseThrow(() ->
-                        new IllegalStateException("Cannot reserve persisted SubLevel plot " + entry.plot()));
-                reservations.put(entry.id(), lease);
-            }
+            for (var saved : manifests.values())
+                for (var entry : saved.entries()) {
+                    if (entry.state() == SubLevelState.REMOVED) continue;
+                    var lease = storage.claim(entry.plot(), entry.localBounds()).orElseThrow(() ->
+                            new IllegalStateException("Cannot reserve persisted SubLevel plot " + entry.plot()));
+                    reservations.put(entry.id(), lease);
+                }
             int restored = 0;
             for (var host : hosts) {
                 var owned = HostRuntime.open(host, storage, manifests.get(host.dimension().location()));
                 owner.hosts.put(host.dimension(), owned);
-                if (host == server.overworld()) owner.runtime = owned.runtime;
                 restored += owned.runtime.restore(reservations);
                 AcademyCraft.LOGGER.info("SubLevel host ready: host={} stored={} active={}",
                         host.dimension().location(), owned.runtime.size(), owned.runtime.universe().activeCount());
@@ -126,7 +120,7 @@ public final class SubLevelServer {
                 SubLevelStaticizeJournal.recover(server, owned.runtime);
                 SubLevelFractures.recover(owned.runtime);
             }
-            var runtime = owner.runtime;
+            var runtime = owner.overworld();
             var universe = runtime.universe();
             var manifest = manifests.get(server.overworld().dimension().location());
             for (var entry : manifest.entries()) {
@@ -232,13 +226,15 @@ public final class SubLevelServer {
         try {
 
             for (var owned : runtime.hosts.values()) sendSnapshots(event.getServer(), owned.runtime);
+        } catch (RuntimeException failure) {
+            AcademyCraft.LOGGER.error("SubLevel snapshot send failed", failure);
         }
-        catch (RuntimeException failure) { AcademyCraft.LOGGER.error("SubLevel snapshot send failed", failure); }
         if (event.getServer().getTickCount() % 100 == 0) {
             try {
                 for (var owned : runtime.hosts.values()) owned.runtime.checkpoint();
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.error("SubLevel manifest checkpoint failed", failure);
             }
-            catch (RuntimeException failure) { AcademyCraft.LOGGER.error("SubLevel manifest checkpoint failed", failure); }
         }
     }
 
@@ -362,23 +358,6 @@ public final class SubLevelServer {
         }
     }
 
-    private static boolean snapshotLogged;
-
-    private static Map<SubLevelId, Set<BlockPos>> openChests(SubLevelRuntime runtime) {
-        var opened = new HashMap<SubLevelId, Set<BlockPos>>();
-        for (var player : runtime.host().players()) {
-            if (!(player.containerMenu instanceof ChestMenu menu)
-                    || !(menu.getContainer() instanceof SubLevelContainer container)) continue;
-            var id = container.subLevelId();
-            var local = container.local();
-            if (NativeStructureView.isSingleChestState(runtime.view(id).getBlockState(local))) {
-                opened.computeIfAbsent(id, ignored -> new HashSet<>()).add(local);
-            }
-        }
-        opened.replaceAll((id, positions) -> Set.copyOf(positions));
-        return opened;
-    }
-
     private static void sendSnapshots(MinecraftServer server, SubLevelRuntime runtime) {
         var host = runtime.host();
         var players = host.players();
@@ -389,7 +368,7 @@ public final class SubLevelServer {
         }
         long started = System.nanoTime();
         int published = 0;
-        var opened = openChests(runtime);
+        var opened = SubLevelEnhancementBootstrap.INTERACTIONS.openChests(runtime);
         var poseBatches = new HashMap<ServerPlayer,
                 List<SubLevelPoseBatchPacket.Entry>>();
         for (var subLevel : runtime.subLevels()) {
@@ -440,7 +419,8 @@ public final class SubLevelServer {
                 var id = iterator.next();
                 var subLevel = runtime.get(id).orElse(null);
                 if (subLevel != null && published(subLevel)
-                        && SubLevelSnapshotVisibility.interested(player.position(), subLevel.worldBounds(), true)) continue;
+                        && SubLevelSnapshotVisibility.interested(player.position(), subLevel.worldBounds(), true))
+                    continue;
                 SubLevelStatePacket.send(player, id, new PlotPos(0, 0),
                         StructurePose.identity(Vec3.ZERO), List.of(),
                         NativeStructureView.EMPTY, true);
@@ -467,10 +447,6 @@ public final class SubLevelServer {
         } catch (RuntimeException failure) {
             AcademyCraft.LOGGER.warn("Could not publish SubLevel mining receipt to {}", recipient.getUUID(), failure);
         }
-    }
-
-    private record Sent(NativeStructureView view, StructurePose pose, long teleportRevision,
-                        Set<BlockPos> openChests) {
     }
 
     public static void onBlockChanged(ServerLevel host, BlockPos position) {
@@ -533,13 +509,13 @@ public final class SubLevelServer {
                 PhysicsQuaternion.IDENTITY);
         var id = SubLevelId.random();
         try {
-            runtime.runtime.createInLease(id, lease, bounds, pose, geometry.boxes());
+            runtime.overworld().createInLease(id, lease, bounds, pose, geometry.boxes());
         } catch (RuntimeException failure) {
             runtime.storage.release(lease);
             return "create_failed";
         }
         runtime.probe = id;
-        runtime.runtime.persist();
+        runtime.overworld().persist();
         return "created " + id.value() + " plot=" + lease.plot() + " boxes=" + geometry.boxes().size();
     }
 
@@ -646,26 +622,26 @@ public final class SubLevelServer {
     public static String launchFirst(MinecraftServer server, Vec3 direction, double speed) {
         var runtime = RUNTIMES.get(server);
         if (runtime == null) return "unavailable";
-        var subLevel = runtime.runtime.subLevels().stream().findFirst().orElse(null);
+        var subLevel = runtime.overworld().subLevels().stream().findFirst().orElse(null);
         if (subLevel == null) return "none";
-        return runtime.runtime.launch(subLevel.id(), direction, speed) ? "launched " + subLevel.id().value() : "failed";
+        return runtime.overworld().launch(subLevel.id(), direction, speed) ? "launched " + subLevel.id().value() : "failed";
     }
 
     public static String rotateFirst(MinecraftServer server, double yawDegrees) {
         var runtime = RUNTIMES.get(server);
         if (runtime == null) return "unavailable";
-        var subLevel = runtime.runtime.subLevels().stream().findFirst().orElse(null);
+        var subLevel = runtime.overworld().subLevels().stream().findFirst().orElse(null);
         if (subLevel == null) return "none";
-        return runtime.runtime.rotate(subLevel.id(), yawDegrees) ? "rotated " + subLevel.id().value() : "failed";
+        return runtime.overworld().rotate(subLevel.id(), yawDegrees) ? "rotated " + subLevel.id().value() : "failed";
     }
 
     public static String shiftFirst(MinecraftServer server, double dx, double dy, double dz) {
         var runtime = RUNTIMES.get(server);
         if (runtime == null) return "unavailable";
-        var subLevel = runtime.runtime.subLevels().stream().findFirst().orElse(null);
+        var subLevel = runtime.overworld().subLevels().stream().findFirst().orElse(null);
         if (subLevel == null) return "none";
-        runtime.runtime.deactivate(subLevel.id());
-        boolean shifted = runtime.runtime.shift(subLevel.id(), new Vec3(dx, dy, dz));
+        runtime.overworld().deactivate(subLevel.id());
+        boolean shifted = runtime.overworld().shift(subLevel.id(), new Vec3(dx, dy, dz));
         return shifted ? "shifted " + subLevel.id().value() : "failed";
     }
 
@@ -674,14 +650,20 @@ public final class SubLevelServer {
         if (runtime == null || runtime.probe == null) return "no_probe";
         var id = runtime.probe;
         runtime.probe = null;
-        var subLevel = runtime.runtime.get(id).orElse(null);
+        var subLevel = runtime.overworld().get(id).orElse(null);
         if (subLevel != null) {
-            try { runtime.storage.setBlock(subLevel.plot(), BlockPos.ZERO, Blocks.AIR.defaultBlockState(), 3); }
-            catch (RuntimeException ignored) { }
+            try {
+                runtime.storage.setBlock(subLevel.plot(), BlockPos.ZERO, Blocks.AIR.defaultBlockState(), 3);
+            } catch (RuntimeException ignored) {
+            }
         }
-        var removed = runtime.runtime.remove(id);
-        runtime.runtime.persist();
+        var removed = runtime.overworld().remove(id);
+        runtime.overworld().persist();
         return removed ? "removed " + id.value() : "missing " + id.value();
+    }
+
+    private record Sent(NativeStructureView view, StructurePose pose, long teleportRevision,
+                        Set<BlockPos> openChests) {
     }
 
     public record Status(boolean ready, String detail, int allocated, int subLevels, int bodies,
@@ -693,18 +675,26 @@ public final class SubLevelServer {
         private final Map<ResourceKey<Level>, HostRuntime> hosts
                 = new LinkedHashMap<>();
 
-        private SubLevelRuntime runtime;
         private @Nullable SubLevelId probe;
 
         private Runtime(PlotStorage storage) {
             this.storage = storage;
         }
 
+        private SubLevelRuntime overworld() {
+            var host = hosts.get(Level.OVERWORLD);
+            if (host == null) throw new IllegalStateException("SubLevel overworld is unavailable");
+            return host.runtime;
+        }
+
         private void close() {
             for (var owned : List.copyOf(hosts.values())) owned.close();
             hosts.clear();
-            try { storage.close(); }
-            catch (RuntimeException failure) { AcademyCraft.LOGGER.warn("SubLevel plot close failed", failure); }
+            try {
+                storage.close();
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.warn("SubLevel plot close failed", failure);
+            }
         }
     }
 
@@ -728,19 +718,31 @@ public final class SubLevelServer {
                 var runtime = new SubLevelRuntime(host, storage, universe, manifest, terrain);
                 return new HostRuntime(library, world, runtime);
             } catch (RuntimeException | Error failure) {
-                try { library.close(); }
-                catch (RuntimeException | Error cleanup) { failure.addSuppressed(cleanup); }
+                try {
+                    library.close();
+                } catch (RuntimeException | Error cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
                 throw failure;
             }
         }
 
         private void close() {
-            try { runtime.close(); }
-            catch (RuntimeException failure) { AcademyCraft.LOGGER.warn("SubLevel runtime close failed", failure); }
-            try { world.close(); }
-            catch (RuntimeException failure) { AcademyCraft.LOGGER.warn("SubLevel world close failed", failure); }
-            try { library.close(); }
-            catch (RuntimeException failure) { AcademyCraft.LOGGER.warn("SubLevel library close failed", failure); }
+            try {
+                runtime.close();
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.warn("SubLevel runtime close failed", failure);
+            }
+            try {
+                world.close();
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.warn("SubLevel world close failed", failure);
+            }
+            try {
+                library.close();
+            } catch (RuntimeException failure) {
+                AcademyCraft.LOGGER.warn("SubLevel library close failed", failure);
+            }
         }
     }
 }

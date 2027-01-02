@@ -2,10 +2,7 @@ package org.academy.addon.server.ability;
 
 import org.academy.api.common.ability.AbilityResourceSpec;
 import org.junit.jupiter.api.Test;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterResourceManagerTest {
     private static final AbilityResourceSpec RESOURCE = new AbilityResourceSpec(0.20f, 2.0f);
@@ -20,6 +17,8 @@ class DarkmatterResourceManagerTest {
 
     @Test
     void invalidOrInsufficientBudgetsCannotPreserveMatter() {
+        assertEquals(0.0f, DarkmatterResourceManager.affordableUnits(
+                6.0f, 10.0f, -1.0f, RESOURCE));
         assertEquals(0.0f, DarkmatterResourceManager.affordableUnits(
                 Float.NaN, 10.0f, 12.0f, RESOURCE));
         assertEquals(0.95f, DarkmatterResourceManager.affordableUnits(
@@ -58,6 +57,8 @@ class DarkmatterResourceManagerTest {
 
     @Test
     void naturalMatterRecoversBesideCreatedMatter() {
+        assertEquals(70.5f, DarkmatterResourceManager.recoverNaturalTotal(
+                70.0f, 20.0f, 50.5f));
         assertEquals(71.0f, DarkmatterResourceManager.recoverNaturalTotal(
                 70.0f, 20.0f, 108.0f));
         assertEquals(118.0f, DarkmatterResourceManager.recoverNaturalTotal(

@@ -2,11 +2,13 @@ package org.academy.api.client.gui.widget
 
 import net.minecraft.world.item.ItemStack
 import org.academy.api.client.gui.command.ItemStackDrawCommand
+import org.academy.api.client.gui.environment.UiItemRenderer
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.render.Canvas
+import org.academy.api.client.gui.render.RenderMode
 
-open class ItemStackWidget(stack: ItemStack) : AbstractWidget() {
-    var stack: ItemStack = stack.copy()
+open class ItemStackWidget(stack: ItemStack) : AbstractWidget(), UiItemRenderer.Source {
+    final override var stack: ItemStack = stack.copy()
         set(value) {
             field = value.copy()
             requestLayout()
@@ -23,25 +25,31 @@ open class ItemStackWidget(stack: ItemStack) : AbstractWidget() {
 
     override fun renderInternal(context: Canvas) {
         background?.draw(context, this)
+        drawItem(context)
+        foreground?.draw(context, this)
+    }
+
+    private fun drawItem(context: Canvas) {
         if (stack.isEmpty) return
+        if (context.mode == RenderMode.NORMAL && context.currentScissor()
+                ?.let { context.viewport.pixels(it).isEmpty } == true
+        ) {
+            return
+        }
 
         val lp = layoutParams
         val paddedWidth = width - lp.paddingLeft - lp.paddingRight
         val paddedHeight = height - lp.paddingTop - lp.paddingBottom
         if (paddedWidth <= 0f || paddedHeight <= 0f) return
 
+        val item = ItemStackDrawCommand.extract(this, paddedWidth, paddedHeight, context.accumulatedAlpha) ?: return
         context.pose().pushPose()
-        context.pose().translate(lp.paddingLeft, lp.paddingTop)
-        context.submit(
-            ItemStackDrawCommand(
-                stack.copy(),
-                paddedWidth,
-                paddedHeight,
-                alpha * context.accumulatedAlpha
-            )
-        )
-        context.pose().popPose()
-        foreground?.draw(context, this)
+        try {
+            context.pose().translate(lp.paddingLeft, lp.paddingTop)
+            context.submit(item)
+        } finally {
+            context.pose().popPose()
+        }
     }
 
     companion object {

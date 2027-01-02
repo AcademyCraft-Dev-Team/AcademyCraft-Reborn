@@ -2,7 +2,7 @@ package org.academy.api.client.render.gpu;
 
 import static org.lwjgl.opengl.GL32C.*;
 
-public final class GpuTexture implements AutoCloseable {
+public class GpuTexture implements AutoCloseable {
     public static final int USAGE_COPY_SRC = 1;
     public static final int USAGE_COPY_DST = 2;
     public static final int USAGE_TEXTURE_BINDING = 4;

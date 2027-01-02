@@ -1,12 +1,12 @@
 package org.academy.internal.client.ability.teleport;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import org.academy.AcademyCraft;
+import org.academy.api.client.gui.environment.UiImageTexture;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.jspecify.annotations.Nullable;
 
@@ -15,10 +15,11 @@ public final class ChunkMapTexture {
     public static final int WINDOW_CHUNKS = SIZE / MapTileBuilder.DETAIL;
     private static final long UPLOAD_INTERVAL_MS = 200L;
 
-    private static final ResourceLocation TEXTURE_ID = AcademyCraft.academy("chunk_leap/map");
+    private static long nextId;
+    private final ResourceLocation textureId = AcademyCraft.academy("chunk_leap/map_" + ++nextId);
 
     private final NativeImage image;
-    private @Nullable DynamicTexture texture;
+    private @Nullable UiImageTexture texture;
     private int originChunkX;
     private int originChunkZ;
     private boolean dirty;
@@ -28,8 +29,14 @@ public final class ChunkMapTexture {
         this.originChunkX = originChunkX;
         this.originChunkZ = originChunkZ;
         this.image = new NativeImage(NativeImage.Format.RGBA, SIZE, SIZE, true);
-        this.texture = new DynamicTexture(image);
-        Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, texture);
+        texture = UiImageTexture.create("academy_chunk_leap_map", image);
+        try {
+            Minecraft.getInstance().getTextureManager().register(textureId, texture);
+        } catch (Throwable failure) {
+            Minecraft.getInstance().getTextureManager().release(textureId);
+            texture.close();
+            throw failure;
+        }
     }
 
     public int originChunkX() {
@@ -94,13 +101,13 @@ public final class ChunkMapTexture {
     }
 
     public ResourceLocation textureId() {
-        return TEXTURE_ID;
+        return textureId;
     }
 
     public void close() {
         if (texture != null) {
-            Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
             texture = null;
+            Minecraft.getInstance().getTextureManager().release(textureId);
         }
     }
 }

@@ -7,7 +7,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
-import org.academy.api.common.network.PlayerInput;
 import net.minecraft.world.phys.Vec2;
 import org.academy.addon.common.mentalout.control.PlayerControlSessionManager;
 import org.academy.addon.registry.AddonSkills;
@@ -15,11 +14,10 @@ import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.entitycontrol.PlayerControlFrame;
 import org.academy.api.common.entitycontrol.PlayerMovementMode;
+import org.academy.api.common.network.PlayerInput;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
-
 import java.util.UUID;
-
 import static org.academy.AcademyServices.ABILITIES;
 
 public final class PlayerControlClientState {
@@ -169,8 +167,11 @@ public final class PlayerControlClientState {
     public static void tick() {
         var minecraft = Minecraft.getInstance();
         synchronizeLevel(minecraft);
-        if (sessionId == null) return;
-        if (minecraft.level == null || minecraft.player == null) {
+        var activeSession = sessionId;
+        if (activeSession == null) return;
+        var level = minecraft.level;
+        var player = minecraft.player;
+        if (level == null || player == null) {
             requestStop();
             clearSession();
             return;
@@ -182,11 +183,11 @@ public final class PlayerControlClientState {
             clearSession();
             return;
         }
-        var gameTick = minecraft.level.getGameTime();
+        var gameTick = level.getGameTime();
         if (role == PlayerControlSessionManager.Role.CONTROLLER) {
-            captureController(minecraft, gameTick);
+            captureController(minecraft.options, player, activeSession, gameTick);
         } else {
-            captureStruggleAndInject(minecraft, gameTick);
+            captureStruggle(minecraft.options, activeSession, gameTick);
         }
     }
 
@@ -300,7 +301,7 @@ public final class PlayerControlClientState {
         player.setYRot(frame.yaw());
         player.setXRot(frame.pitch());
         player.setYHeadRot(frame.yaw());
-        if (authorizedSequence < 0L || player.level() == null) return;
+        if (authorizedSequence < 0L) return;
         var gameTick = player.level().getGameTime();
         if (gameTick == lastAppliedSentGameTick) return;
         lastAppliedSentGameTick = gameTick;
@@ -339,9 +340,8 @@ public final class PlayerControlClientState {
         return movement.lengthSquared() > 1.0f ? movement.normalized() : movement;
     }
 
-    private static void captureController(Minecraft minecraft, long gameTick) {
-        var options = minecraft.options;
-        captureInventoryActions(options);
+    private static void captureController(Options options, LocalPlayer player, UUID activeSession, long gameTick) {
+        captureInventoryActions(options, activeSession);
         var forward = axis(raw(options.keyUp), raw(options.keyDown));
         var strafe = axis(raw(options.keyLeft), raw(options.keyRight));
         var jump = raw(options.keyJump);
@@ -361,12 +361,12 @@ public final class PlayerControlClientState {
         var frame = new PlayerControlFrame(
                 forward, strafe, virtualYaw, virtualPitch,
                 jump || pendingJump, sneak || pendingSneak, sprint, pendingAttack, pendingUse,
-                movementMode(minecraft.player)
+                PlayerControlSessionManager.movementMode(player)
         );
         if (gameTick == lastSentGameTick) return;
         lastSentGameTick = gameTick;
         MisakaNetworkClient.send(new PlayerControlSessionManager.IntentPacket(
-                sessionId, revision, clientSequence++, frame
+                activeSession, revision, clientSequence++, frame
         ));
         pendingAttack = false;
         pendingUse = false;
@@ -374,7 +374,7 @@ public final class PlayerControlClientState {
         pendingSneak = false;
     }
 
-    private static void captureInventoryActions(Options options) {
+    private static void captureInventoryActions(Options options, UUID activeSession) {
         var hotbarMask = 0;
         for (var slot = 0; slot < options.keyHotbarSlots.length; slot++) {
             if (raw(options.keyHotbarSlots[slot])) hotbarMask |= 1 << slot;
@@ -387,7 +387,7 @@ public final class PlayerControlClientState {
             if (newlyPressed != 0) {
                 var slot = Integer.numberOfTrailingZeros(newlyPressed);
                 MisakaNetworkClient.send(new PlayerControlSessionManager.InventoryActionPacket(
-                        sessionId,
+                        activeSession,
                         revision,
                         clientSequence++,
                         PlayerControlSessionManager.InventoryAction.SELECT_HOTBAR,
@@ -396,7 +396,7 @@ public final class PlayerControlClientState {
             }
             if (offhandDown && !previousOffhandAction) {
                 MisakaNetworkClient.send(new PlayerControlSessionManager.InventoryActionPacket(
-                        sessionId,
+                        activeSession,
                         revision,
                         clientSequence++,
                         PlayerControlSessionManager.InventoryAction.USE_OFFHAND,
@@ -408,8 +408,7 @@ public final class PlayerControlClientState {
         previousOffhandAction = offhandDown;
     }
 
-    private static void captureStruggleAndInject(Minecraft minecraft, long gameTick) {
-        var options = minecraft.options;
+    private static void captureStruggle(Options options, UUID activeSession, long gameTick) {
         var directionMask = directionMask(options);
         var jump = raw(options.keyJump);
         var sneak = raw(options.keyShift);
@@ -428,7 +427,7 @@ public final class PlayerControlClientState {
         if (gameTick != lastSentGameTick && (pendingDirectionChange || pendingStruggleEdges != 0)) {
             lastSentGameTick = gameTick;
             MisakaNetworkClient.send(new PlayerControlSessionManager.StrugglePacket(
-                    sessionId, revision, clientSequence++,
+                    activeSession, revision, clientSequence++,
                     pendingDirectionChange ? pendingDirectionMask : directionMask,
                     pendingStruggleEdges
             ));
@@ -442,26 +441,17 @@ public final class PlayerControlClientState {
         previousUse = use;
     }
 
-    private static PlayerMovementMode movementMode(LocalPlayer player) {
-        if (player.isPassenger()) return PlayerMovementMode.MOUNT;
-        if (player.isFallFlying()) return PlayerMovementMode.GLIDE;
-        if (player.getAbilities().flying) return PlayerMovementMode.FLY;
-        if (player.isInWater()) return PlayerMovementMode.SWIM;
-        if (player.onClimbable()) return PlayerMovementMode.CLIMB;
-        return PlayerMovementMode.WALK;
-    }
-
     private static PlayerControlFrame neutralFrame(LocalPlayer player) {
         return new PlayerControlFrame(
                 0.0f, 0.0f, player.getYRot(), player.getXRot(),
-                false, false, false, false, false, movementMode(player)
+                false, false, false, false, false, PlayerControlSessionManager.movementMode(player)
         );
     }
 
     private static void clearSessionKeys() {
         var minecraft = Minecraft.getInstance();
         var player = minecraft.player;
-        if (player == null || player.input == null) return;
+        if (player == null) return;
         setInput(player, PlayerControlFrame.NEUTRAL);
     }
 

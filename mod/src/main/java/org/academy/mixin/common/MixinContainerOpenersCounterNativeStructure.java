@@ -1,7 +1,7 @@
 package org.academy.mixin.common;
 
-import org.spongepowered.asm.mixin.Shadow;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -10,7 +10,9 @@ import net.minecraft.world.level.block.entity.ContainerOpenersCounter;
 import net.minecraft.world.level.block.state.BlockState;
 import org.academy.internal.common.structure.space.NativeStructureChestSessions;
 import org.academy.internal.common.structure.space.NativeStructureDimensions;
+import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -39,7 +41,9 @@ public abstract class MixinContainerOpenersCounterNativeStructure {
     @Inject(method = "getPlayersWithContainerOpen", at = @At("RETURN"), cancellable = true)
     private void academy$includeNativeChestViewers(Level level, BlockPos position,
             CallbackInfoReturnable<List<Player>> callback) {
-        var additional = NativeStructureChestSessions.viewers(level, position);
+        var additional = level instanceof ServerLevel server && NativeStructureDimensions.isPlotLevel(level.dimension())
+                ? SubLevelEnhancementBootstrap.INTERACTIONS.viewers(server, position)
+                : NativeStructureChestSessions.viewers(level, position);
         if (additional.isEmpty()) return;
         var result = new ArrayList<>(callback.getReturnValue());
         for (var user : additional) {

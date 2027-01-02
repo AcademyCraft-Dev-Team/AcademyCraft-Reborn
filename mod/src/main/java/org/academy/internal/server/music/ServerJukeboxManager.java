@@ -12,7 +12,6 @@ import org.academy.internal.common.network.MusicJukeboxPackets;
 import org.academy.internal.server.config.MusicConfig;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -54,16 +53,27 @@ public final class ServerJukeboxManager {
         }
     }
 
+    public static void shutdown(MinecraftServer owner) {
+        if (server != owner) return;
+        server = null;
+        channel.clear();
+        subscribers.clear();
+        requestCooldowns.clear();
+        votes = null;
+        playingPreset = false;
+        settings = new MusicConfig.JukeboxSettings();
+    }
+
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || server == null) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().getServer() != server) return;
         subscribers.add(player.getUUID());
         sendStateTo(player);
     }
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().getServer() != server) return;
         subscribers.remove(player.getUUID());
         requestCooldowns.remove(player.getUUID());
         if (votes != null && votes.removeVote(player.getUUID()) && votes.voteCount() == 0) {
@@ -72,7 +82,7 @@ public final class ServerJukeboxManager {
     }
 
     public static void tick(MinecraftServer minecraftServer) {
-        if (!settings.enabled) return;
+        if (server != minecraftServer || !settings.enabled) return;
         var now = minecraftServer.overworld().getGameTime();
         var changed = channel.advanceIfEnded(now);
         if (changed) {
@@ -96,8 +106,7 @@ public final class ServerJukeboxManager {
         }
     }
 
-    public static void handleAction(MusicJukeboxPackets.ActionPacket packet) {
-        var player = packet.getPacketListener().getPlayer();
+    public static void handleAction(MusicJukeboxPackets.ActionPacket packet, ServerPlayer player) {
         switch (packet.action()) {
             case REQUEST -> {
                 if (packet.entry() != null) request(player, packet.entry());
@@ -273,9 +282,11 @@ public final class ServerJukeboxManager {
                 && settings.voteMode.toUpperCase(Locale.ROOT).startsWith("FIXED")) {
             return Math.max(2, settings.voteFixedCount);
         }
+        var activeServer = server;
+        if (activeServer == null) return 1;
         var online = 0;
         for (var uuid : subscribers) {
-            if (server.getPlayerList().getPlayer(uuid) != null) online++;
+            if (activeServer.getPlayerList().getPlayer(uuid) != null) online++;
         }
         // 单人在线时一票即过，多人时需过半（至少2票）
         return Math.max(online <= 1 ? 1 : 2, (online + 1) / 2);

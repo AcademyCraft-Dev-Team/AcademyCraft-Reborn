@@ -11,6 +11,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import org.academy.api.client.render.Render;
+import org.academy.api.common.util.ScopedBinding;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
@@ -22,6 +23,7 @@ import static org.lwjgl.opengl.GL32C.*;
 
 @EventBusSubscriber(Dist.CLIENT)
 public final class Graphics {
+    static final ScopedBinding<GpuDevice> ACTIVE_DEVICE = ScopedBinding.newInstance();
     private static final GpuDevice DEVICE = new GpuDevice();
     private static final SamplerCache SAMPLERS = new SamplerCache();
     private static final Map<VertexFormat.Mode, SequentialBuffer> INDICES = new EnumMap<>(VertexFormat.Mode.class);
@@ -32,7 +34,7 @@ public final class Graphics {
     private Graphics() {}
 
     public static GpuDevice getDevice() {
-        return DEVICE;
+        return ACTIVE_DEVICE.orElse(DEVICE);
     }
 
     public static SamplerCache getSamplerCache() {
@@ -40,7 +42,7 @@ public final class Graphics {
     }
 
     public static CompiledRenderPipeline getCompiledPipeline(RenderPipeline pipeline) {
-        return DEVICE.compiled(pipeline);
+        return getDevice().compiled(pipeline);
     }
 
     public static SequentialBuffer getSequentialBuffer(VertexFormat.Mode mode) {

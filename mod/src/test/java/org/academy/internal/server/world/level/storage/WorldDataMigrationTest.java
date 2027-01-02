@@ -38,11 +38,16 @@ class WorldDataMigrationTest {
                 """;
 
         var worldData = WorldData.createGson().fromJson(json, WorldData.class);
-        assertTrue(worldData.migrateLegacyData());
-
         var player = worldData.getPlayers().get(PLAYER_ID);
         assertNotNull(player);
+        assertEquals("minecraft:electromaster", player.getAbilityCategoryId().toString());
+        assertTrue(worldData.migrateLegacyData());
+
         assertEquals("academy:electromaster", player.getAbilityCategory());
+        var id = player.getAbilityCategoryId();
+        assertEquals("academy:electromaster", id.toString());
+        assertSame(id, player.getAbilityCategoryId());
+        assertFalse(WorldData.createGson().toJson(player).contains("abilityCategoryId"));
         assertEquals(AbilityLevel.LEVEL4, player.getCpData().getLevel());
         assertEquals(550.0f, player.getCpData().getMaxCP());
         assertEquals(320.0f, player.getCpData().getAvailableCP());

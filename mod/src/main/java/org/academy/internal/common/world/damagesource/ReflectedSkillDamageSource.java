@@ -5,6 +5,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.damage.TrueHealthDamageSource;
 import org.academy.internal.common.ability.accelerator.reflection.compat.VectorRedirectKind;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
@@ -15,6 +16,7 @@ import java.util.UUID;
 public final class ReflectedSkillDamageSource extends SkillDamageSource
         implements VectorRedirectedDamageSourceInfo {
     private final int reflectionDepth;
+    private final boolean verifiedElectro;
     private final @Nullable UUID originalAttackerId;
 
     private ReflectedSkillDamageSource(
@@ -27,6 +29,7 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
         super(original.typeHolder(), reflector, reflector, skill,
                 original instanceof SkillDamageSource skillSource ? skillSource.electricalChargePoints() : -1);
         this.reflectionDepth = reflectionDepth;
+        verifiedElectro = original.is(DamageTypes.ELECTRO_DAMAGE) && TrueHealthDamageSource.matches(original);
         this.originalAttackerId = originalAttackerId;
     }
 
@@ -56,6 +59,10 @@ public final class ReflectedSkillDamageSource extends SkillDamageSource
                 Math.max(1, reflectionDepth),
                 originalAttacker == null ? null : originalAttacker.getUUID()
         );
+    }
+
+    boolean verifiedElectro() {
+        return verifiedElectro;
     }
 
     public static boolean isReflected(DamageSource source) {

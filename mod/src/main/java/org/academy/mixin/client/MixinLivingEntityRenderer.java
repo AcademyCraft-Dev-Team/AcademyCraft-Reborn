@@ -1,30 +1,73 @@
 package org.academy.mixin.client;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.layers.PlayerItemInHandLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.core.Direction;
 import net.minecraft.util.FastColor.ARGB32;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.client.render.state.ArmedEntityRenderState;
+import org.academy.api.client.render.state.AvatarRenderState;
 import org.academy.api.client.render.state.LivingEntityRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.internal.client.animation.EntityRenderContext;
 import org.academy.internal.client.renderer.entity.layers.quantum.QuantumInterferenceLayer;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntityRenderer.class)
 public abstract class MixinLivingEntityRenderer {
     @Unique
     private static final String academy$render = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V";
+
+    @Unique
+    private static boolean academy$masked(Entity entity) {
+        return !EntityRenderContext.isInventoryPreview(entity)
+                && EntityRenderContext.current(entity) instanceof AvatarRenderState avatar
+                && ForcedEvolution.Client.masked(avatar);
+    }
+
+    @Inject(method = "getRenderType", at = @At("HEAD"), cancellable = true)
+    private void academy$maskAvatar(LivingEntity entity, boolean visible, boolean transparent, boolean glowing,
+                                    CallbackInfoReturnable<RenderType> cir) {
+        if (academy$masked(entity)) cir.setReturnValue(null);
+    }
+
+    @Inject(method = academy$render, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Lnet/minecraft/world/entity/Entity;FFFFF)V",
+            shift = At.Shift.AFTER))
+    private void academy$submitMask(LivingEntity entity, float yaw, float partialTick, PoseStack pose,
+                                    MultiBufferSource buffers, int light, CallbackInfo ci) {
+        if (!EntityRenderContext.isInventoryPreview(entity)
+                && EntityRenderContext.current(entity) instanceof AvatarRenderState avatar && ForcedEvolution.Client.masked(avatar)) {
+            ForcedEvolution.Client.submitMask(avatar, pose, new SubmitNodeCollector(buffers));
+        }
+    }
+
+    @WrapWithCondition(method = academy$render, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/layers/RenderLayer;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V"))
+    private boolean academy$filterMaskLayer(RenderLayer<?, ?> layer, PoseStack pose, MultiBufferSource buffers,
+                                            int light, Entity entity, float walk, float speed, float tick,
+                                            float age, float yaw, float pitch) {
+        return !academy$masked(entity) || layer instanceof PlayerItemInHandLayer;
+    }
 
     @WrapMethod(method = academy$render)
     private void academy$renderLiving(LivingEntity entity, float yaw, float partialTick, PoseStack pose,

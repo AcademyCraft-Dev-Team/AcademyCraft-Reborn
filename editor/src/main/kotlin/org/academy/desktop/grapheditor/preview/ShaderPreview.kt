@@ -1,15 +1,14 @@
 package org.academy.desktop.grapheditor.preview
 
-import org.academy.api.client.render.gpu.Graphics
-import org.academy.api.client.render.gpu.Std140Builder
 import com.mojang.blaze3d.pipeline.RenderTarget
-import org.academy.api.client.render.gpu.GpuFormat
-import org.academy.api.client.render.gpu.GpuBuffer
-import org.academy.api.client.render.gpu.CompiledRenderPipeline
-import com.mojang.blaze3d.vertex.VertexFormat.Mode as PrimitiveTopology
-import org.academy.api.client.render.gpu.*
 import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.render.Render
+import org.academy.api.client.render.gpu.*
+import org.academy.api.client.render.gpu.CompiledRenderPipeline
+import org.academy.api.client.render.gpu.GpuBuffer
+import org.academy.api.client.render.gpu.GpuFormat
+import org.academy.api.client.render.gpu.Graphics
+import org.academy.api.client.render.gpu.Std140Builder
 import org.academy.api.client.render.graph.compile.DefaultGraphCompiler
 import org.academy.api.client.render.graph.registry.NodeRegistry
 import org.academy.api.client.render.graph.subgraph.SubGraphFlattener
@@ -39,7 +38,7 @@ class ShaderPreview(
     private val loadTexture: (ResourceLocation) -> GpuTextureView,
 ) {
     private val model: GraphEditorModel get() = modelRef.model
-    private val pipeline = ShaderGraphPipeline(glslRegistry)
+    private var closed = false
     private var compiled: ShaderGraphResult? = null
     private var compiledPipeline: CompiledRenderPipeline? = null
     private var material: GraphMaterial? = null
@@ -61,6 +60,7 @@ class ShaderPreview(
 
     /** 若模型变更（含标签页切换替换模型）则重编译。 */
     fun sync() {
+        check(!closed)
         if (model === lastModel && model.version == lastVersion) return
         recompile()
     }
@@ -68,12 +68,7 @@ class ShaderPreview(
     private fun recompile() {
         error = null
         fragmentSource = null
-        compiled = null
-        compiledPipeline?.close()
-        compiledPipeline = null
-        material = null
-        uniformBuffer?.close()
-        uniformBuffer = null
+        releaseProgram()
         try {
             val graph =
                 SubGraphFlattener.flatten(model.toGraph(), subGraphs)
@@ -84,9 +79,10 @@ class ShaderPreview(
                 return
             }
             val compiledGraph = DefaultGraphCompiler(registry).compile(graph)
+            val pipeline = ShaderGraphPipeline(glslRegistry)
             val result = pipeline.compile(graph, compiledGraph)
             val device = Graphics.getDevice()
-            compiledPipeline = pipeline.precompile(device, result)
+            compiledPipeline = checkNotNull(pipeline.precompile(device, result)) { "Shader compilation failed" }
 
             fragmentSource = GlslGenerator(glslRegistry).generate(graph, compiledGraph).fragmentSource()
             material = GraphMaterial(result.layout(), graph.parameters())
@@ -97,11 +93,43 @@ class ShaderPreview(
             )
             rebuildTextureBindings(result)
             compiled = result
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            runCatching { releaseProgram() }.onFailure(e::addSuppressed)
+            if (e !is Exception) throw e
             error = e.message ?: e.javaClass.simpleName
         }
         lastModel = model
         lastVersion = model.version
+    }
+
+    private fun releaseProgram() {
+        compiled = null
+        material = null
+        textureBindings.clear()
+        val buffer = uniformBuffer
+        val program = compiledPipeline
+        uniformBuffer = null
+        compiledPipeline = null
+        try {
+            buffer?.close()
+        } finally {
+            program?.close()
+        }
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        com.google.common.io.Closer.create().use { resources ->
+            fallbackTexture?.let { view ->
+                resources.register(java.io.Closeable(view.texture()::close))
+                resources.register(java.io.Closeable(view::close))
+            }
+            previewSampler?.let { resources.register(java.io.Closeable(it::close)) }
+            fallbackTexture = null
+            previewSampler = null
+            releaseProgram()
+        }
     }
 
     fun render(target: RenderTarget) {
@@ -126,7 +154,7 @@ class ShaderPreview(
                     it.setUniform(name, binding.first, binding.second)
                 }
                 it.setVertexBuffer(0, Render.Buffers.getInstance().fsQuadVBNDC.slice())
-                val seq = Graphics.getSequentialBuffer(PrimitiveTopology.QUADS)
+                val seq = Graphics.getSequentialBuffer(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
                 it.setIndexBuffer(seq.getBuffer(6), seq.type())
                 it.drawIndexed(6, 1, 0, 0, 0)
             }
@@ -167,12 +195,16 @@ class ShaderPreview(
             GpuFormat.RGBA8_UNORM,
             1, 1, 1, 1
         )
-        val bytes: ByteBuffer = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
-        bytes.put(0xFF.toByte()).put(0x00.toByte()).put(0xFF.toByte()).put(0xFF.toByte())
-        bytes.flip()
-        device.createCommandEncoder().writeToTexture(texture, bytes, 0, 0, 0, 0, 1, 1)
-        fallbackTexture = device.createTextureView(texture)
-        return fallbackTexture!!
+        try {
+            val bytes = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+            bytes.put(0xFF.toByte()).put(0x00.toByte()).put(0xFF.toByte()).put(0xFF.toByte())
+            bytes.flip()
+            device.createCommandEncoder().writeToTexture(texture, bytes, 0, 0, 0, 0, 1, 1)
+            return device.createTextureView(texture).also { fallbackTexture = it }
+        } catch (failure: Throwable) {
+            runCatching { texture.close() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
     }
 
     private fun writeUniforms(mat: GraphMaterial, buffer: GpuBuffer, result: ShaderGraphResult, time: Float) {

@@ -19,15 +19,14 @@ import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.item.Items;
-
 import java.util.Collection;
 import java.util.List;
-
 import static org.academy.internal.server.ability.gametest.HostileTargetGameTests.check;
 
 @GameTestHolder("academy")
 public final class CombatResourceGameTests {
-    private CombatResourceGameTests() {}
+    private CombatResourceGameTests() {
+    }
 
     @GameTestGenerator
     public static Collection<TestFunction> gameTests() {
@@ -70,7 +69,8 @@ public final class CombatResourceGameTests {
                     PacketTypes.WHITE_WING_STATE, PacketTypes.WHITE_WING_ACTION, PacketTypes.ACCELERATOR_VISUAL,
                     PacketTypes.VECTOR_REDIRECT_EFFECT, PacketTypes.CHUNK_LEAP_TRAVEL,
                     PacketTypes.CROSSING_THE_ABYSS_SEPARATE, PacketTypes.VACUUM_VISUAL);
-            for (var packet : packets) check(helper, packet.isBound(), "Missing packet " + packet.getId());
+            for (var packet : packets)
+                check(helper, packet.getPacketId() >= 0, "Missing packet " + packet.packetClass());
             check(helper, Items.ACADEMY_CONTROL_TERMINAL.isBound(), "Missing control terminal");
             var subject = helper.spawn(EntityType.COW, 1, 2, 1);
             for (var item : List.of(Items.COMPRESSED_AIR_CANISTER.get(), Items.IRON_SAND_UNIT.get())) {

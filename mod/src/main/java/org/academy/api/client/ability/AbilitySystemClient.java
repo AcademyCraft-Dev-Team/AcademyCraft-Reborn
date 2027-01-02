@@ -2,11 +2,12 @@ package org.academy.api.client.ability;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.Util;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -15,6 +16,7 @@ import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.data.SkillData;
+import org.academy.api.common.ability.packet.SkillDataUpdate;
 import org.academy.api.common.ability.packet.SyncAbilityCategoryPacket;
 import org.academy.api.common.ability.packet.SyncAbilityDataPacket;
 import org.academy.api.common.ability.packet.SyncSkillDataPacket;
@@ -26,7 +28,6 @@ import org.academy.api.server.ability.SkillTuning;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -58,20 +59,6 @@ public final class AbilitySystemClient {
 
     private static volatile @Nullable HudToggle hudToggle;
 
-    /**
-     * Implementation-provided hook for toggling the ability HUD visuals.
-     */
-    public interface HudToggle {
-        void toggleActive();
-    }
-
-    /**
-     * Called once by the HUD implementation; the hook owns the visuals.
-     */
-    public static void registerHudToggle(HudToggle toggle) {
-        hudToggle = Objects.requireNonNull(toggle);
-    }
-
     static {
         AcademyCraftConfig.registerTypeHandler(CONFIG_KEY_ABILITY_SYSTEM, Config.Action.INSTANCE);
         var configData = AcademyCraftClient.Config.INSTANCE.<Config>getConfig(CONFIG_KEY_ABILITY_SYSTEM);
@@ -83,6 +70,13 @@ public final class AbilitySystemClient {
                         0
                 )
         );
+    }
+
+    /**
+     * Called once by the HUD implementation; the hook owns the visuals.
+     */
+    public static void registerHudToggle(HudToggle toggle) {
+        hudToggle = Objects.requireNonNull(toggle);
     }
 
     public static SkillInfo addSkillInfo(AbilityCategory category, SkillInfo skillInfo) {
@@ -306,16 +300,20 @@ public final class AbilitySystemClient {
 
     @SubscribePacket
     public static void handleSync(SyncSkillDataPacket packet) {
-        var newData = packet.getSkillDataMap();
+        applySkills(packet.getSkillDataMap(), true);
+    }
 
-        SKILL_DATA.clear();
+    private static void applySkills(Map<String, SkillData> newData, boolean full) {
+        if (full) {
+            var learned = new ArrayList<Skill>(newData.size());
+            newData.keySet().forEach(skillId -> Registries.SKILLS.getHolder(ResourceLocation.parse(skillId))
+                    .filter(holder -> !holder.value().isHidden())
+                    .ifPresent(holder -> learned.add(holder.value())));
+            SKILL_DATA.clear();
+            LEARNED_SKILLS.clear();
+            LEARNED_SKILLS.addAll(learned);
+        }
         SKILL_DATA.putAll(newData);
-
-        LEARNED_SKILLS.clear();
-        newData.keySet().forEach(skillId -> Registries.SKILLS.getHolder(ResourceLocation.parse(skillId))
-                // Hidden skills keep their persisted data but stay out of every learned-skill UI gate.
-                .filter(holder -> !holder.value().isHidden())
-                .ifPresent(holder -> LEARNED_SKILLS.add(holder.value())));
         PENDING_TOGGLE_REQUESTS.clear();
     }
 
@@ -594,6 +592,23 @@ public final class AbilitySystemClient {
         INSUFFICIENT_CP,
         STACK_LIMIT,
         SERVER_COOLDOWN
+    }
+
+    /**
+     * Implementation-provided hook for toggling the ability HUD visuals.
+     */
+    public interface HudToggle {
+        void toggleActive();
+    }
+
+    public static final class SkillUpdates {
+        private SkillUpdates() {
+        }
+
+        public static void register(IEventBus bus) {
+            MisakaNetworkClient.receive(bus, SkillDataUpdate.CHANNEL,
+                    (update, listener) -> applySkills(update.decodeEntries(), update.full()));
+        }
     }
 
     public static class Config extends KeyBindingConfig {

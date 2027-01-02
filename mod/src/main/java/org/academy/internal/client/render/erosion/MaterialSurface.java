@@ -109,6 +109,11 @@ public final class MaterialSurface {
     }
 
     public static void submit(EntityVisualSnapshot surface, PoseStack pose, SubmitNodeCollector out) {
+        submit(surface, pose, out, vertex -> new VoxelLighting.Sample(vertex.light(), 1));
+    }
+
+    static void submit(EntityVisualSnapshot surface, PoseStack pose, SubmitNodeCollector out,
+                       java.util.function.Function<CutVertex, VoxelLighting.Sample> light) {
         var groups = new HashMap<Integer,List<CutTriangle>>();
         for (var tri : surface.mesh().triangles()) groups.computeIfAbsent(tri.materialId(), ignored -> new ArrayList<>()).add(tri);
         groups.forEach((id, tris) -> {
@@ -117,8 +122,9 @@ public final class MaterialSurface {
                 for (var tri : tris) for (int i=0; i<(type.mode() == VertexFormat.Mode.QUADS ? 4 : 3); i++) {
                     var v = i == 0 ? tri.a() : i == 1 ? tri.b() : tri.c();
                     var p = v.position(); var n = v.normal();
-                    buffer.addVertex(transform,(float)p.x,(float)p.y,(float)p.z).setColor(v.color()).setUv(v.u(),v.v())
-                            .setLight(v.light()).setOverlay(v.overlay()).setNormal(transform,(float)n.x,(float)n.y,(float)n.z);
+                    var sample = light.apply(v);
+                    buffer.addVertex(transform,(float)p.x,(float)p.y,(float)p.z).setColor(sample.color(v.color())).setUv(v.u(),v.v())
+                            .setLight(sample.light()).setOverlay(v.overlay()).setNormal(transform,(float)n.x,(float)n.y,(float)n.z);
                 }
             });
         });

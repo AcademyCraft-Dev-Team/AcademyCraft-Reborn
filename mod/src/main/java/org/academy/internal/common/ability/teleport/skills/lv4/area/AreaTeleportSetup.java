@@ -3,17 +3,13 @@ package org.academy.internal.common.ability.teleport.skills.lv4.area;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 public final class AreaTeleportSetup {
     private AreaTeleportSetup() {
@@ -21,8 +17,8 @@ public final class AreaTeleportSetup {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(MarkPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(MarkPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!Skills.AREA_TELEPORT_SELECT.get().isEnabled(player)
                     || AreaTeleportState.selected(player.getUUID()) == null) return;
             var skill = Skills.AREA_TELEPORT_SELECT.get();
@@ -53,13 +49,12 @@ public final class AreaTeleportSetup {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class MarkPacket extends Packet<ServerGamePacketListenerImpl, MarkPacket> {
+    public static final class MarkPacket implements Serverbound {
         private static final int ACTION_MARK = 0;
-        private static final int ACTION_TRANSFORM = 1;
-        private static final int ACTION_SWAP = 2;
         public static final MarkPacket MARK = new MarkPacket(ACTION_MARK);
+        private static final int ACTION_TRANSFORM = 1;
         public static final MarkPacket TRANSFORM = new MarkPacket(ACTION_TRANSFORM);
+        private static final int ACTION_SWAP = 2;
         public static final MarkPacket TOGGLE_SWAP = new MarkPacket(ACTION_SWAP);
         public static final StreamCodec<ByteBuf, MarkPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> buf.writeByte(packet.action),
@@ -72,11 +67,6 @@ public final class AreaTeleportSetup {
 
         private MarkPacket(int action) {
             this.action = action;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, MarkPacket> getPacketType() {
-            return PacketTypes.AREA_TELEPORT_SETUP_MARK.get();
         }
     }
 }

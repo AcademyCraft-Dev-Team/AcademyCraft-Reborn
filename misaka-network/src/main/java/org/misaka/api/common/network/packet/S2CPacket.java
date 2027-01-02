@@ -2,7 +2,8 @@ package org.misaka.api.common.network.packet;
 
 import com.mojang.logging.LogUtils;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.VarInt;
@@ -10,101 +11,98 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.PacketType;
 import net.neoforged.neoforge.common.NeoForge;
-import org.jetbrains.annotations.ApiStatus;
 import org.misaka.MisakaNetwork;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.NetworkSystem;
-import org.misaka.api.common.network.ThreadType;
+import org.misaka.api.client.network.ClientReceiveContext;
+import org.misaka.api.common.network.future.packet.FuturePacket;
 import org.misaka.api.common.network.event.S2CPacketEvent;
 import org.slf4j.Logger;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 
-public final class S2CPacket implements net.minecraft.network.protocol.Packet<ClientPacketListener> {
+import java.util.concurrent.CopyOnWriteArrayList;
+
+public final class S2CPacket implements Packet<ClientPacketListener> {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final PacketType<S2CPacket> TYPE = new PacketType<>(PacketFlow.CLIENTBOUND, MisakaNetwork.location("s2c_packet"));
-    public static final StreamCodec<ByteBuf, S2CPacket> STREAM_CODEC = net.minecraft.network.protocol.Packet.codec(
+    public static final StreamCodec<ByteBuf, S2CPacket> STREAM_CODEC = Packet.codec(
             S2CPacket::write, S2CPacket::new
     );
 
     private final int id;
-    private final ByteBuf byteBuf;
+    private final byte[] bytes;
 
-    public <T extends Packet<ClientPacketListener, T>> S2CPacket(T packet) {
-        id = packet.getPacketType().getPacketId();
-        byteBuf = Unpooled.buffer();
-
-        var startTime = NetworkSystem.isDebugInfo() ? System.nanoTime() : 0;
-        packet.getPacketType().codec().encode(byteBuf, packet);
-
-        if (NetworkSystem.isDebugInfo()) {
-            var endTime = System.nanoTime();
-            var packetSize = byteBuf.readableBytes();
-            LOGGER.debug(
-                    "[SEND][S2C] Packet: {}(ID: {}), Size: {} bytes, Encode Time: {} ns",
-                    packet.getClass().getSimpleName(),
-                    id,
-                    packetSize,
-                    endTime - startTime
-            );
-        }
+    @FunctionalInterface
+    public interface DecodeHook {
+        boolean consume(S2CPacket outer, Clientbound packet, ClientReceiveContext context);
     }
 
-    @ApiStatus.Internal
-    public S2CPacket(ByteBuf byteBuf) {
-        id = VarInt.read(byteBuf);
-        this.byteBuf = byteBuf.readBytes(byteBuf.readableBytes());
+    private static final CopyOnWriteArrayList<DecodeHook> HOOKS = new CopyOnWriteArrayList<>();
+
+    public static void onDecoded(DecodeHook hook) {
+        HOOKS.addIfAbsent(hook);
     }
 
-    public void write(ByteBuf byteBuf) {
-        VarInt.write(byteBuf, id);
-        byteBuf.writeBytes(this.byteBuf, this.byteBuf.readerIndex(), this.byteBuf.readableBytes());
+    public static void sendRpc(ServerGamePacketListenerImpl listener, FuturePacket message) {
+        listener.send(new S2CPacket(NetworkSystem.getPacketType(message.getClass()), message));
+    }
+
+    public S2CPacket(Clientbound packet) {
+        this(NetworkSystem.getPacketType(packet.getClass()), packet);
+    }
+
+    private <P> S2CPacket(org.misaka.api.common.network.packet.PacketType<P> type, Object packet) {
+        if (!type.acceptsOuter(PacketFlow.CLIENTBOUND)) throw new IllegalArgumentException("Invalid outer packet " + type);
+        id = type.getPacketId();
+        long start = NetworkSystem.isDebugInfo() ? System.nanoTime() : 0;
+        bytes = type.encode(type.packetClass().cast(packet));
+        if (start != 0) LOGGER.debug("[SEND][S2C] {} ID {} size {} in {} ns",
+                type.packetClass().getSimpleName(), id, bytes.length, System.nanoTime() - start);
+    }
+
+    S2CPacket(ByteBuf source) {
+        id = VarInt.read(source);
+        if (id < 0) throw new IllegalArgumentException("Invalid packet ID");
+        bytes = PacketBytes.read(source);
+    }
+
+    public void write(ByteBuf output) {
+        VarInt.write(output, id);
+        output.writeBytes(bytes);
+    }
+
+    int encodedSize() {
+        return VarInt.getByteSize(id) + bytes.length;
     }
 
     @Override
-    public PacketType<? extends net.minecraft.network.protocol.Packet<ClientPacketListener>> type() {
+    public PacketType<S2CPacket> type() {
         return TYPE;
     }
 
     @Override
     public void handle(ClientPacketListener handler) {
-        Runnable dispatch = () -> {
-            var event = new S2CPacketEvent(this);
-            NeoForge.EVENT_BUS.post(event);
-            if (event.isCanceled()) return;
-
-            var packetType = NetworkSystem.<org.misaka.api.common.network.packet.PacketType
-                    <ClientPacketListener, ?>>getPacketTypeById(id);
-            var packetClass = packetType.packetClass();
-
-            if (NetworkSystem.isDebugInfo()) {
-                var packetSize = byteBuf.readableBytes();
-                LOGGER.info(
-                        "[RECEIVE][S2C] Packet: {}(ID: {}), Size: {} bytes",
-                        packetClass.getSimpleName(),
-                        id,
-                        packetSize
-                );
+        PacketUtils.ensureRunningOnSameThread(this, handler, Minecraft.getInstance());
+        if (!handler.isAcceptingMessages() || Minecraft.getInstance().getConnection() != handler) return;
+        var type = NetworkSystem.getPacketTypeById(id);
+        if (!type.acceptsOuter(PacketFlow.CLIENTBOUND)) return;
+        if (NeoForge.EVENT_BUS.post(new S2CPacketEvent(this)).isCanceled()) return;
+        if (NetworkSystem.isDebugInfo()) LOGGER.debug("[RECEIVE][S2C] {} ID {} size {}",
+                type.packetClass().getSimpleName(), id, bytes.length);
+        try {
+            var packet = type.decode(bytes);
+            var context = new ClientReceiveContext(handler);
+            if (packet instanceof FuturePacket envelope) {
+                MisakaNetworkClient.FUTURE_MANAGER.receive(envelope, context);
+                return;
             }
-
-            if (!NetworkSystem.shouldReceive(packetClass, ThreadType.CLIENT)) return;
-
-            try {
-                var codec = packetType.codec();
-                var instance = codec.decode(byteBuf);
-                instance.setPacketListener(handler);
-                MisakaNetworkClient.NETWORK_MANAGER.dispatchPacket(instance);
-            } catch (Throwable e) {
-                LOGGER.error(
-                        "Exception processing S2C packet. Class: {}, ID: {}. Listener: {}. Error: {}",
-                        packetClass.getSimpleName(),
-                        id,
-                        handler.getClass().getSimpleName(),
-                        e.getMessage(),
-                        e
-                );
+            var message = (Clientbound) packet;
+            for (var hook : HOOKS) {
+                if (hook.consume(this, message, context)) return;
             }
-        };
-        var client = Minecraft.getInstance();
-        if (client.isSameThread()) dispatch.run();
-        else client.execute(dispatch);
+            MisakaNetworkClient.NETWORK_MANAGER.dispatchPacket(message, context);
+        } catch (Exception e) {
+            LOGGER.error("Exception processing S2C packet {} ID {}", type.packetClass().getSimpleName(), id, e);
+        }
     }
 }

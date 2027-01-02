@@ -20,7 +20,6 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.FlyingMoveControl;
@@ -42,6 +41,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.DarkmatterCreaturePartType;
+import org.academy.addon.common.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.addon.common.darkmatter.DarkmatterCreatureRegistries;
 import org.academy.addon.common.darkmatter.TargetAssignmentSnapshot;
 import org.academy.addon.common.darkmatter.creature.DarkmatterCreatureBlueprint;
@@ -770,22 +770,8 @@ public final class DarkmatterBeetle extends Monster {
             float damage,
             float penetration
     ) {
-        var armor = target.getAttribute(Attributes.ARMOR);
-        if (armor == null || penetration <= 0.0f) {
-            return DarkmatterTargeting.hurt(level, target, source, damage);
-        }
-        var previous = armor.getModifier(PENETRATION_ID);
-        if (previous != null) armor.removeModifier(PENETRATION_ID);
-        armor.addTransientModifier(new AttributeModifier(
-                PENETRATION_ID,
-                -Math.clamp(penetration, 0.0f, 0.5f),
-                AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
-        try {
-            return DarkmatterTargeting.hurt(level, target, source, damage);
-        } finally {
-            armor.removeModifier(PENETRATION_ID);
-            if (previous != null) armor.addTransientModifier(previous);
-        }
+        return DarkmatterModifierRuntime.hurtWithPenetration(level, target, source, damage,
+                PENETRATION_ID, Math.clamp(penetration, 0.0f, 0.5f));
     }
 
     private float alphaPower(int points) {

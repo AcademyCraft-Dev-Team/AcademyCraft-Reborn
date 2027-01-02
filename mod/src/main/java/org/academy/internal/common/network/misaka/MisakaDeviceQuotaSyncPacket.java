@@ -1,26 +1,19 @@
 package org.academy.internal.common.network.misaka;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import org.academy.internal.client.misaka.MisakaDeviceQuotaClient;
-import org.academy.internal.common.network.PacketTypes;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Clientbound;
 import java.util.ArrayList;
 import java.util.List;
 
-@PacketTarget(ThreadType.CLIENT)
 public final class MisakaDeviceQuotaSyncPacket
-        extends Packet<ClientPacketListener, MisakaDeviceQuotaSyncPacket> {
+        implements Clientbound {
     public static final StreamCodec<ByteBuf, MisakaDeviceQuotaSyncPacket> CODEC = StreamCodec.of(
             MisakaDeviceQuotaSyncPacket::encode,
             MisakaDeviceQuotaSyncPacket::decode
@@ -68,6 +61,14 @@ public final class MisakaDeviceQuotaSyncPacket
         return new MisakaDeviceQuotaSyncPacket(budget, remaining, rows);
     }
 
+    public static synchronized void initClient() {
+        if (clientInitialized) {
+            return;
+        }
+        clientInitialized = true;
+        MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
+    }
+
     public float playerBudgetMskPerSec() {
         return playerBudgetMskPerSec;
     }
@@ -78,19 +79,6 @@ public final class MisakaDeviceQuotaSyncPacket
 
     public List<DeviceQuotaRow> rows() {
         return rows;
-    }
-
-    public static synchronized void initClient() {
-        if (clientInitialized) {
-            return;
-        }
-        clientInitialized = true;
-        MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, MisakaDeviceQuotaSyncPacket> getPacketType() {
-        return PacketTypes.MISAKA_DEVICE_QUOTA_SYNC.get();
     }
 
     public static final class Client {

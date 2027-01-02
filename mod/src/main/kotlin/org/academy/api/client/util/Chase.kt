@@ -1,19 +1,25 @@
 package org.academy.api.client.util
 
 import kotlin.math.exp
+import org.academy.api.client.gui.frame.UiClock
 
 object Chase {
     const val TIME_CONSTANT_MS: Float = 100f
 
     private const val NANOS_PER_MS: Float = 1_000_000f
 
-    private var lastNanos: Long = 0L
+    private var lastNanos: Long = Long.MIN_VALUE
     private var frameDeltaMs: Float = 0f
 
     fun tick() {
-        val now = System.nanoTime()
-        frameDeltaMs = if (lastNanos == 0L) 0f else (now - lastNanos) / NANOS_PER_MS
+        val now = UiClock.nanos()
+        frameDeltaMs = if (lastNanos == Long.MIN_VALUE) 0f else (now - lastNanos) / NANOS_PER_MS
         lastNanos = now
+    }
+
+    internal fun reset() {
+        lastNanos = Long.MIN_VALUE
+        frameDeltaMs = 0f
     }
 
     fun deltaMillis(): Float = frameDeltaMs

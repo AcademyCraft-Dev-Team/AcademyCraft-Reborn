@@ -4,10 +4,13 @@ import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import net.minecraft.world.inventory.AbstractContainerMenu
 import org.academy.api.client.gui.animation.EasingFunctions
+import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.SizeMode
-import org.academy.api.client.gui.widget.*
+import org.academy.api.client.gui.widget.ButtonWidget
+import org.academy.api.client.gui.widget.FrameLayoutWidget
+import org.academy.api.client.gui.widget.Widget
 import org.academy.api.client.util.AnimationUtil
 
 internal object MisakaMachineUi {
@@ -17,9 +20,10 @@ internal object MisakaMachineUi {
     const val LABEL_ALPHA = 1f
 
     fun sizeRailButton(button: Widget) {
-        button.layoutParams = WidgetContainer.LayoutParams()
-            .widthMode(SizeMode.MATCH_PARENT)
-            .height(RAIL_BUTTON_HEIGHT)
+        button.lp {
+            widthMode(SizeMode.MATCH_PARENT)
+            height(RAIL_BUTTON_HEIGHT)
+        }
     }
 
     fun playOpenReveal(
@@ -36,6 +40,90 @@ internal object MisakaMachineUi {
             yInterpolator = EasingFunctions.EASE_OUT_CUBIC,
             applyShowFlags = false
         )
+    }
+
+    fun confirmationOverlay(
+        key: String,
+        panelWidth: Float,
+        panelHeight: Float,
+        dismiss: () -> Unit,
+        confirm: () -> Unit
+    ): FrameLayoutWidget = standaloneFrame {
+        lp {
+            matchParent()
+        }
+
+        blendQuad("dim") {
+            lp {
+                matchParent()
+            }
+
+            alpha = 0.72f
+        }
+
+        frame("panel") {
+            lp {
+                size(panelWidth, panelHeight)
+                gravity(Gravity.CENTER)
+            }
+
+            blendQuad("back") {
+                lp {
+                    matchParent()
+                }
+
+                alpha = 0.55f
+            }
+
+            column(spacing = 4f) {
+                lp {
+                    matchParent()
+                    margin(10f)
+                }
+
+                text(Component.translatable("${key}_title").string, "title") {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(14f)
+                    }
+
+                    textSize = 8f * 0.85f
+                }
+
+                text(Component.translatable("${key}_body").string, "body") {
+                    lp {
+                        weight(1f)
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(0f)
+                    }
+
+                    textSize = 8f * 0.7f
+                    alpha = 0.92f
+                }
+
+                row("actions", spacing = 8f) {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(18f)
+                        marginTop(4f)
+                    }
+
+                    add("dismiss", localActionButton("${key}_no", onClick = dismiss)) {
+                        lp {
+                            weight(1f)
+                            size(0f, 18f)
+                        }
+                    }
+
+                    add("confirm", localActionButton("${key}_yes", onClick = confirm)) {
+                        lp {
+                            weight(1f)
+                            size(0f, 18f)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fun menuActionButton(
@@ -75,9 +163,11 @@ internal object MisakaMachineUi {
         }
         button.isEnabled = enabled
         button.alpha = if (enabled) 1f else 0.45f
-        button.layoutParams = LinearLayoutWidget.LayoutParams()
-            .widthMode(SizeMode.MATCH_PARENT)
-            .height(14f)
+        button.lp {
+            widthMode(SizeMode.MATCH_PARENT)
+            height(14f)
+        }
+
         return button
     }
 
@@ -113,24 +203,25 @@ internal object MisakaMachineUi {
         labelGravity: Int,
         labelMarginH: Float,
         onClick: () -> Unit
-    ): ButtonWidget {
-        val button = ButtonWidget()
-        button.background = MisakaNetworkPanelScreen.actionBackground(selected)
-        button.isSelected = selected
-        button.onClickListener = OnClickListener {
-            if (button.isEnabled) {
+    ): ButtonWidget = ButtonWidget().apply {
+        background = MisakaNetworkPanelScreen.actionBackground(selected)
+        isSelected = selected
+        onClickListener = OnClickListener {
+            if (isEnabled) {
                 onClick()
             }
         }
-        button.addChild("label", TextWidget(text).apply {
+
+        text(text, "label") {
+            lp {
+                matchParent()
+                gravity(labelGravity)
+                margin(labelMarginH, 0f, labelMarginH, 0f)
+            }
+
             gravity = labelGravity
             this.textSize = 8f * (scale)
             alpha = LABEL_ALPHA
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .gravity(labelGravity)
-                .margin(labelMarginH, 0f, labelMarginH, 0f)
-        })
-        return button
+        }
     }
 }

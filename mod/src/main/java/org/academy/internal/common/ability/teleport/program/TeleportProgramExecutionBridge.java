@@ -3,15 +3,14 @@ package org.academy.internal.common.ability.teleport.program;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import org.academy.api.server.ability.spatial.SpatialTransferProtection;
 import org.academy.api.common.ability.program.*;
-import org.academy.internal.common.ability.program.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
+import org.academy.api.server.ability.spatial.SpatialTransferProtection;
+import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -195,7 +194,7 @@ public final class TeleportProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<ResourceLocation, ProgramNodeExecutor<?>> result,
+            Map<ResourceLocation, ? super ProgramNodeExecutor<C>> result,
             ResourceLocation id,
             ProgramNodeExecutor<C> executor
     ) {

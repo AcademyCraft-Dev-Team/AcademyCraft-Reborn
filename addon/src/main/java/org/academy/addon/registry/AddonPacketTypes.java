@@ -1,10 +1,5 @@
 package org.academy.addon.registry;
 
-import org.academy.addon.common.network.MentaloutVisualPacket;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.addon.common.darkmatter.network.SyncDarkmatterStatePacket;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterDisassemble;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterGeneration;
@@ -29,213 +24,147 @@ import org.academy.addon.common.mentalout.skills.lv4.PainSuppression;
 import org.academy.addon.common.mentalout.skills.lv5.MindDestruction;
 import org.academy.addon.common.mentalout.skills.lv5.WideAreaInterference;
 import org.academy.addon.common.network.DarkmatterVisualPacket;
+import org.academy.addon.common.network.MentaloutVisualPacket;
+import org.misaka.api.common.network.packet.PacketRegistry;
 import org.misaka.api.common.network.packet.PacketType;
-import org.misaka.api.common.registries.MisakaNetworkRegistries;
-
 import static org.academy.AcademyCraft.MOD_ID;
 
 public final class AddonPacketTypes {
-    public static final DeferredRegister<PacketType<?, ?>> PACKET_TYPES =
-            DeferredRegister.create(MisakaNetworkRegistries.Keys.PACKET_TYPES, MOD_ID);
+    public static final PacketRegistry PACKET_TYPES = new PacketRegistry(MOD_ID);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PainSuppression.TogglePacket>>
-            PAIN_SUPPRESSION_TOGGLE = PACKET_TYPES.register("pain_suppression_toggle",
-            () -> new PacketType<>(PainSuppression.TogglePacket.class, PainSuppression.TogglePacket.CODEC));
+    public static final PacketType<PainSuppression.TogglePacket> PAIN_SUPPRESSION_TOGGLE =
+            PACKET_TYPES.serverbound("pain_suppression_toggle", PainSuppression.TogglePacket.class, () -> PainSuppression.TogglePacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterShaping.CastPacket>>
-            DARKMATTER_SHAPING_CAST = PACKET_TYPES.register("darkmatter_shaping_cast",
-            () -> new PacketType<>(DarkmatterShaping.CastPacket.class, DarkmatterShaping.CastPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, DarkmatterShaping.ResultPacket>>
-            DARKMATTER_SHAPING_RESULT = PACKET_TYPES.register("darkmatter_shaping_result",
-            () -> new PacketType<>(DarkmatterShaping.ResultPacket.class, DarkmatterShaping.ResultPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SyncDarkmatterStatePacket>>
-            SYNC_DARKMATTER_STATE = PACKET_TYPES.register("sync_darkmatter_state",
-            () -> new PacketType<>(SyncDarkmatterStatePacket.class, SyncDarkmatterStatePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterGeneration.ControlPacket>>
-            DARKMATTER_GENERATION_CONTROL = PACKET_TYPES.register("darkmatter_generation_control",
-            () -> new PacketType<>(DarkmatterGeneration.ControlPacket.class, DarkmatterGeneration.ControlPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterPhaseTuning.ControlPacket>>
-            DARKMATTER_PHASE_TUNING_CONTROL = PACKET_TYPES.register("darkmatter_phase_tuning_control",
-            () -> new PacketType<>(DarkmatterPhaseTuning.ControlPacket.class, DarkmatterPhaseTuning.ControlPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterDisassemble.CastPacket>>
-            DARKMATTER_DISASSEMBLE_CAST = PACKET_TYPES.register("darkmatter_disassemble_cast",
-            () -> new PacketType<>(DarkmatterDisassemble.CastPacket.class, DarkmatterDisassemble.CastPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterCut.CastPacket>>
-            DARKMATTER_CUT_CAST = PACKET_TYPES.register("darkmatter_cut_cast",
-            () -> new PacketType<>(DarkmatterCut.CastPacket.class, DarkmatterCut.CastPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterRadiation.StartPacket>>
-            DARKMATTER_RADIATION_START = PACKET_TYPES.register("darkmatter_radiation_start",
-            () -> new PacketType<>(DarkmatterRadiation.StartPacket.class, DarkmatterRadiation.StartPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterRadiation.StopPacket>>
-            DARKMATTER_RADIATION_STOP = PACKET_TYPES.register("darkmatter_radiation_stop",
-            () -> new PacketType<>(DarkmatterRadiation.StopPacket.class, DarkmatterRadiation.StopPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterRepair.TogglePacket>>
-            DARKMATTER_REPAIR_TOGGLE = PACKET_TYPES.register("darkmatter_repair_toggle",
-            () -> new PacketType<>(DarkmatterRepair.TogglePacket.class, DarkmatterRepair.TogglePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterCreation.CastPacket>>
-            DARKMATTER_CREATION_CAST = PACKET_TYPES.register("darkmatter_creation_cast",
-            () -> new PacketType<>(DarkmatterCreation.CastPacket.class, DarkmatterCreation.CastPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterCreation.EditorRequestPacket>>
-            DARKMATTER_CREATION_EDITOR_REQUEST = PACKET_TYPES.register("darkmatter_creation_editor_request",
-            () -> new PacketType<>(DarkmatterCreation.EditorRequestPacket.class, DarkmatterCreation.EditorRequestPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterCreation.SaveBlueprintPacket>>
-            DARKMATTER_CREATION_SAVE = PACKET_TYPES.register("darkmatter_creation_save",
-            () -> new PacketType<>(DarkmatterCreation.SaveBlueprintPacket.class, DarkmatterCreation.SaveBlueprintPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterCreation.SummonPacket>>
-            DARKMATTER_CREATION_SUMMON = PACKET_TYPES.register("darkmatter_creation_summon",
-            () -> new PacketType<>(DarkmatterCreation.SummonPacket.class, DarkmatterCreation.SummonPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterCreation.DismantlePacket>>
-            DARKMATTER_CREATION_DISMANTLE = PACKET_TYPES.register("darkmatter_creation_dismantle",
-            () -> new PacketType<>(DarkmatterCreation.DismantlePacket.class, DarkmatterCreation.DismantlePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, DarkmatterCreation.EditorSnapshotPacket>>
-            DARKMATTER_CREATION_EDITOR_SNAPSHOT = PACKET_TYPES.register("darkmatter_creation_editor_snapshot",
-            () -> new PacketType<>(DarkmatterCreation.EditorSnapshotPacket.class, DarkmatterCreation.EditorSnapshotPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, DarkmatterCreation.RosterDeltaPacket>>
-            DARKMATTER_CREATION_ROSTER_DELTA = PACKET_TYPES.register("darkmatter_creation_roster_delta",
-            () -> new PacketType<>(DarkmatterCreation.RosterDeltaPacket.class, DarkmatterCreation.RosterDeltaPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, DarkmatterCreation.SummonResultPacket>>
-            DARKMATTER_CREATION_SUMMON_RESULT = PACKET_TYPES.register("darkmatter_creation_summon_result",
-            () -> new PacketType<>(DarkmatterCreation.SummonResultPacket.class, DarkmatterCreation.SummonResultPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterSixWings.TogglePacket>>
-            DARKMATTER_SIX_WINGS_TOGGLE = PACKET_TYPES.register("darkmatter_six_wings_toggle",
-            () -> new PacketType<>(DarkmatterSixWings.TogglePacket.class, DarkmatterSixWings.TogglePacket.CODEC));
+    public static final PacketType<DarkmatterShaping.CastPacket> DARKMATTER_SHAPING_CAST =
+            PACKET_TYPES.serverbound("darkmatter_shaping_cast", DarkmatterShaping.CastPacket.class, () -> DarkmatterShaping.CastPacket.CODEC);
+    public static final PacketType<DarkmatterShaping.ResultPacket> DARKMATTER_SHAPING_RESULT =
+            PACKET_TYPES.clientbound("darkmatter_shaping_result", DarkmatterShaping.ResultPacket.class, () -> DarkmatterShaping.ResultPacket.CODEC);
+    public static final PacketType<SyncDarkmatterStatePacket> SYNC_DARKMATTER_STATE =
+            PACKET_TYPES.clientbound("sync_darkmatter_state", SyncDarkmatterStatePacket.class, () -> SyncDarkmatterStatePacket.CODEC);
+    public static final PacketType<DarkmatterGeneration.ControlPacket> DARKMATTER_GENERATION_CONTROL =
+            PACKET_TYPES.serverbound("darkmatter_generation_control", DarkmatterGeneration.ControlPacket.class, () -> DarkmatterGeneration.ControlPacket.CODEC);
+    public static final PacketType<DarkmatterPhaseTuning.ControlPacket> DARKMATTER_PHASE_TUNING_CONTROL =
+            PACKET_TYPES.serverbound("darkmatter_phase_tuning_control", DarkmatterPhaseTuning.ControlPacket.class, () -> DarkmatterPhaseTuning.ControlPacket.CODEC);
+    public static final PacketType<DarkmatterDisassemble.CastPacket> DARKMATTER_DISASSEMBLE_CAST =
+            PACKET_TYPES.serverbound("darkmatter_disassemble_cast", DarkmatterDisassemble.CastPacket.class, () -> DarkmatterDisassemble.CastPacket.CODEC);
+    public static final PacketType<DarkmatterCut.CastPacket> DARKMATTER_CUT_CAST =
+            PACKET_TYPES.serverbound("darkmatter_cut_cast", DarkmatterCut.CastPacket.class, () -> DarkmatterCut.CastPacket.CODEC);
+    public static final PacketType<DarkmatterRadiation.StartPacket> DARKMATTER_RADIATION_START =
+            PACKET_TYPES.serverbound("darkmatter_radiation_start", DarkmatterRadiation.StartPacket.class, () -> DarkmatterRadiation.StartPacket.CODEC);
+    public static final PacketType<DarkmatterRadiation.StopPacket> DARKMATTER_RADIATION_STOP =
+            PACKET_TYPES.serverbound("darkmatter_radiation_stop", DarkmatterRadiation.StopPacket.class, () -> DarkmatterRadiation.StopPacket.CODEC);
+    public static final PacketType<DarkmatterRepair.TogglePacket> DARKMATTER_REPAIR_TOGGLE =
+            PACKET_TYPES.serverbound("darkmatter_repair_toggle", DarkmatterRepair.TogglePacket.class, () -> DarkmatterRepair.TogglePacket.CODEC);
+    public static final PacketType<DarkmatterCreation.CastPacket> DARKMATTER_CREATION_CAST =
+            PACKET_TYPES.serverbound("darkmatter_creation_cast", DarkmatterCreation.CastPacket.class, () -> DarkmatterCreation.CastPacket.CODEC);
+    public static final PacketType<DarkmatterCreation.EditorRequestPacket> DARKMATTER_CREATION_EDITOR_REQUEST =
+            PACKET_TYPES.serverbound("darkmatter_creation_editor_request", DarkmatterCreation.EditorRequestPacket.class, () -> DarkmatterCreation.EditorRequestPacket.CODEC);
+    public static final PacketType<DarkmatterCreation.SaveBlueprintPacket> DARKMATTER_CREATION_SAVE =
+            PACKET_TYPES.serverbound("darkmatter_creation_save", DarkmatterCreation.SaveBlueprintPacket.class, () -> DarkmatterCreation.SaveBlueprintPacket.CODEC);
+    public static final PacketType<DarkmatterCreation.SummonPacket> DARKMATTER_CREATION_SUMMON =
+            PACKET_TYPES.serverbound("darkmatter_creation_summon", DarkmatterCreation.SummonPacket.class, () -> DarkmatterCreation.SummonPacket.CODEC);
+    public static final PacketType<DarkmatterCreation.DismantlePacket> DARKMATTER_CREATION_DISMANTLE =
+            PACKET_TYPES.serverbound("darkmatter_creation_dismantle", DarkmatterCreation.DismantlePacket.class, () -> DarkmatterCreation.DismantlePacket.CODEC);
+    public static final PacketType<DarkmatterCreation.EditorSnapshotPacket> DARKMATTER_CREATION_EDITOR_SNAPSHOT =
+            PACKET_TYPES.clientbound("darkmatter_creation_editor_snapshot", DarkmatterCreation.EditorSnapshotPacket.class, () -> DarkmatterCreation.EditorSnapshotPacket.CODEC);
+    public static final PacketType<DarkmatterCreation.RosterDeltaPacket> DARKMATTER_CREATION_ROSTER_DELTA =
+            PACKET_TYPES.clientbound("darkmatter_creation_roster_delta", DarkmatterCreation.RosterDeltaPacket.class, () -> DarkmatterCreation.RosterDeltaPacket.CODEC);
+    public static final PacketType<DarkmatterCreation.SummonResultPacket> DARKMATTER_CREATION_SUMMON_RESULT =
+            PACKET_TYPES.clientbound("darkmatter_creation_summon_result", DarkmatterCreation.SummonResultPacket.class, () -> DarkmatterCreation.SummonResultPacket.CODEC);
+    public static final PacketType<DarkmatterSixWings.TogglePacket> DARKMATTER_SIX_WINGS_TOGGLE =
+            PACKET_TYPES.serverbound("darkmatter_six_wings_toggle", DarkmatterSixWings.TogglePacket.class, () -> DarkmatterSixWings.TogglePacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, TargetMisidentification.UsePacket>>
-            TARGET_MISIDENTIFICATION_USE = PACKET_TYPES.register("target_misidentification_use",
-            () -> new PacketType<>(TargetMisidentification.UsePacket.class, TargetMisidentification.UsePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MentalIntervention.UsePacket>>
-            MENTAL_INTERVENTION_USE = PACKET_TYPES.register("mental_intervention_use",
-            () -> new PacketType<>(MentalIntervention.UsePacket.class, MentalIntervention.UsePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MentalStupor.UsePacket>>
-            MENTAL_STUPOR_USE = PACKET_TYPES.register("mental_stupor_use",
-            () -> new PacketType<>(MentalStupor.UsePacket.class, MentalStupor.UsePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MindDestruction.UsePacket>>
-            MIND_DESTRUCTION_USE = PACKET_TYPES.register("mind_destruction_use",
-            () -> new PacketType<>(MindDestruction.UsePacket.class, MindDestruction.UsePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MentalResistanceManager.InputPacket>>
-            MENTAL_RESISTANCE_INPUT = PACKET_TYPES.register("mental_resistance_input",
-            () -> new PacketType<>(MentalResistanceManager.InputPacket.class, MentalResistanceManager.InputPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MentalResistanceManager.StatePacket>>
-            MENTAL_RESISTANCE_STATE = PACKET_TYPES.register("mental_resistance_state",
-            () -> new PacketType<>(MentalResistanceManager.StatePacket.class, MentalResistanceManager.StatePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, ImpressionManipulation.UsePacket>>
-            IMPRESSION_MANIPULATION_USE = PACKET_TYPES.register("impression_manipulation_use",
-            () -> new PacketType<>(ImpressionManipulation.UsePacket.class, ImpressionManipulation.UsePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, CommandPositioning.UsePacket>>
-            COMMAND_POSITIONING_USE = PACKET_TYPES.register("command_positioning_use",
-            () -> new PacketType<>(CommandPositioning.UsePacket.class, CommandPositioning.UsePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MentalIntrusionManager.TogglePacket>>
-            MENTAL_INTRUSION_TOGGLE = PACKET_TYPES.register("mental_intrusion_toggle",
-            () -> new PacketType<>(MentalIntrusionManager.TogglePacket.class, MentalIntrusionManager.TogglePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MentalIntrusionManager.DistortionPacket>>
-            SENSORY_DISTORTION_TOGGLE = PACKET_TYPES.register("sensory_distortion_toggle",
-            () -> new PacketType<>(MentalIntrusionManager.DistortionPacket.class, MentalIntrusionManager.DistortionPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MentalIntrusionManager.ReadyPacket>>
-            MENTAL_INTRUSION_READY = PACKET_TYPES.register("mental_intrusion_ready",
-            () -> new PacketType<>(MentalIntrusionManager.ReadyPacket.class, MentalIntrusionManager.ReadyPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MentalIntrusionManager.ClientStopPacket>>
-            MENTAL_INTRUSION_CLIENT_STOP = PACKET_TYPES.register("mental_intrusion_client_stop",
-            () -> new PacketType<>(MentalIntrusionManager.ClientStopPacket.class, MentalIntrusionManager.ClientStopPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MentalIntrusionManager.BeginPacket>>
-            MENTAL_INTRUSION_BEGIN = PACKET_TYPES.register("mental_intrusion_begin",
-            () -> new PacketType<>(MentalIntrusionManager.BeginPacket.class, MentalIntrusionManager.BeginPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MentalIntrusionManager.EndPacket>>
-            MENTAL_INTRUSION_END = PACKET_TYPES.register("mental_intrusion_end",
-            () -> new PacketType<>(MentalIntrusionManager.EndPacket.class, MentalIntrusionManager.EndPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MentalIntrusionManager.PerceptionPacket>>
-            MENTAL_PERCEPTION_UPDATE = PACKET_TYPES.register("mental_perception_update",
-            () -> new PacketType<>(MentalIntrusionManager.PerceptionPacket.class, MentalIntrusionManager.PerceptionPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PlayerControlSessionManager.TogglePacket>>
-            MENTAL_TAKEOVER_TOGGLE = PACKET_TYPES.register("mental_takeover_toggle",
-            () -> new PacketType<>(PlayerControlSessionManager.TogglePacket.class, PlayerControlSessionManager.TogglePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PlayerControlSessionManager.ReadyPacket>>
-            MENTAL_TAKEOVER_READY = PACKET_TYPES.register("mental_takeover_ready",
-            () -> new PacketType<>(PlayerControlSessionManager.ReadyPacket.class, PlayerControlSessionManager.ReadyPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PlayerControlSessionManager.IntentPacket>>
-            MENTAL_TAKEOVER_INTENT = PACKET_TYPES.register("mental_takeover_intent",
-            () -> new PacketType<>(PlayerControlSessionManager.IntentPacket.class, PlayerControlSessionManager.IntentPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PlayerControlSessionManager.InventoryActionPacket>>
-            MENTAL_TAKEOVER_INVENTORY_ACTION = PACKET_TYPES.register("mental_takeover_inventory_action",
-            () -> new PacketType<>(PlayerControlSessionManager.InventoryActionPacket.class, PlayerControlSessionManager.InventoryActionPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PlayerControlSessionManager.StrugglePacket>>
-            MENTAL_TAKEOVER_STRUGGLE = PACKET_TYPES.register("mental_takeover_struggle",
-            () -> new PacketType<>(PlayerControlSessionManager.StrugglePacket.class, PlayerControlSessionManager.StrugglePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PlayerControlSessionManager.AppliedFramePacket>>
-            MENTAL_TAKEOVER_APPLIED = PACKET_TYPES.register("mental_takeover_applied",
-            () -> new PacketType<>(PlayerControlSessionManager.AppliedFramePacket.class, PlayerControlSessionManager.AppliedFramePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PlayerControlSessionManager.StopRequestPacket>>
-            MENTAL_TAKEOVER_STOP = PACKET_TYPES.register("mental_takeover_stop",
-            () -> new PacketType<>(PlayerControlSessionManager.StopRequestPacket.class, PlayerControlSessionManager.StopRequestPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, PlayerControlSessionManager.BeginPacket>>
-            MENTAL_TAKEOVER_BEGIN = PACKET_TYPES.register("mental_takeover_begin",
-            () -> new PacketType<>(PlayerControlSessionManager.BeginPacket.class, PlayerControlSessionManager.BeginPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, PlayerControlSessionManager.AuthorizedFramePacket>>
-            MENTAL_TAKEOVER_FRAME = PACKET_TYPES.register("mental_takeover_frame",
-            () -> new PacketType<>(PlayerControlSessionManager.AuthorizedFramePacket.class, PlayerControlSessionManager.AuthorizedFramePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, PlayerControlSessionManager.StatusPacket>>
-            MENTAL_TAKEOVER_STATUS = PACKET_TYPES.register("mental_takeover_status",
-            () -> new PacketType<>(PlayerControlSessionManager.StatusPacket.class, PlayerControlSessionManager.StatusPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, PlayerControlSessionManager.TargetViewStatePacket>>
-            MENTAL_TAKEOVER_TARGET_VIEW = PACKET_TYPES.register("mental_takeover_target_view",
-            () -> new PacketType<>(PlayerControlSessionManager.TargetViewStatePacket.class, PlayerControlSessionManager.TargetViewStatePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, PlayerControlSessionManager.EndPacket>>
-            MENTAL_TAKEOVER_END = PACKET_TYPES.register("mental_takeover_end",
-            () -> new PacketType<>(PlayerControlSessionManager.EndPacket.class, PlayerControlSessionManager.EndPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PrecisionOperationManager.RequestPacket>>
-            PRECISION_OPERATION_REQUEST = PACKET_TYPES.register("precision_operation_request",
-            () -> new PacketType<>(PrecisionOperationManager.RequestPacket.class, PrecisionOperationManager.RequestPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PrecisionOperationManager.SavePacket>>
-            PRECISION_OPERATION_SAVE = PACKET_TYPES.register("precision_operation_save",
-            () -> new PacketType<>(PrecisionOperationManager.SavePacket.class, PrecisionOperationManager.SavePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, PrecisionOperationManager.ExecutePacket>>
-            PRECISION_OPERATION_EXECUTE = PACKET_TYPES.register("precision_operation_execute",
-            () -> new PacketType<>(PrecisionOperationManager.ExecutePacket.class, PrecisionOperationManager.ExecutePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, PrecisionOperationManager.SyncPacket>>
-            PRECISION_OPERATION_SYNC = PACKET_TYPES.register("precision_operation_sync",
-            () -> new PacketType<>(PrecisionOperationManager.SyncPacket.class, PrecisionOperationManager.SyncPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, PrecisionOperationManager.ResultPacket>>
-            PRECISION_OPERATION_RESULT = PACKET_TYPES.register("precision_operation_result",
-            () -> new PacketType<>(PrecisionOperationManager.ResultPacket.class, PrecisionOperationManager.ResultPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MentaloutRosterPackets.FullStartPacket>>
-            MENTALOUT_ROSTER_FULL_START = PACKET_TYPES.register("mentalout_roster_full_start",
-            () -> new PacketType<>(MentaloutRosterPackets.FullStartPacket.class, MentaloutRosterPackets.FullStartPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MentaloutRosterPackets.FullChunkPacket>>
-            MENTALOUT_ROSTER_FULL_CHUNK = PACKET_TYPES.register("mentalout_roster_full_chunk",
-            () -> new PacketType<>(MentaloutRosterPackets.FullChunkPacket.class, MentaloutRosterPackets.FullChunkPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MentaloutRosterPackets.DeltaPacket>>
-            MENTALOUT_ROSTER_DELTA = PACKET_TYPES.register("mentalout_roster_delta",
-            () -> new PacketType<>(MentaloutRosterPackets.DeltaPacket.class, MentaloutRosterPackets.DeltaPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MentaloutRosterPackets.ClearPacket>>
-            MENTALOUT_ROSTER_CLEAR = PACKET_TYPES.register("mentalout_roster_clear",
-            () -> new PacketType<>(MentaloutRosterPackets.ClearPacket.class, MentaloutRosterPackets.ClearPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, MentaloutRosterPackets.ResyncPacket>>
-            MENTALOUT_ROSTER_RESYNC = PACKET_TYPES.register("mentalout_roster_resync",
-            () -> new PacketType<>(MentaloutRosterPackets.ResyncPacket.class, MentaloutRosterPackets.ResyncPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, WideAreaInterference.EnrollPacket>>
-            WIDE_AREA_INTERFERENCE_ENROLL = PACKET_TYPES.register("wide_area_interference_enroll",
-            () -> new PacketType<>(WideAreaInterference.EnrollPacket.class, WideAreaInterference.EnrollPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, WideAreaInterference.CommandPacket>>
-            WIDE_AREA_INTERFERENCE_COMMAND = PACKET_TYPES.register("wide_area_interference_command",
-            () -> new PacketType<>(WideAreaInterference.CommandPacket.class, WideAreaInterference.CommandPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, WideAreaInterference.FeedbackPacket>>
-            WIDE_AREA_INTERFERENCE_FEEDBACK = PACKET_TYPES.register("wide_area_interference_feedback",
-            () -> new PacketType<>(WideAreaInterference.FeedbackPacket.class, WideAreaInterference.FeedbackPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, DarkmatterVisualPacket>>
-            DARKMATTER_VISUAL = PACKET_TYPES.register("darkmatter_visual",
-            () -> new PacketType<>(DarkmatterVisualPacket.class, DarkmatterVisualPacket.CODEC));
+    public static final PacketType<TargetMisidentification.UsePacket> TARGET_MISIDENTIFICATION_USE =
+            PACKET_TYPES.serverbound("target_misidentification_use", TargetMisidentification.UsePacket.class, () -> TargetMisidentification.UsePacket.CODEC);
+    public static final PacketType<MentalIntervention.UsePacket> MENTAL_INTERVENTION_USE =
+            PACKET_TYPES.serverbound("mental_intervention_use", MentalIntervention.UsePacket.class, () -> MentalIntervention.UsePacket.CODEC);
+    public static final PacketType<MentalStupor.UsePacket> MENTAL_STUPOR_USE =
+            PACKET_TYPES.serverbound("mental_stupor_use", MentalStupor.UsePacket.class, () -> MentalStupor.UsePacket.CODEC);
+    public static final PacketType<MindDestruction.UsePacket> MIND_DESTRUCTION_USE =
+            PACKET_TYPES.serverbound("mind_destruction_use", MindDestruction.UsePacket.class, () -> MindDestruction.UsePacket.CODEC);
+    public static final PacketType<MentalResistanceManager.InputPacket> MENTAL_RESISTANCE_INPUT =
+            PACKET_TYPES.serverbound("mental_resistance_input", MentalResistanceManager.InputPacket.class, () -> MentalResistanceManager.InputPacket.CODEC);
+    public static final PacketType<MentalResistanceManager.StatePacket> MENTAL_RESISTANCE_STATE =
+            PACKET_TYPES.clientbound("mental_resistance_state", MentalResistanceManager.StatePacket.class, () -> MentalResistanceManager.StatePacket.CODEC);
+    public static final PacketType<ImpressionManipulation.UsePacket> IMPRESSION_MANIPULATION_USE =
+            PACKET_TYPES.serverbound("impression_manipulation_use", ImpressionManipulation.UsePacket.class, () -> ImpressionManipulation.UsePacket.CODEC);
+    public static final PacketType<CommandPositioning.UsePacket> COMMAND_POSITIONING_USE =
+            PACKET_TYPES.serverbound("command_positioning_use", CommandPositioning.UsePacket.class, () -> CommandPositioning.UsePacket.CODEC);
+    public static final PacketType<MentalIntrusionManager.TogglePacket> MENTAL_INTRUSION_TOGGLE =
+            PACKET_TYPES.serverbound("mental_intrusion_toggle", MentalIntrusionManager.TogglePacket.class, () -> MentalIntrusionManager.TogglePacket.CODEC);
+    public static final PacketType<MentalIntrusionManager.DistortionPacket> SENSORY_DISTORTION_TOGGLE =
+            PACKET_TYPES.serverbound("sensory_distortion_toggle", MentalIntrusionManager.DistortionPacket.class, () -> MentalIntrusionManager.DistortionPacket.CODEC);
+    public static final PacketType<MentalIntrusionManager.ReadyPacket> MENTAL_INTRUSION_READY =
+            PACKET_TYPES.serverbound("mental_intrusion_ready", MentalIntrusionManager.ReadyPacket.class, () -> MentalIntrusionManager.ReadyPacket.CODEC);
+    public static final PacketType<MentalIntrusionManager.ClientStopPacket> MENTAL_INTRUSION_CLIENT_STOP =
+            PACKET_TYPES.serverbound("mental_intrusion_client_stop", MentalIntrusionManager.ClientStopPacket.class, () -> MentalIntrusionManager.ClientStopPacket.CODEC);
+    public static final PacketType<MentalIntrusionManager.BeginPacket> MENTAL_INTRUSION_BEGIN =
+            PACKET_TYPES.clientbound("mental_intrusion_begin", MentalIntrusionManager.BeginPacket.class, () -> MentalIntrusionManager.BeginPacket.CODEC);
+    public static final PacketType<MentalIntrusionManager.EndPacket> MENTAL_INTRUSION_END =
+            PACKET_TYPES.clientbound("mental_intrusion_end", MentalIntrusionManager.EndPacket.class, () -> MentalIntrusionManager.EndPacket.CODEC);
+    public static final PacketType<MentalIntrusionManager.PerceptionPacket> MENTAL_PERCEPTION_UPDATE =
+            PACKET_TYPES.clientbound("mental_perception_update", MentalIntrusionManager.PerceptionPacket.class, () -> MentalIntrusionManager.PerceptionPacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.TogglePacket> MENTAL_TAKEOVER_TOGGLE =
+            PACKET_TYPES.serverbound("mental_takeover_toggle", PlayerControlSessionManager.TogglePacket.class, () -> PlayerControlSessionManager.TogglePacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.ReadyPacket> MENTAL_TAKEOVER_READY =
+            PACKET_TYPES.serverbound("mental_takeover_ready", PlayerControlSessionManager.ReadyPacket.class, () -> PlayerControlSessionManager.ReadyPacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.IntentPacket> MENTAL_TAKEOVER_INTENT =
+            PACKET_TYPES.serverbound("mental_takeover_intent", PlayerControlSessionManager.IntentPacket.class, () -> PlayerControlSessionManager.IntentPacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.InventoryActionPacket> MENTAL_TAKEOVER_INVENTORY_ACTION =
+            PACKET_TYPES.serverbound("mental_takeover_inventory_action", PlayerControlSessionManager.InventoryActionPacket.class, () -> PlayerControlSessionManager.InventoryActionPacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.StrugglePacket> MENTAL_TAKEOVER_STRUGGLE =
+            PACKET_TYPES.serverbound("mental_takeover_struggle", PlayerControlSessionManager.StrugglePacket.class, () -> PlayerControlSessionManager.StrugglePacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.AppliedFramePacket> MENTAL_TAKEOVER_APPLIED =
+            PACKET_TYPES.serverbound("mental_takeover_applied", PlayerControlSessionManager.AppliedFramePacket.class, () -> PlayerControlSessionManager.AppliedFramePacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.StopRequestPacket> MENTAL_TAKEOVER_STOP =
+            PACKET_TYPES.serverbound("mental_takeover_stop", PlayerControlSessionManager.StopRequestPacket.class, () -> PlayerControlSessionManager.StopRequestPacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.BeginPacket> MENTAL_TAKEOVER_BEGIN =
+            PACKET_TYPES.clientbound("mental_takeover_begin", PlayerControlSessionManager.BeginPacket.class, () -> PlayerControlSessionManager.BeginPacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.AuthorizedFramePacket> MENTAL_TAKEOVER_FRAME =
+            PACKET_TYPES.clientbound("mental_takeover_frame", PlayerControlSessionManager.AuthorizedFramePacket.class, () -> PlayerControlSessionManager.AuthorizedFramePacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.StatusPacket> MENTAL_TAKEOVER_STATUS =
+            PACKET_TYPES.clientbound("mental_takeover_status", PlayerControlSessionManager.StatusPacket.class, () -> PlayerControlSessionManager.StatusPacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.TargetViewStatePacket> MENTAL_TAKEOVER_TARGET_VIEW =
+            PACKET_TYPES.clientbound("mental_takeover_target_view", PlayerControlSessionManager.TargetViewStatePacket.class, () -> PlayerControlSessionManager.TargetViewStatePacket.CODEC);
+    public static final PacketType<PlayerControlSessionManager.EndPacket> MENTAL_TAKEOVER_END =
+            PACKET_TYPES.clientbound("mental_takeover_end", PlayerControlSessionManager.EndPacket.class, () -> PlayerControlSessionManager.EndPacket.CODEC);
+    public static final PacketType<PrecisionOperationManager.RequestPacket> PRECISION_OPERATION_REQUEST =
+            PACKET_TYPES.serverbound("precision_operation_request", PrecisionOperationManager.RequestPacket.class, () -> PrecisionOperationManager.RequestPacket.CODEC);
+    public static final PacketType<PrecisionOperationManager.SavePacket> PRECISION_OPERATION_SAVE =
+            PACKET_TYPES.serverbound("precision_operation_save", PrecisionOperationManager.SavePacket.class, () -> PrecisionOperationManager.SavePacket.CODEC);
+    public static final PacketType<PrecisionOperationManager.ExecutePacket> PRECISION_OPERATION_EXECUTE =
+            PACKET_TYPES.serverbound("precision_operation_execute", PrecisionOperationManager.ExecutePacket.class, () -> PrecisionOperationManager.ExecutePacket.CODEC);
+    public static final PacketType<PrecisionOperationManager.SyncPacket> PRECISION_OPERATION_SYNC =
+            PACKET_TYPES.clientbound("precision_operation_sync", PrecisionOperationManager.SyncPacket.class, () -> PrecisionOperationManager.SyncPacket.CODEC);
+    public static final PacketType<PrecisionOperationManager.ResultPacket> PRECISION_OPERATION_RESULT =
+            PACKET_TYPES.clientbound("precision_operation_result", PrecisionOperationManager.ResultPacket.class, () -> PrecisionOperationManager.ResultPacket.CODEC);
+    public static final PacketType<MentaloutRosterPackets.FullStartPacket> MENTALOUT_ROSTER_FULL_START =
+            PACKET_TYPES.clientbound("mentalout_roster_full_start", MentaloutRosterPackets.FullStartPacket.class, () -> MentaloutRosterPackets.FullStartPacket.CODEC);
+    public static final PacketType<MentaloutRosterPackets.FullChunkPacket> MENTALOUT_ROSTER_FULL_CHUNK =
+            PACKET_TYPES.clientbound("mentalout_roster_full_chunk", MentaloutRosterPackets.FullChunkPacket.class, () -> MentaloutRosterPackets.FullChunkPacket.CODEC);
+    public static final PacketType<MentaloutRosterPackets.DeltaPacket> MENTALOUT_ROSTER_DELTA =
+            PACKET_TYPES.clientbound("mentalout_roster_delta", MentaloutRosterPackets.DeltaPacket.class, () -> MentaloutRosterPackets.DeltaPacket.CODEC);
+    public static final PacketType<MentaloutRosterPackets.ClearPacket> MENTALOUT_ROSTER_CLEAR =
+            PACKET_TYPES.clientbound("mentalout_roster_clear", MentaloutRosterPackets.ClearPacket.class, () -> MentaloutRosterPackets.ClearPacket.CODEC);
+    public static final PacketType<MentaloutRosterPackets.ResyncPacket> MENTALOUT_ROSTER_RESYNC =
+            PACKET_TYPES.serverbound("mentalout_roster_resync", MentaloutRosterPackets.ResyncPacket.class, () -> MentaloutRosterPackets.ResyncPacket.CODEC);
+    public static final PacketType<WideAreaInterference.EnrollPacket> WIDE_AREA_INTERFERENCE_ENROLL =
+            PACKET_TYPES.serverbound("wide_area_interference_enroll", WideAreaInterference.EnrollPacket.class, () -> WideAreaInterference.EnrollPacket.CODEC);
+    public static final PacketType<WideAreaInterference.CommandPacket> WIDE_AREA_INTERFERENCE_COMMAND =
+            PACKET_TYPES.serverbound("wide_area_interference_command", WideAreaInterference.CommandPacket.class, () -> WideAreaInterference.CommandPacket.CODEC);
+    public static final PacketType<WideAreaInterference.FeedbackPacket> WIDE_AREA_INTERFERENCE_FEEDBACK =
+            PACKET_TYPES.clientbound("wide_area_interference_feedback", WideAreaInterference.FeedbackPacket.class, () -> WideAreaInterference.FeedbackPacket.CODEC);
+    public static final PacketType<DarkmatterVisualPacket> DARKMATTER_VISUAL =
+            PACKET_TYPES.clientbound("darkmatter_visual", DarkmatterVisualPacket.class, () -> DarkmatterVisualPacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterPhaseTuning.PresetPacket>>
-            DARKMATTER_PHASE_PRESET = PACKET_TYPES.register("darkmatter_phase_preset",
-            () -> new PacketType<>(DarkmatterPhaseTuning.PresetPacket.class, DarkmatterPhaseTuning.PresetPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DarkmatterRadiation.TogglePacket>>
-            DARKMATTER_RADIATION_TOGGLE = PACKET_TYPES.register("darkmatter_radiation_toggle",
-            () -> new PacketType<>(DarkmatterRadiation.TogglePacket.class, DarkmatterRadiation.TogglePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, DarkmatterRadiation.ExposurePacket>>
-            DARKMATTER_RADIATION_EXPOSURE = PACKET_TYPES.register("darkmatter_radiation_exposure",
-            () -> new PacketType<>(DarkmatterRadiation.ExposurePacket.class, DarkmatterRadiation.ExposurePacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, MentaloutVisualPacket>>
-            MENTALOUT_VISUAL = PACKET_TYPES.register("mentalout_visual",
-            () -> new PacketType<>(MentaloutVisualPacket.class, MentaloutVisualPacket.CODEC));
+    public static final PacketType<DarkmatterPhaseTuning.PresetPacket> DARKMATTER_PHASE_PRESET =
+            PACKET_TYPES.serverbound("darkmatter_phase_preset", DarkmatterPhaseTuning.PresetPacket.class, () -> DarkmatterPhaseTuning.PresetPacket.CODEC);
+    public static final PacketType<DarkmatterRadiation.TogglePacket> DARKMATTER_RADIATION_TOGGLE =
+            PACKET_TYPES.serverbound("darkmatter_radiation_toggle", DarkmatterRadiation.TogglePacket.class, () -> DarkmatterRadiation.TogglePacket.CODEC);
+    public static final PacketType<DarkmatterRadiation.ExposurePacket> DARKMATTER_RADIATION_EXPOSURE =
+            PACKET_TYPES.clientbound("darkmatter_radiation_exposure", DarkmatterRadiation.ExposurePacket.class, () -> DarkmatterRadiation.ExposurePacket.CODEC);
+    public static final PacketType<MentaloutVisualPacket> MENTALOUT_VISUAL =
+            PACKET_TYPES.clientbound("mentalout_visual", MentaloutVisualPacket.class, () -> MentaloutVisualPacket.CODEC);
 
     private AddonPacketTypes() {
     }

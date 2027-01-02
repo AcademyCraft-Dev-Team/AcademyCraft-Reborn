@@ -2,7 +2,6 @@ package org.academy.addon.common.darkmatter.skills.lv3;
 
 import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class DarkmatterRadiationTest {
@@ -19,6 +18,8 @@ class DarkmatterRadiationTest {
 
     @Test
     void hemisphereRejectsTargetsBehindCaster() {
+        assertFalse(DarkmatterRadiation.Server.insideFrontHemisphere(
+                new Vec3(0, 0, 10), new Vec3(0, 0, 1), new Vec3(0, 0, 5)));
         assertTrue(DarkmatterRadiation.Server.insideFrontHemisphere(
                 Vec3.ZERO, new Vec3(0, 0, 1), new Vec3(0, 0, 20)));
         assertFalse(DarkmatterRadiation.Server.insideFrontHemisphere(

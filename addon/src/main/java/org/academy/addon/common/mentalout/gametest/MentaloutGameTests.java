@@ -35,6 +35,9 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.mentalout.control.*;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonAttachmentTypes;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.ability.program.ProgramActionTransaction;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.common.gametest.GameTestData;
@@ -43,6 +46,8 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
+import static org.academy.AcademyServices.ABILITIES;
+import static org.academy.AcademyServices.ABILITY_TESTS;
 import static org.academy.AcademyServices.COMBAT;
 
 @GameTestHolder("academy")
@@ -267,6 +272,40 @@ public final class MentaloutGameTests {
     }
 
     private enum Scenario {
+        EMPOWERMENT_SPONSORSHIP("empowerment_sponsorship", 40) {
+            @Override
+            void run(GameTestHelper helper) {
+                var owner = createController(helper, GameType.SURVIVAL);
+                var target = createController(helper, GameType.SURVIVAL);
+                for (var player : List.of(owner, target)) {
+                    ABILITY_TESTS.initialize(helper, player, AddonAbilityCategories.MENTALOUT.get(), 5, 400);
+                }
+                try {
+                    var system = ABILITIES.system(owner);
+                    var skill = AddonSkills.WIDE_AREA_INTERFERENCE.get();
+                    var marker = AddonAttachmentTypes.COORDINATED_TARGET.get();
+                    var targetId = target.getUUID();
+                    var before = system.getPlayerAvailableCP(owner.getUUID());
+                    system.setPlayerAvailableCP(targetId, 5);
+                    helper.assertTrue(MentaloutEmpowermentRuntime.startCoordinated(owner, target)
+                                    && owner.getExistingData(marker).orElse(-1) == target.getId(),
+                            "Coordinated player must have a visible marker");
+                    helper.assertTrue(!system.castCpIfActionSucceeds(target, skill, 28, () -> false)
+                                    && system.getPlayerAvailableCP(owner.getUUID()) == before
+                                    && system.getPlayerAvailableCP(targetId) == 5,
+                            "A cancelled cast must not consume either player's CP");
+                    helper.assertTrue(system.tryTimedOccupation(targetId, 28, skill, 20)
+                                    && system.getPlayerAvailableCP(owner.getUUID()) == before - 23
+                                    && system.getPlayerAvailableCP(targetId) == 0,
+                            "Only the missing CP must be occupied on the coordinator");
+                    MentaloutEmpowermentRuntime.stop(owner);
+                    helper.assertTrue(!owner.hasData(marker), "Stopping coordination must remove the marker");
+                } finally {
+                    MentaloutEmpowermentRuntime.stop(owner);
+                }
+                helper.succeed();
+            }
+        },
         EMPOWERMENT_ROLLBACK("empowerment_rollback", 40) {
             @Override
             void run(GameTestHelper helper) {

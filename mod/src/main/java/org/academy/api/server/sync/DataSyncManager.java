@@ -1,25 +1,21 @@
 package org.academy.api.server.sync;
 
 import net.minecraft.server.players.PlayerList;
-import org.academy.api.common.sync.DataType;
-import org.academy.api.common.sync.SyncKey;
+import org.academy.api.common.sync.SyncField;
 import org.academy.api.common.sync.packet.SyncDataPacket;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 public final class DataSyncManager<V> {
-    private final SyncKey syncKey;
-    private final DataType<V> type;
+    private final SyncField<V> field;
     private final Map<UUID, V> values = new HashMap<>();
     private final PlayerList playerList;
 
-    public DataSyncManager(SyncKey syncKey, DataType<V> type, PlayerList playerList) {
-        this.syncKey = syncKey;
-        this.type = type;
+    public DataSyncManager(SyncField<V> field, PlayerList playerList) {
+        this.field = field;
         this.playerList = playerList;
     }
 
@@ -27,7 +23,7 @@ public final class DataSyncManager<V> {
         var player = playerList.getPlayer(key);
         if (player != null) {
             values.put(key, value);
-            MisakaNetworkServer.send(player, new SyncDataPacket<>(syncKey, type, value));
+            MisakaNetworkServer.send(player, SyncDataPacket.of(field, value));
         }
     }
 

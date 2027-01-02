@@ -1,36 +1,31 @@
 package org.academy.internal.server.world.level.storage;
 
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.core.HolderLookup;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Keyable;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
-import org.academy.api.common.data.SavedDataType;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.SavedDataType;
 import org.academy.internal.common.util.ServerHost;
-import org.academy.internal.server.wireless.WirelessManager;
 import org.academy.internal.server.misaka.MisakaComputeIndex;
+import org.academy.internal.server.wireless.WirelessManager;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
-
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Stream;
-
 import static org.academy.AcademyCraft.academy;
 
 public final class WirelessNetworkData extends SavedData {
+    public static final String DEFAULT_PASSWORD = "";
+    public static final int DEFAULT_RADIUS = 32;
+    public static final int DEFAULT_MAX_CONNECTIONS = 8;
     private static final Codec<BlockPos> BLOCKPOS_AS_STRING_CODEC = Codec.STRING.flatXmap(
             s -> {
                 try {
@@ -66,16 +61,14 @@ public final class WirelessNetworkData extends SavedData {
         return SAVED_DATA_TYPE.save(this, tag, registries);
     }
     private static final Logger LOGGER = AcademyCraft.getLogger();
-
-    public static final String DEFAULT_PASSWORD = "";
-    public static final int DEFAULT_RADIUS = 32;
-    public static final int DEFAULT_MAX_CONNECTIONS = 8;
     private static final int MAX_AUTO_NAME_SUFFIX = 1_000;
 
     private final DualKeyMap<BlockPos, String, NodeConfig> nodes =
             new DualKeyMap<>(nodeConfig -> nodeConfig.name);
-    private @Nullable transient MinecraftServer owningServer;
-    private @Nullable transient Map<BlockPos, List<BlockPos>> upstreamNodes;
+    private @Nullable
+    transient MinecraftServer owningServer;
+    private @Nullable
+    transient Map<BlockPos, List<BlockPos>> upstreamNodes;
 
     public WirelessNetworkData() {
     }
@@ -88,27 +81,6 @@ public final class WirelessNetworkData extends SavedData {
         var data = SAVED_DATA_TYPE.get(level.getDataStorage());
         data.owningServer = level.getServer();
         return data;
-    }
-
-    private void markTopologyDirty() {
-        upstreamNodes = null;
-        if (owningServer != null) {
-            MisakaComputeIndex.get(owningServer).markTopologyDirty();
-        }
-    }
-
-    List<BlockPos> upstreamNodes(BlockPos node) {
-        if (upstreamNodes == null) {
-            upstreamNodes = new HashMap<>();
-            nodes.getPrimaryMap().forEach((supplier, config) -> {
-                for (var user : config.connectedUsers.keySet()) {
-                    if (nodes.containsPrimary(user)) {
-                        upstreamNodes.computeIfAbsent(user, ignored -> new ArrayList<>()).add(supplier.immutable());
-                    }
-                }
-            });
-        }
-        return upstreamNodes.getOrDefault(node, List.of());
     }
 
     public static String displayName(@Nullable ServerLevel level, @Nullable BlockPos pos, boolean fallbackOverworld) {
@@ -126,6 +98,32 @@ public final class WirelessNetworkData extends SavedData {
             }
         }
         return config != null ? config.name : "";
+    }
+
+    public static String defaultNodeName(BlockPos pos) {
+        return "Node_" + pos.getX() + "_" + pos.getY() + "_" + pos.getZ();
+    }
+
+    private void markTopologyDirty() {
+        upstreamNodes = null;
+        if (owningServer != null) {
+            MisakaComputeIndex.get(owningServer).markTopologyDirty();
+        }
+    }
+
+    List<BlockPos> upstreamNodes(BlockPos node) {
+        if (upstreamNodes == null) {
+            var index = new HashMap<BlockPos, List<BlockPos>>();
+            nodes.getPrimaryMap().forEach((supplier, config) -> {
+                for (var user : config.connectedUsers.keySet()) {
+                    if (nodes.containsPrimary(user)) {
+                        index.computeIfAbsent(user, ignored -> new ArrayList<>()).add(supplier.immutable());
+                    }
+                }
+            });
+            upstreamNodes = index;
+        }
+        return upstreamNodes.getOrDefault(node, List.of());
     }
 
     public boolean registerNode(BlockPos pos, String name, String password, int radius, int maxConnections) {
@@ -167,10 +165,6 @@ public final class WirelessNetworkData extends SavedData {
         setDirty();
         LOGGER.debug("Auto-registered node '{}' at {}", name, pos);
         return config;
-    }
-
-    public static String defaultNodeName(BlockPos pos) {
-        return "Node_" + pos.getX() + "_" + pos.getY() + "_" + pos.getZ();
     }
 
     public boolean unregisterNode(BlockPos pos, ServerLevel level) {

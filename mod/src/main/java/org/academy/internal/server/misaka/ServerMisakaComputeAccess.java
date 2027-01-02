@@ -5,25 +5,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
-import org.academy.api.common.misaka.MisakaComputeAccess;
-import org.academy.api.common.misaka.MisakaComputeDevice;
-import org.academy.api.common.misaka.MisakaComputeDevices;
-import org.academy.api.common.misaka.MisakaComputePresence;
-import org.academy.api.common.misaka.MisakaComputeSpendMode;
+import org.academy.api.common.misaka.*;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
 import org.academy.internal.server.world.level.storage.MisakaPlayerDeviceAllocations;
 import org.jspecify.annotations.Nullable;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
@@ -34,30 +22,49 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     private final ConcurrentHashMap<UUID, Float> budgetMskPerSec = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> budgetNetwork = new HashMap<>();
     private final Map<UUID, Long> allocationRevision = new HashMap<>();
-    private long nextRevision;
-
     private final ConcurrentHashMap<UUID, Map<ResourceLocation, Integer>> effectiveByPlayer = new ConcurrentHashMap<>();
-
     private final ConcurrentHashMap<UUID, Set<ResourceLocation>> previouslyPresent = new ConcurrentHashMap<>();
-
     private final ConcurrentHashMap<UUID, Float> actualRemaining = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Map<ResourceLocation, Float>> forceReserved = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Set<ResourceLocation>> touchedThisTick = new ConcurrentHashMap<>();
-
     private final ConcurrentHashMap<UUID, LinkedHashMap<ResourceLocation, Float>> pendingCalls = new ConcurrentHashMap<>();
-
     private final ConcurrentHashMap<UUID, Float> pendingPoolStart = new ConcurrentHashMap<>();
-
     private final ConcurrentHashMap<UUID, Map<ResourceLocation, Float>> grantedThisTick = new ConcurrentHashMap<>();
-
     private final ConcurrentHashMap<UUID, Float> actualShareAtOpen = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<ResourceLocation, Long> lastErrorLogTick = new ConcurrentHashMap<>();
-
     private final ThreadLocal<Boolean> reentrantOnCompute = ThreadLocal.withInitial(() -> false);
-
+    private long nextRevision;
     private @Nullable MinecraftServer server;
 
     private ServerMisakaComputeAccess() {
+    }
+
+    private static Map<ResourceLocation, Integer> equalSplit(List<MisakaComputeDevice> present) {
+        var next = new LinkedHashMap<ResourceLocation, Integer>();
+        int n = present.size();
+        if (n == 0) {
+            return next;
+        }
+        int base = 100 / n;
+        int rem = 100 - base * n;
+        for (int i = 0; i < present.size(); i++) {
+            int value = base + (i == 0 ? rem : 0);
+            if (value > 0) {
+                next.put(present.get(i).id(), value);
+            }
+        }
+        return next;
+    }
+
+    private static int sumExcept(Map<ResourceLocation, Integer> map, ResourceLocation except) {
+        int sum = 0;
+        for (var entry : map.entrySet()) {
+            if (entry.getKey().equals(except)) {
+                continue;
+            }
+            sum += Math.max(0, entry.getValue());
+        }
+        return sum;
     }
 
     public void bindServer(MinecraftServer server) {
@@ -82,6 +89,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         MisakaLoadedSisterIndex.clearRuntime();
         MisakaOrbitalCharge.clearRuntime();
         MisakaEquipmentRuntime.clearRuntime();
+        MisakaDeviceQuotaSync.clearRuntime();
         MisakaComputeContribution.clearRuntime();
         MisakaComputeUsageTracker.clear();
         MisakaNetworkCoverage.invalidate();
@@ -110,6 +118,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     public void clearPlayer(UUID uuid) {
+        MisakaDeviceQuotaSync.clear(uuid);
         clearRequests(uuid);
         clearWindow(uuid);
         budgetMskPerSec.remove(uuid);
@@ -420,38 +429,29 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         if (player == null || server == null) {
             return;
         }
-        MisakaPlayerDeviceAllocations.get(server).setLastPercents(player.getUUID(), percents);
+        var stored = MisakaPlayerDeviceAllocations.get(server);
+        stored.setLastPercents(player.getUUID(), percents);
         var present = MisakaDevicePresence.presentDevices(player);
         var next = new LinkedHashMap<ResourceLocation, Integer>();
         int sum = 0;
         for (var device : present) {
-            int last = MisakaPlayerDeviceAllocations.get(server).lastPercent(player.getUUID(), device.id());
-            if (last <= 0) {
-                continue;
-            }
-            int value = Math.min(last, 100 - sum);
-            if (value > 0) {
-                next.put(device.id(), value);
-                sum += value;
+            int last = stored.lastPercent(player.getUUID(), device.id());
+            int value = Math.clamp(last, 0, 100 - sum);
+            next.put(device.id(), value);
+            sum += value;
+            if (last > 0 && value == 0) {
+                player.displayClientMessage(Component.translatable(
+                        "message.academy.misaka_device_quota_insufficient",
+                        device.displayName(),
+                        last,
+                        100 - sum
+                ), false);
             }
         }
         effectiveByPlayer.put(player.getUUID(), next);
         previouslyPresent.put(player.getUUID(), new HashSet<>(next.keySet()));
-        for (var device : present) {
-            if (!next.containsKey(device.id())) {
-                int last = MisakaPlayerDeviceAllocations.get(server).lastPercent(player.getUUID(), device.id());
-                if (last > 0) {
-                    player.displayClientMessage(Component.translatable(
-                            "message.academy.misaka_device_quota_insufficient",
-                            device.displayName(),
-                            last,
-                            100 - sum
-                    ), true);
-                }
-            }
-        }
-        MisakaDeviceQuotaSync.sync(player);
         reopenWindow(player);
+        MisakaDeviceQuotaSync.sync(player);
     }
 
     private void refreshPresence(ServerPlayer player) {
@@ -553,34 +553,6 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
             actualRemaining.put(uuid, Math.max(0.0f, expectedActual - opened));
             actualShareAtOpen.putIfAbsent(uuid, expectedActual);
         }
-    }
-
-    private static Map<ResourceLocation, Integer> equalSplit(List<MisakaComputeDevice> present) {
-        var next = new LinkedHashMap<ResourceLocation, Integer>();
-        int n = present.size();
-        if (n == 0) {
-            return next;
-        }
-        int base = 100 / n;
-        int rem = 100 - base * n;
-        for (int i = 0; i < present.size(); i++) {
-            int value = base + (i == 0 ? rem : 0);
-            if (value > 0) {
-                next.put(present.get(i).id(), value);
-            }
-        }
-        return next;
-    }
-
-    private static int sumExcept(Map<ResourceLocation, Integer> map, ResourceLocation except) {
-        int sum = 0;
-        for (var entry : map.entrySet()) {
-            if (entry.getKey().equals(except)) {
-                continue;
-            }
-            sum += Math.max(0, entry.getValue());
-        }
-        return sum;
     }
 
     private void openWindow(ServerPlayer player) {

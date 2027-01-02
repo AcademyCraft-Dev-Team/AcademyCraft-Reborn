@@ -362,8 +362,7 @@ public final class HostileTargetGameTests {
 
     private static State request(ServerPlayer player, Command command) {
         var packet = new Request(command);
-        packet.setPacketListener(player.connection);
-        ZeroDimensionTransferServer.handle(packet);
+        ZeroDimensionTransferServer.handle(packet, new org.misaka.api.server.network.ServerReceiveContext(player.connection));
         var replies = new ArrayList<State>();
         readReplies(player, buffer -> {
             if (NetworkSystem.getPacketTypeById(VarInt.read(buffer)).packetClass() == Response.class) {

@@ -1,7 +1,3 @@
-import org.gradle.api.tasks.compile.JavaCompile
-import org.gradle.api.tasks.javadoc.Javadoc
-import org.gradle.api.tasks.testing.Test
-
 plugins {
     alias(libs.plugins.moddevgradle) apply false
     alias(libs.plugins.kotlin.jvm) apply false
@@ -83,10 +79,33 @@ subprojects {
 
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
+        if (providers.environmentVariable("ACADEMY_DEV_REPORTS").orNull == "xml") {
+            reports.html.required.set(false)
+        }
         if (System.getProperty("golden.update") == "true") {
             systemProperty("golden.update", "true")
         }
     }
+
+    plugins.withType<JavaPlugin> {
+        val testSourceSet = extensions.getByType<SourceSetContainer>().named("test")
+        tasks.register<Test>("fastTest") {
+            description = "Runs the fast unit-test subset without slow integration and stress checks"
+            group = "verification"
+            jvmArgs("-XX:TieredStopAtLevel=1", "-XX:CICompilerCount=2")
+            testClassesDirs = testSourceSet.get().output.classesDirs
+            classpath = testSourceSet.get().runtimeClasspath
+            useJUnitPlatform {
+                excludeTags("slow")
+            }
+        }
+    }
+}
+
+tasks.register("fastTest") {
+    description = "Runs the fast unit-test subset for every JVM module"
+    group = "verification"
+    dependsOn(subprojects.map { it.tasks.named("fastTest") })
 }
 
 val generateMissingPackageInfo = tasks.register("generateMissingPackageInfo") {
@@ -95,6 +114,7 @@ val generateMissingPackageInfo = tasks.register("generateMissingPackageInfo") {
 
     val sourceRoots = listOf(
         layout.projectDirectory.dir("misaka-network/src/main/java").asFile,
+        layout.projectDirectory.dir("misaka-network/src/test/java").asFile,
         layout.projectDirectory.dir("native/src/main/java").asFile,
         layout.projectDirectory.dir("native/src/test/java").asFile,
         layout.projectDirectory.dir("native/src/testFixtures/java").asFile,
@@ -107,6 +127,9 @@ val generateMissingPackageInfo = tasks.register("generateMissingPackageInfo") {
         layout.projectDirectory.dir("hack/src/coremod/java").asFile,
         layout.projectDirectory.dir("addon/src/main/java").asFile,
         layout.projectDirectory.dir("addon/src/test/java").asFile,
+        layout.projectDirectory.dir("sable-compat/src/main/java").asFile,
+        layout.projectDirectory.dir("sable-compat/src/test/java").asFile,
+        layout.projectDirectory.dir("sable-compat/src/gametest/java").asFile,
     ).filter { it.isDirectory }
 
     doLast {

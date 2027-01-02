@@ -7,7 +7,6 @@ import org.academy.api.client.render.graph.type.Gradient;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.graph.type.ValueType;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry;
-
 import java.util.*;
 
 /**
@@ -22,8 +21,10 @@ public final class VfxSimulator {
     private final List<SimNode> nodes = new ArrayList<>();
     private final Map<String, Curve> curves = new LinkedHashMap<>();
     private final Map<String, Gradient> gradients = new LinkedHashMap<>();
+    private final Map<String, Value> defaults = new HashMap<>();
     private final Map<String, Value> liveParams = new LinkedHashMap<>();
     private final Random random;
+    private final TrailSampler trails = new TrailSampler();
     private float time;
 
     public VfxSimulator(List<GraphNode> orderedNodes, VfxNodeRegistry registry) {
@@ -37,6 +38,7 @@ public final class VfxSimulator {
     public VfxSimulator(List<GraphNode> orderedNodes, VfxNodeRegistry registry, long seed, List<GraphParameter> parameters) {
         this.random = new Random(seed);
         for (var p : parameters) {
+            defaults.put(p.id(), p.defaultValue());
             liveParams.put(p.id(), p.defaultValue());
             if (p.type() == ValueType.CURVE) {
                 curves.put(p.id(), p.defaultValue().asCurve());
@@ -49,7 +51,9 @@ public final class VfxSimulator {
             if (factory == null) {
                 throw new IllegalStateException("no VFX node factory for: " + node.type());
             }
-            nodes.add(factory.create(node));
+            var step = factory.create(node);
+            if (step instanceof TrailSampler sampler) trails.include(sampler);
+            else nodes.add(step);
         }
     }
 
@@ -60,11 +64,17 @@ public final class VfxSimulator {
         liveParams.put(parameterId, value);
     }
 
+    public void resetLiveParams() {
+        liveParams.clear();
+        liveParams.putAll(defaults);
+    }
+
     public void step(float dt) {
         var ctx = new SimContext(dt, time, random, curves, gradients, liveParams);
         for (var node : nodes) {
             node.step(buffer, ctx);
         }
+        trails.step(buffer, ctx);
         time += dt;
     }
 

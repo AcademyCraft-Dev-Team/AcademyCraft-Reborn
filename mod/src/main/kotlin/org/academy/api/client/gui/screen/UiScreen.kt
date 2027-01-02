@@ -2,39 +2,22 @@ package org.academy.api.client.gui.screen
 
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.network.chat.Component
+import org.academy.api.client.gui.event.MouseButtonEvent
 import org.academy.api.client.input.CharacterEvent
 import org.academy.api.client.input.KeyEvent
-import org.academy.api.client.gui.event.MouseButtonEvent
-import net.minecraft.network.chat.Component
-import org.academy.api.client.gui.event.CharTypedEvent
-import org.academy.api.client.gui.event.EventType
-import org.academy.api.client.gui.event.MouseEvent
-import org.academy.api.client.gui.imgui.ImGuiUtilApi
-import org.academy.api.client.gui.widget.FrameLayoutWidget
-import org.academy.api.client.gui.event.KeyEvent as GuiKeyEvent
 
-abstract class UiScreen protected constructor(title: Component) : Screen(title), RenderRoot {
+abstract class UiScreen protected constructor(title: Component) : Screen(title), ScreenUiHost {
     private val screenInput = ScreenInput()
-    override val root: FrameLayoutWidget = FrameLayoutWidget()
+    final override val screenUi = ScreenUi()
 
-    override fun init() {
-        ImGuiUtilApi.clearEventsQueue()
-
-        root.apply {
-            name = "root"
-            clearChildren()
-
-            onInit()
-
-            if (!isAttached()) dispatchAttached()
-        }
-    }
+    override fun init() = screenUi.rebuild { onInit() }
 
     protected abstract fun onInit()
 
     override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, a: Float) {
         renderBackground(graphics, mouseX, mouseY, a)
-        ScreenDispatcher.draw(graphics)
+        extractUiLayer(graphics)
     }
 
     override fun renderBackground(graphics: GuiGraphics, mouseX: Int, mouseY: Int, a: Float) {
@@ -43,9 +26,10 @@ abstract class UiScreen protected constructor(title: Component) : Screen(title),
     }
 
     override fun removed() {
-        super.removed()
-        root.apply {
-            if (isAttached()) dispatchDetached()
+        try {
+            super.removed()
+        } finally {
+            screenUi.detach()
         }
     }
 
@@ -66,71 +50,30 @@ abstract class UiScreen protected constructor(title: Component) : Screen(title),
     override fun keyReleased(key: Int, scanCode: Int, modifiers: Int): Boolean =
         keyReleased(KeyEvent(key, scanCode, modifiers))
 
-    open fun keyReleased(event: KeyEvent): Boolean =
-        super.keyReleased(event.key(), event.scancode(), event.modifiers())
-
     override fun charTyped(char: Char, modifiers: Int): Boolean =
         screenInput.charTyped(char, modifiers, ::charTyped)
 
     override fun mouseMoved(mouseX: Double, mouseY: Double) {
-        if (ImGuiUtilApi.wantCaptureMouse()) return
-
-        val event: MouseEvent = MouseEvent.createMoveEvent(mouseX, mouseY)
-        root.dispatchEvent(event)
-        super.mouseMoved(mouseX, mouseY)
+        if (!screenUi.mouseMoved(mouseX, mouseY)) super.mouseMoved(mouseX, mouseY)
     }
 
-    open fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean {
-        if (ImGuiUtilApi.wantCaptureMouse()) return true
+    open fun mouseClicked(e: MouseButtonEvent, isDoubleClick: Boolean): Boolean =
+        screenUi.mouseClicked(e) || super.mouseClicked(e.x(), e.y(), e.button())
 
-        val event: MouseEvent = MouseEvent.createPressEvent(e.x(), e.y(), e.button())
-        root.dispatchEvent(event)
+    open fun mouseReleased(e: MouseButtonEvent): Boolean =
+        screenUi.mouseReleased(e) || super.mouseReleased(e.x(), e.y(), e.button())
 
-        return event.isConsumed || super.mouseClicked(e.x(), e.y(), e.button())
-    }
+    open fun mouseDragged(e: MouseButtonEvent, mouseX: Double, mouseY: Double): Boolean =
+        screenUi.mouseDragged(e, mouseX, mouseY) || super.mouseDragged(e.x(), e.y(), e.button(), mouseX, mouseY)
 
-    open fun mouseReleased(e: MouseButtonEvent): Boolean {
-        if (ImGuiUtilApi.wantCaptureMouse()) return true
+    override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean =
+        screenUi.mouseScrolled(mouseX, mouseY, scrollY) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
 
-        val event: MouseEvent = MouseEvent.createReleaseEvent(e.x(), e.y(), e.button())
-        root.dispatchEvent(event)
-        return event.isConsumed || super.mouseReleased(e.x(), e.y(), e.button())
-    }
+    open fun keyPressed(e: KeyEvent): Boolean = screenUi.keyPressed(e) || super.keyPressed(e.key(), e.scancode(), e.modifiers())
 
-    open fun mouseDragged(e: MouseButtonEvent, mouseX: Double, mouseY: Double): Boolean {
-        if (ImGuiUtilApi.wantCaptureMouse()) return true
+    open fun keyReleased(e: KeyEvent): Boolean = screenUi.keyReleased(e) || super.keyReleased(e.key(), e.scancode(), e.modifiers())
 
-        val event: MouseEvent = MouseEvent.createDragEvent(e.x(), e.y(), e.button(), mouseX, mouseY)
-        root.dispatchEvent(event)
-        return event.isConsumed || super.mouseDragged(e.x(), e.y(), e.button(), mouseX, mouseY)
-    }
-
-    override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
-        if (ImGuiUtilApi.wantCaptureMouse()) return true
-
-        val event = MouseEvent.createScrollEvent(mouseX, mouseY, scrollY)
-        root.dispatchEvent(event)
-        return event.isConsumed || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY)
-    }
-
-    open fun keyPressed(e: KeyEvent): Boolean {
-        if (ImGuiUtilApi.wantCaptureKeyboard()) return true
-
-        val event = GuiKeyEvent(
-            EventType.KEY_PRESSED, e.key(), e.keycode(), e.modifiers()
-        )
-        root.dispatchEvent(event)
-        return event.isConsumed || super.keyPressed(e.key(), e.scancode(), e.modifiers())
-    }
-
-    open fun charTyped(e: CharacterEvent): Boolean {
-        if (ImGuiUtilApi.wantCaptureKeyboard()) return true
-
-        val event = CharTypedEvent(e.codepoint())
-        root.dispatchEvent(event)
-        if (event.isConsumed) return true
-        return dispatchVanillaCharacter(e)
-    }
+    open fun charTyped(e: CharacterEvent): Boolean = screenUi.charTyped(e) || dispatchVanillaCharacter(e)
 
     private fun dispatchVanillaCharacter(e: CharacterEvent): Boolean {
         var consumed = false

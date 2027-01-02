@@ -39,7 +39,8 @@ class SkillProficiencyCoverageTest {
 
     @Test
     void allNonCommonSkillsDeclareAProficiencyPlan() {
-        assertEquals(72, SkillProficiencyProfiles.declaredSkillPaths().size());
+        assertEquals(73, SkillProficiencyProfiles.declaredSkillPaths().size());
+        assertTrue(SkillProficiencyProfiles.isDeclared("academy:forced_evolution"));
         assertTrue(SkillProficiencyProfiles.isDeclared("academy:zero_dimension_point"));
         for (var path : SkillProficiencyProfiles.declaredSkillPaths()) {
             var id = "academy:" + path;

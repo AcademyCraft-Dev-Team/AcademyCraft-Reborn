@@ -1,30 +1,23 @@
 package org.academy.internal.common.ability.aeromanip.field;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.util.ServerHost;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Clientbound;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener, AeromanipFieldSyncPacket> {
+public final class AeromanipFieldSyncPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, AeromanipFieldSyncPacket> CODEC = StreamCodec.of(
             AeromanipFieldSyncPacket::write,
             AeromanipFieldSyncPacket::read
@@ -83,10 +76,6 @@ public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener,
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
-    public void sendTo(ServerPlayer player) {
-        MisakaNetworkServer.send(player, this);
-    }
-
     public static void sendToTracking(ServerPlayer owner, AirflowField field, boolean active) {
         var server = ServerHost.server(owner.serverLevel());
         if (server == null) return;
@@ -98,25 +87,6 @@ public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener,
             if (viewer == owner || viewer.distanceToSqr(center) <= trackingRadius * trackingRadius)
                 packet.sendTo(viewer);
         }
-    }
-
-    public AirflowField toField() {
-        var safeType = Math.clamp(type, 0, AirflowField.Type.values().length - 1);
-        var safeShape = Math.clamp(shape, 0, AirflowField.Shape.values().length - 1);
-        return new AirflowField(fieldId, ownerId,
-                ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(dimension)),
-                AirflowField.Type.values()[safeType], AirflowField.Shape.values()[safeShape],
-                new Vec3(x, y, z), new Vec3(dx, dy, dz),
-                radius, length, strength, durationTicks, proficiencyMilestone);
-    }
-
-    public boolean active() {
-        return active;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, AeromanipFieldSyncPacket> getPacketType() {
-        return PacketTypes.AEROMANIP_FIELD_SYNC.get();
     }
 
     private static void write(ByteBuf buf, AeromanipFieldSyncPacket packet) {
@@ -152,6 +122,24 @@ public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener,
                 buf.readDouble(), buf.readDouble(), buf.readFloat(),
                 ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf)
         );
+    }
+
+    public void sendTo(ServerPlayer player) {
+        MisakaNetworkServer.send(player, this);
+    }
+
+    public AirflowField toField() {
+        var safeType = Math.clamp(type, 0, AirflowField.Type.values().length - 1);
+        var safeShape = Math.clamp(shape, 0, AirflowField.Shape.values().length - 1);
+        return new AirflowField(fieldId, ownerId,
+                ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(dimension)),
+                AirflowField.Type.values()[safeType], AirflowField.Shape.values()[safeShape],
+                new Vec3(x, y, z), new Vec3(dx, dy, dz),
+                radius, length, strength, durationTicks, proficiencyMilestone);
+    }
+
+    public boolean active() {
+        return active;
     }
 
     public static final class Client {

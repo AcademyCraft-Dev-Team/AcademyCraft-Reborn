@@ -1,15 +1,15 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -43,7 +43,6 @@ import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -62,6 +61,11 @@ public final class ChunkSwapService {
     private static final int CARRIER_RESYNC_PASSES = 2;
 
     private static final int CARRIER_RESYNC_RADIUS = 1;
+    private static final List<ActiveSwap> ACTIVE_SWAPS = new ArrayList<>();
+    private static final ArrayDeque<CarrierResync> CARRIER_RESYNCS = new ArrayDeque<>();
+    private static final Map<UUID, String> ENTITY_PRELOADS = new ConcurrentHashMap<>();
+    private static final Map<UUID, StreamedView> STREAMED = new ConcurrentHashMap<>();
+    private static final Map<UUID, UUID> GOD_VIEW_GENERATIONS = new ConcurrentHashMap<>();
 
     private ChunkSwapService() {
     }
@@ -169,41 +173,6 @@ public final class ChunkSwapService {
         return new ChunkRegionSwap.Pair(chunkA, chunkB);
     }
 
-    private static final class ActiveSwap {
-        private final ServerPlayer player;
-        private final UUID opId;
-        private final ServerLevel levelA;
-        private final ServerLevel levelB;
-        private final ChunkLeapSelection source;
-        private final ChunkLeapSelection target;
-        private final boolean movePlayers;
-        private final List<List<Integer>> batches;
-        private int cursor;
-
-        private final List<ServerPlayer> carriedPlayers = new ArrayList<>();
-
-        private final List<CompletableFuture<Void>> lightingTasks = new ArrayList<>();
-
-        private @Nullable CompletableFuture<Void> lightingCompletion;
-        private boolean structureFailure;
-        private String structureFailureReason = "chunk_leap.reason.structure_unsafe";
-
-        private ActiveSwap(ServerPlayer player, UUID opId, ServerLevel levelA, ServerLevel levelB,
-                           ChunkLeapSelection source, ChunkLeapSelection target, List<List<Integer>> batches,
-                           boolean movePlayers) {
-            this.player = player;
-            this.opId = opId;
-            this.levelA = levelA;
-            this.levelB = levelB;
-            this.source = source;
-            this.target = target;
-            this.batches = batches;
-            this.movePlayers = movePlayers;
-        }
-    }
-
-    private static final List<ActiveSwap> ACTIVE_SWAPS = new ArrayList<>();
-
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         var tick = event.getServer().getTickCount();
@@ -299,12 +268,6 @@ public final class ChunkSwapService {
             ChunkRegionSwap.resend(level, chunk);
         }
     }
-
-    private record CarrierResync(ServerPlayer player, ResourceKey<Level> dimension,
-                                 boolean resetCacheCenter, long dueTick) {
-    }
-
-    private static final ArrayDeque<CarrierResync> CARRIER_RESYNCS = new ArrayDeque<>();
 
     private static void scheduleCarrierResync(@Nullable ServerPlayer player, long tick, boolean resetCacheCenter) {
         if (player == null) return;
@@ -406,7 +369,8 @@ public final class ChunkSwapService {
                     releaseEntityPreload(requester, owner);
                 }
             }, () -> {
-                if (releaseEntityPreload(requester, owner)) sendEntityResult(player, op, "chunk_leap.reason.load_failed");
+                if (releaseEntityPreload(requester, owner))
+                    sendEntityResult(player, op, "chunk_leap.reason.load_failed");
             });
         } catch (RuntimeException failure) {
             releaseEntityPreload(requester, owner);
@@ -414,8 +378,6 @@ public final class ChunkSwapService {
             sendEntityResult(player, op, "chunk_leap.reason.load_failed");
         }
     }
-
-    private static final Map<UUID, String> ENTITY_PRELOADS = new ConcurrentHashMap<>();
 
     private static void onOrdinaryEntityTeleport(ServerPlayer player, ChunkLeap skill, MinecraftServer server,
                                                  ChunkLeapPackets.EntityTeleportPacket packet) {
@@ -481,7 +443,8 @@ public final class ChunkSwapService {
                     releaseEntityPreload(requester, owner);
                 }
             }, () -> {
-                if (releaseEntityPreload(requester, owner)) sendEntityResult(player, op, "chunk_leap.reason.load_failed");
+                if (releaseEntityPreload(requester, owner))
+                    sendEntityResult(player, op, "chunk_leap.reason.load_failed");
             });
         } catch (RuntimeException failure) {
             releaseEntityPreload(requester, owner);
@@ -491,7 +454,7 @@ public final class ChunkSwapService {
     }
 
     private static @Nullable String entityAdmission(ServerPlayer player, ChunkLeap skill, ServerLevel source,
-            ServerLevel target, String sourceName, UUID uuid, @Nullable Entity subject, BlockPos column) {
+                                                    ServerLevel target, String sourceName, UUID uuid, @Nullable Entity subject, BlockPos column) {
         if (!skill.isEnabled(player)) return "chunk_leap.reason.cost";
         if (subject == null || !subject.isAlive() || subject.isRemoved() || subject.level() != source
                 || source.getEntity(uuid) != subject || !ChunkMapViewService.wasEntityAdvertised(player, sourceName, uuid)) {
@@ -636,7 +599,7 @@ public final class ChunkSwapService {
         var chunkZ = packet.chunkZ();
 
         if (level.getChunkSource().getChunkNow(chunkX, chunkZ) != null) {
-            MisakaNetworkServer.send(player, ChunkLeapPackets.InspectResultPacket.from(
+            MisakaNetworkServer.send(player, ChunkLeapPackets.InspectResultPacket.from(packet.epoch(),
                     ChunkLeapInspector.inspect(level, chunkX, chunkZ)));
             return;
         }
@@ -645,7 +608,7 @@ public final class ChunkSwapService {
         runAfterPreload(player, ChunkTicketLeaseManager.acquireAndLoad(level, owner, region), () -> {
             try {
                 if (player.isRemoved() || player.hasDisconnected()) return;
-                MisakaNetworkServer.send(player, ChunkLeapPackets.InspectResultPacket.from(
+                MisakaNetworkServer.send(player, ChunkLeapPackets.InspectResultPacket.from(packet.epoch(),
                         ChunkLeapInspector.inspect(level, chunkX, chunkZ)));
             } finally {
                 ChunkTicketLeaseManager.release(owner);
@@ -658,42 +621,6 @@ public final class ChunkSwapService {
         var y = surface >= level.getMinBuildHeight() ? surface + 1 : target.getY();
         return new Vec3(target.getX() + 0.5, y, target.getZ() + 0.5);
     }
-
-    private static final class StreamedView {
-        private final ResourceKey<Level> dimension;
-        private int minChunkX;
-        private int minChunkZ;
-        private int side;
-
-        private final int cacheRadius;
-
-        private final Set<Integer> writtenSlots = new HashSet<>();
-
-        private StreamedView(ResourceKey<Level> dimension, int cacheRadius) {
-            this.dimension = dimension;
-            this.cacheRadius = cacheRadius;
-        }
-
-        private void record(int chunkX, int chunkZ, int radius) {
-            this.minChunkX = chunkX - radius;
-            this.minChunkZ = chunkZ - radius;
-            this.side = radius * 2 + 1;
-            var v = cacheRadius * 2 + 1;
-            for (var dx = 0; dx < side; dx++) {
-                for (var dz = 0; dz < side; dz++) {
-                    writtenSlots.add(slotIndex(minChunkX + dx, minChunkZ + dz, v));
-                }
-            }
-        }
-
-        private boolean covers(int chunkX, int chunkZ) {
-            return side > 0 && chunkX >= minChunkX && chunkZ >= minChunkZ
-                    && chunkX < minChunkX + side && chunkZ < minChunkZ + side;
-        }
-    }
-
-    private static final Map<UUID, StreamedView> STREAMED = new ConcurrentHashMap<>();
-    private static final Map<UUID, UUID> GOD_VIEW_GENERATIONS = new ConcurrentHashMap<>();
 
     private static int slotIndex(int chunkX, int chunkZ, int v) {
         return Math.floorMod(chunkZ, v) * v + Math.floorMod(chunkX, v);
@@ -898,7 +825,7 @@ public final class ChunkSwapService {
     }
 
     static @Nullable String validate(ChunkLeapSelection source, ChunkLeapSelection target,
-                           MinecraftServer server) {
+                                     MinecraftServer server) {
         var reason = validateSelections(source, target);
         if (reason != null) return reason;
         var levelA = server.getLevel(source.dimension());
@@ -910,5 +837,70 @@ public final class ChunkSwapService {
             return "chunk_leap.reason.no_vertical_overlap";
         }
         return null;
+    }
+
+    private static final class ActiveSwap {
+        private final ServerPlayer player;
+        private final UUID opId;
+        private final ServerLevel levelA;
+        private final ServerLevel levelB;
+        private final ChunkLeapSelection source;
+        private final ChunkLeapSelection target;
+        private final boolean movePlayers;
+        private final List<List<Integer>> batches;
+        private final List<ServerPlayer> carriedPlayers = new ArrayList<>();
+        private final List<CompletableFuture<Void>> lightingTasks = new ArrayList<>();
+        private int cursor;
+        private @Nullable CompletableFuture<Void> lightingCompletion;
+        private boolean structureFailure;
+        private String structureFailureReason = "chunk_leap.reason.structure_unsafe";
+
+        private ActiveSwap(ServerPlayer player, UUID opId, ServerLevel levelA, ServerLevel levelB,
+                           ChunkLeapSelection source, ChunkLeapSelection target, List<List<Integer>> batches,
+                           boolean movePlayers) {
+            this.player = player;
+            this.opId = opId;
+            this.levelA = levelA;
+            this.levelB = levelB;
+            this.source = source;
+            this.target = target;
+            this.batches = batches;
+            this.movePlayers = movePlayers;
+        }
+    }
+
+    private record CarrierResync(ServerPlayer player, ResourceKey<Level> dimension,
+                                 boolean resetCacheCenter, long dueTick) {
+    }
+
+    private static final class StreamedView {
+        private final ResourceKey<Level> dimension;
+        private final int cacheRadius;
+        private final Set<Integer> writtenSlots = new HashSet<>();
+        private int minChunkX;
+        private int minChunkZ;
+        private int side;
+
+        private StreamedView(ResourceKey<Level> dimension, int cacheRadius) {
+            this.dimension = dimension;
+            this.cacheRadius = cacheRadius;
+        }
+
+        private void record(int chunkX, int chunkZ, int radius) {
+            this.minChunkX = chunkX - radius;
+            this.minChunkZ = chunkZ - radius;
+            this.side = radius * 2 + 1;
+            var v = cacheRadius * 2 + 1;
+            for (var dx = 0; dx < side; dx++) {
+                for (var dz = 0; dz < side; dz++) {
+                    writtenSlots.add(slotIndex(minChunkX + dx, minChunkZ + dz, v));
+                }
+            }
+        }
+
+        private boolean covers(int chunkX, int chunkZ) {
+            return side > 0 && chunkX >= minChunkX && chunkZ >= minChunkZ
+                    && chunkX < minChunkX + side && chunkZ < minChunkZ + side;
+        }
     }
 }

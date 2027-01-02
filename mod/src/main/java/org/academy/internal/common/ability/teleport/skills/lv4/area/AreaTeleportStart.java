@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.teleport.skills.lv4.area;
 
-import org.academy.api.common.util.BlockUpdateFlags;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -9,7 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -30,6 +28,7 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureTeleports;
+import org.academy.api.common.util.BlockUpdateFlags;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
@@ -37,19 +36,15 @@ import org.academy.internal.common.ability.teleport.TeleportDevices;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.joml.Quaterniond;
 import org.jspecify.annotations.Nullable;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import org.slf4j.Logger;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -66,8 +61,8 @@ public final class AreaTeleportStart {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(RunPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(RunPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var source = AreaTeleportState.selected(player.getUUID());
             var destination = AreaTeleportState.destination(player.getUUID());
             var policy = ProficiencyPolicy.server(player);
@@ -167,18 +162,18 @@ public final class AreaTeleportStart {
         }
 
         public static boolean move(ServerLevel level, ServerPlayer player,
-                            AreaTeleportState.Region source, AreaTeleportState.Region destination,
-                            AreaTeleportState.Transform transform,
-                            boolean swap,
-                            boolean fallProtection) {
+                                   AreaTeleportState.Region source, AreaTeleportState.Region destination,
+                                   AreaTeleportState.Transform transform,
+                                   boolean swap,
+                                   boolean fallProtection) {
             var devices = prepareDevices(level, player, source, destination, transform, swap);
             return devices != null && movePrepared(level, player, source, destination, transform, swap,
                     fallProtection, devices);
         }
 
         private static @Nullable TeleportDevices prepareDevices(ServerLevel level, ServerPlayer player,
-                AreaTeleportState.Region source, AreaTeleportState.Region destination,
-                AreaTeleportState.Transform transform, boolean swap) {
+                                                                AreaTeleportState.Region source, AreaTeleportState.Region destination,
+                                                                AreaTeleportState.Transform transform, boolean swap) {
             var devices = new TeleportDevices();
             try {
                 collectDevices(devices, level, source, destination, transform, true);
@@ -192,8 +187,8 @@ public final class AreaTeleportStart {
         }
 
         private static void collectDevices(TeleportDevices devices, ServerLevel level,
-                AreaTeleportState.Region from, AreaTeleportState.Region to,
-                AreaTeleportState.Transform transform, boolean moving) {
+                                           AreaTeleportState.Region from, AreaTeleportState.Region to,
+                                           AreaTeleportState.Transform transform, boolean moving) {
             for (var pos : BlockPos.betweenClosed(from.min(), from.max())) {
                 var state = level.getBlockState(pos);
                 if (!state.hasBlockEntity()) continue;
@@ -208,8 +203,8 @@ public final class AreaTeleportStart {
         }
 
         private static boolean movePrepared(ServerLevel level, ServerPlayer player,
-                AreaTeleportState.Region source, AreaTeleportState.Region destination,
-                AreaTeleportState.Transform transform, boolean swap, boolean fallProtection, TeleportDevices devices) {
+                                            AreaTeleportState.Region source, AreaTeleportState.Region destination,
+                                            AreaTeleportState.Transform transform, boolean swap, boolean fallProtection, TeleportDevices devices) {
             final List<StructureTeleports.Request> structures;
             final List<StructureTeleports.Request> originalStructures;
             try {
@@ -220,7 +215,9 @@ public final class AreaTeleportStart {
                 if (forward.size() > 8) return false;
                 structures = List.copyOf(forward);
                 originalStructures = List.copyOf(original);
-            } catch (IllegalArgumentException unavailable) { return false; }
+            } catch (IllegalArgumentException unavailable) {
+                return false;
+            }
             var sourceCells = capture(level, source);
             var destinationCells = capture(level, destination);
             var sourceBlockTicks = captureScheduledTicks(level.getBlockTicks(), source);
@@ -598,12 +595,14 @@ public final class AreaTeleportStart {
                         if (cell.tag != null) {
                             var entity = BlockEntity.loadStatic(cursor.immutable(), cell.state, cell.tag,
                                     level.registryAccess());
-                            if (entity == null) throw new IllegalStateException("Cannot restore block entity at " + cursor);
+                            if (entity == null)
+                                throw new IllegalStateException("Cannot restore block entity at " + cursor);
                             if (devices != null) devices.restore(level, entity);
                             level.setBlockEntity(entity);
                             entity.setChanged();
 
-                            if (!changed) level.sendBlockUpdated(entity.getBlockPos(), cell.state, cell.state, Block.UPDATE_CLIENTS);
+                            if (!changed)
+                                level.sendBlockUpdated(entity.getBlockPos(), cell.state, cell.state, Block.UPDATE_CLIENTS);
                         }
                     }
         }
@@ -730,17 +729,11 @@ public final class AreaTeleportStart {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RunPacket extends Packet<ServerGamePacketListenerImpl, RunPacket> {
+    public static final class RunPacket implements Serverbound {
         public static final RunPacket INSTANCE = new RunPacket();
         public static final StreamCodec<ByteBuf, RunPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private RunPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RunPacket> getPacketType() {
-            return PacketTypes.AREA_TELEPORT_START_RUN.get();
         }
     }
 }

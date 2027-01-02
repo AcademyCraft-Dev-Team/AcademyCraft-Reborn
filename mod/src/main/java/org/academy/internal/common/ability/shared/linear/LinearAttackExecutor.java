@@ -11,7 +11,6 @@ import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 import java.util.function.Predicate;
 
@@ -120,6 +119,7 @@ public final class LinearAttackExecutor {
         for (var target : candidates) {
             if (!segmentHits.add(target)) continue;
             if (excludedFoldHits != null && excludedFoldHits.contains(target)) continue;
+            if (!payload.contacts(target, segment)) continue;
 
             var damage = payload.damage(target);
             if (!(damage > 0.0f)) continue;

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalContracts::class)
+
 package org.academy.api.client.gui.dsl
 
 import net.minecraft.resources.ResourceLocation
@@ -6,6 +8,9 @@ import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.texture.TextureSource
 import org.academy.api.client.gui.widget.*
+import kotlin.contracts.ExperimentalContracts
+import kotlin.contracts.InvocationKind.EXACTLY_ONCE
+import kotlin.contracts.contract
 
 fun WidgetContainer.nextChildName(base: String): String {
     if (base !in children) return base
@@ -19,10 +24,8 @@ fun WidgetContainer.text(
     name: String = nextChildName("text"),
     init: TextWidget.() -> Unit = {}
 ): TextWidget {
-    val widget = TextWidget(text)
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, TextWidget(text), init)
 }
 
 fun WidgetContainer.image(
@@ -30,10 +33,8 @@ fun WidgetContainer.image(
     name: String = nextChildName("image"),
     init: ImageWidget.() -> Unit = {}
 ): ImageWidget {
-    val widget = ImageWidget(IdentifierTextureSource(texture))
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, ImageWidget(IdentifierTextureSource(texture)), init)
 }
 
 fun WidgetContainer.image(
@@ -41,10 +42,8 @@ fun WidgetContainer.image(
     name: String = nextChildName("image"),
     init: ImageWidget.() -> Unit = {}
 ): ImageWidget {
-    val widget = ImageWidget(texture)
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, ImageWidget(texture), init)
 }
 
 fun WidgetContainer.monochromeImage(
@@ -52,10 +51,8 @@ fun WidgetContainer.monochromeImage(
     name: String = nextChildName("mono_image"),
     init: MonochromeImageWidget.() -> Unit = {}
 ): MonochromeImageWidget {
-    val widget = MonochromeImageWidget(texture)
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, MonochromeImageWidget(texture), init)
 }
 
 fun WidgetContainer.spriteSheet(
@@ -69,12 +66,11 @@ fun WidgetContainer.spriteSheet(
     name: String = nextChildName("sprite_sheet"),
     init: SpriteSheetWidget.() -> Unit = {}
 ): SpriteSheetWidget {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     val widget = SpriteSheetWidget(
         texture, orientation, sheetWidth, sheetHeight, frameWidth, frameHeight, frameCount
     )
-    addChild(name, widget)
-    init(widget)
-    return widget
+    return add(name, widget, init)
 }
 
 fun WidgetContainer.fill(
@@ -82,20 +78,16 @@ fun WidgetContainer.fill(
     name: String = nextChildName("fill"),
     init: FillWidget.() -> Unit = {}
 ): FillWidget {
-    val widget = FillWidget(color)
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, FillWidget(color), init)
 }
 
 fun WidgetContainer.empty(
     name: String = nextChildName("empty"),
     init: EmptyWidget.() -> Unit = {}
 ): EmptyWidget {
-    val widget = EmptyWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, EmptyWidget(), init)
 }
 
 fun WidgetContainer.blurPanel(
@@ -103,10 +95,8 @@ fun WidgetContainer.blurPanel(
     name: String = nextChildName("blur_panel"),
     init: BlurPanelWidget.() -> Unit = {}
 ): BlurPanelWidget {
-    val widget = BlurPanelWidget(radius)
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, BlurPanelWidget(radius), init)
 }
 
 fun WidgetContainer.roundedRect(
@@ -115,10 +105,8 @@ fun WidgetContainer.roundedRect(
     name: String = nextChildName("rounded_rect"),
     init: RoundedRectWidget.() -> Unit = {}
 ): RoundedRectWidget {
-    val widget = RoundedRectWidget(fillColor, radius)
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, RoundedRectWidget(fillColor, radius), init)
 }
 
 fun WidgetContainer.nineSlice(
@@ -130,27 +118,21 @@ fun WidgetContainer.nineSlice(
     name: String = nextChildName("nine_slice"),
     init: NineSliceWidget.() -> Unit = {}
 ): NineSliceWidget {
-    val widget = NineSliceWidget(texture, left, right, top, bottom)
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, NineSliceWidget(texture, left, right, top, bottom), init)
 }
 
 fun WidgetContainer.blendQuad(
     name: String = nextChildName("blend_quad"),
     init: BlendQuadWidget.() -> Unit = {}
 ): BlendQuadWidget {
-    val widget = BlendQuadWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, BlendQuadWidget(), init)
 }
 
 fun WidgetContainer.button(name: String = nextChildName("button"), init: ButtonWidget.() -> Unit = {}): ButtonWidget {
-    val widget = ButtonWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, ButtonWidget(), init)
 }
 
 fun WidgetContainer.toggle(
@@ -158,31 +140,26 @@ fun WidgetContainer.toggle(
     name: String = nextChildName("toggle"),
     init: ToggleButtonWidget.() -> Unit = {}
 ): ToggleButtonWidget {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     val widget = ToggleButtonWidget()
     widget.isChecked = checked
-    addChild(name, widget)
-    init(widget)
-    return widget
+    return add(name, widget, init)
 }
 
 fun WidgetContainer.radio(
     name: String = nextChildName("radio"),
     init: RadioButtonWidget.() -> Unit = {}
 ): RadioButtonWidget {
-    val widget = RadioButtonWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, RadioButtonWidget(), init)
 }
 
 fun WidgetContainer.progress(
     name: String = nextChildName("progress"),
     init: ProgressBarWidget.() -> Unit = {}
 ): ProgressBarWidget {
-    val widget = ProgressBarWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, ProgressBarWidget(), init)
 }
 
 fun WidgetContainer.textBox(
@@ -190,45 +167,41 @@ fun WidgetContainer.textBox(
     name: String = nextChildName("text_box"),
     init: TextInputWidget.() -> Unit = {}
 ): TextInputWidget {
-    val widget = TextInputWidget(maxLength)
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, TextInputWidget(maxLength), init)
 }
 
 fun WidgetContainer.seekBar(
     name: String = nextChildName("seek_bar"),
     init: SeekBarWidget.() -> Unit = {}
 ): SeekBarWidget {
-    val widget = SeekBarWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, SeekBarWidget(), init)
 }
 
 fun standaloneColumn(spacing: Float = 0f, init: LinearLayoutWidget.() -> Unit = {}): LinearLayoutWidget {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     val widget = LinearLayoutWidget()
     widget.orientation = Orientation.VERTICAL
     widget.spacing = spacing
     widget.layoutParams = LinearLayoutWidget.LayoutParams()
-    init(widget)
-    return widget
+    return widget.apply(init)
 }
 
 fun standaloneRow(spacing: Float = 0f, init: LinearLayoutWidget.() -> Unit = {}): LinearLayoutWidget {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     val widget = LinearLayoutWidget()
     widget.orientation = Orientation.HORIZONTAL
     widget.spacing = spacing
     widget.layoutParams = LinearLayoutWidget.LayoutParams()
-    init(widget)
-    return widget
+    return widget.apply(init)
 }
 
 fun standaloneFrame(init: FrameLayoutWidget.() -> Unit = {}): FrameLayoutWidget {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     val widget = FrameLayoutWidget()
     widget.layoutParams = FrameLayoutWidget.LayoutParams()
-    init(widget)
-    return widget
+    return widget.apply(init)
 }
 
 fun WidgetContainer.column(
@@ -236,12 +209,11 @@ fun WidgetContainer.column(
     spacing: Float = 0f,
     init: LinearLayoutWidget.() -> Unit = {}
 ): LinearLayoutWidget {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     val widget = LinearLayoutWidget()
     widget.orientation = Orientation.VERTICAL
     widget.spacing = spacing
-    addChild(name, widget)
-    init(widget)
-    return widget
+    return add(name, widget, init)
 }
 
 fun WidgetContainer.row(
@@ -249,32 +221,27 @@ fun WidgetContainer.row(
     spacing: Float = 0f,
     init: LinearLayoutWidget.() -> Unit = {}
 ): LinearLayoutWidget {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     val widget = LinearLayoutWidget()
     widget.orientation = Orientation.HORIZONTAL
     widget.spacing = spacing
-    addChild(name, widget)
-    init(widget)
-    return widget
+    return add(name, widget, init)
 }
 
 fun WidgetContainer.anchor(
     name: String = nextChildName("anchor"),
     init: AnchorLayoutWidget.() -> Unit = {}
 ): AnchorLayoutWidget {
-    val widget = AnchorLayoutWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, AnchorLayoutWidget(), init)
 }
 
 fun WidgetContainer.frame(
     name: String = nextChildName("frame"),
     init: FrameLayoutWidget.() -> Unit = {}
 ): FrameLayoutWidget {
-    val widget = FrameLayoutWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, FrameLayoutWidget(), init)
 }
 
 fun WidgetContainer.grid(
@@ -283,42 +250,35 @@ fun WidgetContainer.grid(
     rows: Int = 0,
     init: GridLayoutWidget.() -> Unit = {}
 ): GridLayoutWidget {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     val widget = GridLayoutWidget()
     widget.columns = columns
     widget.rows = rows
-    addChild(name, widget)
-    init(widget)
-    return widget
+    return add(name, widget, init)
 }
 
 fun WidgetContainer.wrap(
     name: String = nextChildName("wrap"),
     init: WrapLayoutWidget.() -> Unit = {}
 ): WrapLayoutWidget {
-    val widget = WrapLayoutWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, WrapLayoutWidget(), init)
 }
 
 fun WidgetContainer.dock(
     name: String = nextChildName("dock"),
     init: DockLayoutWidget.() -> Unit = {}
 ): DockLayoutWidget {
-    val widget = DockLayoutWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, DockLayoutWidget(), init)
 }
 
 fun WidgetContainer.stack(
     name: String = nextChildName("stack"),
     init: StackLayoutWidget.() -> Unit = {}
 ): StackLayoutWidget {
-    val widget = StackLayoutWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, StackLayoutWidget(), init)
 }
 
 fun WidgetContainer.aspect(
@@ -326,10 +286,8 @@ fun WidgetContainer.aspect(
     name: String = nextChildName("aspect"),
     init: AspectLayoutWidget.() -> Unit = {}
 ): AspectLayoutWidget {
-    val widget = AspectLayoutWidget(ratio)
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, AspectLayoutWidget(ratio), init)
 }
 
 fun WidgetContainer.scrollPanel(
@@ -338,11 +296,25 @@ fun WidgetContainer.scrollPanel(
     content: Widget? = null,
     init: ScrollPanelWidget.() -> Unit = {}
 ): ScrollPanelWidget {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     val widget = ScrollPanelWidget(orientation)
     addChild(name, widget)
     if (content != null) widget.setContent(content)
-    init(widget)
-    return widget
+    return widget.apply(init)
+}
+
+fun ScrollPanelWidget.linearContent(
+    name: String = nextChildName("content"),
+    spacing: Float = 0f,
+    init: LinearLayoutWidget.() -> Unit = {}
+): LinearLayoutWidget {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    val list = if (getPanelOrientation() == Orientation.HORIZONTAL) {
+        row(name, spacing) { lp { wrapContent().matchHeight() } }
+    } else {
+        column(name, spacing) { lp { wrapContent().matchWidth() } }
+    }
+    return list.apply(init)
 }
 
 fun WidgetContainer.scrollBar(
@@ -351,20 +323,21 @@ fun WidgetContainer.scrollBar(
     name: String = nextChildName("scroll_bar"),
     init: ScrollBarWidget.() -> Unit = {}
 ): ScrollBarWidget {
-    val widget = ScrollBarWidget(panel, orientation)
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, ScrollBarWidget(panel, orientation), init)
 }
 
 fun WidgetContainer.radioGroup(
     name: String = nextChildName("radio_group"),
     init: RadioGroupWidget.() -> Unit = {}
 ): RadioGroupWidget {
-    val widget = RadioGroupWidget()
-    addChild(name, widget)
-    init(widget)
-    return widget
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(name, RadioGroupWidget(), init)
+}
+
+fun <T : Widget> WidgetContainer.add(widget: T, init: T.() -> Unit = {}): T {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
+    return add(nextChildName("widget"), widget, init)
 }
 
 fun <T : Widget> WidgetContainer.add(
@@ -372,9 +345,9 @@ fun <T : Widget> WidgetContainer.add(
     widget: T,
     init: T.() -> Unit = {}
 ): T {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     addChild(name, widget)
-    init(widget)
-    return widget
+    return widget.apply(init)
 }
 
 fun <T : Widget> WidgetContainer.replace(
@@ -382,9 +355,9 @@ fun <T : Widget> WidgetContainer.replace(
     widget: T,
     init: T.() -> Unit = {}
 ): T {
+    contract { callsInPlace(init, EXACTLY_ONCE) }
     replaceChild(name, widget)
-    init(widget)
-    return widget
+    return widget.apply(init)
 }
 
 fun ButtonWidget.onClick(handler: () -> Unit): ButtonWidget {

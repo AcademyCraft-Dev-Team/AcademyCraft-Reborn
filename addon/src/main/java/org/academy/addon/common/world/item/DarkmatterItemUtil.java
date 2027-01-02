@@ -17,8 +17,8 @@ import org.academy.addon.common.darkmatter.resource.DarkmatterIntegrityCurve;
 import org.academy.addon.registry.AddonItemDataComponents;
 import org.academy.addon.registry.AddonItems;
 import org.jspecify.annotations.Nullable;
-
 import java.util.Set;
+import java.util.function.IntUnaryOperator;
 
 public final class DarkmatterItemUtil {
     private static final Set<Item> VANILLA_DUPLICABLE_MATERIALS = Set.of(
@@ -44,6 +44,7 @@ public final class DarkmatterItemUtil {
             Items.RAW_COPPER
     );
 
+    @SuppressWarnings("unused")
     private DarkmatterItemUtil() {
     }
 
@@ -61,16 +62,15 @@ public final class DarkmatterItemUtil {
     }
 
     public static DarkmatterShape shape(ItemStack stack) {
-        if (stack.getItem() instanceof DarkmatterShapedItem shaped) {
-            return shaped.darkmatterShape();
-        }
-        var item = stack.getItem();
-        if (item instanceof ArrowItem) return DarkmatterShape.ARROW;
-        if (item instanceof CrossbowItem) return DarkmatterShape.CROSSBOW;
-        if (item instanceof ProjectileWeaponItem) return DarkmatterShape.BOW;
-        if (item instanceof TridentItem) return DarkmatterShape.TRIDENT;
-        if (item instanceof MaceItem) return DarkmatterShape.MACE;
-        return DarkmatterShape.TOOL;
+        return switch (stack.getItem()) {
+            case DarkmatterShapedItem shaped -> shaped.darkmatterShape();
+            case ArrowItem unused -> DarkmatterShape.ARROW;
+            case CrossbowItem unused -> DarkmatterShape.CROSSBOW;
+            case ProjectileWeaponItem unused -> DarkmatterShape.BOW;
+            case TridentItem unused -> DarkmatterShape.TRIDENT;
+            case MaceItem unused -> DarkmatterShape.MACE;
+            default -> DarkmatterShape.TOOL;
+        };
     }
 
     public static DarkmatterShapingProfile shapingProfile(ItemStack stack) {
@@ -132,7 +132,7 @@ public final class DarkmatterItemUtil {
 
     public static boolean setIntegrity(ItemStack stack, float value) {
         if (!isNativeEquipment(stack)) return false;
-        return applyIntegrity(stack, new DarkmatterIntegrity(value));
+        return applyIntegrity(stack, value <= 0.0f ? DarkmatterIntegrity.EMPTY : new DarkmatterIntegrity(value));
     }
 
     private static boolean applyIntegrity(ItemStack stack, DarkmatterIntegrity next) {
@@ -217,36 +217,27 @@ public final class DarkmatterItemUtil {
 
     public static boolean toggleEnchantment(RegistryAccess access, ItemStack stack,
                                             ResourceKey<Enchantment> key) {
-        if (stack.isEmpty() || !EnchantmentHelper.canStoreEnchantments(stack)) return false;
-        var registry = access.lookupOrThrow(Registries.ENCHANTMENT);
-        var holder = registry.getOrThrow(key);
-        var enabled = stack.getEnchantmentLevel(holder) > 0;
-        EnchantmentHelper.updateEnchantments(stack,
-                enchantments -> enchantments.set(holder, enabled ? 0 : 1));
-        return true;
+        return updateEnchantment(access, stack, key, level -> level > 0 ? 0 : 1);
     }
 
     public static boolean addEnchantment(RegistryAccess access, ItemStack stack,
                                          ResourceKey<Enchantment> key) {
-        if (stack.isEmpty() || !EnchantmentHelper.canStoreEnchantments(stack)) return false;
-        var registry = access.lookupOrThrow(Registries.ENCHANTMENT);
-        var holder = registry.getOrThrow(key);
-        if (stack.getEnchantmentLevel(holder) > 0) return false;
-        EnchantmentHelper.updateEnchantments(stack, enchantments -> enchantments.set(holder, 1));
-        return true;
+        return updateEnchantment(access, stack, key, level -> level > 0 ? level : 1);
     }
 
-    public static boolean setEnchantmentLevel(
-            RegistryAccess access,
-            ItemStack stack,
-            ResourceKey<Enchantment> key,
-            int level
-    ) {
+    public static boolean setEnchantmentLevel(RegistryAccess access, ItemStack stack,
+                                               ResourceKey<Enchantment> key, int level) {
+        return updateEnchantment(access, stack, key, unused -> Math.max(0, level));
+    }
+
+    private static boolean updateEnchantment(RegistryAccess access, ItemStack stack,
+                                             ResourceKey<Enchantment> key, IntUnaryOperator change) {
         if (stack.isEmpty() || !EnchantmentHelper.canStoreEnchantments(stack)) return false;
         var holder = access.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
-        var normalized = Math.max(0, level);
-        if (stack.getEnchantmentLevel(holder) == normalized) return false;
-        EnchantmentHelper.updateEnchantments(stack, enchantments -> enchantments.set(holder, normalized));
+        var current = stack.getEnchantmentLevel(holder);
+        var next = change.applyAsInt(current);
+        if (current == next) return false;
+        EnchantmentHelper.updateEnchantments(stack, enchantments -> enchantments.set(holder, next));
         return true;
     }
 

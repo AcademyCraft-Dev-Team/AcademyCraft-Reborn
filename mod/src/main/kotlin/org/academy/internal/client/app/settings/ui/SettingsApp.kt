@@ -1,6 +1,5 @@
 package org.academy.internal.client.app.settings.ui
 
-import org.academy.api.client.render.gpu.FilterMode
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.FastColor.ARGB32
@@ -13,6 +12,8 @@ import org.academy.api.client.config.KeyBindingConfig
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator.Companion.ofFloat
 import org.academy.api.client.gui.animation.StateListAnimator
+import org.academy.api.client.gui.drawable.ColorDrawable
+import org.academy.api.client.gui.drawable.StateListDrawable
 import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.event.KeyEvent
 import org.academy.api.client.gui.event.MouseEvent
@@ -20,9 +21,11 @@ import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.widget.*
+import org.academy.api.client.hud.terminal.AppOpening
 import org.academy.api.client.hud.terminal.TerminalConfig
 import org.academy.api.client.hud.terminal.TerminalHud
 import org.academy.api.client.input.InputSystem
+import org.academy.api.client.render.gpu.FilterMode
 import org.academy.api.client.resources.R
 import org.academy.api.common.util.L10n
 import org.academy.internal.client.ability.program.AbilityProgramEditorClient
@@ -70,16 +73,18 @@ object SettingsApp : App {
         }
 
         private val sidePinLabelWidget = TextWidget("").apply {
+            lp {
+                matchParent()
+                gravity(Gravity.CENTER)
+            }
+
             scaleX = 0.7f
             scaleY = 0.7f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .gravity(Gravity.CENTER)
             gravity = Gravity.CENTER
         }
 
         private val sidePinButton = ButtonWidget().apply {
-            addChild("text", sidePinLabelWidget)
+            add("text", sidePinLabelWidget)
             onClickListener = {
                 pendingSidePin = nextSidePin(pendingSidePin)
                 updateHint()
@@ -104,60 +109,86 @@ object SettingsApp : App {
 
         private fun createRoot(): FrameLayoutWidget {
             return standaloneFrame {
-                matchParent()
+                lp {
+                    matchParent()
+                }
 
                 column("content") {
+                    lp {
+                        matchParent()
+                    }
+
                     spacing = 1f
-                    sizeMode(SizeMode.MATCH_PARENT)
 
                     row("top_bar") {
-                        sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+                        lp {
+                            sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+                        }
 
                         button("back_button") {
-                            margin(2f, 2f, 2f, 0f)
-                            size(16f, 16f)
+                            lp {
+                                margin(2f, 2f, 2f, 0f)
+                                size(16f, 16f)
+                            }
+
                             onClick {
                                 TerminalHud.INSTANCE.closeApp()
                             }
+
                             image(R.textures.gui.icon.arrow, "arrow") {
+                                lp {
+                                    matchParent()
+                                }
+
                                 sampler(FilterMode.LINEAR, false)
-                                sizeMode(SizeMode.MATCH_PARENT)
                             }
                         }
 
                         text(name(), "title") {
-                            weight(1f)
-                            height(0f)
-                            gravity(Gravity.CENTER)
+                            lp {
+                                weight(1f)
+                                height(0f)
+                                gravity(Gravity.CENTER)
+                            }
+
                             gravity = Gravity.CENTER
                         }
                     }
 
                     fill(-0x1, "split_line") {
-                        height(1f)
-                        widthMode(SizeMode.MATCH_PARENT)
-                        padding(2f, 0f)
+                        lp {
+                            height(1f)
+                            widthMode(SizeMode.MATCH_PARENT)
+                            padding(2f, 0f)
+                        }
                     }
 
                     createTabBar()
 
                     add("capture_hint", captureHint) {
-                        widthMode(SizeMode.MATCH_PARENT)
-                        height(10f)
-                        gravity(Gravity.CENTER)
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            height(10f)
+                            gravity(Gravity.CENTER)
+                        }
                     }
 
                     panelContainer = frame("panel") {
-                        weight(1f)
-                        widthMode(SizeMode.MATCH_PARENT)
-                        padding(2f)
+                        lp {
+                            weight(1f)
+                            widthMode(SizeMode.MATCH_PARENT)
+                            padding(2f)
+                        }
                     }
 
                     showPage(PAGE_GENERAL)
                 }
 
                 add("capture_layer", captureLayer) {
-                    matchParent()
+                    lp {
+                        matchParent()
+                    }
+
                     isEnabled = false
                     visibility = Widget.Visibility.INVISIBLE
                 }
@@ -166,9 +197,12 @@ object SettingsApp : App {
 
         private fun WidgetContainer.createTabBar(): RadioGroupWidget {
             return radioGroup("tab_bar") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                }
+
                 orientation = Orientation.HORIZONTAL
                 spacing = 2f
-                widthMode(SizeMode.MATCH_PARENT)
 
                 val general = add(
                     "general", createTabButton(
@@ -176,8 +210,10 @@ object SettingsApp : App {
                         PAGE_GENERAL
                     )
                 ) {
-                    weight(1f)
-                    height(14f)
+                    lp {
+                        weight(1f)
+                        height(14f)
+                    }
                 }
                 add(
                     "keybindings", createTabButton(
@@ -185,12 +221,17 @@ object SettingsApp : App {
                         PAGE_KEYBINDINGS
                     )
                 ) {
-                    weight(1f)
-                    height(14f)
+                    lp {
+                        weight(1f)
+                        height(14f)
+                    }
                 }
+
                 add("about", createTabButton("About", PAGE_ABOUT)) {
-                    weight(1f)
-                    height(14f)
+                    lp {
+                        weight(1f)
+                        height(14f)
+                    }
                 }
                 selectButton(general)
             }
@@ -201,13 +242,19 @@ object SettingsApp : App {
                 onClick {
                     showPage(page)
                 }
+
                 val back = fill(0, "back") {
-                    sizeMode(SizeMode.MATCH_PARENT)
+                    lp {
+                        matchParent()
+                    }
                 }
 
                 text(text, "text") {
-                    sizeMode(SizeMode.MATCH_PARENT)
-                    gravity(Gravity.CENTER)
+                    lp {
+                        matchParent()
+                        gravity(Gravity.CENTER)
+                    }
+
                     gravity = Gravity.CENTER
                 }
 
@@ -245,7 +292,9 @@ object SettingsApp : App {
 
         private fun createGeneralPage(): LinearLayoutWidget {
             return standaloneColumn(3f) {
-                sizeMode(SizeMode.MATCH_PARENT)
+                lp {
+                    matchParent()
+                }
 
                 val player = Minecraft.getInstance().player
                 val pvpEnabled = player?.let(PvpSetting::isPvpEnabled) ?: true
@@ -273,32 +322,100 @@ object SettingsApp : App {
                         MisakaNetworkClient.send(DestroyBlocksSetting.SetPacket(enabled))
                     })
                 add("hud_layout", createHudLayoutRow())
+                openingOptions()
+            }
+        }
+
+        private fun WidgetContainer.openingOptions() {
+            val key = "app.academy.settings.general.app_opening"
+            val terminal = TerminalHud.INSTANCE
+            row("opening_header") {
+                lp(height = 12f) { marginTop(4f) }
+                text(L10n[key], "label") {
+                    lp(width = 0f, weight = 1f) { matchHeight() }
+                    gravity = Gravity.CENTER_LEFT
+                }
+                text(L10n["$key.hint"], "hint") {
+                    lp { matchHeight() }
+                    textSize = 7f
+                    alpha = 0.8f
+                    gravity = Gravity.CENTER_RIGHT
+                }
+            }
+            radioGroup("app_opening") {
+                lp(height = 26f)
+                orientation = Orientation.HORIZONTAL
+                spacing = 2f
+                val indicators = mutableMapOf<RadioButtonWidget, Widget>()
+                onSelectionChanged = Consumer { selected ->
+                    indicators.forEach { (button, line) -> line.alpha = if (button === selected) 1f else 0f }
+                }
+                for (opening in AppOpening.entries) {
+                    val id = opening.name.lowercase()
+                    val option = add(id, RadioButtonWidget()) {
+                        lp(width = 0f, weight = 1f) { matchHeight() }
+                        background = StateListDrawable().apply {
+                            addState(Widget.SELECTED, ColorDrawable(0x80000000.toInt()))
+                            addState(Widget.HOVERED, ColorDrawable(R.ui.terminal_hud.control_hover_color))
+                            setDefault(ColorDrawable(R.ui.terminal_hud.control_base_color))
+                        }
+                        text(L10n["$key.$id"], "name") {
+                            lp(height = 14f)
+                            gravity = Gravity.CENTER
+                        }
+                        text("${opening.durationMillis} ms", "duration") {
+                            lp(height = 10f, gravity = Gravity.BOTTOM) { marginBottom(2f) }
+                            gravity = Gravity.CENTER
+                            textSize = 6.5f
+                            alpha = 0.75f
+                        }
+                        indicators[this] = fill(R.ui.terminal_hud.primary_color, "selected") {
+                            lp(height = 1f, gravity = Gravity.BOTTOM)
+                            alpha = 0f
+                        }
+                        onClick { terminal.previewOpening(opening) }
+                    }
+                    if (opening == terminal.appOpening) selectButton(option)
+                }
             }
         }
 
         private fun createHudLayoutRow(): LinearLayoutWidget {
             return standaloneRow(4f) {
-                widthMode(SizeMode.MATCH_PARENT)
-                height(18f)
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(18f)
+                }
 
                 text(L10n["app.academy.settings.general.hud_layout"], "label") {
-                    weight(1f)
-                    height(0f)
-                    gravity(Gravity.CENTER_LEFT)
+                    lp {
+                        weight(1f)
+                        height(0f)
+                        gravity(Gravity.CENTER_LEFT)
+                    }
+
                     gravity = Gravity.CENTER_LEFT
                 }
+
                 button("open") {
-                    size(72f, 14f)
-                    gravity(Gravity.CENTER)
+                    lp {
+                        size(72f, 14f)
+                        gravity(Gravity.CENTER)
+                    }
+
                     onClick {
                         val minecraft = Minecraft.getInstance()
                         minecraft.setScreen(HudLayoutEditorScreen(minecraft.screen))
                     }
+
                     text(L10n["app.academy.settings.general.hud_layout.open"], "text") {
+                        lp {
+                            matchParent()
+                            gravity(Gravity.CENTER)
+                        }
+
                         scaleX = 0.65f
                         scaleY = 0.65f
-                        sizeMode(SizeMode.MATCH_PARENT)
-                        gravity(Gravity.CENTER)
                         gravity = Gravity.CENTER
                     }
                 }
@@ -312,17 +429,27 @@ object SettingsApp : App {
             onChanged: (Boolean) -> Unit
         ): LinearLayoutWidget {
             return standaloneRow(4f) {
-                widthMode(SizeMode.MATCH_PARENT)
-                height(18f)
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(18f)
+                }
 
                 text(text, "label") {
-                    weight(1f)
-                    height(0f)
-                    gravity(Gravity.CENTER_LEFT)
+                    lp {
+                        weight(1f)
+                        height(0f)
+                        gravity(Gravity.CENTER_LEFT)
+                    }
+
                     gravity = Gravity.CENTER_LEFT
                 }
                 var applyingAuthoritativeState = false
                 toggle(checked, "toggle") {
+                    lp {
+                        size(20f, 10f)
+                        gravity(Gravity.CENTER)
+                    }
+
                     setFrameUpdate {
                         val expected = authoritativeState?.invoke()
                         if (expected != null && isChecked != expected) {
@@ -332,8 +459,6 @@ object SettingsApp : App {
                         }
                         true
                     }
-                    size(20f, 10f)
-                    gravity(Gravity.CENTER)
                     onCheckedChange { isChecked ->
                         if (!applyingAuthoritativeState) onChanged(isChecked)
                     }
@@ -343,39 +468,60 @@ object SettingsApp : App {
 
         private fun createKeybindPage(): LinearLayoutWidget {
             return standaloneColumn(1f) {
-                sizeMode(SizeMode.MATCH_PARENT)
+                lp {
+                    matchParent()
+                }
 
                 row("column_header") {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(10f)
+                    }
+
                     spacing = 2f
-                    widthMode(SizeMode.MATCH_PARENT)
-                    height(10f)
 
                     fill(0, "spacer") {
-                        weight(1f)
-                        height(0f)
+                        lp {
+                            weight(1f)
+                            height(0f)
+                        }
                     }
+
                     fill(0, "key_spacer") {
-                        size(44f, 0f)
+                        lp {
+                            size(44f, 0f)
+                        }
                     }
                     text(
                         L10n["app.academy.settings.keybind.toggle"],
                         "toggle_title"
                     ) {
+                        lp {
+                            size(22f, 10f)
+                            gravity(Gravity.CENTER)
+                        }
+
                         scaleX = 0.65f
                         scaleY = 0.65f
-                        size(22f, 10f)
-                        gravity(Gravity.CENTER)
                     }
+
                     fill(0, "rebind_spacer") {
-                        size(26f, 0f)
+                        lp {
+                            size(26f, 0f)
+                        }
                     }
+
                     fill(0, "reset_spacer") {
-                        size(26f, 0f)
+                        lp {
+                            size(26f, 0f)
+                        }
                     }
                 }
 
                 val list = standaloneColumn(2f) {
-                    sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+                    lp {
+                        sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+                    }
 
                     for (section in createGeneralSections()) {
                         if (section.config.keyBindings.keys.all(section.hiddenBindings::contains)) continue
@@ -384,8 +530,10 @@ object SettingsApp : App {
                 }
 
                 scrollPanel(Orientation.VERTICAL, "bindings", list) {
-                    weight(1f)
-                    widthMode(SizeMode.MATCH_PARENT)
+                    lp {
+                        weight(1f)
+                        widthMode(SizeMode.MATCH_PARENT)
+                    }
                 }
             }
         }
@@ -426,7 +574,8 @@ object SettingsApp : App {
                     equipmentConfig
                 ) { updated ->
                     AcademyCraftClient.Config.INSTANCE.setConfig(InputSystem.CONFIG_KEY, updated)
-                }.copy(hiddenBindings = equipmentConfig.keyBindings.keys.filterNot { it.startsWith("equipment.") }.toSet()),
+                }.copy(hiddenBindings = equipmentConfig.keyBindings.keys.filterNot { it.startsWith("equipment.") }
+                    .toSet()),
                 BindingSection(
                     "general_output_control",
                     L10n["app.academy.settings.keybind.group.output_control"],
@@ -459,21 +608,32 @@ object SettingsApp : App {
 
         private fun createBindingSection(sectionInfo: BindingSection): LinearLayoutWidget {
             return standaloneColumn(1f) {
-                sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+                lp {
+                    sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+                }
 
                 row("header") {
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                    }
+
                     spacing = 2f
-                    widthMode(SizeMode.MATCH_PARENT)
 
                     image(sectionInfo.icon, "icon") {
+                        lp {
+                            size(16f, 16f)
+                        }
+
                         sampler(FilterMode.LINEAR, false)
-                        size(16f, 16f)
                     }
 
                     text(sectionInfo.title, "name") {
-                        weight(1f)
-                        height(0f)
-                        gravity(Gravity.CENTER_LEFT)
+                        lp {
+                            weight(1f)
+                            height(0f)
+                            gravity(Gravity.CENTER_LEFT)
+                        }
+
                         gravity = Gravity.CENTER_LEFT
                     }
                 }
@@ -491,29 +651,39 @@ object SettingsApp : App {
             combo: InputSystem.KeyCombination
         ): LinearLayoutWidget {
             return standaloneRow(2f) {
-                widthMode(SizeMode.MATCH_PARENT)
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                }
 
                 text(
                     L10n["key.academy.$bindingName"],
                     "name"
                 ) {
-                    weight(1f)
-                    height(10f)
-                    gravity(Gravity.CENTER_LEFT)
+                    lp {
+                        weight(1f)
+                        height(10f)
+                        gravity(Gravity.CENTER_LEFT)
+                    }
                 }
 
                 val keyLabel = text(displayBinding(combo), "key") {
+                    lp {
+                        width(44f)
+                        height(10f)
+                        gravity(Gravity.CENTER)
+                    }
+
                     scaleX = 0.7f
                     scaleY = 0.7f
-                    width(44f)
-                    height(10f)
-                    gravity(Gravity.CENTER)
                     gravity = Gravity.CENTER
                 }
 
                 toggle(section.config.isKeyBindingEnabled(bindingName), "toggle") {
-                    size(16f, 9f)
-                    gravity(Gravity.CENTER)
+                    lp {
+                        size(16f, 9f)
+                        gravity(Gravity.CENTER)
+                    }
+
                     onCheckedChange { isChecked ->
                         section.config.setKeyBindingEnabled(bindingName, isChecked)
                         InputSystem.setKeyBindingEnabled(bindingName, isChecked)
@@ -523,8 +693,11 @@ object SettingsApp : App {
                 }
 
                 button("rebind") {
-                    size(26f, 12f)
-                    gravity(Gravity.CENTER)
+                    lp {
+                        size(26f, 12f)
+                        gravity(Gravity.CENTER)
+                    }
+
                     onClick {
                         startCapture(section, bindingName, keyLabel)
                     }
@@ -532,16 +705,22 @@ object SettingsApp : App {
                         L10n["app.academy.settings.keybind.rebind"],
                         "text"
                     ) {
+                        lp {
+                            matchParent()
+                            gravity(Gravity.CENTER)
+                        }
+
                         scaleX = 0.7f
                         scaleY = 0.7f
-                        sizeMode(SizeMode.MATCH_PARENT)
-                        gravity(Gravity.CENTER)
                     }
                 }
 
                 button("reset") {
-                    size(26f, 12f)
-                    gravity(Gravity.CENTER)
+                    lp {
+                        size(26f, 12f)
+                        gravity(Gravity.CENTER)
+                    }
+
                     onClick {
                         resetKeyBinding(section, bindingName, keyLabel)
                     }
@@ -549,10 +728,13 @@ object SettingsApp : App {
                         L10n["app.academy.settings.keybind.reset"],
                         "text"
                     ) {
+                        lp {
+                            matchParent()
+                            gravity(Gravity.CENTER)
+                        }
+
                         scaleX = 0.7f
                         scaleY = 0.7f
-                        sizeMode(SizeMode.MATCH_PARENT)
-                        gravity(Gravity.CENTER)
                     }
                 }
             }
@@ -560,25 +742,35 @@ object SettingsApp : App {
 
         private fun createAboutPage(): LinearLayoutWidget {
             return standaloneColumn(2f) {
-                sizeMode(SizeMode.MATCH_PARENT)
+                lp {
+                    matchParent()
+                }
 
                 image(R.textures.gui.icon.icon_settings, "icon") {
-                    size(48f, 48f)
-                    gravity(Gravity.CENTER)
-                    marginTop(12f)
+                    lp {
+                        size(48f, 48f)
+                        gravity(Gravity.CENTER)
+                        marginTop(12f)
+                    }
                 }
 
                 text(AcademyCraft.MOD_NAME, "title") {
-                    height(12f)
-                    gravity(Gravity.CENTER)
+                    lp {
+                        height(12f)
+                        gravity(Gravity.CENTER)
+                    }
+
                     gravity = Gravity.CENTER
                 }
 
                 text("Version " + getModVersion(), "version") {
+                    lp {
+                        height(10f)
+                        gravity(Gravity.CENTER)
+                    }
+
                     scaleX = 0.7f
                     scaleY = 0.7f
-                    height(10f)
-                    gravity(Gravity.CENTER)
                     gravity = Gravity.CENTER
                 }
             }
@@ -595,11 +787,13 @@ object SettingsApp : App {
         private fun createCaptureLayer(): FrameLayoutWidget {
             return object : FrameLayoutWidget() {
                 init {
-                    sidePinButton.layoutParams = LayoutParams()
-                        .size(38f, 12f)
-                        .gravity(Gravity.TOP_RIGHT)
-                        .margin(0f, 2f, 2f, 0f)
-                    addChild("side_pin", sidePinButton)
+                    sidePinButton.lp {
+                        size(38f, 12f)
+                        gravity(Gravity.TOP_RIGHT)
+                        margin(0f, 2f, 2f, 0f)
+                    }
+
+                    add("side_pin", sidePinButton)
                 }
 
                 override fun onKeyPressed(event: KeyEvent) {

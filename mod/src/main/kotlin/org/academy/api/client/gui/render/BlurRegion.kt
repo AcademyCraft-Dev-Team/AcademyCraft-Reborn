@@ -1,5 +1,7 @@
 package org.academy.api.client.gui.render
 
+import org.academy.api.client.gui.frame.DrawOccurrence
+
 /**
  * 屏幕空间模糊区域喵. 坐标基于 GUI 缩放后的逻辑像素.
  *
@@ -12,5 +14,9 @@ data class BlurRegion(
     val width: Float,
     val height: Float,
     val radius: Float,
-    val commandIndex: Int = 0
-)
+    val commandIndex: Int = 0,
+    val occurrence: DrawOccurrence? = null,
+    val bounds: ScissorRect = ScissorRect(x, y, width, height)
+) {
+    fun writeBox(viewport: RenderViewport): PixelBox = viewport.pixels(ScissorRect(x, y, width, height))
+}

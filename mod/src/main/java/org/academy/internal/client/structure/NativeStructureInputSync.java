@@ -5,7 +5,8 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 
 public final class NativeStructureInputSync {
-    private NativeStructureInputSync() {}
+    private NativeStructureInputSync() {
+    }
 
     public static boolean send(Minecraft minecraft) {
         var player = minecraft.player;

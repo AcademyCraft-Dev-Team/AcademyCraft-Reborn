@@ -10,7 +10,6 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 
 public final class AeromanipProgramExecutionBridge {
@@ -105,7 +104,7 @@ public final class AeromanipProgramExecutionBridge {
                     var velocity = inputs.first("velocity");
                     stage(context, velocity.isPresent()
                             ? runtime.pushVelocity(target, direction, ((Number) velocity.get().value()).doubleValue(),
-                                    configuration.power())
+                            configuration.power())
                             : runtime.airflowPush(target, direction, configuration.power()));
                     return ProgramNodeStep.next("flow");
                 });
@@ -470,7 +469,7 @@ public final class AeromanipProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<ResourceLocation, ProgramNodeExecutor<?>> result,
+            Map<ResourceLocation, ? super ProgramNodeExecutor<C>> result,
             ResourceLocation id,
             ProgramNodeExecutor<C> executor
     ) {

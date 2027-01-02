@@ -1,15 +1,12 @@
 package org.academy.internal.common.ability.teleport.skills.lv4.area;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -20,7 +17,6 @@ import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.render.LevelRenderEvent;
-import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
 import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
@@ -28,23 +24,22 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.render.vfx.TargetSelectionRenderer;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.teleport.area.AreaTeleportState;
 import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -191,8 +186,8 @@ public final class AreaTeleportSelect extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(MarkPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(MarkPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!Skills.AREA_TELEPORT_SELECT.get().isEnabled(player)) return;
             var pos = pickBlock(player);
             if (pos == null) return;
@@ -241,22 +236,15 @@ public final class AreaTeleportSelect extends Skill {
     public record Preview(String dimension, BlockPos min, BlockPos max, int color) {
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class MarkPacket extends Packet<ServerGamePacketListenerImpl, MarkPacket> {
+    public static final class MarkPacket implements Serverbound {
         public static final MarkPacket INSTANCE = new MarkPacket();
         public static final StreamCodec<ByteBuf, MarkPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private MarkPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, MarkPacket> getPacketType() {
-            return PacketTypes.AREA_TELEPORT_SELECT_MARK.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.previews.size());
@@ -282,11 +270,6 @@ public final class AreaTeleportSelect extends Skill {
 
         public SyncPacket(List<Preview> previews) {
             this.previews = List.copyOf(previews);
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.AREA_TELEPORT_SYNC.get();
         }
     }
 }

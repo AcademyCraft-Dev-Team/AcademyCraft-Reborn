@@ -8,33 +8,22 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.neoforged.neoforge.entity.PartEntity;
 import org.jspecify.annotations.Nullable;
-
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 
 public final class CombatControllers {
-    public interface Binding {
-        @Nullable LivingEntity attacker(Entity instance, LivingEntity observer);
-    }
-
-    public record Contact(Entity instance, LivingEntity attacker) {
-        public boolean stillTargets(LivingEntity observer) {
-            return !instance.isRemoved() && instance.level() == observer.level()
-                    && resolve(instance, observer) == attacker;
-        }
-    }
-
     private static final ConcurrentHashMap<EntityType<?>, Binding> BINDINGS = new ConcurrentHashMap<>();
-    public interface InstanceSource {
-        Iterable<? extends Entity> loadedInstances(ServerLevel level);
-    }
     private static final CopyOnWriteArrayList<InstanceSource> SOURCES = new CopyOnWriteArrayList<>();
-    private CombatControllers() {}
+
+    private CombatControllers() {
+    }
 
     public static void register(EntityType<?> type, Binding binding) {
-        if (BINDINGS.putIfAbsent(type, binding) != null) throw new IllegalStateException("Duplicate controller for " + type);
+        if (BINDINGS.putIfAbsent(type, binding) != null)
+            throw new IllegalStateException("Duplicate controller for " + type);
     }
 
     public static AutoCloseable registerSource(InstanceSource source) {
@@ -45,7 +34,7 @@ public final class CombatControllers {
     public static boolean directlyTargets(LivingEntity attacker, LivingEntity observer) {
         if (attacker instanceof Mob mob && mob.getTarget() == observer) return true;
         var memory = attacker.getBrain().getMemoryInternal(MemoryModuleType.ATTACK_TARGET);
-        return memory != null && memory.orElse(null) == observer;
+        return Objects.requireNonNullElse(memory, Optional.empty()).orElse(null) == observer;
     }
 
     private static @Nullable LivingEntity resolve(Entity instance, LivingEntity observer) {
@@ -68,7 +57,7 @@ public final class CombatControllers {
     }
 
     private static @Nullable Contact nearestIn(Iterable<? extends Entity> instances, ServerLevel level, LivingEntity observer,
-                                                Predicate<LivingEntity> permitted, double limit, @Nullable Contact best) {
+                                               Predicate<LivingEntity> permitted, double limit, @Nullable Contact best) {
         if (best != null) limit = observer.distanceToSqr(best.attacker);
         for (var instance : instances) {
             if (instance == observer || instance.isRemoved() || instance.level() != level) continue;
@@ -82,5 +71,20 @@ public final class CombatControllers {
             }
         }
         return best;
+    }
+
+    public interface Binding {
+        @Nullable LivingEntity attacker(Entity instance, LivingEntity observer);
+    }
+
+    public interface InstanceSource {
+        Iterable<? extends Entity> loadedInstances(ServerLevel level);
+    }
+
+    public record Contact(Entity instance, LivingEntity attacker) {
+        public boolean stillTargets(LivingEntity observer) {
+            return !instance.isRemoved() && instance.level() == observer.level()
+                    && resolve(instance, observer) == attacker;
+        }
     }
 }

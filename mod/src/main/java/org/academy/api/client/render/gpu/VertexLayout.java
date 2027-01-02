@@ -55,7 +55,7 @@ public final class VertexLayout {
                     if (type == GpuFormat.RG16_SINT) {
                         glVertexAttribIPointer(location, type.components, type.type, custom.stride, offset);
                     } else {
-                        glVertexAttribPointer(location, type.components, type.type, type.type == GL_UNSIGNED_BYTE, custom.stride, offset);
+                        glVertexAttribPointer(location, type.components, type.type, type.type == GL_UNSIGNED_BYTE || type.type == GL_BYTE, custom.stride, offset);
                     }
                     setDivisor(location++, custom.divisor);
                     offset += type.bytes;

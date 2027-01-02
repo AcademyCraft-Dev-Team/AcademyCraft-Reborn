@@ -12,7 +12,6 @@ import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.entitycontrol.PerceptionDecision;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 
 public final class MentalPerceptionRuntime {
@@ -21,10 +20,33 @@ public final class MentalPerceptionRuntime {
     private static final Map<UUID, Set<UUID>> BY_ENTITY = new HashMap<>();
     private static final Map<UUID, Set<UUID>> BY_CONTROLLER = new HashMap<>();
 
+    @SuppressWarnings("unused")
     private MentalPerceptionRuntime() {
     }
 
     public static Handle apply(
+            ServerPlayer controller,
+            LivingEntity observer,
+            LivingEntity hidden,
+            ResourceLocation source,
+            int priority,
+            long expiresAt
+    ) {
+        return new Handle(register(controller, observer, hidden, source, priority, expiresAt));
+    }
+
+    public static void applyUntil(
+            ServerPlayer controller,
+            LivingEntity observer,
+            LivingEntity hidden,
+            ResourceLocation source,
+            int priority,
+            long expiresAt
+    ) {
+        register(controller, observer, hidden, source, priority, expiresAt);
+    }
+
+    private static UUID register(
             ServerPlayer controller,
             LivingEntity observer,
             LivingEntity hidden,
@@ -69,7 +91,7 @@ public final class MentalPerceptionRuntime {
                     player, hidden, true, relation.suppressesAmbient());
         }
         clearNaturalTarget(observer, hidden);
-        return new Handle(id);
+        return id;
     }
 
     public static PerceptionDecision decision(@Nullable LivingEntity observer, @Nullable LivingEntity target) {

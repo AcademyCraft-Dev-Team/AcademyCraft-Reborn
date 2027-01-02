@@ -1,10 +1,10 @@
 package org.academy.api.client.render.vfxgraph.sim;
 
-import java.util.ArrayList;
-import java.util.List;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import org.jspecify.annotations.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class CurveStripBuffer {
     public static final int MAX_STRIPS = 64;
@@ -15,11 +15,22 @@ public final class CurveStripBuffer {
     private int points;
     private int pointBudget = MAX_POINTS;
 
-    public void setPointBudget(int maximum) { pointBudget = Math.clamp(maximum, 0, MAX_POINTS); }
+    public void setPointBudget(int maximum) {
+        pointBudget = Math.clamp(maximum, 0, MAX_POINTS);
+    }
 
-    public void clear() { count = 0; points = 0; }
-    public int count() { return count; }
-    public int pointCount() { return points; }
+    public void clear() {
+        count = 0;
+        points = 0;
+    }
+
+    public int count() {
+        return count;
+    }
+
+    public int pointCount() {
+        return points;
+    }
 
     public CurveStripBuffer renderSnapshot() {
         var copy = new CurveStripBuffer();
@@ -36,7 +47,10 @@ public final class CurveStripBuffer {
         return copy;
     }
 
-    public int remainingPoints() { return Math.max(0, pointBudget - points); }
+    public int remainingPoints() {
+        return Math.max(0, pointBudget - points);
+    }
+
     public Strip strip(int index) {
         if (index < 0 || index >= count) throw new IndexOutOfBoundsException(index);
         return pool.get(index);
@@ -72,24 +86,34 @@ public final class CurveStripBuffer {
         private final Vector3f previousSide = new Vector3f();
         private final Vector3f sampleSide = new Vector3f();
         private int size;
-        private String layer;
+        private String layer = "";
         private float r, g, b, a;
         private boolean closed;
 
-        public Strip() { this(MAX_POINTS_PER_STRIP); }
-        private Strip(int capacity) { data = new float[capacity * 11]; }
+        public Strip() {
+            this(MAX_POINTS_PER_STRIP);
+        }
+
+        private Strip(int capacity) {
+            data = new float[capacity * 11];
+        }
 
         private void reset(int size, String layer, float r, float g, float b, float a) {
             this.size = size;
             this.layer = layer;
-            this.r = r; this.g = g; this.b = b; this.a = a;
+            this.r = r;
+            this.g = g;
+            this.b = b;
+            this.a = a;
             closed = false;
             previousSide.zero();
         }
 
         public void set(int index, Vector3fc position, Vector3fc tangent, Vector3fc normal, float halfWidth, float u) {
             int at = index * 11;
-            data[at] = position.x(); data[at + 1] = position.y(); data[at + 2] = position.z();
+            data[at] = position.x();
+            data[at + 1] = position.y();
+            data[at + 2] = position.z();
             var side = sampleSide.set(normal).cross(tangent);
             if (!side.isFinite() || side.lengthSquared() < 0.000001f) {
                 side.set(previousSide);
@@ -101,9 +125,14 @@ public final class CurveStripBuffer {
             side.normalize();
             if (index > 0 && side.dot(previousSide) < 0) side.negate();
             previousSide.set(side);
-            data[at + 3] = side.x; data[at + 4] = side.y; data[at + 5] = side.z;
-            data[at + 6] = Math.max(0, halfWidth); data[at + 7] = u;
-            data[at + 8] = normal.x(); data[at + 9] = normal.y(); data[at + 10] = normal.z();
+            data[at + 3] = side.x;
+            data[at + 4] = side.y;
+            data[at + 5] = side.z;
+            data[at + 6] = Math.max(0, halfWidth);
+            data[at + 7] = u;
+            data[at + 8] = normal.x();
+            data[at + 9] = normal.y();
+            data[at + 10] = normal.z();
         }
 
         public void finish() {
@@ -116,23 +145,76 @@ public final class CurveStripBuffer {
             }
         }
 
-        public int size() { return size; }
-        public boolean closed() { return closed; }
-        public String layer() { return layer; }
-        public float red() { return r; }
-        public float green() { return g; }
-        public float blue() { return b; }
-        public float alpha() { return a; }
-        public float x(int index) { return data[index * 11]; }
-        public float y(int index) { return data[index * 11 + 1]; }
-        public float z(int index) { return data[index * 11 + 2]; }
-        public float sideX(int index) { return data[index * 11 + 3]; }
-        public float sideY(int index) { return data[index * 11 + 4]; }
-        public float sideZ(int index) { return data[index * 11 + 5]; }
-        public float halfWidth(int index) { return data[index * 11 + 6]; }
-        public float u(int index) { return data[index * 11 + 7]; }
-        public float normalX(int index) { return data[index * 11 + 8]; }
-        public float normalY(int index) { return data[index * 11 + 9]; }
-        public float normalZ(int index) { return data[index * 11 + 10]; }
+        public int size() {
+            return size;
+        }
+
+        public boolean closed() {
+            return closed;
+        }
+
+        public String layer() {
+            return layer;
+        }
+
+        public float red() {
+            return r;
+        }
+
+        public float green() {
+            return g;
+        }
+
+        public float blue() {
+            return b;
+        }
+
+        public float alpha() {
+            return a;
+        }
+
+        public float x(int index) {
+            return data[index * 11];
+        }
+
+        public float y(int index) {
+            return data[index * 11 + 1];
+        }
+
+        public float z(int index) {
+            return data[index * 11 + 2];
+        }
+
+        public float sideX(int index) {
+            return data[index * 11 + 3];
+        }
+
+        public float sideY(int index) {
+            return data[index * 11 + 4];
+        }
+
+        public float sideZ(int index) {
+            return data[index * 11 + 5];
+        }
+
+        public float halfWidth(int index) {
+            return data[index * 11 + 6];
+        }
+
+        public float u(int index) {
+            return data[index * 11 + 7];
+        }
+
+        public float normalX(int index) {
+            return data[index * 11 + 8];
+        }
+
+        public float normalY(int index) {
+            return data[index * 11 + 9];
+        }
+
+        public float normalZ(int index) {
+            return data[index * 11 + 10];
+        }
     }
 }

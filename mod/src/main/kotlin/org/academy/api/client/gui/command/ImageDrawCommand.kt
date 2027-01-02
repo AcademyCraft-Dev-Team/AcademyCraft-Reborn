@@ -1,11 +1,13 @@
 package org.academy.api.client.gui.command
 
-import org.academy.api.client.render.gpu.GpuSampler
-import org.academy.api.client.render.gpu.GpuTextureView
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.TextureBinding
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
+import org.academy.api.client.render.gpu.RenderPipeline
 
 class ImageDrawCommand : PosTexColorRectDrawCommand {
+    @JvmOverloads
     constructor(
         texture: GpuTextureView,
         sampler: GpuSampler,
@@ -22,9 +24,10 @@ class ImageDrawCommand : PosTexColorRectDrawCommand {
         red: Float,
         green: Float,
         blue: Float,
-        alpha: Float
+        alpha: Float,
+        pipeline: RenderPipeline = Render.RenderPipelines.IMAGE
     ) : super(
-        Render.RenderPipelines.IMAGE,
+        pipeline,
         width, height,
         u0, v0, u1, v1, u2, v2, u3, v3,
         red, green, blue, alpha,

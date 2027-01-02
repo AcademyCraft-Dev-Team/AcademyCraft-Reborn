@@ -1,5 +1,6 @@
 package org.academy.mixin.client;
 
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.world.damagesource.DamageSource;
@@ -8,6 +9,8 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.client.ability.VectorReflectionClientRuntime;
+import org.academy.internal.client.animation.YsmAnimationClient;
+import org.academy.internal.common.world.effect.StatusEffects;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -72,10 +75,15 @@ public abstract class MixinClientLivingEntity {
     }
 
     @Inject(method = "getEffect", at = @At("RETURN"), cancellable = true)
-    private void academy$protectVectorReflectionGetEffect(
-            Holder<MobEffect> ignoredEffect,
+    private void academy$resolveClientEffect(
+            Holder<MobEffect> effect,
             CallbackInfoReturnable<@Nullable MobEffectInstance> cir
     ) {
+        if (LivingEntity.class.cast(this) instanceof AbstractClientPlayer player
+                && effect.isBound() && effect.value() instanceof StatusEffects.AnimationSignal) {
+            cir.setReturnValue(YsmAnimationClient.sample(player, effect));
+            return;
+        }
         var instance = cir.getReturnValue();
         if (LivingEntity.class.cast(this) instanceof LocalPlayer player
                 && VectorReflectionClientRuntime.shouldReflectEffect(player, instance)) {

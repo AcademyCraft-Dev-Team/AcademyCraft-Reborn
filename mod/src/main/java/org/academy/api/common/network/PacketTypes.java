@@ -1,116 +1,82 @@
 package org.academy.api.common.network;
 
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.*;
 import org.academy.api.common.ability.packet.SyncAbilityCategoryPacket;
 import org.academy.api.common.ability.packet.SyncAbilityDataPacket;
 import org.academy.api.common.ability.packet.SyncSkillDataPacket;
 import org.academy.api.common.sync.packet.SyncDataPacket;
-import org.academy.api.common.util.UncheckedUtil;
 import org.academy.api.common.vanilla.OpenScreenPacket;
 import org.academy.api.common.wireless.*;
 import org.academy.api.server.ability.SkillTuning;
+import org.misaka.api.common.network.packet.PacketRegistry;
 import org.misaka.api.common.network.packet.PacketType;
-import org.misaka.api.common.registries.MisakaNetworkRegistries;
+import org.misaka.api.common.network.packet.ServerboundRpc;
 
 public final class PacketTypes {
-    public static final DeferredRegister<PacketType<?, ?>> PACKET_TYPES =
-            DeferredRegister.create(MisakaNetworkRegistries.Keys.PACKET_TYPES, AcademyCraft.MOD_ID);
+    public static final PacketRegistry PACKET_TYPES = new PacketRegistry(AcademyCraft.MOD_ID);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SkillSoundPacket>>
-            SKILL_SOUND = PACKET_TYPES.register("skill_sound",
-            () -> new PacketType<>(SkillSoundPacket.class, SkillSoundPacket.CODEC));
+    public static final PacketType<SkillSoundPacket> SKILL_SOUND =
+            PACKET_TYPES.clientbound("skill_sound", SkillSoundPacket.class, () -> SkillSoundPacket.CODEC);
 
-    @SuppressWarnings("unchecked")
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, ?>>
-            SYNC_DATA = PACKET_TYPES.register("sync_data",
-            () -> new PacketType<>(SyncDataPacket.class, UncheckedUtil.uncheckedCast(SyncDataPacket.CODEC)));
+    public static final PacketType<SyncDataPacket> SYNC_DATA =
+            PACKET_TYPES.clientbound("sync_data", SyncDataPacket.class, () -> SyncDataPacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SkillTuning.SyncPacket>>
-            SKILL_TUNING_SYNC = PACKET_TYPES.register("skill_tuning_sync",
-            () -> new PacketType<>(SkillTuning.SyncPacket.class, SkillTuning.SyncPacket.CODEC));
+    public static final PacketType<SkillTuning.SyncPacket> SKILL_TUNING_SYNC =
+            PACKET_TYPES.clientbound("skill_tuning_sync", SkillTuning.SyncPacket.class, () -> SkillTuning.SyncPacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SyncAbilityCategoryPacket>>
-            SYNC_ABILITY_CATEGORY = PACKET_TYPES.register("sync_ability_category",
-            () -> new PacketType<>(SyncAbilityCategoryPacket.class, SyncAbilityCategoryPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SyncAbilityDataPacket>>
-            SYNC_ABILITY_DATA = PACKET_TYPES.register("sync_ability_data",
-            () -> new PacketType<>(SyncAbilityDataPacket.class, SyncAbilityDataPacket.CODEC));
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, SyncSkillDataPacket>>
-            SYNC_SKILL_DATA = PACKET_TYPES.register("sync_skill_data",
-            () -> new PacketType<>(SyncSkillDataPacket.class, SyncSkillDataPacket.CODEC));
+    public static final PacketType<SyncAbilityCategoryPacket> SYNC_ABILITY_CATEGORY =
+            PACKET_TYPES.clientbound("sync_ability_category", SyncAbilityCategoryPacket.class, () -> SyncAbilityCategoryPacket.CODEC);
+    public static final PacketType<SyncAbilityDataPacket> SYNC_ABILITY_DATA =
+            PACKET_TYPES.clientbound("sync_ability_data", SyncAbilityDataPacket.class, () -> SyncAbilityDataPacket.CODEC);
+    public static final PacketType<SyncSkillDataPacket> SYNC_SKILL_DATA =
+            PACKET_TYPES.clientbound("sync_skill_data", SyncSkillDataPacket.class, () -> SyncSkillDataPacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, ConnectNodePacket>>
-            CONNECT_NODE = PACKET_TYPES.register("connect_node",
-            () -> new PacketType<>(ConnectNodePacket.class, ConnectNodePacket.CODEC));
+    public static final PacketType<ConnectNodePacket> CONNECT_NODE =
+            PACKET_TYPES.serverbound("connect_node", ConnectNodePacket.class, () -> ConnectNodePacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, DisconnectNodePacket>>
-            DISCONNECT_NODE = PACKET_TYPES.register("disconnect_node",
-            () -> new PacketType<>(DisconnectNodePacket.class, DisconnectNodePacket.CODEC));
+    public static final PacketType<DisconnectNodePacket> DISCONNECT_NODE =
+            PACKET_TYPES.serverbound("disconnect_node", DisconnectNodePacket.class, () -> DisconnectNodePacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, SetNodeNamePacket>>
-            SET_NODE_NAME = PACKET_TYPES.register("set_node_name",
-            () -> new PacketType<>(SetNodeNamePacket.class, SetNodeNamePacket.CODEC));
+    public static final PacketType<SetNodeNamePacket> SET_NODE_NAME =
+            PACKET_TYPES.serverbound("set_node_name", SetNodeNamePacket.class, () -> SetNodeNamePacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, SetNodePassPacket>>
-            SET_NODE_PASS = PACKET_TYPES.register("set_node_pass",
-            () -> new PacketType<>(SetNodePassPacket.class, SetNodePassPacket.CODEC));
+    public static final PacketType<SetNodePassPacket> SET_NODE_PASS =
+            PACKET_TYPES.serverbound("set_node_pass", SetNodePassPacket.class, () -> SetNodePassPacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, OpenScreenPacket>>
-            OPEN_SCREEN = PACKET_TYPES.register("open_screen",
-            () -> new PacketType<>(OpenScreenPacket.class, OpenScreenPacket.CODEC));
+    public static final PacketType<OpenScreenPacket> OPEN_SCREEN =
+            PACKET_TYPES.clientbound("open_screen", OpenScreenPacket.class, () -> OpenScreenPacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, LearnSkillPacket>>
-            LEARN_SKILL = PACKET_TYPES.register("learn_skill",
-            () -> new PacketType<>(LearnSkillPacket.class, LearnSkillPacket.CODEC));
+    public static final ServerboundRpc<LearnSkillPacket, LearnSkillPacket.Response> LEARN_SKILL =
+            PACKET_TYPES.serverboundRpc(
+                    "learn_skill", LearnSkillPacket.class, () -> LearnSkillPacket.CODEC,
+                    "learn_skill_response", LearnSkillPacket.Response.class, () -> LearnSkillPacket.Response.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, LearnSkillPacket.Response>>
-            LEARN_SKILL_RESPONSE = PACKET_TYPES.register("learn_skill_response",
-            () -> new PacketType<>(LearnSkillPacket.Response.class, LearnSkillPacket.Response.CODEC));
+    public static final ServerboundRpc<GetAvailableNodesPacket, GetAvailableNodesPacket.Response> GET_AVAILABLE_NODES =
+            PACKET_TYPES.serverboundRpc(
+                    "get_available_nodes", GetAvailableNodesPacket.class, () -> GetAvailableNodesPacket.CODEC,
+                    "get_available_nodes_response", GetAvailableNodesPacket.Response.class, () -> GetAvailableNodesPacket.Response.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, GetAvailableNodesPacket>>
-            GET_AVAILABLE_NODES = PACKET_TYPES.register("get_available_nodes",
-            () -> new PacketType<>(GetAvailableNodesPacket.class, GetAvailableNodesPacket.CODEC));
+    public static final ServerboundRpc<GetCurrentNodePacket, GetCurrentNodePacket.Response> GET_CURRENT_NODE =
+            PACKET_TYPES.serverboundRpc(
+                    "get_current_node", GetCurrentNodePacket.class, () -> GetCurrentNodePacket.CODEC,
+                    "get_current_node_response", GetCurrentNodePacket.Response.class, () -> GetCurrentNodePacket.Response.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, GetAvailableNodesPacket.Response>>
-            GET_AVAILABLE_NODES_RESPONSE = PACKET_TYPES.register("get_available_nodes_response",
-            () -> new PacketType<>(GetAvailableNodesPacket.Response.class, GetAvailableNodesPacket.Response.CODEC));
+    public static final ServerboundRpc<StartSkillDevPacket, StartSkillDevPacket.Response> START_SKILL_DEV =
+            PACKET_TYPES.serverboundRpc(
+                    "start_skill_dev", StartSkillDevPacket.class, () -> StartSkillDevPacket.CODEC,
+                    "start_skill_dev_response", StartSkillDevPacket.Response.class, () -> StartSkillDevPacket.Response.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, GetCurrentNodePacket>>
-            GET_CURRENT_NODE = PACKET_TYPES.register("get_current_node",
-            () -> new PacketType<>(GetCurrentNodePacket.class, GetCurrentNodePacket.CODEC));
+    public static final ServerboundRpc<StartLevelDevPacket, StartLevelDevPacket.Response> START_LEVEL_DEV =
+            PACKET_TYPES.serverboundRpc(
+                    "start_level_dev", StartLevelDevPacket.class, () -> StartLevelDevPacket.CODEC,
+                    "start_level_dev_response", StartLevelDevPacket.Response.class, () -> StartLevelDevPacket.Response.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, GetCurrentNodePacket.Response>>
-            GET_CURRENT_NODE_RESPONSE = PACKET_TYPES.register("get_current_node_response",
-            () -> new PacketType<>(GetCurrentNodePacket.Response.class, GetCurrentNodePacket.Response.CODEC));
+    public static final PacketType<DevSyncPacket> DEV_SYNC =
+            PACKET_TYPES.clientbound("dev_sync", DevSyncPacket.class, () -> DevSyncPacket.CODEC);
 
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, StartSkillDevPacket>>
-            START_SKILL_DEV = PACKET_TYPES.register("start_skill_dev",
-            () -> new PacketType<>(StartSkillDevPacket.class, StartSkillDevPacket.CODEC));
-
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, StartSkillDevPacket.Response>>
-            START_SKILL_DEV_RESPONSE = PACKET_TYPES.register("start_skill_dev_response",
-            () -> new PacketType<>(StartSkillDevPacket.Response.class, StartSkillDevPacket.Response.CODEC));
-
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, StartLevelDevPacket>>
-            START_LEVEL_DEV = PACKET_TYPES.register("start_level_dev",
-            () -> new PacketType<>(StartLevelDevPacket.class, StartLevelDevPacket.CODEC));
-
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, StartLevelDevPacket.Response>>
-            START_LEVEL_DEV_RESPONSE = PACKET_TYPES.register("start_level_dev_response",
-            () -> new PacketType<>(StartLevelDevPacket.Response.class, StartLevelDevPacket.Response.CODEC));
-
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ClientPacketListener, DevSyncPacket>>
-            DEV_SYNC = PACKET_TYPES.register("dev_sync",
-            () -> new PacketType<>(DevSyncPacket.class, DevSyncPacket.CODEC));
-
-    public static final DeferredHolder<PacketType<?, ?>, PacketType<ServerGamePacketListenerImpl, StopDevPacket>>
-            STOP_DEV = PACKET_TYPES.register("stop_dev",
-            () -> new PacketType<>(StopDevPacket.class, StopDevPacket.CODEC));
+    public static final PacketType<StopDevPacket> STOP_DEV =
+            PACKET_TYPES.serverbound("stop_dev", StopDevPacket.class, () -> StopDevPacket.CODEC);
 
     private PacketTypes() {
     }

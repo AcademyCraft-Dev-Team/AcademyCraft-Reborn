@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -9,7 +8,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,11 +30,10 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.DamageComposition;
 import org.academy.api.common.damage.MaxHealthDamage;
 import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.internal.common.sounds.SkillSounds;
-import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
 import org.academy.api.server.ability.AbilityCastPresentation;
@@ -48,22 +45,20 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.core.particles.ParticleTypes;
-import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -209,6 +204,13 @@ public class BloodflowReverse extends Skill {
             }
         }
 
+        private static @Nullable LivingEntity findTarget(LocalPlayer player) {
+            var skill = Skills.BLOODFLOW_REVERSE.get();
+            var milestone = ProficiencyPolicy.client().enabled()
+                    ? AbilitySystemClient.getSkillProficiencyMilestone(skill) : 0;
+            return findCastTarget(player, milestone, SkillTuning.clientRangeMultiplier(skill));
+        }
+
         private static final class TargetContext extends ClientContext {
             private final LocalPlayer player;
 
@@ -235,13 +237,6 @@ public class BloodflowReverse extends Skill {
                 AbilitySystemClient.unregisterContext(this);
                 if (currentContext == this) currentContext = null;
             }
-        }
-
-        private static @Nullable LivingEntity findTarget(LocalPlayer player) {
-            var skill = Skills.BLOODFLOW_REVERSE.get();
-            var milestone = ProficiencyPolicy.client().enabled()
-                    ? AbilitySystemClient.getSkillProficiencyMilestone(skill) : 0;
-            return findCastTarget(player, milestone, SkillTuning.clientRangeMultiplier(skill));
         }
 
         public static class Config extends KeyBindingConfig {
@@ -277,8 +272,8 @@ public class BloodflowReverse extends Skill {
         }
 
         @SubscribePacket
-        public static void onAction(ReverseBloodflowPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void onAction(ReverseBloodflowPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var target = findTarget(player);
             if (target == null) return;
             Skills.BLOODFLOW_REVERSE.get().executeActive(
@@ -402,17 +397,11 @@ public class BloodflowReverse extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ReverseBloodflowPacket extends Packet<ServerGamePacketListenerImpl, ReverseBloodflowPacket> {
+    public static final class ReverseBloodflowPacket implements Serverbound {
         public static final ReverseBloodflowPacket INSTANCE = new ReverseBloodflowPacket();
         public static final StreamCodec<ByteBuf, ReverseBloodflowPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ReverseBloodflowPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ReverseBloodflowPacket> getPacketType() {
-            return PacketTypes.REVERSE_BLOODFLOW.get();
         }
     }
 }

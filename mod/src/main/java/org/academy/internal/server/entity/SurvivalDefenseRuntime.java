@@ -211,6 +211,11 @@ public final class SurvivalDefenseRuntime {
         }
 
         if (defense.strength(SurvivalDefenseAspect.LEVEL_MEMBERSHIP) > 0
+                && entity instanceof ServerPlayer player) {
+            PlayerInstanceRebuilder.ensureRosterIntegrity(player);
+        }
+
+        if (defense.strength(SurvivalDefenseAspect.LEVEL_MEMBERSHIP) > 0
                 && isNonLifecycleRemoval(rawRemovalReason(entity))
                 && entity.level() instanceof ServerLevel level
                 && level.getEntity(entity.getUUID()) == null) {

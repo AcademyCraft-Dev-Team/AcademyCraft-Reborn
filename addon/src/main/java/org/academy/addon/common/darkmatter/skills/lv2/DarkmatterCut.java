@@ -7,14 +7,11 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -28,11 +25,15 @@ import org.academy.addon.client.AddonResources;
 import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.damage.DarkmatterLawMark;
 import org.academy.addon.common.darkmatter.damage.DarkmatterSlashDamageSource;
+import org.academy.addon.common.darkmatter.modifier.DarkmatterModifierRuntime;
 import org.academy.addon.common.darkmatter.resource.DarkmatterPhase;
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterDisassemble;
 import org.academy.addon.common.darkmatter.skills.lv5.DarkmatterSixWings;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.addon.registry.*;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkillSounds;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -53,14 +54,10 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.*;
-
 import static org.academy.AcademyServices.ABILITIES;
 
 public final class DarkmatterCut extends Skill {
@@ -96,7 +93,7 @@ public final class DarkmatterCut extends Skill {
                 Client.KEY_NAME_CAST,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R,
                         InputConstants.RELEASE, 0)
-        ), context -> Client.cast());
+        ), unused -> Client.cast());
     }
 
     @Override
@@ -148,6 +145,11 @@ public final class DarkmatterCut extends Skill {
 
     @EventBusSubscriber
     public static final class Server {
+        private static final Map<UUID, SlashRoll> SLASH_ROLLS = new HashMap<>();
+
+        private Server() {
+        }
+
         public static void playSlashPose(ServerPlayer player, float rollRadians) {
             playSlashPose(player, rollRadians, 1);
         }
@@ -182,15 +184,8 @@ public final class DarkmatterCut extends Skill {
             return encoded == 0.0f ? 0.0f : encoded;
         }
 
-        private record SlashRoll(float degrees, boolean nextPositive, boolean shallow) { }
-
-        private static final Map<UUID, SlashRoll> SLASH_ROLLS = new HashMap<>();
-
-        private Server() {
-        }
-
         public static float nextSlashRollRadians(UUID actorId, RandomSource random) {
-            var next = SLASH_ROLLS.compute(actorId, (id, previous) -> {
+            var next = SLASH_ROLLS.compute(actorId, (unused, previous) -> {
                 boolean positive = previous == null ? random.nextBoolean() : previous.nextPositive();
 
                 if ((previous == null || !previous.shallow()) && random.nextFloat() < 3.0f / 17.0f) {
@@ -222,13 +217,13 @@ public final class DarkmatterCut extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(CastPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(CastPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             tryCast(player, player.getLookAngle());
         }
 
         public static boolean tryCast(ServerPlayer player, Vec3 direction) {
-            return tryCastInternal(player, direction, -1.0, 1.0f, -1.0f);
+            return tryCastInternal(player, direction, -1.0, 1.0f, -1.0f, false);
         }
 
         public static boolean tryProgramCast(
@@ -238,7 +233,7 @@ public final class DarkmatterCut extends Skill {
                 float damageScale,
                 float baseCost
         ) {
-            return tryCastInternal(player, direction, maximumRadius, damageScale, baseCost);
+            return tryCastInternal(player, direction, maximumRadius, damageScale, baseCost, true);
         }
 
         private static boolean tryCastInternal(
@@ -246,7 +241,8 @@ public final class DarkmatterCut extends Skill {
                 @Nullable Vec3 direction,
                 double maximumRadius,
                 float damageScale,
-                float baseCost
+                float baseCost,
+                boolean program
         ) {
             if (player == null
                     || direction == null
@@ -287,8 +283,8 @@ public final class DarkmatterCut extends Skill {
             var applied = new boolean[1];
             var executed = skill.executeActive(
                     player,
-                    context -> 0.0f,
-                    (context, actualCost) -> {
+                    unused -> 0.0f,
+                    (context, unused) -> {
                         var currentCost = matterCost(requestedBaseCost, context.milestone());
                         if (currentCost > 1.0e-5f && !manager.consume(
                                 player, currentCost, skill,
@@ -311,8 +307,9 @@ public final class DarkmatterCut extends Skill {
                         var slashSound = phase.beta() > phase.alpha() ? AddonSkillSounds.DARKMATTER_CUT_BETA : AddonSkillSounds.DARKMATTER_CUT_ALPHA;
                         slashSound.play(player);
                         var system = ABILITIES.system(player);
+                        var abilityPower = program ? 1.0f : system.getPlayerAbilityPowerMultiplier(player.getUUID());
                         var damage = directDamage(phase.alpha(), phase.beta())
-                                * system.getPlayerAbilityPowerMultiplier(player.getUUID())
+                                * abilityPower
                                 * system.getPlayerDamageMultiplier(player.getUUID())
                                 * damageScale;
                         var slash = new Slash(level, player, new DarkmatterSlashDamageSource(
@@ -353,24 +350,6 @@ public final class DarkmatterCut extends Skill {
             return executed && applied[0];
         }
 
-        private record Slash(ServerLevel level, ServerPlayer player, SkillDamageSource source, float beta) {
-            boolean hit(LivingEntity target, Vec3 normal, float damage) {
-
-                var plane = new CutPlane(target.getBoundingBox().getCenter(), normal);
-                return EntityCutEffects.apply(target, plane, () -> {
-                    var detonation = DarkmatterLawMark.detonate(player, target);
-                    if (detonation > 0.0f) {
-                        target.invulnerableTime = 0;
-                        var applied = DarkmatterLawMark.damageDetonation(target, source, detonation);
-                        if (!target.isAlive()) return applied;
-                        target.invulnerableTime = 0;
-                        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
-                    }
-                    return hurtWithPhase(level, target, source, damage, beta);
-                });
-            }
-        }
-
         private static boolean hurtWithPhase(
                 ServerLevel level,
                 LivingEntity target,
@@ -378,22 +357,8 @@ public final class DarkmatterCut extends Skill {
                 float damage,
                 float beta
         ) {
-            var armor = target.getAttribute(Attributes.ARMOR);
-            if (armor == null || beta <= 0.0f) {
-                return DarkmatterTargeting.hurt(level, target, source, damage);
-            }
-            var existing = armor.getModifier(PENETRATION_ID);
-            if (existing != null) armor.removeModifier(PENETRATION_ID);
-            armor.addTransientModifier(new AttributeModifier(
-                    PENETRATION_ID,
-                    -penetration(beta),
-                    AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
-            try {
-                return DarkmatterTargeting.hurt(level, target, source, damage);
-            } finally {
-                armor.removeModifier(PENETRATION_ID);
-                if (existing != null) armor.addTransientModifier(existing);
-            }
+            return DarkmatterModifierRuntime.hurtWithPenetration(level, target, source, damage,
+                    PENETRATION_ID, penetration(beta));
         }
 
         static Vec3 horizontalLook(Vec3 look, float yaw) {
@@ -477,19 +442,34 @@ public final class DarkmatterCut extends Skill {
             DarkmatterGraphEffects.cut(player, direction, scale, reverse, rollRadians);
             playSlashPose(player, rollRadians, reverse);
         }
+
+        private record SlashRoll(float degrees, boolean nextPositive, boolean shallow) {
+        }
+
+        private record Slash(ServerLevel level, ServerPlayer player, SkillDamageSource source, float beta) {
+            boolean hit(LivingEntity target, Vec3 normal, float damage) {
+
+                var plane = new CutPlane(target.getBoundingBox().getCenter(), normal);
+                return EntityCutEffects.apply(target, plane, () -> {
+                    var detonation = DarkmatterLawMark.detonate(player, target);
+                    if (detonation > 0.0f) {
+                        target.invulnerableTime = 0;
+                        var applied = DarkmatterLawMark.damageDetonation(target, source, detonation);
+                        if (!target.isAlive()) return applied;
+                        target.invulnerableTime = 0;
+                        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
+                    }
+                    return hurtWithPhase(level, target, source, damage, beta);
+                });
+            }
+        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class CastPacket extends Packet<ServerGamePacketListenerImpl, CastPacket> {
+    public static final class CastPacket implements Serverbound {
         public static final CastPacket INSTANCE = new CastPacket();
         public static final StreamCodec<ByteBuf, CastPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private CastPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
-            return AddonPacketTypes.DARKMATTER_CUT_CAST.get();
         }
     }
 }

@@ -15,7 +15,6 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
-import org.academy.api.common.network.PlayerInput;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -23,6 +22,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.*;
+import org.academy.api.common.network.PlayerInput;
 import org.academy.api.common.structure.StructureQueries;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.server.ability.program.PrecisionOperationAreas;
@@ -37,18 +37,12 @@ import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.academy.internal.common.util.EnergyChargeHelper;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 import java.util.function.Predicate;
-
 import static org.academy.api.common.ability.program.ProgramPortDefinition.*;
 import static org.academy.api.common.ability.program.ProgramValueTypes.*;
 
 public final class ProgramFactorSpatialNodes {
-    private static boolean available(ProgramFactorNodes.Entry<?> entry) {
-        return !entry.id().getPath().startsWith("program/core/disabled/");
-    }
-
     private static final Codec<Boolean> UNIT = MapCodec.unit(false).codec();
     private static final MapCodec<String> KIND_FIELD = Codec.STRING.validate(kind -> switch (kind) {
         case "entity", "block", "structure" -> DataResult.success(kind);
@@ -68,7 +62,12 @@ public final class ProgramFactorSpatialNodes {
                         if (redirected != null && resolver.positionOf(redirected).isPresent()) {
                             return value(new ProgramFactor.Entity(redirected.getUUID()));
                         }
-                        var subject = inputs.first("entity").isPresent() ? entity(context, inputs) : caster(context);
+                        var player = caster(context);
+                        var subject = inputs.first("entity").isPresent() ? entity(context, inputs) : player;
+                        if (subject == player) {
+                            var sight = ProgramInvocationContext.CasterSight.capture(player);
+                            return value(raycast(context, kind, sight.eye(), sight.direction(), inputs));
+                        }
                         var eye = resolver.positionOf(subject, ProgramEntityPositionAnchor.EYES);
                         var direction = resolver.lookDirectionOf(subject);
                         return eye.isEmpty() || direction.isEmpty() ? value(ProgramFactor.Empty.INSTANCE)
@@ -103,7 +102,8 @@ public final class ProgramFactorSpatialNodes {
                                             canProject ? radius : Math.min(radius, ProgramReach.query(player).resolve().maximumRadius()),
                                             selection::accepts).stream().limit(ProgramFactor.Collection.MAX_MEMBERS)
                                     .map(ref -> (ProgramFactor) new ProgramFactor.Structure(ref)).toList();
-                            default -> nearbyBlocks(context, center, radius, ProgramFactor.Collection.MAX_BLOCK_POSITIONS, selection::accepts);
+                            default ->
+                                    nearbyBlocks(context, center, radius, ProgramFactor.Collection.MAX_BLOCK_POSITIONS, selection::accepts);
                         });
                     }),
             query("query/factor_box_targets", BoxConfiguration.CODEC, new BoxConfiguration("entity", false),
@@ -183,8 +183,8 @@ public final class ProgramFactorSpatialNodes {
                     }),
             query("query/factor_block_exists", UNIT, false, List.of(requiredInput("position", VECTOR)),
                     output("exists", BOOLEAN), ProgramNodeScope.COMMON, (context, config, inputs) -> ProgramNodeStep.data(Map.of(
-                            "exists", new ProgramValue<>(BOOLEAN, block(context, vector(inputs, "position"))
-                            .map(target -> !target.state().isAir()).orElse(false))))),
+                            "exists", new ProgramValue<Boolean>(BOOLEAN, block(context, vector(inputs, "position"))
+                                    .map(target -> !target.state().isAir()).orElse(false))))),
             query("query/factor_block_data", DATA, "registry_name", List.of(requiredInput("position", VECTOR), optionalInput("text", TEXT)),
                     output("value", FACTOR), ProgramNodeScope.COMMON,
                     (context, kind, inputs) -> value(block(context, vector(inputs, "position"))
@@ -199,7 +199,9 @@ public final class ProgramFactorSpatialNodes {
                         var metrics = new ArrayList<MeasuredEntity>();
                         var metric = text(inputs, kind);
                         for (var factor : factors(inputs)) {
-                            if (entityMetric(context, entity(context, factor), metric) instanceof ProgramFactor.Numeric(var number)) {
+                            if (entityMetric(context, entity(context, factor), metric) instanceof ProgramFactor.Numeric(
+                                    var number
+                            )) {
                                 metrics.add(new MeasuredEntity(factor, number));
                             }
                         }
@@ -243,8 +245,9 @@ public final class ProgramFactorSpatialNodes {
                                     && target.pos().distToCenterSqr(center.x(), center.y(), center.z()) <= radius * radius);
                         }
                         return collection(factors(inputs).stream().filter(factor -> switch (factor) {
-                            case ProgramFactor.Vector point -> position(context, point.value()).dimension().equals(center.dimension())
-                                    && point.value().subtract(vector).lengthSquared() <= radius * radius;
+                            case ProgramFactor.Vector point ->
+                                    position(context, point.value()).dimension().equals(center.dimension())
+                                            && point.value().subtract(vector).lengthSquared() <= radius * radius;
                             case ProgramFactor candidate when candidate instanceof ProgramFactor.Entity || candidate instanceof ProgramFactor.Projection -> {
                                 var entity = entity(context, factor);
                                 var address = entity == null ? Optional.<ProgramWorldPosition>empty() : resolver(context).positionOf(entity);
@@ -255,7 +258,8 @@ public final class ProgramFactorSpatialNodes {
                                 yield address.filter(p -> center.dimension().equals(p.dimension()))
                                         .map(center::distanceTo).orElse(Double.POSITIVE_INFINITY) <= radius;
                             }
-                            case ProgramFactor.Structure ref -> resolver(context).structureDistanceTo(ref.value(), center).orElse(Double.POSITIVE_INFINITY) <= radius;
+                            case ProgramFactor.Structure ref ->
+                                    resolver(context).structureDistanceTo(ref.value(), center).orElse(Double.POSITIVE_INFINITY) <= radius;
                             default -> false;
                         }).toList());
                     }),
@@ -357,8 +361,12 @@ public final class ProgramFactorSpatialNodes {
                         }, unused -> false);
                     })
     );
+    private ProgramFactorSpatialNodes() {
+    }
 
-    private ProgramFactorSpatialNodes() {}
+    private static boolean available(ProgramFactorNodes.Entry<?> entry) {
+        return !entry.id().getPath().startsWith("program/core/disabled/");
+    }
 
     public static void registerTypes(Map<ResourceLocation, ProgramNodeType<?>> types) {
         ENTRIES.stream().filter(ProgramFactorSpatialNodes::available).forEach(entry -> types.put(entry.id(), entry));
@@ -374,17 +382,17 @@ public final class ProgramFactorSpatialNodes {
     }
 
     private static ProgramFactorNodes.Entry<String> selection(String id, List<ProgramPortDefinition> inputs,
-                                                             ProgramNodeExecutor<String> executor) {
+                                                              ProgramNodeExecutor<String> executor) {
         return query(id, KIND, "entity", inputs, output("value", FACTOR), ProgramNodeScope.COMMON, executor);
     }
 
     private static <C> ProgramFactorNodes.Entry<C> query(String id, Codec<C> codec, C defaults, List<ProgramPortDefinition> inputs,
-                                                        ProgramPortDefinition output, ProgramNodeScope scope, ProgramNodeExecutor<C> executor) {
+                                                         ProgramPortDefinition output, ProgramNodeScope scope, ProgramNodeExecutor<C> executor) {
         return query(id, codec, defaults, inputs, List.of(output), scope, executor);
     }
 
     private static <C> ProgramFactorNodes.Entry<C> query(String id, Codec<C> codec, C defaults, List<ProgramPortDefinition> inputs,
-                                                        List<ProgramPortDefinition> outputs, ProgramNodeScope scope, ProgramNodeExecutor<C> executor) {
+                                                         List<ProgramPortDefinition> outputs, ProgramNodeScope scope, ProgramNodeExecutor<C> executor) {
         return new ProgramFactorNodes.Entry<>(id, codec, defaults, config -> new ProgramNodeSchema(inputs, outputs),
                 ProgramNodeRole.QUERY, ProgramNodePurity.WORLD_QUERY, executor, scope);
     }
@@ -428,7 +436,7 @@ public final class ProgramFactorSpatialNodes {
                     yield ProgramFactor.Empty.INSTANCE;
                 }
                 yield StructureQueries.raycast(player.serverLevel(), start, area.rayEnd(
-                        start, new Vec3(direction.x(), direction.y(), direction.z()).normalize(), radius))
+                                start, new Vec3(direction.x(), direction.y(), direction.z()).normalize(), radius))
                         .map(hit -> (ProgramFactor) new ProgramFactor.Structure(new ProgramStructureReference(hit.block().structure(), hit.runtimeId())))
                         .orElse(ProgramFactor.Empty.INSTANCE);
             }
@@ -466,7 +474,7 @@ public final class ProgramFactorSpatialNodes {
     }
 
     private static List<ProgramFactor> nearbyEntities(ProgramVmContext context, ProgramWorldPosition center, double radius,
-                                                       Predicate<Entity> filter) {
+                                                      Predicate<Entity> filter) {
         var actor = caster(context);
         var area = ProgramReach.query(actor).resolve();
         if (ProgramProjection.remote(actor, center, area) || ProgramSpacePolicy.canProject(actor)) {
@@ -527,7 +535,8 @@ public final class ProgramFactorSpatialNodes {
 
     private static ProgramFactor entityMetric(ProgramVmContext context, @Nullable Entity entity, String kind) {
         if (entity == null || resolver(context).positionOf(entity).isEmpty()) return ProgramFactor.Empty.INSTANCE;
-        if (kind.equals("registry_name")) return new ProgramFactor.Text(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
+        if (kind.equals("registry_name"))
+            return new ProgramFactor.Text(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString());
         if (entity instanceof LivingEntity living) {
             if (kind.equals("hp")) return new ProgramFactor.Numeric(living.getHealth());
             if (kind.equals("max_hp")) return new ProgramFactor.Numeric(living.getMaxHealth());
@@ -557,7 +566,8 @@ public final class ProgramFactorSpatialNodes {
     private static ProgramFactor blockData(ProgramVmContext context, BlockTarget target, String kind) {
         var level = target.level();
         return switch (kind) {
-            case "registry_name" -> new ProgramFactor.Text(BuiltInRegistries.BLOCK.getKey(target.state().getBlock()).toString());
+            case "registry_name" ->
+                    new ProgramFactor.Text(BuiltInRegistries.BLOCK.getKey(target.state().getBlock()).toString());
             case "hardness" -> new ProgramFactor.Numeric(hardness(context, target));
             case "explosion_resistance" -> new ProgramFactor.Numeric(
                     ProgramBlockProperties.explosionResistance(
@@ -623,7 +633,8 @@ public final class ProgramFactorSpatialNodes {
         if (starts.size() != ends.size()) throw new ProgramActionFailure(ProgramVmDiagnostic.TEXT_CUT_UNPAIRED,
                 starts.size() < ends.size() ? "start" : "end", null);
         int length = text.codePointCount(0, text.length());
-        record Interval(int start, int end) {}
+        record Interval(int start, int end) {
+        }
         var intervals = new ArrayList<Interval>();
         for (int i = 0; i < starts.size(); i++) {
             int start = characterOffset(text, starts.get(i), length);
@@ -636,7 +647,8 @@ public final class ProgramFactorSpatialNodes {
         var remaining = new ArrayList<ProgramFactor>();
         int previous = 0;
         for (var interval : intervals) {
-            if (interval.start() <= previous) throw new ProgramActionFailure(ProgramVmDiagnostic.TEXT_CUT_OVERLAP, null);
+            if (interval.start() <= previous)
+                throw new ProgramActionFailure(ProgramVmDiagnostic.TEXT_CUT_OVERLAP, null);
             remaining.add(new ProgramFactor.Text(text.substring(previous, interval.start())));
             extracted.add(new ProgramFactor.Text(text.substring(interval.start(), interval.end())));
             previous = interval.end();
@@ -657,13 +669,14 @@ public final class ProgramFactorSpatialNodes {
     }
 
     static ProgramNodeStep filterBlocks(ProgramVmContext context, ProgramInputView inputs,
-                                                Predicate<BlockTarget> blocks, Predicate<ProgramFactor> others) {
+                                        Predicate<BlockTarget> blocks, Predicate<ProgramFactor> others) {
 
         if (context.selection != null) context.selection.block(blocks);
         var player = caster(context);
         var area = ProgramReach.query(player).resolve();
         return collection(factors(inputs).stream().filter(factor -> {
-            if (factor instanceof ProgramFactor.Vector(var point)) return block(player, area, point).filter(blocks).isPresent();
+            if (factor instanceof ProgramFactor.Vector(var point))
+                return block(player, area, point).filter(blocks).isPresent();
             if (factor instanceof ProgramFactor.Projection phase && phase.entity().isEmpty()) {
                 return ProgramProjection.resolve(context, phase).blockAvailable(player, false)
                         && block(player, area, ProgramVector.addressed(phase.address())).filter(blocks).isPresent();
@@ -761,19 +774,16 @@ public final class ProgramFactorSpatialNodes {
         return ProgramNodeStep.data(Map.of("value", new ProgramValue<>(FACTOR_COLLECTION, new ProgramFactor.Collection(values))));
     }
 
-    record BlockTarget(ServerLevel level, BlockPos pos, BlockState state) {}
-    public record BoxConfiguration(String kind, boolean includeAir, EntityKind type) {
-        public BoxConfiguration(String kind, boolean includeAir) {
-            this(kind, includeAir, EntityKind.ANY);
-        }
+    record BlockTarget(ServerLevel level, BlockPos pos, BlockState state) {
+    }
 
+    public record BoxConfiguration(String kind, boolean includeAir, EntityKind type) {
         private static final MapCodec<EntityKind> TYPE = EntityKind.CODEC.optionalFieldOf("type")
-                .xmap(value -> value.orElse(EntityKind.ANY), Optional::of);
+                .<EntityKind>xmap(value -> value.orElse(EntityKind.ANY), Optional::of);
         private static final Codec<BoxConfiguration> NEARBY = RecordCodecBuilder.create(instance -> instance.group(
                 KIND_FIELD.forGetter(BoxConfiguration::kind),
                 TYPE.forGetter(BoxConfiguration::type)
         ).apply(instance, (kind, type) -> new BoxConfiguration(kind, false, type)));
-
         private static final Codec<BoxConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.validate(kind -> switch (kind) {
                     case "entity", "block", "air", "structure" -> DataResult.success(kind);
@@ -783,6 +793,10 @@ public final class ProgramFactorSpatialNodes {
                 TYPE.forGetter(BoxConfiguration::type)
         ).apply(instance, BoxConfiguration::new));
 
+        public BoxConfiguration(String kind, boolean includeAir) {
+            this(kind, includeAir, EntityKind.ANY);
+        }
+
         public BoxConfiguration {
             if (kind.equals("air")) {
                 kind = "block";
@@ -790,5 +804,7 @@ public final class ProgramFactorSpatialNodes {
             }
         }
     }
-    private record MeasuredEntity(ProgramFactor reference, double data) {}
+
+    private record MeasuredEntity(ProgramFactor reference, double data) {
+    }
 }

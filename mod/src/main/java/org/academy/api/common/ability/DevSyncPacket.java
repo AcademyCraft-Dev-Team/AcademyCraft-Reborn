@@ -1,14 +1,11 @@
 package org.academy.api.common.ability;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import org.academy.api.common.network.PacketTypes;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
-public class DevSyncPacket extends Packet<ClientPacketListener, DevSyncPacket> {
+public class DevSyncPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, DevSyncPacket> CODEC = StreamCodec.composite(
             ByteBufCodecs.INT,
             DevSyncPacket::getStateOrdinal,
@@ -55,10 +52,5 @@ public class DevSyncPacket extends Packet<ClientPacketListener, DevSyncPacket> {
 
     public String getMessage() {
         return message;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, DevSyncPacket> getPacketType() {
-        return PacketTypes.DEV_SYNC.get();
     }
 }

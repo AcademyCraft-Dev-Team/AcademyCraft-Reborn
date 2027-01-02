@@ -1,35 +1,31 @@
 package org.academy.internal.client.gui.screen
 
-import org.academy.api.client.gui.text.model.Ellipsize
-import org.academy.api.client.gui.texture.IdentifierTextureSource
 import net.minecraft.network.chat.Component
+import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.StateListDrawable
+import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.gui.layout.Gravity
-import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.UiScreen
+import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.util.WirelessPanelUtil
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
-import org.academy.internal.common.network.misaka.MisakaNetManageDataPacket
-import org.academy.internal.common.network.misaka.MisakaPanelDataPacket
-import org.academy.internal.common.network.misaka.SetMisakaNetworkNodePacket
-import org.academy.internal.common.network.misaka.SetMisakaWanderAnchorPacket
-import org.academy.internal.common.network.misaka.SetMisakaWanderStylePacket
+import org.academy.internal.common.network.misaka.*
 import org.academy.internal.common.world.entity.misaka.WanderStyle
 import org.academy.internal.server.misaka.WirelessForwardingMisakaNAT
 import org.misaka.MisakaNetworkClient
-import java.util.UUID
+import java.util.*
 
 class MisakaNetworkPanelScreen(
     override val data: MisakaPanelDataPacket
 ) : UiScreen(Component.translatable("screen.academy.misaka_network_panel")), MisakaPanelHost {
 
-    private lateinit var mainPage: LinearLayoutWidget
-    private lateinit var bindPage: LinearLayoutWidget
-    private lateinit var managePage: LinearLayoutWidget
+    private lateinit var pageMain: LinearLayoutWidget
+    private lateinit var pageBind: LinearLayoutWidget
+    private lateinit var pageManage: LinearLayoutWidget
     override lateinit var sistersTabContent: FrameLayoutWidget
     override lateinit var allocTabContent: FrameLayoutWidget
     override lateinit var allocRowsHost: LinearLayoutWidget
@@ -53,6 +49,8 @@ class MisakaNetworkPanelScreen(
     override lateinit var membersAccessLabel: TextWidget
     override lateinit var memberTargetLabel: TextWidget
     override lateinit var membersPermHintLabel: TextWidget
+    private lateinit var labelManageTitle: TextWidget
+    override lateinit var labelCyclePermission: TextWidget
     override lateinit var memberCycleButton: ButtonWidget
     override lateinit var memberGrantButton: ButtonWidget
     override lateinit var memberRevokeButton: ButtonWidget
@@ -121,46 +119,59 @@ class MisakaNetworkPanelScreen(
         get() = ::membersEditorHost.isInitialized
 
     override fun onInit() {
-        val panel = FrameLayoutWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .gravity(Gravity.CENTER)
-                .size(PANEL_WIDTH, PANEL_HEIGHT)
+        root.apply {
+            frame("panel") {
+                lp {
+                    gravity(Gravity.CENTER)
+                    size(PANEL_WIDTH, PANEL_HEIGHT)
+                }
+
+                blendQuad("background") {
+                    lp {
+                        matchParent()
+                    }
+
+                    alpha = 0.5f
+                }
+
+                fill(PRIMARY_FOREGROUND, "rule_top") {
+                    lp {
+                        gravity(Gravity.TOP)
+                        height(1f)
+                        widthMode(SizeMode.MATCH_PARENT)
+                        marginHorizontal(4f)
+                    }
+                }
+
+                fill(PRIMARY_FOREGROUND, "rule_bottom") {
+                    lp {
+                        gravity(Gravity.BOTTOM)
+                        height(1f)
+                        widthMode(SizeMode.MATCH_PARENT)
+                        marginHorizontal(4f)
+                    }
+
+                    alpha = 0.7f
+                }
+
+                frame("page_host") {
+                    lp {
+                        matchParent()
+                        padding(PANEL_INSET, 7f)
+                    }
+
+                    val host = this@MisakaNetworkPanelScreen
+                    pageMain = add("page_main", MisakaPanelMainPage.build(host))
+
+                    pageBind = add("page_bind", MisakaPanelBindPage.build(host))
+
+                    pageManage = add("page_manage", MisakaPanelManageUi.buildManagePage(host) {
+                        labelManageTitle = it
+                    })
+                }
+            }
         }
-        root.addChild("panel", panel)
 
-        panel.addChild("background", BlendQuadWidget().apply {
-            alpha = 0.5f
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-        })
-        panel.addChild("top_rule", FillWidget(PRIMARY_FOREGROUND).apply {
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .gravity(Gravity.TOP)
-                .height(1f)
-                .widthMode(SizeMode.MATCH_PARENT)
-                .marginHorizontal(4f)
-        })
-        panel.addChild("bottom_rule", FillWidget(PRIMARY_FOREGROUND).apply {
-            alpha = 0.7f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .gravity(Gravity.BOTTOM)
-                .height(1f)
-                .widthMode(SizeMode.MATCH_PARENT)
-                .marginHorizontal(4f)
-        })
-
-        val pageHost = FrameLayoutWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .padding(PANEL_INSET, 7f)
-        }
-        panel.addChild("page_host", pageHost)
-
-        mainPage = MisakaPanelMainPage.build(this)
-        bindPage = MisakaPanelBindPage.build(this)
-        managePage = MisakaPanelManageUi.buildManagePage(this)
-        pageHost.addChild("main_page", mainPage)
-        pageHost.addChild("bind_page", bindPage)
-        pageHost.addChild("manage_page", managePage)
         showMainPage()
     }
 
@@ -169,8 +180,7 @@ class MisakaNetworkPanelScreen(
             return
         }
         managePageIndex = packet.pageIndex()
-        val bar = managePage.children["top_bar"] as LinearLayoutWidget
-        (bar.children["title"] as TextWidget).apply {
+        labelManageTitle.apply {
             text = listOf(Component.translatable("screen.academy.misaka_net_manage").string, packet.networkLabel())
                 .filter { it.isNotBlank() }.joinToString("  ")
             tooltipText = text
@@ -204,8 +214,9 @@ class MisakaNetworkPanelScreen(
                 if (empty) Widget.Visibility.GONE else Widget.Visibility.VISIBLE
         }
         if (::pageLabel.isInitialized) {
-            val pages = if (manageTotalCount <= 0) 1 else (manageTotalCount + WirelessForwardingMisakaNAT.MANAGE_PAGE_SIZE - 1) /
-                WirelessForwardingMisakaNAT.MANAGE_PAGE_SIZE
+            val pages =
+                if (manageTotalCount <= 0) 1 else (manageTotalCount + WirelessForwardingMisakaNAT.MANAGE_PAGE_SIZE - 1) /
+                        WirelessForwardingMisakaNAT.MANAGE_PAGE_SIZE
             pageLabel.text = Component.translatable(
                 "screen.academy.misaka_net_page",
                 managePageIndex + 1,
@@ -215,155 +226,147 @@ class MisakaNetworkPanelScreen(
         MisakaPanelManageUi.refreshAllocTab(this)
     }
 
-    override fun createSubmenuTopBar(titleText: String): LinearLayoutWidget {
-        val bar = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = SPACING_MINOR
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(LIST_ITEM_HEIGHT)
+    override fun createSubmenuTopBar(
+        titleText: String,
+        bindTitle: (TextWidget) -> Unit
+    ): LinearLayoutWidget = standaloneRow(SPACING_MINOR) {
+        lp {
+            widthMode(SizeMode.MATCH_PARENT)
+            height(LIST_ITEM_HEIGHT)
         }
-        val back = ButtonWidget().apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .size(16f, 16f)
-                .gravity(Gravity.CENTER_VERTICAL)
-            onClickListener = { showMainPage() }
+
+        button("back") {
+            lp {
+                size(16f, 16f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
+            onClick { showMainPage() }
+
+            image(R.textures.gui.icon.arrow, "arrow") {
+                lp {
+                    matchParent()
+                }
+            }
         }
-        back.addChild("arrow", ImageWidget(IdentifierTextureSource(R.textures.gui.icon.arrow)).apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-        })
-        bar.addChild("back", back)
-        bar.addChild("title", TextWidget(titleText).apply {
+
+        val label = text(titleText, "title") {
+            lp {
+                weight(1f)
+                height(10f)
+                gravity(Gravity.CENTER)
+            }
+
             gravity = Gravity.CENTER
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(10f)
-                .gravity(Gravity.CENTER)
-        })
-        return bar
+        }
+
+        bindTitle(label)
     }
 
-    override fun manageMenuEntry(): ButtonWidget {
-        val entry = ButtonWidget().apply {
-            background = actionBackground(false)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(LIST_ITEM_HEIGHT)
-            onClickListener = { showManagePage() }
-        }
-        val content = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = SPACING_MINOR
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .paddingHorizontal(7f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        }
-        entry.addChild("content", content)
-        content.addChild("icon", ImageWidget(IdentifierTextureSource(R.textures.gui.icon.icon_node)).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .size(14f, 14f)
-                .gravity(Gravity.CENTER)
-        })
-        content.addChild("label", TextWidget(
-            Component.translatable("screen.academy.misaka_net_manage").string
-        ).apply {
-            textSize = 8f * (0.75f)
-            alpha = 0.82f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
-        content.addChild("chevron", TextWidget(">").apply {
-            gravity = Gravity.CENTER_VERTICAL
-            alpha = 0.82f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
-        return entry
-    }
+    override fun manageMenuEntry(): ButtonWidget = menuEntry(
+        R.textures.gui.icon.icon_node,
+        Component.translatable("screen.academy.misaka_net_manage").string,
+        ::showManagePage
+    )
 
-    override fun bindMenuEntry(): ButtonWidget {
-        val entry = ButtonWidget().apply {
-            background = actionBackground(false)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(LIST_ITEM_HEIGHT)
-            onClickListener = { showBindPage() }
-        }
-        val content = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = SPACING_MINOR
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .paddingHorizontal(7f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        }
-        entry.addChild("content", content)
-        content.addChild("icon", ImageWidget(IdentifierTextureSource(R.textures.gui.icon.icon_tonode)).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .size(14f, 14f)
-                .gravity(Gravity.CENTER)
-        })
-        content.addChild("label", TextWidget(
-            Component.translatable("screen.academy.misaka_bind_node").string
-        ).apply {
-            textSize = 8f * (0.75f)
-            alpha = 0.82f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
-        content.addChild("count", TextWidget(
-            Component.translatable(
-                "screen.academy.misaka_bind_node_count",
-                data.availableNodes().size
-            ).string
-        ).apply {
-            textSize = 8f * (0.75f)
+    override fun bindMenuEntry(): ButtonWidget = menuEntry(
+        R.textures.gui.icon.icon_tonode,
+        Component.translatable("screen.academy.misaka_bind_node").string,
+        ::showBindPage
+    ) {
+        text(
+            Component.translatable("screen.academy.misaka_bind_node_count", data.availableNodes().size).string,
+            "count"
+        ) {
+            lp {
+                height(10f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
+            textSize = 8f * 0.75f
             alpha = 0.7f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
-        content.addChild("chevron", TextWidget(">").apply {
-            gravity = Gravity.CENTER_VERTICAL
-            alpha = 0.82f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
-        return entry
+        }
+    }
+
+    private fun menuEntry(
+        icon: ResourceLocation,
+        label: String,
+        open: () -> Unit,
+        extra: LinearLayoutWidget.() -> Unit = {}
+    ): ButtonWidget = ButtonWidget().apply {
+        lp {
+            widthMode(SizeMode.MATCH_PARENT)
+            height(LIST_ITEM_HEIGHT)
+        }
+
+        background = actionBackground(false)
+
+        onClick(open)
+
+        row("content", spacing = SPACING_MINOR) {
+            lp {
+                matchParent()
+                paddingHorizontal(7f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
+            image(icon, "icon") {
+                lp {
+                    size(14f, 14f)
+                    gravity(Gravity.CENTER)
+                }
+            }
+
+            text(label, "label") {
+                lp {
+                    weight(1f)
+                    height(10f)
+                    gravity(Gravity.CENTER_VERTICAL)
+                }
+
+                textSize = 8f * 0.75f
+                alpha = 0.82f
+            }
+
+            extra()
+
+            text(">", "chevron") {
+                lp {
+                    height(10f)
+                    gravity(Gravity.CENTER_VERTICAL)
+                }
+
+                gravity = Gravity.CENTER_VERTICAL
+                alpha = 0.82f
+            }
+        }
     }
 
     override fun showMainPage() {
-        mainPage.visibility = Widget.Visibility.VISIBLE
-        mainPage.isEnabled = true
-        bindPage.visibility = Widget.Visibility.GONE
-        bindPage.isEnabled = false
-        managePage.visibility = Widget.Visibility.GONE
-        managePage.isEnabled = false
+        pageMain.visibility = Widget.Visibility.VISIBLE
+        pageMain.isEnabled = true
+        pageBind.visibility = Widget.Visibility.GONE
+        pageBind.isEnabled = false
+        pageManage.visibility = Widget.Visibility.GONE
+        pageManage.isEnabled = false
     }
 
     override fun showBindPage() {
-        mainPage.visibility = Widget.Visibility.GONE
-        mainPage.isEnabled = false
-        bindPage.visibility = Widget.Visibility.VISIBLE
-        bindPage.isEnabled = true
-        managePage.visibility = Widget.Visibility.GONE
-        managePage.isEnabled = false
+        pageMain.visibility = Widget.Visibility.GONE
+        pageMain.isEnabled = false
+        pageBind.visibility = Widget.Visibility.VISIBLE
+        pageBind.isEnabled = true
+        pageManage.visibility = Widget.Visibility.GONE
+        pageManage.isEnabled = false
     }
 
     override fun showManagePage() {
-        mainPage.visibility = Widget.Visibility.GONE
-        mainPage.isEnabled = false
-        bindPage.visibility = Widget.Visibility.GONE
-        bindPage.isEnabled = false
-        managePage.visibility = Widget.Visibility.VISIBLE
-        managePage.isEnabled = true
+        pageMain.visibility = Widget.Visibility.GONE
+        pageMain.isEnabled = false
+        pageBind.visibility = Widget.Visibility.GONE
+        pageBind.isEnabled = false
+        pageManage.visibility = Widget.Visibility.VISIBLE
+        pageManage.isEnabled = true
         showManageTab(MisakaPanelManageTab.SISTERS)
         MisakaPanelManageUi.requestManagePage(this, 0)
     }
@@ -404,140 +407,136 @@ class MisakaNetworkPanelScreen(
         )
     }
 
-    override fun infoRow(label: String, value: String): FrameLayoutWidget {
-        val row = FrameLayoutWidget().apply {
-            background = ColorDrawable(ROW_PLANE)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(INFO_ROW_HEIGHT)
+    private fun infoLine(configure: LinearLayoutWidget.() -> Unit): FrameLayoutWidget = standaloneFrame {
+        lp {
+            widthMode(SizeMode.MATCH_PARENT)
+            height(INFO_ROW_HEIGHT)
         }
-        val content = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = SPACING_MINOR
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .paddingHorizontal(7f)
-                .gravity(Gravity.CENTER_VERTICAL)
+
+        background = ColorDrawable(ROW_PLANE)
+
+        row("content", spacing = SPACING_MINOR) {
+            lp {
+                matchParent()
+                paddingHorizontal(7f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
+            configure()
         }
-        row.addChild("content", content)
-        content.addChild("label", TextWidget(label).apply {
+    }
+
+    override fun infoRow(label: String, value: String): FrameLayoutWidget = infoLine {
+        text(label, "label") {
+            lp {
+                weight(1f)
+                height(10f)
+                gravity(Gravity.CENTER_LEFT)
+            }
+
             gravity = Gravity.CENTER_LEFT
             textSize = 8f * (0.75f)
             alpha = 0.82f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(10f)
-                .gravity(Gravity.CENTER_LEFT)
-        })
-        content.addChild("value", TextWidget(value).apply {
+        }
+
+        text(value, "value") {
+            lp {
+                height(10f)
+                gravity(Gravity.CENTER_RIGHT)
+            }
+
             gravity = Gravity.CENTER_RIGHT
             textSize = 8f * (0.75f)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .height(10f)
-                .gravity(Gravity.CENTER_RIGHT)
-        })
-        return row
+        }
     }
 
-    override fun statusLine(text: String, accent: Int): FrameLayoutWidget {
-        val row = FrameLayoutWidget().apply {
-            background = ColorDrawable(ROW_PLANE)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(INFO_ROW_HEIGHT)
+    override fun statusLine(text: String, accent: Int): FrameLayoutWidget = infoLine {
+        fill(accent, "marker") {
+            lp {
+                size(6.5f, 6.5f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
         }
-        val content = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = SPACING_MINOR
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .paddingHorizontal(7f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        }
-        row.addChild("content", content)
-        content.addChild("marker", FillWidget(accent).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .size(6.5f, 6.5f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
-        content.addChild("label", TextWidget(text).apply {
+
+        text(text, "label") {
+            lp {
+                weight(1f)
+                height(10f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             gravity = Gravity.CENTER_VERTICAL
             textSize = 8f * (0.75f)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
-        return row
+        }
     }
 
     override fun sectionLabel(text: String): TextWidget = TextWidget(text).apply {
+        lp {
+            widthMode(SizeMode.MATCH_PARENT)
+            height(8f)
+        }
+
         textSize = 8f * (0.75f)
         alpha = 0.7f
-        layoutParams = LinearLayoutWidget.LayoutParams()
-            .widthMode(SizeMode.MATCH_PARENT)
-            .height(8f)
     }
 
     override fun sectionRule(): FillWidget = FillWidget(PRIMARY_FOREGROUND).apply {
+        lp {
+            widthMode(SizeMode.MATCH_PARENT)
+            height(1f)
+            marginTop(2f)
+            marginBottom(1f)
+        }
+
         alpha = 0.35f
-        layoutParams = LinearLayoutWidget.LayoutParams()
-            .widthMode(SizeMode.MATCH_PARENT)
-            .height(1f)
-            .marginTop(2f)
-            .marginBottom(1f)
     }
 
-    override fun styleButton(style: WanderStyle): ButtonWidget {
-        val button = ButtonWidget().apply {
-            background = actionBackground(false)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .heightMode(SizeMode.MATCH_PARENT)
-            onClickListener = {
-                MisakaNetworkClient.send(
-                    SetMisakaWanderStylePacket(data.entityUuid(), style.ordinal)
-                )
-            }
+    override fun styleButton(style: WanderStyle): ButtonWidget = ButtonWidget().apply {
+        lp {
+            weight(1f)
+            heightMode(SizeMode.MATCH_PARENT)
         }
-        button.addChild("label", TextWidget(wanderStyleName(style)).apply {
-            gravity = Gravity.CENTER
-            textSize = 8f * (0.75f)
-            alpha = 1f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .gravity(Gravity.CENTER)
-        })
-        return button
+
+        background = actionBackground(false)
+
+        onClick {
+            MisakaNetworkClient.send(SetMisakaWanderStylePacket(data.entityUuid(), style.ordinal))
+        }
+
+        actionLabel(wanderStyleName(style))
     }
 
     override fun setWanderAnchor() {
         MisakaNetworkClient.send(SetMisakaWanderAnchorPacket(data.entityUuid()))
     }
 
-    override fun textActionButton(text: String, onClick: () -> Unit): ButtonWidget {
-        lateinit var button: ButtonWidget
-        button = ButtonWidget().apply {
-            background = actionBackground(false)
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(LIST_ITEM_HEIGHT)
-            onClickListener = OnClickListener {
-                if (!button.isAbsoluteEnabled()) {
-                    return@OnClickListener
-                }
-                onClick()
-            }
+    private fun ButtonWidget.actionLabel(value: String) = text(value, "label") {
+        lp {
+            matchParent()
+            gravity(Gravity.CENTER)
         }
-        button.addChild("label", TextWidget(text).apply {
-            gravity = Gravity.CENTER
-            textSize = 8f * (0.75f)
-            alpha = 1f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .gravity(Gravity.CENTER)
-        })
-        return button
+
+        gravity = Gravity.CENTER
+        textSize = 8f * 0.75f
+    }
+
+    override fun textActionButton(
+        text: String,
+        bindLabel: (TextWidget) -> Unit,
+        onClick: () -> Unit
+    ): ButtonWidget = ButtonWidget().apply {
+        lp {
+            widthMode(SizeMode.MATCH_PARENT)
+            height(LIST_ITEM_HEIGHT)
+        }
+
+        background = actionBackground(false)
+        onClickListener = OnClickListener {
+            if (isAbsoluteEnabled()) onClick()
+        }
+
+        bindLabel(actionLabel(text))
     }
 
     override fun actionBackground(selected: Boolean): StateListDrawable = Companion.actionBackground(selected)
@@ -584,6 +583,7 @@ class MisakaNetworkPanelScreen(
                 addState(Widget.SELECTED, ColorDrawable(SELECTED_PLANE))
             }
         }
+
         internal const val LIST_ROW_FILL = 0xFFFFFFFF.toInt()
         internal const val PRIMARY_FOREGROUND = 0xFFFFFFFF.toInt()
         internal const val SLIDER_TRACK = 0x40FFFFFF

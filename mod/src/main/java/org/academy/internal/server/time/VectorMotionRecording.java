@@ -11,7 +11,6 @@ import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -20,13 +19,13 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
     private static final int MAX_STEP = 8;
     private static final int CONTROL_RANGE = 32;
     final LivingEntity target;
-    boolean teleportAttempted;
     private final boolean redirect;
     private final int limit;
     private final TemporalTimeline timeline;
     private final List<TemporalMotion> frames = new ArrayList<>();
+    boolean teleportAttempted;
     private VectorTimeClaims.@Nullable Claim control;
-    private VectorMotionPath path;
+    private @Nullable VectorMotionPath path;
     private int cursor;
     private boolean forward;
     private int sampled;
@@ -69,7 +68,8 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
         return true;
     }
 
-    @Override public List<Vec3> preview(double yawDegrees) {
+    @Override
+    public List<Vec3> preview(double yawDegrees) {
         checkThread();
         if (!Double.isFinite(yawDegrees) || cannotRecord()) return List.of();
         var cursor = frames.getFirst().position();
@@ -89,7 +89,8 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
         return List.copyOf(points);
     }
 
-    @Override public boolean rewind(double yawDegrees) {
+    @Override
+    public boolean rewind(double yawDegrees) {
         checkThread();
         if (control != null || !Double.isFinite(yawDegrees) || !sample() || frames.size() < 2) return false;
         path = VectorMotionPath.of(frames.getFirst().position(), redirect ? yawDegrees : 0);
@@ -106,13 +107,14 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
         }
     }
 
-    @Override boolean advance() {
+    @Override
+    boolean advance() {
         if (control == null) return sample();
         if (disallowed() || timeline.mode() != TemporalTimeline.Mode.PAUSED
                 || target.position().distanceToSqr(expected) > 1.0e-8) return false;
         if (sampled == now()) return true;
         sampled = now();
-        if (forward) return move(path.project(frames.get(++cursor))) && cursor < frames.size() - 1;
+        if (forward) return path != null && move(path.project(frames.get(++cursor))) && cursor < frames.size() - 1;
         for (int i = 0; i < 2 && cursor > 0; i++) {
             if (!move(frames.get(--cursor))) return false;
         }
@@ -149,7 +151,8 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
         return 0;
     }
 
-    @Override void release() {
+    @Override
+    void release() {
         try {
             timeline.close();
         } finally {

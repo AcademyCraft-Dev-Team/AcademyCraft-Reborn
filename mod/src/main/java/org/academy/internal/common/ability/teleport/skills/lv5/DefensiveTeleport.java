@@ -1,13 +1,11 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -37,6 +35,7 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.academy.api.common.structure.StructureRef;
 import org.academy.api.common.structure.StructureTeleports;
 import org.academy.api.server.ability.AbilityCastPresentation;
@@ -51,7 +50,6 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
@@ -60,14 +58,12 @@ import org.academy.internal.server.team.TeamRelations;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.List;
 import java.util.Objects;
+import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class DefensiveTeleport extends Skill {
     static final double SELECTION_SIZE = 5.0;
@@ -86,6 +82,33 @@ public final class DefensiveTeleport extends Skill {
                 .devCondition(new DevCondition.LevelCondition(AbilityLevel.LEVEL5))
                 .devCondition(new DevCondition.DependencyCondition(
                         "Quick Location Teleport", "academy:quick_location_teleport")));
+    }
+
+    static AABB cameraRelativeBox(AABB worldBox, Vec3 cameraPosition) {
+        return worldBox.move(
+                -cameraPosition.x,
+                -cameraPosition.y,
+                -cameraPosition.z
+        );
+    }
+
+    static Vec3 selectionOffset(
+            Vec3 playerViewVector,
+            Vec3 cameraViewVector,
+            float cameraYRot,
+            boolean firstPerson,
+            double distance
+    ) {
+        if (firstPerson) return playerViewVector.scale(distance);
+
+        var horizontalForward = new Vec3(cameraViewVector.x, 0.0, cameraViewVector.z);
+        if (horizontalForward.lengthSqr() < 1.0e-6) {
+            horizontalForward = Vec3.directionFromRotation(0.0f, cameraYRot);
+        } else {
+            horizontalForward = horizontalForward.normalize();
+        }
+        return horizontalForward.scale(distance)
+                .add(0.0, cameraViewVector.y * distance, 0.0);
     }
 
     @Override
@@ -151,6 +174,20 @@ public final class DefensiveTeleport extends Skill {
             private double distance = 6.0;
             private Vec3 center = Vec3.ZERO;
 
+            private static boolean isPreviewThreat(Player player, Entity entity) {
+                if (entity == player || !entity.isAlive() || entity.isRemoved()) return false;
+                if (entity instanceof Projectile projectile) {
+                    var owner = projectile.getOwner();
+                    return owner != player && !TeamRelations.areAllied(player, owner);
+                }
+                if (!(entity instanceof LivingEntity living) || TeamRelations.areAllied(player, living)) return false;
+                if (PvpSetting.shouldPrevent(player, living)) return false;
+                if (living instanceof Player target) {
+                    return !target.isCreative() && !target.isSpectator();
+                }
+                return living instanceof Enemy || living instanceof Mob mob && mob.getTarget() == player;
+            }
+
             @SubscribeEvent
             public void onScroll(MouseScrollEvent event) {
                 distance = Mth.clamp(distance + event.yOffset, 2.5, MAX_SELECTION_DISTANCE);
@@ -197,20 +234,6 @@ public final class DefensiveTeleport extends Skill {
                 }
             }
 
-            private static boolean isPreviewThreat(Player player, Entity entity) {
-                if (entity == player || !entity.isAlive() || entity.isRemoved()) return false;
-                if (entity instanceof Projectile projectile) {
-                    var owner = projectile.getOwner();
-                    return owner != player && !TeamRelations.areAllied(player, owner);
-                }
-                if (!(entity instanceof LivingEntity living) || TeamRelations.areAllied(player, living)) return false;
-                if (PvpSetting.shouldPrevent(player, living)) return false;
-                if (living instanceof Player target) {
-                    return !target.isCreative() && !target.isSpectator();
-                }
-                return living instanceof Enemy || living instanceof Mob mob && mob.getTarget() == player;
-            }
-
             private void cleanup() {
                 AbilitySystemClient.unregisterContext(this);
                 if (current == this) current = null;
@@ -237,47 +260,20 @@ public final class DefensiveTeleport extends Skill {
         }
     }
 
-    static AABB cameraRelativeBox(AABB worldBox, Vec3 cameraPosition) {
-        return worldBox.move(
-                -cameraPosition.x,
-                -cameraPosition.y,
-                -cameraPosition.z
-        );
-    }
-
-    static Vec3 selectionOffset(
-            Vec3 playerViewVector,
-            Vec3 cameraViewVector,
-            float cameraYRot,
-            boolean firstPerson,
-            double distance
-    ) {
-        if (firstPerson) return playerViewVector.scale(distance);
-
-        var horizontalForward = new Vec3(cameraViewVector.x, 0.0, cameraViewVector.z);
-        if (horizontalForward.lengthSqr() < 1.0e-6) {
-            horizontalForward = Vec3.directionFromRotation(0.0f, cameraYRot);
-        } else {
-            horizontalForward = horizontalForward.normalize();
-        }
-        return horizontalForward.scale(distance)
-                .add(0.0, cameraViewVector.y * distance, 0.0);
-    }
-
     public static final class Server {
         private Server() {
         }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var center = packet.center;
             if (!finite(center) || center.distanceToSqr(player.getEyePosition())
                     > MAX_SELECTION_OFFSET_SQR) return;
             var mark = LocationTeleport.Server.getDefensiveMark(player);
             if (mark == null) return;
             var destinationLevel = LocationTeleport.Server.resolveLevel(player, mark);
-            if (destinationLevel == null || !player.serverLevel().isLoaded(BlockPos.containing(center))) {
+            if (destinationLevel == null || !hasChunkAt(player.serverLevel(), BlockPos.containing(center))) {
                 return;
             }
             LocationTeleport.Server.forceDestinationChunk(destinationLevel, mark.x(), mark.z(),
@@ -386,19 +382,13 @@ public final class DefensiveTeleport extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = AcademyStreamCodecs.VEC3
                 .map(TogglePacket::new, packet -> packet.center);
         private final Vec3 center;
 
         public TogglePacket(Vec3 center) {
             this.center = center;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.DEFENSIVE_TELEPORT_TOGGLE.get();
         }
     }
 }

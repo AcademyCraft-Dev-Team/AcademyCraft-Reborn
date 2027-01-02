@@ -3,10 +3,8 @@ package org.academy.addon.common.darkmatter.skills.lv1;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Set;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class DarkmatterDisassembleTest {
@@ -68,8 +66,7 @@ class DarkmatterDisassembleTest {
 
     @Test
     void castRangeAndGammaFieldUseTheNewFixedContract() {
-        assertEquals(32.0, DarkmatterDisassemble.Server.maximumRange(0.0f, 0), 0.0001);
-        assertEquals(32.0, DarkmatterDisassemble.Server.maximumRange(5.0f, 3), 0.0001);
+        assertEquals(32.0, DarkmatterDisassemble.RANGE, 0.0001);
         assertEquals(2.0, DarkmatterDisassemble.Server.gammaRadius(1.0f, 1, 1), 0.0001);
         assertEquals(2.0, DarkmatterDisassemble.Server.gammaRadius(1.0f, 3, 1), 0.0001);
         assertEquals(2.0, DarkmatterDisassemble.Server.gammaRadius(1.0f, 3, 2), 0.0001);

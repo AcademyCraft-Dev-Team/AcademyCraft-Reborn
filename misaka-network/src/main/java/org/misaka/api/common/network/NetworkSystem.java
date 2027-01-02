@@ -1,76 +1,67 @@
 package org.misaka.api.common.network;
 
-import com.google.common.collect.BiMap;
-import com.google.common.collect.HashBiMap;
-import com.mojang.logging.LogUtils;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-import org.slf4j.Logger;
+import org.misaka.api.common.network.packet.*;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.misaka.api.common.registries.MisakaNetworkRegistries.PACKET_TYPES;
 
 public final class NetworkSystem {
-    private static final AtomicBoolean DEBUG_INFO = new AtomicBoolean(false);
-    private static final Logger LOGGER = LogUtils.getLogger();
-    private static final BiMap<Class<? extends Packet<?, ?>>, PacketType<?, ?>> CLASS_TO_TYPE = HashBiMap.create();
-    private static final Map<Class<? extends Packet<?, ?>>, ThreadType> THREAD_TYPE_MAP = new HashMap<>();
+    private static volatile boolean debugInfo;
+    private static volatile Map<Class<?>, PacketType<?>> byClass = Map.of();
 
-    private NetworkSystem() {
-    }
+    private NetworkSystem() {}
 
     public static boolean isDebugInfo() {
-        return DEBUG_INFO.get();
+        return debugInfo;
     }
 
-    public static void setDebugInfo(boolean debugInfo) {
-        boolean prev;
-        do {
-            prev = DEBUG_INFO.get();
-            if (prev == debugInfo) return;
-        } while (!DEBUG_INFO.compareAndSet(prev, debugInfo));
+    public static void setDebugInfo(boolean enabled) {
+        debugInfo = enabled;
     }
 
     public static void progressRegistry() {
-        for (var type : PACKET_TYPES) {
-            CLASS_TO_TYPE.put(type.packetClass(), type);
-            var clazz = type.packetClass();
-            if (clazz.isAnnotationPresent(PacketTarget.class)) {
-                var targetType = clazz.getAnnotation(PacketTarget.class).value();
-                THREAD_TYPE_MAP.put(clazz, targetType);
+        byClass = index(PACKET_TYPES);
+    }
+
+    static Map<Class<?>, PacketType<?>> index(Iterable<PacketType<?>> types) {
+        var index = new HashMap<Class<?>, PacketType<?>>();
+        for (var type : types) {
+            if (index.putIfAbsent(type.packetClass(), type) != null) {
+                throw new IllegalStateException("Duplicate packet class " + type.packetClass().getName());
             }
         }
+        for (var type : index.values()) {
+            if (type instanceof Rpc<?, ?> rpc && index.get(rpc.response().packetClass()) != rpc.response()) {
+                throw new IllegalStateException("Missing response for " + type.packetClass().getName());
+            }
+        }
+        return Map.copyOf(index);
+    }
+
+    public static PacketType<?> getPacketTypeById(int id) {
+        return PACKET_TYPES.byIdOrThrow(id);
     }
 
     @SuppressWarnings("unchecked")
-    public static <T extends PacketType<?, ?>> T getPacketTypeById(int id) {
-        return (T) PACKET_TYPES.byIdOrThrow(id);
+    public static <P> PacketType<P> getPacketType(Class<P> packetClass) {
+        var type = byClass.get(packetClass);
+        if (type == null || type.packetClass() != packetClass) {
+            throw new IllegalStateException("Unregistered packet class " + packetClass.getName());
+        }
+        return (PacketType<P>) type;
     }
 
     @SuppressWarnings("unchecked")
-    public static <T extends PacketType<?, ?>> T getPacketType(Class<?> packetClass) {
-        var packetType = CLASS_TO_TYPE.get(packetClass);
-        if (packetType == null) {
-            if (CLASS_TO_TYPE.isEmpty()) {
-                throw new IllegalStateException(
-                        "Too early!!! It should be called after FMLCommonSetupEvent."
-                );
-            } else {
-                throw new IllegalStateException(
-                        "Unregistered packet class used: " + packetClass.getName()
-                );
-            }
-        }
-        return (T) packetType;
+    public static <R> ServerboundRpc<?, R> serverboundRpc(ServerboundRequest<R> request) {
+        if (getPacketType(request.getClass()) instanceof ServerboundRpc<?, ?> rpc) return (ServerboundRpc<?, R>) rpc;
+        throw new IllegalArgumentException("Expected serverbound RPC");
     }
 
-    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
-    public static <P extends Packet<?, ?>> boolean shouldReceive(Class<P> clazz, ThreadType currentThreadType) {
-        var targetType = THREAD_TYPE_MAP.get(clazz);
-        return targetType == null || targetType == currentThreadType;
+    @SuppressWarnings("unchecked")
+    public static <R> ClientboundRpc<?, R> clientboundRpc(ClientboundRequest<R> request) {
+        if (getPacketType(request.getClass()) instanceof ClientboundRpc<?, ?> rpc) return (ClientboundRpc<?, R>) rpc;
+        throw new IllegalArgumentException("Expected clientbound RPC");
     }
 }

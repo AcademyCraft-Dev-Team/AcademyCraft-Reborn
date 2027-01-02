@@ -12,7 +12,6 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -29,6 +28,109 @@ public final class ProgramVm {
     private static final Map<FailureKey, FailureWindow> FAILURE_LOGS = new LinkedHashMap<>();
 
     private ProgramVm() {
+    }
+
+    static @Nullable Entity redirectedEntity(ProgramVmContext context) {
+        var invocation = context.attachment(ProgramExecutionFrame.class).flatMap(ProgramExecutionFrame::invocation).orElse(null);
+        var targets = context.targetResolver().orElse(null);
+        if (invocation == null || targets == null
+                || !(targets.caster() instanceof ServerPlayer player)) return null;
+        var uuid = invocation.consumeAttention();
+        if (uuid == null) return null;
+        var target = player.serverLevel().getEntity(uuid);
+        return target != null && target.isAlive() && targets.positionOf(target).isPresent() ? target : null;
+    }
+
+    private static <C> ProgramNodeStep execute(
+            ProgramNodeExecutor<C> executor,
+            CompiledProgram.CompiledNode node,
+            ProgramVmContext context,
+            ProgramInputView inputs
+    ) {
+        @SuppressWarnings("unchecked") var configuration = (C) node.configuration();
+        @SuppressWarnings("unchecked") var type =
+                (ProgramNodeType<C>) node.type();
+        try (var ignoredSound = ProgramActionSound.enter(context.attachment(ProgramExecutionFrame.class)
+                .map(ProgramExecutionFrame::soundsMuted).orElse(false))) {
+            if (node.role() == ProgramNodeRole.ACTION && context.attachment(ProgramExecutionFrame.class)
+                    .flatMap(ProgramExecutionFrame::invocation).flatMap(ProgramInvocationContext::blockEvent).isPresent()
+                    && !blockEventAction(node.typeId())) {
+                throw new ExecutionFailure(ProgramVmDiagnostic.ACTION_REJECTED, node.id(), null,
+                        "Action cannot be scoped to a generated block");
+            }
+            return executor.execute(
+                    context,
+                    type.resolveConfiguration(configuration, inputs),
+                    inputs
+            );
+        } catch (ExecutionFailure failure) {
+            throw failure;
+        } catch (ProgramActionTransaction.SettlementException exception) {
+            var failure = AbilityProgramManager.settlementFailure(exception.result());
+            throw new ExecutionFailure(failure.diagnostic(), failure.nodeId(), failure.port(), failure.detail());
+        } catch (ProgramActionFailure failure) {
+            throw new ExecutionFailure(
+                    failure.diagnostic(), node.id(), failure.port(), failure.detail());
+        } catch (ProgramConfigurationPorts.InvalidOverrideException failure) {
+            var range = CONFIGURATION_RANGE.matcher(failure.getMessage());
+            if (range.find()) {
+                throw new ExecutionFailure(ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, node.id(),
+                        failure.field(), String.join(":", range.group(1), range.group(2), range.group(3)));
+            }
+            throw new ExecutionFailure(ProgramVmDiagnostic.CONFIGURATION_INPUT_INVALID, node.id(), failure.field(), null);
+        } catch (RuntimeException exception) {
+            var diagnostic = AbilityProgramManager.actionDiagnostic(exception);
+            if (diagnostic == ProgramVmDiagnostic.ACTION_REJECTED) {
+                var programId = context.attachment(ProgramExecutionFrame.class)
+                        .flatMap(ProgramExecutionFrame::invocation)
+                        .map(ProgramInvocationContext::programId).orElse(null);
+                var suppressed = recordFailure(programId, node.id(), node.typeId(),
+                        exception, context.gameTime());
+                if (suppressed >= 0) {
+                    AcademyCraft.LOGGER.warn("Program node {} ({}) failed in program {} ({} repeats suppressed)",
+                            node.id(), node.typeId(), programId, suppressed, exception);
+                }
+            }
+            throw new ExecutionFailure(diagnostic == ProgramVmDiagnostic.ACTION_REJECTED
+                    ? ProgramVmDiagnostic.EXECUTOR_ERROR : diagnostic, node.id());
+        }
+    }
+
+    private static boolean blockEventAction(ResourceLocation id) {
+        if (id.getNamespace().equals("academy") && (id.getPath().equals(ProgramBindings.path("dismantle"))
+                || id.getPath().equals(ProgramBindings.path("summon"))
+                || id.getPath().equals(ProgramBindings.path("settle")))) return true;
+        return id.equals(ProgramPackageNodes.CALL) || switch (id.toString()) {
+            case "academy:program/core/action/chat_text",
+                 "academy:program/core/action/silence_errors",
+                 "academy:program/core/action/mute",
+                 "academy:program/core/action/factor_variable_set",
+                 "academy:program/core/action/factor_variable_clear",
+                 "academy:program/core/action/factor_shared_variable_set",
+                 "academy:program/core/action/factor_shared_variable_clear" -> true;
+            default -> false;
+        };
+    }
+
+    static synchronized long recordFailure(@Nullable UUID programId, int nodeId, ResourceLocation nodeType,
+                                           Throwable failure, long tick) {
+        var key = FailureKey.from(programId, nodeId, nodeType, failure);
+        var window = FAILURE_LOGS.get(key);
+        if (window == null) {
+            if (FAILURE_LOGS.size() >= MAX_FAILURE_LOG_KEYS) {
+                FAILURE_LOGS.remove(FAILURE_LOGS.keySet().iterator().next());
+            }
+            FAILURE_LOGS.put(key, new FailureWindow(tick));
+            return 0;
+        }
+        if (tick < window.lastLoggedTick || tick - window.lastLoggedTick >= FAILURE_LOG_INTERVAL_TICKS) {
+            var suppressed = window.suppressed;
+            window.lastLoggedTick = tick;
+            window.suppressed = 0;
+            return suppressed;
+        }
+        window.suppressed++;
+        return -1;
     }
 
     public static final class Session {
@@ -70,6 +172,10 @@ public final class ProgramVm {
             this.packagePath = packagePath;
             this.packageFrame = packageFrame;
             currentNodeId = program.entryNodeId();
+        }
+
+        private static ProgramActionFailure packageFailure(String reason, String name) {
+            return new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, reason + ":" + name);
         }
 
         public ProgramVmResult run(
@@ -130,7 +236,7 @@ public final class ProgramVm {
             }
             invocation.map(ProgramInvocationContext::packages).ifPresent(library ->
                     context.bindPackages((call, inputs, pure) ->
-                            invokePackage(context.nodeId(), call, inputs, pure, library, gameTime, budget, executors, attachment),
+                                    invokePackage(context.nodeId(), call, inputs, pure, library, gameTime, budget, executors, attachment),
                             packageFrame, packagePath));
             var trace = packageFrame == null ? invocation.map(ProgramInvocationContext::runTrace).orElse(null) : null;
             while (true) {
@@ -208,7 +314,9 @@ public final class ProgramVm {
                             return complete();
                         }
                         case JUMP -> {
-                            var destination = program.nodes().get(Integer.parseInt(step.flowOutput()));
+                            var target = step.flowOutput();
+                            if (target == null) return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
+                            var destination = program.nodes().get(Integer.parseInt(target));
                             if (destination == null || !destination.role().requiresFlow()) {
                                 return fail(ProgramVmDiagnostic.INVALID_FLOW_OUTPUT);
                             }
@@ -287,8 +395,8 @@ public final class ProgramVm {
         }
 
         private ProgramNodeStep invokePackage(int nodeId, ProgramPackageNodes.Call call, ProgramInputView inputs,
-                boolean pure, ProgramInvocationContext.PackageLibrary library, long gameTime, Fuel budget,
-                ProgramExecutorLookup executors, @Nullable Object attachment) {
+                                              boolean pure, ProgramInvocationContext.PackageLibrary library, long gameTime, Fuel budget,
+                                              ProgramExecutorLookup executors, @Nullable Object attachment) {
             var child = packageCalls.get(nodeId);
             if (child == null) {
                 var name = inputs.first("package_name").map(value -> (String) value.value()).orElse(call.name());
@@ -327,8 +435,9 @@ public final class ProgramVm {
             var result = child.resumeExportedBody();
             if (result == null) result = child.runSlice(gameTime, budget, executors, attachment);
             if (result == null) {
-                return ProgramNodeStep.call(Objects.requireNonNull(childFrame.outlet),
-                        Objects.requireNonNull(childFrame.outputs));
+                var outputs = childFrame.outputs;
+                if (outputs == null) throw new IllegalStateException("Missing package outputs");
+                return ProgramNodeStep.call(Objects.requireNonNull(childFrame.outlet), outputs);
             }
             switch (result.status()) {
                 case FUEL_EXHAUSTED -> throw new FuelExhausted();
@@ -366,10 +475,6 @@ public final class ProgramVm {
                 }
             }
             throw new IllegalStateException("Unhandled package execution status");
-        }
-
-        private static ProgramActionFailure packageFailure(String reason, String name) {
-            return new ProgramActionFailure(ProgramVmDiagnostic.ACTION_UNAVAILABLE, reason + ":" + name);
         }
 
         private @Nullable ProgramVmResult resumeExportedBody() {
@@ -444,9 +549,6 @@ public final class ProgramVm {
                     kind == ProgramRunStatus.WaitKind.WAIT
                             || kind == ProgramRunStatus.WaitKind.RETRY ? wakeAt : -1, kind);
         }
-
-        record ObservationView(int sourceNodeId, @Nullable ResourceLocation nodeType, long logicalTick, long wakeAt,
-                               ProgramRunStatus.WaitKind kind) {}
 
         private ProgramInputView resolveInputs(
                 CompiledProgram.CompiledNode node,
@@ -630,7 +732,7 @@ public final class ProgramVm {
         }
 
         private @Nullable ProgramNodeStep redirectedQuery(CompiledProgram.CompiledNode source,
-                                                           ProgramVmContext context, ProgramInputView inputs) {
+                                                          ProgramVmContext context, ProgramInputView inputs) {
             var path = source.typeId().getPath();
             if (!(path.endsWith("/look_target") || path.endsWith("/raycast_entity")
                     || path.endsWith("/nearest_entity_to_position")) || inputs.first("entity").isPresent()) return null;
@@ -697,109 +799,10 @@ public final class ProgramVm {
             failed = true;
             return new ProgramVmResult(ProgramVmResult.Status.FAILED, currentNodeId, diagnostic);
         }
-    }
 
-    static @Nullable Entity redirectedEntity(ProgramVmContext context) {
-        var invocation = context.attachment(ProgramExecutionFrame.class).flatMap(ProgramExecutionFrame::invocation).orElse(null);
-        var targets = context.targetResolver().orElse(null);
-        if (invocation == null || targets == null
-                || !(targets.caster() instanceof ServerPlayer player)) return null;
-        var uuid = invocation.consumeAttention();
-        if (uuid == null) return null;
-        var target = player.serverLevel().getEntity(uuid);
-        return target != null && target.isAlive() && targets.positionOf(target).isPresent() ? target : null;
-    }
-
-    private static <C> ProgramNodeStep execute(
-            ProgramNodeExecutor<C> executor,
-            CompiledProgram.CompiledNode node,
-            ProgramVmContext context,
-            ProgramInputView inputs
-    ) {
-        @SuppressWarnings("unchecked") var configuration = (C) node.configuration();
-        @SuppressWarnings("unchecked") var type =
-                (ProgramNodeType<C>) node.type();
-        try (var ignoredSound = ProgramActionSound.enter(context.attachment(ProgramExecutionFrame.class)
-                .map(ProgramExecutionFrame::soundsMuted).orElse(false))) {
-            if (node.role() == ProgramNodeRole.ACTION && context.attachment(ProgramExecutionFrame.class)
-                    .flatMap(ProgramExecutionFrame::invocation).flatMap(ProgramInvocationContext::blockEvent).isPresent()
-                    && !blockEventAction(node.typeId())) {
-                throw new ExecutionFailure(ProgramVmDiagnostic.ACTION_REJECTED, node.id(), null,
-                        "Action cannot be scoped to a generated block");
-            }
-            return executor.execute(
-                    context,
-                    type.resolveConfiguration(configuration, inputs),
-                    inputs
-            );
-        } catch (ExecutionFailure failure) {
-            throw failure;
-        } catch (ProgramActionTransaction.SettlementException exception) {
-            var failure = AbilityProgramManager.settlementFailure(exception.result());
-            throw new ExecutionFailure(failure.diagnostic(), failure.nodeId(), failure.port(), failure.detail());
-        } catch (ProgramActionFailure failure) {
-            throw new ExecutionFailure(
-                    failure.diagnostic(), node.id(), failure.port(), failure.detail());
-        } catch (ProgramConfigurationPorts.InvalidOverrideException failure) {
-            var range = CONFIGURATION_RANGE.matcher(failure.getMessage());
-            if (range.find()) {
-                throw new ExecutionFailure(ProgramVmDiagnostic.CONFIGURATION_INPUT_RANGE, node.id(),
-                        failure.field(), String.join(":", range.group(1), range.group(2), range.group(3)));
-            }
-            throw new ExecutionFailure(ProgramVmDiagnostic.CONFIGURATION_INPUT_INVALID, node.id(), failure.field(), null);
-        } catch (RuntimeException exception) {
-            var diagnostic = AbilityProgramManager.actionDiagnostic(exception);
-            if (diagnostic == ProgramVmDiagnostic.ACTION_REJECTED) {
-                var programId = context.attachment(ProgramExecutionFrame.class)
-                        .flatMap(ProgramExecutionFrame::invocation)
-                        .map(ProgramInvocationContext::programId).orElse(null);
-                var suppressed = recordFailure(programId, node.id(), node.typeId(),
-                        exception, context.gameTime());
-                if (suppressed >= 0) {
-                    AcademyCraft.LOGGER.warn("Program node {} ({}) failed in program {} ({} repeats suppressed)",
-                            node.id(), node.typeId(), programId, suppressed, exception);
-                }
-            }
-            throw new ExecutionFailure(diagnostic == ProgramVmDiagnostic.ACTION_REJECTED
-                    ? ProgramVmDiagnostic.EXECUTOR_ERROR : diagnostic, node.id());
+        record ObservationView(int sourceNodeId, @Nullable ResourceLocation nodeType, long logicalTick, long wakeAt,
+                               ProgramRunStatus.WaitKind kind) {
         }
-    }
-
-    private static boolean blockEventAction(ResourceLocation id) {
-        if (id.getNamespace().equals("academy") && (id.getPath().equals(ProgramBindings.path("dismantle"))
-                || id.getPath().equals(ProgramBindings.path("summon"))
-                || id.getPath().equals(ProgramBindings.path("settle")))) return true;
-        return id.equals(ProgramPackageNodes.CALL) || switch (id.toString()) {
-            case "academy:program/core/action/chat_text",
-                 "academy:program/core/action/silence_errors",
-                 "academy:program/core/action/mute",
-                 "academy:program/core/action/factor_variable_set",
-                 "academy:program/core/action/factor_variable_clear",
-                 "academy:program/core/action/factor_shared_variable_set",
-                 "academy:program/core/action/factor_shared_variable_clear" -> true;
-            default -> false;
-        };
-    }
-
-    static synchronized long recordFailure(@Nullable UUID programId, int nodeId, ResourceLocation nodeType,
-                                          Throwable failure, long tick) {
-        var key = FailureKey.from(programId, nodeId, nodeType, failure);
-        var window = FAILURE_LOGS.get(key);
-        if (window == null) {
-            if (FAILURE_LOGS.size() >= MAX_FAILURE_LOG_KEYS) {
-                FAILURE_LOGS.remove(FAILURE_LOGS.keySet().iterator().next());
-            }
-            FAILURE_LOGS.put(key, new FailureWindow(tick));
-            return 0;
-        }
-        if (tick < window.lastLoggedTick || tick - window.lastLoggedTick >= FAILURE_LOG_INTERVAL_TICKS) {
-            var suppressed = window.suppressed;
-            window.lastLoggedTick = tick;
-            window.suppressed = 0;
-            return suppressed;
-        }
-        window.suppressed++;
-        return -1;
     }
 
     private record FailureKey(@Nullable UUID programId, int nodeId, ResourceLocation nodeType,

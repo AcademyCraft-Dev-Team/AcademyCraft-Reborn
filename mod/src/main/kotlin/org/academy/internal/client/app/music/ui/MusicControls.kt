@@ -6,7 +6,10 @@ import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.StateListDrawable
-import org.academy.api.client.gui.dsl.*
+import org.academy.api.client.gui.dsl.add
+import org.academy.api.client.gui.dsl.image
+import org.academy.api.client.gui.dsl.lp
+import org.academy.api.client.gui.dsl.text
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.InputEvent
 import org.academy.api.client.gui.event.MouseEvent
@@ -18,24 +21,29 @@ import org.academy.api.client.util.ClientUtil
 internal class MusicControls(private val playClick: () -> Unit = ClientUtil::playDownSound) {
     private var owner: MusicButton? = null
     private var pressed: MusicButton? = null
-    private val caption = TextWidget("").apply {
-        textSize = 7f
-        lp { sizeMode(SizeMode.WRAP_CONTENT, SizeMode.WRAP_CONTENT) }
-    }
-    private val shadow = TextWidget("").apply {
-        textSize = caption.textSize
-        textColor = 0xFF000000.toInt()
-        alpha = 0.55f
-        translationX = 0.5f
-        translationY = 0.5f
-        lp { sizeMode(SizeMode.WRAP_CONTENT, SizeMode.WRAP_CONTENT) }
-    }
+    private val shadow: TextWidget
+    private val caption: TextWidget
     private val hint = FrameLayoutWidget().apply {
+        lp { sizeMode(SizeMode.WRAP_CONTENT) }
+
         isEnabled = false
-        add("shadow", shadow)
-        add("caption", caption)
-        lp { sizeMode(SizeMode.WRAP_CONTENT, SizeMode.WRAP_CONTENT) }
         visibility = Widget.Visibility.INVISIBLE
+
+        shadow = text("", "shadow") {
+            lp { sizeMode(SizeMode.WRAP_CONTENT) }
+
+            textSize = 7f
+            textColor = 0xFF000000.toInt()
+            alpha = 0.55f
+            translationX = 0.5f
+            translationY = 0.5f
+        }
+
+        caption = text("", "caption") {
+            lp { sizeMode(SizeMode.WRAP_CONTENT) }
+
+            textSize = shadow.textSize
+        }
     }
 
     fun install(root: FrameLayoutWidget) {
@@ -71,14 +79,17 @@ internal class MusicControls(private val playClick: () -> Unit = ClientUtil::pla
 
     fun icon(texture: ResourceLocation, label: String, width: Float = 22f, action: () -> Unit) =
         MusicButton(action).apply {
-            tooltipText = label
             lp { size(width, 20f) }
+
+            tooltipText = label
             background = null
+
             glyph = image(texture, "icon") {
                 lp {
                     size(12f, 12f)
                     gravity(Gravity.CENTER)
                 }
+
                 alpha = 0.86f
             }
         }
@@ -125,11 +136,13 @@ internal class MusicControls(private val playClick: () -> Unit = ClientUtil::pla
             val target = if (isPointerDown) 0.82f else if (isHovered) 1.16f else 1f
             icon.cancelAnimations()
             icon.alpha = if (isHovered) 1f else 0.86f
-            icon.startAnimation(ObjectAnimator.ofFloat({ icon.scaleX }, { scale ->
-                icon.scaleX = scale
-                icon.scaleY = scale
-            }, target).setDuration(if (isPointerDown) 60L else 125L)
-                .setInterpolator(EasingFunctions.EASE_OUT_CUBIC))
+            icon.startAnimation(
+                ObjectAnimator.ofFloat({ icon.scaleX }, { scale ->
+                    icon.scaleX = scale
+                    icon.scaleY = scale
+                }, target).setDuration(if (isPointerDown) 60L else 125L)
+                    .setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
+            )
         }
 
         override fun onInterceptEvent(event: InputEvent): Boolean =

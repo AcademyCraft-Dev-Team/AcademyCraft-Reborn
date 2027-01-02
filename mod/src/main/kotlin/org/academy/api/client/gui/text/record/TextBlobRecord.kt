@@ -1,16 +1,20 @@
 package org.academy.api.client.gui.text.record
 
 import com.mojang.blaze3d.vertex.PoseStack
+import kotlin.math.floor
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.ExpandableDrawCommand
-import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.api.client.gui.frame.UiSampleWindow
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.render.VertexWriter
+import org.academy.api.client.gui.text.atlas.AtlasManager
+import org.academy.api.client.gui.text.atlas.AtlasPage
 import org.academy.api.client.gui.text.atlas.GlyphSignal
+import org.academy.api.client.gui.text.device.GlyphExpander
+import org.academy.api.client.gui.text.glyph.RasterPathPolicy
 import org.academy.api.client.gui.text.model.TextShapingOptions
 import org.academy.api.client.gui.text.shape.ShapingCache
 import org.academy.api.client.render.Render
-import kotlin.math.floor
 
 class TextBlobRecord : DrawCommand(
     Render.RenderPipelines.BITMAP_TEXT,
@@ -119,38 +123,59 @@ class TextBlobRecord : DrawCommand(
     private var cachedBitmapOriginX = 0.0
     private var cachedBitmapOriginY = 0.0
     private var cachedVersion = -1L
+    private var cachedGeneration = -1L
+    private var cachedAtlas = -1L
 
     override fun generateVertices(writer: VertexWriter, pose: PoseStack.Pose, alphaMul: Float) {
     }
 
-    override fun expand(pose: PoseStack.Pose, alphaMul: Float): List<DrawCommand> {
+    override fun expand(pose: PoseStack.Pose, alphaMul: Float, guiScale: Float): List<DrawCommand> {
+        UiSampleWindow.count("textExpandRequests", 1)
         val matrix = pose.pose()
-        val guiScale = UiEnvironment.get().guiScale
-        val version = GlyphSignal.version
+        val generation = ShapingCache.generation
         val deviceScale = contentScale * Canvas.maxScale(matrix)
+        val rasterPx = GlyphExpander.rasterSize(fontSize, deviceScale, guiScale)
+        val version = if (rasterPx > RasterPathPolicy.BITMAP_PX_THRESHOLD) GlyphSignal.version else 0L
         val uniformAxisAligned = matrix.m00() > 0f && matrix.m00() == matrix.m11() &&
                 matrix.m01() == 0f && matrix.m10() == 0f
         val bitmapOriginX = if (uniformAxisAligned) pixelFraction(matrix.m30(), guiScale) else 0.0
         val bitmapOriginY = if (uniformAxisAligned) pixelFraction(matrix.m31(), guiScale) else 0.0
 
         val cached = cache
-        if (cached != null &&
-            guiScale == cachedGuiScale && deviceScale == cachedDeviceScale &&
-            (!cachedHasBitmap || bitmapOriginX == cachedBitmapOriginX && bitmapOriginY == cachedBitmapOriginY) &&
-            version == cachedVersion
-        ) {
-            return cached
+        when {
+            cached == null -> UiSampleWindow.count("textExpandCold", 1)
+            generation != cachedGeneration || cachedAtlas != AtlasManager.generation -> UiSampleWindow.count(
+                "textExpandFontChanged",
+                1
+            )
+
+            guiScale != cachedGuiScale || deviceScale != cachedDeviceScale -> UiSampleWindow.count(
+                "textExpandScaleChanged",
+                1
+            )
+
+            cachedHasBitmap && (bitmapOriginX != cachedBitmapOriginX || bitmapOriginY != cachedBitmapOriginY) ->
+                UiSampleWindow.count("textExpandPhaseChanged", 1)
+
+            version != cachedVersion -> UiSampleWindow.count("textExpandGlyphChanged", 1)
+            else -> {
+                UiSampleWindow.count("textExpandHits", 1)
+                cached.forEach { draw -> draw.textures.forEach { AtlasPage.touch(it.view) } }
+                return cached
+            }
         }
 
         val shaped = ShapingCache.blob(text, fontSize, shapingOptions)
 
-        val generated = SubRunBuilder.make(
-            shaped, fontSize, thickness, red, green, blue, alpha,
-            contentScale, deviceScale, guiScale,
-            revealCodeUnits,
-            fadeViewportLeft, fadeViewportWidth, fadeLength, fadeLeftStrength, fadeRightStrength,
-            bitmapOriginX, bitmapOriginY
-        )
+        val generated = UiSampleWindow.timed(UiSampleWindow.Detail.GLYPHS) {
+            SubRunBuilder.make(
+                shaped, fontSize, thickness, red, green, blue, alpha,
+                contentScale, deviceScale, guiScale,
+                revealCodeUnits,
+                fadeViewportLeft, fadeViewportWidth, fadeLength, fadeLeftStrength, fadeRightStrength,
+                bitmapOriginX, bitmapOriginY
+            )
+        }
         cache = generated
         cachedGuiScale = guiScale
         cachedDeviceScale = deviceScale
@@ -158,6 +183,8 @@ class TextBlobRecord : DrawCommand(
         cachedBitmapOriginX = bitmapOriginX
         cachedBitmapOriginY = bitmapOriginY
         cachedVersion = version
+        cachedGeneration = generation
+        cachedAtlas = AtlasManager.generation
         return generated
     }
 

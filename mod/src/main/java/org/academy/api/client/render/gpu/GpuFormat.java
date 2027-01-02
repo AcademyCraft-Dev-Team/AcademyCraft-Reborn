@@ -3,6 +3,7 @@ package org.academy.api.client.render.gpu;
 import static org.lwjgl.opengl.GL32C.*;
 
 public enum GpuFormat {
+    RGBA8_SNORM(GL_RGBA8_SNORM, GL_RGBA, GL_BYTE, 4, 4),
     RGBA8_UNORM(GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 4, 4),
     R8_UNORM(GL_R8, GL_RED, GL_UNSIGNED_BYTE, 1, 1),
     RG16_SINT(GL_RG16I, GL_RG_INTEGER, GL_SHORT, 2, 4),

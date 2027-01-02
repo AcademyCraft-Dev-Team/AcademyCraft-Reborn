@@ -1,42 +1,32 @@
 package org.academy.api.client.render.vfxgraph.block;
 
 import org.jspecify.annotations.Nullable;
-
 import java.nio.ByteBuffer;
 
 public final class BlockGeometryBuffer {
-    private @Nullable ByteBuffer @Nullable [] layerVertices;
-    private int @Nullable [] layerVertexCounts;
+    private @Nullable BlockGeometryFrame frame;
 
     public void setFrame(@Nullable BlockGeometryFrame frame) {
-        if (frame == null) {
-            layerVertices = null;
-            layerVertexCounts = null;
-            return;
-        }
-        layerVertices = frame.layerVertices();
-        layerVertexCounts = frame.layerVertexCounts();
+        this.frame = frame;
+    }
+
+    public @Nullable BlockGeometryFrame frame() {
+        return frame;
     }
 
     public @Nullable ByteBuffer @Nullable [] layerVertices() {
-        return layerVertices;
+        return frame == null ? null : frame.layerVertices();
     }
 
     public int @Nullable [] layerVertexCounts() {
-        return layerVertexCounts;
+        return frame == null ? null : frame.layerVertexCounts();
     }
 
     public boolean isEmpty() {
-        return layerVertexCounts == null || vertexCount() == 0;
+        return frame == null || frame.isEmpty();
     }
 
     public int vertexCount() {
-        var counts = layerVertexCounts;
-        if (counts == null) return 0;
-        var count = 0;
-        for (var layerCount : counts) {
-            count += layerCount;
-        }
-        return count;
+        return frame == null ? 0 : frame.vertexCount();
     }
 }

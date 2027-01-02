@@ -1,14 +1,18 @@
 package org.academy.addon.common.mentalout.skills.lv4;
 
-import org.lwjgl.glfw.GLFW;
-import org.academy.addon.registry.AddonSkillNames;
-import org.academy.addon.client.AddonResources;
-import org.academy.addon.registry.AddonSkills;
-import org.academy.addon.registry.AddonAbilityCategories;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.addon.client.AddonResources;
+import org.academy.addon.client.mentalout.PlayerControlClientState;
+import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
+import org.academy.addon.common.mentalout.control.PlayerControlSessionManager;
+import org.academy.addon.common.mentalout.skills.lv1.MentalIntrusion;
+import org.academy.addon.common.mentalout.skills.lv2.MentalStupor;
+import org.academy.addon.common.mentalout.skills.lv3.CommandPositioning;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
@@ -18,14 +22,8 @@ import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.addon.client.mentalout.PlayerControlClientState;
-import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
-import org.academy.addon.common.mentalout.control.PlayerControlSessionManager;
-import org.academy.addon.common.mentalout.skills.lv1.MentalIntrusion;
-import org.academy.addon.common.mentalout.skills.lv2.MentalStupor;
-import org.academy.addon.common.mentalout.skills.lv3.CommandPositioning;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
-
 import java.util.List;
 
 public final class MentalTakeover extends Skill {
@@ -88,6 +86,7 @@ public final class MentalTakeover extends Skill {
         public static final String KEY_NAME_USE = AddonSkillNames.MENTAL_TAKEOVER + "_use";
         public static Config CONFIG = new Config();
 
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -100,11 +99,8 @@ public final class MentalTakeover extends Skill {
         }
 
         public static final class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
                 public Config getDefault() {

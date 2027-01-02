@@ -8,7 +8,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -50,18 +49,14 @@ import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.*;
 
 public final class PneumaticGrasp extends Skill {
@@ -157,8 +152,8 @@ public final class PneumaticGrasp extends Skill {
         private static final Map<ServerPlayer, Context> ACTIVE = new WeakHashMap<>();
 
         @SubscribePacket
-        public static void handle(StartPacket packet) {
-            start(packet.getPacketListener().getPlayer());
+        public static void handle(StartPacket packet, ServerReceiveContext received) {
+            start(received.player());
         }
 
         public static boolean start(ServerPlayer player) {
@@ -172,8 +167,8 @@ public final class PneumaticGrasp extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(StopPacket packet) {
-            stop(packet.getPacketListener().getPlayer());
+        public static void handle(StopPacket packet, ServerReceiveContext received) {
+            stop(received.player());
         }
 
         public static void stop(ServerPlayer player) {
@@ -183,8 +178,8 @@ public final class PneumaticGrasp extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(AdjustDistancePacket packet) {
-            adjustDistance(packet.getPacketListener().getPlayer(), packet.steps());
+        public static void handle(AdjustDistancePacket packet, ServerReceiveContext received) {
+            adjustDistance(received.player(), packet.steps());
         }
 
         public static void adjustDistance(ServerPlayer player, int steps) {
@@ -192,11 +187,6 @@ public final class PneumaticGrasp extends Skill {
             var context = ACTIVE.get(player);
             if (context != null) context.adjustDistance(steps);
         }
-
-        public enum TargetKind { NONE, ENTITY, STRUCTURE }
-
-        public record Diagnostic(TargetKind targetKind, @Nullable StructureRef nativeRef, @Nullable Vec3 localAnchor,
-                                 int controlActiveTicks, double holdDistance, boolean nativeControlActive) {}
 
         public static Optional<Diagnostic> diagnostic(ServerPlayer player) {
             requireThread(player);
@@ -215,6 +205,12 @@ public final class PneumaticGrasp extends Skill {
             if (!player.serverLevel().getServer().isSameThread()) {
                 throw new IllegalStateException("Pneumatic Grasp requires the owning server thread");
             }
+        }
+
+        public enum TargetKind {NONE, ENTITY, STRUCTURE}
+
+        public record Diagnostic(TargetKind targetKind, @Nullable StructureRef nativeRef, @Nullable Vec3 localAnchor,
+                                 int controlActiveTicks, double holdDistance, boolean nativeControlActive) {
         }
 
         private static final class Context extends ServerContext {
@@ -250,8 +246,11 @@ public final class PneumaticGrasp extends Skill {
                     tick();
                 } catch (RuntimeException | Error failure) {
 
-                    try { end(); }
-                    catch (RuntimeException | Error cleanup) { failure.addSuppressed(cleanup); }
+                    try {
+                        end();
+                    } catch (RuntimeException | Error cleanup) {
+                        failure.addSuppressed(cleanup);
+                    }
                     throw failure;
                 }
             }
@@ -288,7 +287,10 @@ public final class PneumaticGrasp extends Skill {
                     if (selected != null && selected.structureHit() != null) {
                         var hit = selected.structureHit();
                         var motion = StructureDynamics.motion(player.serverLevel(), hit.block().structure()).orElse(null);
-                        if (motion == null) { end(); return; }
+                        if (motion == null) {
+                            end();
+                            return;
+                        }
                         var acquired = StructureTraction.tryAcquire(player, controllerId, hit,
                                 PneumaticStructureControl.settings(motion.mass(), skillLevel, milestone, range),
                                 (actor, handle) -> actor == player && !player.isSpectator()
@@ -326,7 +328,8 @@ public final class PneumaticGrasp extends Skill {
                         player,
                         unused -> 5.0f,
                         unused -> 2.0f,
-                        (unused, unused2) -> { },
+                        (unused, unused2) -> {
+                        },
                         true)) {
                     end();
                     return;
@@ -353,10 +356,10 @@ public final class PneumaticGrasp extends Skill {
                 if (graspPoseActive == active) return;
                 graspPoseActive = active;
                 if (active) SkillSounds.PNEUMATIC_GRASP_GRAB.play(player);
-                    else {
-                        SkillSounds.PNEUMATIC_GRASP_HOLD.stop(player);
-                        SkillSounds.PNEUMATIC_GRASP_LETGO.play(player);
-                    }
+                else {
+                    SkillSounds.PNEUMATIC_GRASP_HOLD.stop(player);
+                    SkillSounds.PNEUMATIC_GRASP_LETGO.play(player);
+                }
                 AbilityCastPresentation.setLoopPose(player, SkillCastPoseId.AERO_VORTEX_WEAVE,
                         PneumaticGrasp.class, active);
             }
@@ -367,12 +370,11 @@ public final class PneumaticGrasp extends Skill {
                         player, unused -> 10.0f * structureResourceMultiplier,
                         unused -> Math.max(0.0f, AeromanipConfig.skillFloat(
                                 player, SkillNames.PNEUMATIC_GRASP, "compressedAirPerInterval", 2.0f)) * structureResourceMultiplier,
-                        (unused, unused2) -> { }, true)) return !ended;
+                        (unused, unused2) -> {
+                        }, true)) return !ended;
                 end();
                 return false;
             }
-
-            private record Target(@Nullable Entity entity, @Nullable StructureHit structureHit) {}
 
             private @Nullable Target findTarget(Vec3 eye, Vec3 look, int skillLevel, double range) {
                 var end = eye.add(look.scale(range));
@@ -491,7 +493,8 @@ public final class PneumaticGrasp extends Skill {
                 var previousDistance = holdDistance;
                 holdDistance = AeromanipTargeting.adjustControlDistance(
                         holdDistance, steps, DISTANCE_STEP, MIN_CONTROL_DISTANCE, maxDistance);
-                        if (graspPoseActive && holdDistance > previousDistance) SkillSounds.PNEUMATIC_GRASP_PUSH.pulse(player, player.position(), 4);
+                if (graspPoseActive && holdDistance > previousDistance)
+                    SkillSounds.PNEUMATIC_GRASP_PUSH.pulse(player, player.position(), 4);
             }
 
             private void moveTarget(Entity target, Vec3 eye, Vec3 look, int skillLevel) {
@@ -562,43 +565,36 @@ public final class PneumaticGrasp extends Skill {
                         released.close();
                     }
                 } finally {
-                    try { usageLease.close(); }
-                    finally { ACTIVE.remove(player, this); }
+                    try {
+                        usageLease.close();
+                    } finally {
+                        ACTIVE.remove(player, this);
+                    }
                 }
+            }
+
+            private record Target(@Nullable Entity entity, @Nullable StructureHit structureHit) {
             }
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.PNEUMATIC_GRASP_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StopPacket extends Packet<ServerGamePacketListenerImpl, StopPacket> {
+    public static final class StopPacket implements Serverbound {
         public static final StopPacket INSTANCE = new StopPacket();
         public static final StreamCodec<ByteBuf, StopPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StopPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
-            return PacketTypes.PNEUMATIC_GRASP_STOP.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class AdjustDistancePacket extends Packet<ServerGamePacketListenerImpl, AdjustDistancePacket> {
+    public static final class AdjustDistancePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, AdjustDistancePacket> CODEC = ByteBufCodecs.VAR_INT.map(
                 AdjustDistancePacket::new, AdjustDistancePacket::steps);
         private final int steps;
@@ -609,11 +605,6 @@ public final class PneumaticGrasp extends Skill {
 
         public int steps() {
             return steps;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, AdjustDistancePacket> getPacketType() {
-            return PacketTypes.PNEUMATIC_GRASP_ADJUST_DISTANCE.get();
         }
     }
 }

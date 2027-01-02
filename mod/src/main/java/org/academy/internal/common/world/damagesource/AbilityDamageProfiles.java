@@ -10,7 +10,6 @@ import org.academy.api.common.damage.AbilityDamageProfile;
 import org.academy.api.common.damage.DamageSettlement;
 import org.academy.api.common.registries.Registries;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 
 @EventBusSubscriber
@@ -26,6 +25,7 @@ public final class AbilityDamageProfiles {
         for (var id : Registries.DAMAGE_PROFILES.keySet().stream()
                 .sorted(Comparator.comparing(Object::toString)).toList()) {
             var profile = Registries.DAMAGE_PROFILES.get(id);
+            if (profile == null) throw new IllegalStateException("Missing registered damage profile " + id);
             var previous = owners.putIfAbsent(profile.damageType(), id.toString());
             if (previous != null || DamageTypes.isBuiltInType(profile.damageType())) {
                 throw new IllegalStateException("Damage profile " + id + " conflicts on " + profile.damageType().location()

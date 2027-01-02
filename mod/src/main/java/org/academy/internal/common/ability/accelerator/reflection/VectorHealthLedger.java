@@ -13,7 +13,6 @@ import org.academy.internal.server.entity.EntityDeathRuntime;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -28,6 +27,7 @@ public final class VectorHealthLedger {
     private static final ThreadLocal<Set<LivingEntity>> AUTHORIZED_WRITES = ThreadLocal.withInitial(
             () -> Collections.newSetFromMap(new IdentityHashMap<>()));
     private static volatile boolean readGuardActive;
+    private static volatile boolean hasEntries;
 
     private VectorHealthLedger() {
     }
@@ -87,6 +87,7 @@ public final class VectorHealthLedger {
                 ((Access) entity).academy$setVectorHealth(null);
                 return true;
             });
+            hasEntries = !ENTRIES.isEmpty();
         }
     }
 
@@ -299,6 +300,7 @@ public final class VectorHealthLedger {
             var created = new Entry(entity, ProtectedHealthCache.reconcile(
                     0L, false, observedHealth, entity.getMaxHealth()));
             ENTRIES.put(entity, created);
+            hasEntries = true;
             ((Access) entity).academy$setVectorHealth(created);
             return created;
         }
@@ -324,7 +326,7 @@ public final class VectorHealthLedger {
         if (!(entity instanceof Access access)) return null;
         var cached = access.academy$getVectorHealth();
         if (cached != null && cached.owner == entity && (cached.reflection || cached.guards > 0)) return cached;
-        if (cached == null && !(entity instanceof Player)) return null;
+        if (cached == null && (!(entity instanceof Player) || !hasEntries)) return null;
         synchronized (ENTRIES) {
             var current = ENTRIES.get(entity);
             if (current != cached) access.academy$setVectorHealth(current);
@@ -334,14 +336,16 @@ public final class VectorHealthLedger {
 
     private static void remove(LivingEntity entity) {
         ENTRIES.remove(entity);
+        hasEntries = !ENTRIES.isEmpty();
         ((Access) entity).academy$setVectorHealth(null);
     }
 
     private static boolean isSkillWriter() {
         var caller = CallerAuthority.after(VectorHealthLedger.class, "writeAuthorized");
-        return caller.isAcademy() && !caller.merged()
-                && (caller.isOriginalClass(VectorReflection.Server.class)
-                || caller.declaringClass().getName().equals("org.academy.internal.client.ability.VectorReflectionClientRuntime"));
+        var type = caller.declaringClass();
+        return type != null && caller.isAcademy() && !caller.merged()
+                && (type == VectorReflection.Server.class
+                || type.getName().equals("org.academy.internal.client.ability.VectorReflectionClientRuntime"));
     }
 
     public interface Access {

@@ -1,359 +1,395 @@
 package org.academy.api.client.gui.render
 
 import com.mojang.blaze3d.vertex.MeshData
-import org.academy.api.client.render.gpu.GpuBufferSlice
-import org.academy.api.client.render.gpu.RenderPipeline
-import org.academy.api.client.render.gpu.DynamicGpuData
 import org.academy.api.client.gui.command.ExpandableDrawCommand
 import org.academy.api.client.gui.command.SubmittedCommand
+import org.academy.api.client.gui.command.hasStableGeometry
+import org.academy.api.client.gui.frame.DrawSource
+import org.academy.api.client.gui.frame.UiSampleWindow
+import org.academy.api.client.gui.frame.UiSampleWindow.Companion.timed
+import org.academy.api.client.gui.frame.UiSampleWindow.Stage
+import org.academy.api.client.gui.text.record.GlyphBatchDrawCommand
+import org.academy.api.client.gui.text.record.TextBlobRecord
 import org.academy.api.client.render.Render.Buffers.getByteBufferBuilder
-import org.academy.api.client.render.TextureBinding
 import org.academy.api.client.render.UniformBinding
 import org.academy.api.client.render.UniformPayload
+import org.academy.api.client.render.gpu.DynamicGpuData
+import org.academy.api.client.render.gpu.GpuBufferSlice
 
 object BatchProcessor {
-    private const val CLIP_LEFT = 0x1
-    private const val CLIP_TOP = 0x2
-    private const val CLIP_RIGHT = 0x4
-    private const val CLIP_BOTTOM = 0x8
-    private const val CLIP_FULL = 0xF
+    private val defaultPlanningOptions = PlanningOptions()
 
     fun process(
-        commands: MutableList<SubmittedCommand>,
-        uploader: UboUploader
+        commands: List<SubmittedCommand>,
+        uploader: UboUploader,
+        mode: RenderMode = RenderMode.NORMAL,
+        viewport: RenderViewport = RenderViewport.UNBOUNDED,
+        options: PlanningOptions = PlanningOptions()
     ): List<PendingBatch> {
-        if (commands.isEmpty()) return mutableListOf()
+        val segments = prepare(commands, emptyList(), mode, viewport, options)
+        return build(segments.single().batches, uploader)
+    }
 
-        commands.removeAll { it.scissorRect?.isEmpty == true }
-        if (commands.isEmpty()) return mutableListOf()
+    internal class Segment(val batches: List<DrawBatch>, val regions: List<BlurRegion>)
 
-        expandCommands(commands)
-        if (commands.isEmpty()) return mutableListOf()
-
-        val batches = ArrayList<DeferredBatch>()
-        val lastByKey = HashMap<MergeKey, DeferredBatch>()
-
-        for (submitted in commands) {
-            val op = resolve(submitted) ?: continue
-            val key = MergeKey(op.pipeline, op.resourceKey)
-            var target = lastByKey[key]
-            if (target != null && !target.canMergeWith(op)) {
-                target = null
-            }
-            val plan = locateInsertIndex(batches, op.clippedBounds, target, op.pipeline)
-            val resolvedTarget = plan.target
-            if (resolvedTarget != null) {
-                resolvedTarget.merge(op)
-            } else {
-                val batch = DeferredBatch(op)
-                batches.add(plan.index.coerceIn(0, batches.size), batch)
-                lastByKey[key] = batch
+    internal fun prepare(
+        commands: List<SubmittedCommand>,
+        regions: List<BlurRegion>,
+        mode: RenderMode,
+        viewport: RenderViewport,
+        options: PlanningOptions,
+        cache: PlanCache? = null
+    ): List<Segment> {
+        val reusable = cache != null && mode == RenderMode.NORMAL && options == defaultPlanningOptions &&
+                commands.size <= PlanCache.LIMIT && regions.size <= PlanCache.LIMIT &&
+                !(UiSampleWindow.active.isBound && UiSampleWindow.active.get().trace != null)
+        if (reusable) {
+            val hit = timed(Stage.BATCH) { cache.find(commands, regions, viewport) }
+            if (hit != null) {
+                UiSampleWindow.count("batchPlanCacheHits", 1)
+                return hit
             }
         }
-
-        val result = ArrayList<PendingBatch>(batches.size)
-        for (batch in batches) {
-            batch.build(uploader)?.let { result.add(it) }
+        val previous = if (reusable && regions.isEmpty()) cache.prefix else emptyList()
+        cache?.clear()
+        val stats = PlanningStats()
+        val expanded = timed(Stage.RESOLVE) { expandCommands(commands, mode, viewport, stats) }
+        val segments = timed(Stage.BATCH) {
+            val bounded = reusable && expanded.size <= PlanCache.LIMIT && stats.knownExpansion
+            val prefix = if (bounded) previous else emptyList()
+            val result = split(expanded, regions) { ops, effects ->
+                Segment(plan(ops, mode, viewport, options, stats, prefix), effects)
+            }
+            if (bounded) cache.store(commands, regions, viewport, expanded === commands, result, stats)
+            result
         }
-        return result
+        UiSampleWindow.count("batchComparisons", stats.batches)
+        UiSampleWindow.count("rectangleComparisons", stats.rectangles)
+        UiSampleWindow.count("batchBudgetExhausted", stats.exhausted)
+        UiSampleWindow.count("batchReorders", stats.reorders)
+        UiSampleWindow.count("batchPlanChecks", stats.checks)
+        UiSampleWindow.count("batchPlanEligibilityChecks", stats.eligibilityChecks)
+        UiSampleWindow.count("batchPlanReused", stats.reused)
+        UiSampleWindow.count("batchPlanBuilt", stats.built)
+        return segments
     }
 
-    private data class MergeKey(val pipeline: RenderPipeline, val resourceKey: Long)
+    internal class PlanCache {
+        private var commands: List<SubmittedCommand>? = null
+        private var regions: List<BlurRegion>? = null
+        private var viewport: RenderViewport? = null
+        private var segments: List<Segment>? = null
+        var prefix: List<DrawBatch> = emptyList()
+            private set
 
-    private class ResolvedOp(
-        val submitted: SubmittedCommand,
-        val pipeline: RenderPipeline,
-        val resourceKey: Long,
-        val slotCount: Int,
-        val instanced: Boolean,
-        val clippedBounds: ScissorRect?,
-        val clipFlags: Int,
-        val allowsOverlap: Boolean
-    )
-
-    private fun resolve(submitted: SubmittedCommand): ResolvedOp? {
-        val command = submitted.command
-        val pipeline = command.pipeline
-        val scissor = submitted.scissorRect
-        val local = command.localBounds()
-
-        var flags: Int
-        var clipped: ScissorRect?
-        if (local == null) {
-            flags = CLIP_FULL
-            clipped = scissor
-        } else {
-            val raw = ScissorRect.fromLocal(
-                local.left, local.top, local.right, local.bottom, submitted.pose.pose()
-            )
-            if (scissor == null) {
-                flags = 0
-                clipped = raw
-            } else {
-                if (raw.isEmpty || !raw.intersects(scissor)) return null
-                flags = computeClipSideFlags(scissor, raw)
-                clipped = scissor.intersection(raw) ?: return null
-            }
+        fun clear() {
+            commands = null
+            regions = null
+            viewport = null
+            segments = null
+            prefix = emptyList()
         }
 
-        val slotCount = pipeline.vertexFormatBindings.count { it != null }
-        return ResolvedOp(
-            submitted,
-            pipeline,
-            submitted.resourceKey,
-            slotCount,
-            command.isGeometryFixed(),
-            clipped,
-            flags,
-            command.allowsOverlapMerge()
-        )
-    }
-
-    private fun computeClipSideFlags(clip: ScissorRect, bounds: ScissorRect): Int {
-        var flags = 0
-        if (clip.left > bounds.left) flags = flags or CLIP_LEFT
-        if (clip.top > bounds.top) flags = flags or CLIP_TOP
-        if (clip.right < bounds.right) flags = flags or CLIP_RIGHT
-        if (clip.bottom < bounds.bottom) flags = flags or CLIP_BOTTOM
-        return flags
-    }
-
-    private fun checkSide(currentFlags: Int, newFlags: Int, side: Int, boundsDelta: Float): Boolean {
-        val currentClip = currentFlags and side != 0
-        val newClip = newFlags and side != 0
-        if (boundsDelta > 0f && currentClip) return false
-        if (boundsDelta < 0f && newClip) return false
-        return true
-    }
-
-    private fun clipSidesCompatible(
-        currentFlags: Int,
-        newFlags: Int,
-        currentBounds: ScissorRect?,
-        opBounds: ScissorRect
-    ): Boolean {
-        if (currentFlags == 0 && newFlags == 0) return true
-        if (currentBounds == null) return false
-        if (!checkSide(currentFlags, newFlags, CLIP_LEFT, currentBounds.left - opBounds.left)) return false
-        if (!checkSide(currentFlags, newFlags, CLIP_TOP, currentBounds.top - opBounds.top)) return false
-        if (!checkSide(currentFlags, newFlags, CLIP_RIGHT, opBounds.right - currentBounds.right)) return false
-        if (!checkSide(currentFlags, newFlags, CLIP_BOTTOM, opBounds.bottom - currentBounds.bottom)) return false
-        return true
-    }
-
-    private class InsertPlan(var target: DeferredBatch?, var index: Int)
-
-    private fun locateInsertIndex(
-        batches: List<DeferredBatch>,
-        bounds: ScissorRect?,
-        target: DeferredBatch?,
-        pipeline: RenderPipeline
-    ): InsertPlan {
-        val plan = InsertPlan(target, batches.size)
-        for (i in batches.indices.reversed()) {
-            val over = batches[i]
-            if (over === plan.target) break
-            if (over.pipeline === pipeline) {
-                plan.index = i + 1
-                if (plan.target == null) break
+        fun store(
+            commands: List<SubmittedCommand>, regions: List<BlurRegion>, viewport: RenderViewport,
+            unexpanded: Boolean, segments: List<Segment>, stats: PlanningStats
+        ) {
+            this.viewport = viewport
+            if (unexpanded && commands.all { eligible(it, stats) }) {
+                this.commands = commands
+                this.regions = regions
+                this.segments = segments
+                if (regions.isEmpty() && commands.size > 1) prefix = segments.single().batches
+                return
             }
-            if (over.intersects(bounds)) {
-                plan.target = null
-                break
+            if (regions.isNotEmpty()) return
+            val batches = segments.single().batches
+            var end = stats.reused
+            while (end < batches.size) {
+                if (!batches[end].ops.all { eligible(it, stats) }) break
+                end++
             }
+            prefix = if (end == batches.size) batches else batches.take(end)
         }
-        return plan
+
+        private fun eligible(op: SubmittedCommand, stats: PlanningStats): Boolean {
+            stats.eligibilityChecks++
+            return op.occurrence == null && op.command.hasStableGeometry()
+        }
+
+        fun find(
+            commands: List<SubmittedCommand>, regions: List<BlurRegion>, viewport: RenderViewport
+        ): List<Segment>? {
+            val old = this.viewport ?: return null
+            if (old.width != viewport.width || old.height != viewport.height ||
+                old.logicalWidth != viewport.logicalWidth || old.logicalHeight != viewport.logicalHeight
+            ) {
+                clear()
+                return null
+            }
+            return if (this.commands === commands && this.regions === regions) segments else null
+        }
+
+        companion object {
+            const val LIMIT = 4096
+        }
     }
 
-    private class DeferredBatch(first: ResolvedOp) {
-        val pipeline: RenderPipeline = first.pipeline
-        private val slotCount: Int = first.slotCount
-        private val ops = ArrayList<ResolvedOp>()
-        private val opBounds = ArrayList<ScissorRect?>()
-        private var bounds: ScissorRect? = null
-        private var clipFlags: Int = 0
+    private inline fun split(
+        commands: List<SubmittedCommand>,
+        regions: List<BlurRegion>,
+        segment: (List<SubmittedCommand>, List<BlurRegion>) -> Segment
+    ): List<Segment> {
+        if (regions.isEmpty()) return listOf(segment(commands, emptyList()))
+        val sorted = regions.sortedBy { it.commandIndex }
+        return buildList {
+            var start = 0
+            var i = 0
+            while (i < sorted.size) {
+                val index = sorted[i].commandIndex
+                var end = start
+                while (end < commands.size && commands[end].commandIndex < index) end++
+                if (end > start) add(segment(commands.subList(start, end), emptyList()))
+                val first = i
+                while (i < sorted.size && sorted[i].commandIndex == index) i++
+                add(segment(emptyList(), sorted.subList(first, i)))
+                start = end
+            }
+            if (start < commands.size) add(segment(commands.subList(start, commands.size), emptyList()))
+        }
+    }
 
+    internal fun build(batches: List<DrawBatch>, uploader: UboUploader): List<PendingBatch> {
+        val result = ArrayList<PendingBatch>()
+        try {
+            timed(Stage.BATCH) {
+                for (batch in batches) {
+                    buildBatch(batch, uploader)?.let(result::add)
+                }
+            }
+            UiSampleWindow.count("batches", result.size)
+            return result
+        } catch (failure: Throwable) {
+            result.forEach { it.close() }
+            throw failure
+        }
+    }
+
+    internal fun plan(
+        expanded: List<SubmittedCommand>,
+        mode: RenderMode,
+        viewport: RenderViewport,
+        options: PlanningOptions = PlanningOptions(),
+        stats: PlanningStats = PlanningStats(),
+        prefix: List<DrawBatch> = emptyList()
+    ): List<DrawBatch> {
+        val batches = ArrayList<DrawBatch>()
+        var start = 0
+        for (batch in prefix) {
+            if (start + batch.ops.size > expanded.size) break
+            if (!batch.matches(expanded, start, stats)) break
+            batches.add(batch)
+            start += batch.ops.size
+        }
+        var reused = batches.size
+        nextOp@ for (position in start until expanded.size) {
+            val op = expanded[position]
+            val clip = op.scissorRect
+            if (clip != null && viewport.pixels(clip).isEmpty) continue
+            if (mode == RenderMode.REFERENCE) {
+                batches.add(DrawBatch(op, null))
+                continue
+            }
+            val bounds = op.command.localBounds()?.let {
+                ScissorRect.fromLocal(it.left, it.top, it.right, it.bottom, op.pose.pose())
+            }
+            if (clip != null && !viewport.mayDraw(clip, bounds)) continue
+            var remaining = options.maxComparisons
+            val reorder = options.allowReorder && op.command.allowsReorder() && bounds != null
+            scan@ for (index in batches.lastIndex downTo 0) {
+                if (batches.size - index > options.maxBatches) {
+                    stats.exhausted++
+                    break
+                }
+                val candidate = batches[index]
+                stats.batches++
+                val compatible = candidate.compatible(op)
+                val ordered = compatible && candidate.allowsOverlap && op.command.allowsOverlapMerge()
+                if (!ordered) {
+                    if (!compatible && (!reorder || index == 0 || !candidate.allowsReorder)) break
+                    if (bounds == null) break
+                    for (prior in candidate.coverage) {
+                        if (prior == null) break@scan
+                        if (remaining == 0) {
+                            stats.exhausted++
+                            break@scan
+                        }
+                        remaining--
+                        stats.rectangles++
+                        if (prior.intersects(bounds)) break@scan
+                    }
+                }
+                if (compatible) {
+                    if (index < reused) {
+                        batches[index] = candidate.copy()
+                        reused--
+                    }
+                    batches[index].append(op, bounds)
+                    if (index != batches.lastIndex) stats.reorders++
+                    continue@nextOp
+                }
+            }
+            batches.add(DrawBatch(op, bounds))
+        }
+        stats.reused += reused
+        stats.built += batches.size - reused
+        return batches
+    }
+
+    data class PlanningOptions(
+        val allowReorder: Boolean = false,
+        val maxComparisons: Int = 64,
+        val maxBatches: Int = 8
+    ) {
         init {
-            merge(first)
+            require(maxComparisons >= 0)
+            require(maxBatches > 0)
+        }
+    }
+
+    internal class PlanningStats {
+        var batches = 0
+        var rectangles = 0
+        var exhausted = 0
+        var reorders = 0
+        var checks = 0
+        var eligibilityChecks = 0
+        var reused = 0
+        var built = 0
+        var knownExpansion = true
+    }
+
+    internal class DrawBatch(first: SubmittedCommand, bounds: ScissorRect?) {
+        val ops = arrayListOf(first)
+        val coverage = arrayListOf(bounds)
+        var allowsOverlap = first.command.allowsOverlapMerge()
+            private set
+        var allowsReorder = first.command.allowsReorder()
+            private set
+
+        fun matches(expanded: List<SubmittedCommand>, start: Int, stats: PlanningStats): Boolean {
+            for (i in ops.indices) {
+                stats.checks++
+                val old = ops[i]
+                val next = expanded[start + i]
+                if (old === next) continue
+                if (old.command !is GlyphBatchDrawCommand || old.command !== next.command || old.pose !== next.pose ||
+                    old.scissorRect !== next.scissorRect || old.commandIndex != next.commandIndex ||
+                    old.expansionIndex != next.expansionIndex || old.alphaMul != next.alphaMul || next.occurrence != null
+                ) return false
+            }
+            return true
         }
 
-        fun merge(op: ResolvedOp) {
+        fun copy(): DrawBatch {
+            val copy = DrawBatch(ops.first(), coverage.first())
+            for (i in 1 until ops.size) copy.append(ops[i], coverage[i])
+            return copy
+        }
+
+        fun append(op: SubmittedCommand, bounds: ScissorRect?) {
             ops.add(op)
-            opBounds.add(op.clippedBounds)
-            clipFlags = clipFlags or op.clipFlags
-            val opBound = op.clippedBounds
-            if (opBound == null) {
-                bounds = null
-            } else {
-                val current = bounds
-                bounds = current?.union(opBound) ?: opBound
-            }
+            coverage.add(bounds)
+            allowsOverlap = allowsOverlap && op.command.allowsOverlapMerge()
+            allowsReorder = allowsReorder && op.command.allowsReorder()
         }
 
-        fun canMergeWith(op: ResolvedOp): Boolean {
-            if (op.clippedBounds == null) return false
-            if (slotCount > 1 && !op.instanced) return false
-            if (!op.allowsOverlap && intersects(op.clippedBounds)) return false
-            return clipSidesCompatible(clipFlags, op.clipFlags, bounds, op.clippedBounds)
-        }
-
-        fun intersects(rect: ScissorRect?): Boolean {
-            if (rect == null) return true
-            val batchBounds = bounds ?: return true
-            if (!batchBounds.intersects(rect)) return false
-            for (opBound in opBounds) {
-                if (opBound == null) return true
-                if (opBound.intersects(rect)) return true
-            }
-            return false
-        }
-
-        fun build(uploader: UboUploader): PendingBatch? {
-            val state = BatchState(ops.first().submitted)
-            for (op in ops) {
-                applyVertices(state, op.submitted)
-            }
-            val scissor = if (clipFlags != 0) bounds else null
-            return finishBatch(state, scissor, uploader)
+        fun compatible(op: SubmittedCommand): Boolean {
+            val first = ops.first()
+            val a = first.command
+            val b = op.command
+            if (first.scissorRect != op.scissorRect || a.pipeline !== b.pipeline || first.resourceKey != op.resourceKey ||
+                a.uniforms != b.uniforms || a.textures != b.textures || a.isGeometryFixed() != b.isGeometryFixed()
+            ) return false
+            if (a.pipeline.vertexFormatBindings.count { it != null } > 1 &&
+                (!a.isGeometryFixed() || a.javaClass != b.javaClass)
+            ) return false
+            return true
         }
     }
 
-    private fun expandCommands(commands: MutableList<SubmittedCommand>) {
-        var any = false
-        for (c in commands) {
-            if (c.command is ExpandableDrawCommand) {
-                any = true
-                break
-            }
-        }
-        if (!any) return
-
+    internal fun expandCommands(
+        commands: List<SubmittedCommand>, mode: RenderMode, viewport: RenderViewport = RenderViewport.UNBOUNDED,
+        stats: PlanningStats = PlanningStats()
+    ): List<SubmittedCommand> {
+        if (commands.none { it.command is ExpandableDrawCommand || it.scissorRect?.isEmpty == true }) return commands
         val expanded = ArrayList<SubmittedCommand>(commands.size)
-        for (c in commands) {
-            val command = c.command
+        for (op in commands) {
+            if (mode == RenderMode.NORMAL && op.scissorRect?.let { viewport.pixels(it).isEmpty } == true) continue
+            val command = op.command
             if (command is ExpandableDrawCommand) {
-                val subs = command.expand(c.pose, c.alphaMul)
-                for (sub in subs) {
-                    expanded.add(
-                        SubmittedCommand(sub, c.pose, c.scissorRect, c.commandIndex, c.alphaMul)
-                    )
+                if (command !is TextBlobRecord) stats.knownExpansion = false
+                command.expand(op.pose, op.alphaMul, viewport.guiScale).forEachIndexed { index, part ->
+                    expanded.add(op.copy(command = part, expansionIndex = index))
                 }
             } else {
-                expanded.add(c)
+                expanded.add(op)
             }
         }
-        commands.clear()
-        commands.addAll(expanded)
+        return expanded
     }
 
-    private fun applyVertices(state: BatchState, submittedCommand: SubmittedCommand) {
-        val command = submittedCommand.command
-        val pose = submittedCommand.pose
-        val alphaMul = submittedCommand.alphaMul
+    internal fun bindings(batch: DrawBatch, uploader: UboUploader) =
+        batch.ops.first().command.uniforms.map { UniformBinding(it.name, timed(Stage.UPLOAD) { uploader.upload(it) }) }
 
-        if (state.builders.size == 1) {
-            command.generateVertices(state.builders[0], pose, alphaMul)
-            return
-        }
-
-        val instancing = command.isGeometryFixed()
-        if (!instancing || state.instanceCount == 0) {
-            command.generateVertices(state.builders[0], pose, alphaMul)
-            if (instancing) {
-                state.geometryMeshData = state.builders[0].build()
-            }
-        }
-
-        if (instancing) {
-            val count = command.instanceCount(pose, alphaMul).coerceAtLeast(0)
-            for (i in 1 until state.builders.size) {
-                command.appendInstances(state.slotIndices[i], state.builders[i], pose, alphaMul)
-            }
-            state.instanceCount += count
-        } else {
-            for (i in 1 until state.builders.size) {
-                command.appendInstances(state.slotIndices[i], state.builders[i], pose, alphaMul)
-            }
-            state.instanceCount = 1
-        }
-    }
-
-    private fun finishBatch(
-        state: BatchState,
-        scissor: ScissorRect?,
-        uploader: UboUploader
-    ): PendingBatch? {
-        val meshDataList = ArrayList<MeshData>()
-
-        if (state.geometryMeshData != null) {
-            meshDataList.add(state.geometryMeshData!!)
-            for (i in 1 until state.builders.size) {
-                val mesh = state.builders[i].build()
-                if (mesh == null) {
-                    meshDataList.forEach { it.close() }
-                    return null
+    internal fun buildBatch(batch: DrawBatch, uploader: UboUploader): PendingBatch? {
+        val ops = batch.ops
+        val first = ops.first().command
+        val pipeline = first.pipeline
+        val slots =
+            pipeline.vertexFormatBindings.mapIndexedNotNull { index, format -> if (format != null) index else null }
+        val instanced = slots.size > 1 && first.isGeometryFixed()
+        val buffer = getByteBufferBuilder()
+        val meshes = ArrayList<MeshData>(slots.size)
+        var transferred = false
+        try {
+            for ((index, slot) in slots.withIndex()) {
+                val format = requireNotNull(pipeline.getVertexFormatBinding(slot))
+                val writer = MeshBuilder(buffer, pipeline.primitiveTopology, format)
+                for (op in ops) {
+                    if (index == 0) {
+                        op.command.generateVertices(writer, op.pose, op.alphaMul)
+                        if (instanced) break
+                    } else {
+                        op.command.appendInstances(slot, writer, op.pose, op.alphaMul)
+                    }
                 }
-                meshDataList.add(mesh)
+                meshes.add(writer.build() ?: return null)
+                UiSampleWindow.count("meshesBuilt", 1)
             }
-        } else {
-            for (builder in state.builders) {
-                val mesh = builder.build()
-                if (mesh == null) {
-                    meshDataList.forEach { it.close() }
-                    return null
-                }
-                meshDataList.add(mesh)
+            val geometry = meshes.firstOrNull()?.drawState() ?: return null
+            val instances =
+                if (instanced) ops.sumOf { it.command.instanceCount(it.pose, it.alphaMul).coerceAtLeast(0) } else 1
+            val bindings = bindings(batch, uploader)
+            val sources = if (ops.first().occurrence == null) emptyList() else ops.mapNotNull { op ->
+                op.occurrence?.let { DrawSource(it, op.commandIndex, op.expansionIndex) }
+            }
+            val batch = PendingBatch(
+                meshes, slots, pipeline, ops.first().scissorRect, first.textures, bindings,
+                geometry.indexCount(), geometry.format().vertexSize, instances, sources
+            )
+            transferred = true
+            return batch
+        } finally {
+            if (!transferred) {
+                buffer.build()?.close()
+                meshes.forEach { it.close() }
+                UiSampleWindow.count("meshesReleased", meshes.size)
             }
         }
-
-        if (meshDataList.isEmpty()) return null
-
-        val bindings = ArrayList<UniformBinding>(state.uniforms.size)
-        for (payload in state.uniforms) {
-            val slice = uploader.upload(payload)
-            bindings.add(UniformBinding(payload.name, slice))
-        }
-
-        val indexCount = meshDataList[0].drawState().indexCount()
-        val vertexStride = meshDataList[0].drawState().format().vertexSize
-        val instanceCount = if (state.builders.size > 1) state.instanceCount else 1
-
-        return PendingBatch(
-            meshDataList, state.slotIndices, state.pipeline, scissor,
-            state.textures, bindings, indexCount, vertexStride, instanceCount
-        )
     }
 
     interface UboUploader {
         fun <T : DynamicGpuData> upload(payload: UniformPayload<T>): GpuBufferSlice
-    }
-
-    private class BatchState(initialCommand: SubmittedCommand) {
-        var pipeline: RenderPipeline
-        var textures: List<TextureBinding>
-        var uniforms: List<UniformPayload<*>>
-        var builders: List<MeshBuilder>
-        var slotIndices: List<Int>
-        var instanceCount: Int
-        var geometryMeshData: MeshData? = null
-
-        init {
-            val innerCommand = initialCommand.command
-            pipeline = innerCommand.pipeline
-            textures = innerCommand.textures
-            uniforms = innerCommand.uniforms
-
-            val activeSlots = pipeline.vertexFormatBindings
-                .mapIndexedNotNull { index, format -> if (format != null) index else null }
-            slotIndices = activeSlots
-
-            val sharedBuffer = getByteBufferBuilder()
-            builders = activeSlots.map { slot ->
-                val format = pipeline.getVertexFormatBinding(slot)!!
-                MeshBuilder(sharedBuffer, pipeline.primitiveTopology, format)
-            }
-
-            instanceCount = if (activeSlots.size > 1 && innerCommand.isGeometryFixed()) 0 else 1
-        }
     }
 }

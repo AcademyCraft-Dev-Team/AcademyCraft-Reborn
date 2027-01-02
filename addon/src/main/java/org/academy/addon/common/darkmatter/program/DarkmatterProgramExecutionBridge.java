@@ -6,12 +6,10 @@ import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.ProgramRuntime.*;
 import org.academy.api.common.ability.program.compile.CompiledProgram;
 import org.jspecify.annotations.Nullable;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-
 import static org.academy.AcademyServices.PROGRAM_CATALOGS;
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
@@ -20,6 +18,7 @@ public final class DarkmatterProgramExecutionBridge {
             * ProgramLimits.DEFAULT.maxNodes() + 1;
     private static final Map<ResourceLocation, NodeHandler<?>> EXECUTORS = createExecutors();
 
+    @SuppressWarnings("unused")
     private DarkmatterProgramExecutionBridge() {
     }
 
@@ -91,12 +90,10 @@ public final class DarkmatterProgramExecutionBridge {
 
     private static Map<ResourceLocation, NodeHandler<?>> createExecutors() {
         var result = new HashMap<ResourceLocation, NodeHandler<?>>();
-        put(result, DarkmatterProgramNodeIds.CASTER, (context, unused, unused2) -> data(
-                ProgramValueTypes.ENTITY_REFERENCE, runtime(context).caster()));
+        put(result, DarkmatterProgramNodeIds.CASTER, (context, unused, unused2) -> entityData(runtime(context).caster()));
         put(result, DarkmatterProgramNodeIds.LOOK_TARGET, (context, unused, unused2) ->
                 runtime(context).lookTarget()
-                        .map(value -> data(
-                                ProgramValueTypes.ENTITY_REFERENCE, value))
+                        .map(DarkmatterProgramExecutionBridge::entityData)
                         .orElseGet(() -> ProgramNodeStep.data(Map.of())));
         put(result, DarkmatterProgramNodeIds.PHASE_STATE, (context, unused, unused2) -> {
             var state = runtime(context).phaseState();
@@ -173,18 +170,15 @@ public final class DarkmatterProgramExecutionBridge {
                 inputs.requireCompatible("position", ProgramValueTypes.WORLD_POSITION).value();
     }
 
-    private static <T> ProgramNodeStep data(
-            ProgramValueType type,
-            T value
-    ) {
+    private static ProgramNodeStep entityData(Object value) {
         return ProgramNodeStep.data(Map.of(
                 "entity",
-                new ProgramValue<>(type, Objects.requireNonNull(value, "Program output"))
+                new ProgramValue<>(ProgramValueTypes.ENTITY_REFERENCE, Objects.requireNonNull(value, "Program output"))
         ));
     }
 
     private static <C> void put(
-            Map<ResourceLocation, NodeHandler<?>> result,
+            Map<ResourceLocation, ? super NodeHandler<C>> result,
             ResourceLocation id,
             NodeHandler<C> executor
     ) {

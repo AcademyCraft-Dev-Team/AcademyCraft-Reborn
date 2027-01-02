@@ -20,40 +20,78 @@ import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceProjector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
-
 import java.util.*;
 
 public final class VfxSystemSimulator {
     private final ParticleBuffer buffer = new ParticleBuffer();
     private final CurveBuffer arcBuffer = new CurveBuffer();
-    private float arcDriftSpeed = 1.5f;
-    private float arcNoiseStrength = 0.27f;
-    private final Map<String, List<BlockNode>> spawnBlocks = new LinkedHashMap<>();
-    private final Map<String, List<BlockNode>> initBlocks = new LinkedHashMap<>();
-    private final Map<String, List<BlockNode>> updateBlocks = new LinkedHashMap<>();
-    private final Map<String, List<String>> initUpstreamSpawns = new LinkedHashMap<>();
-    private final Map<String, List<String>> initUpstreamSpawnBlocks = new LinkedHashMap<>();
-    private boolean hasBlockFlows;
-    private final List<String> spawnOrder = new ArrayList<>();
-    private final List<String> initOrder = new ArrayList<>();
-    private final List<String> updateOrder = new ArrayList<>();
-    private final List<BlockNode> outputBlocks = new ArrayList<>();
+    private final List<Spawn> spawns = new ArrayList<>();
+    private final List<Initialize> initializers = new ArrayList<>();
+    private final List<SimNode> updates = new ArrayList<>();
+    private final List<SimNode> outputs = new ArrayList<>();
+    private final TrailSampler trails = new TrailSampler();
+    private final List<SpawnBatch> incoming = new ArrayList<>();
+    private final CurveSimulation.Config curveConfig;
+    private final Map<String, Value> defaults = new HashMap<>();
     private final Map<String, Value> liveParams = new LinkedHashMap<>();
     private final Set<String> overriddenParams = new HashSet<>();
     private final Map<String, Curve> curves = new LinkedHashMap<>();
     private final Map<String, Gradient> gradients = new LinkedHashMap<>();
     private final Random random;
-    private float time;
     private final Map<String, SurfaceProjector> surfaces = new HashMap<>();
     private final Map<String, EffectCurveSource> arcSources = new HashMap<>();
-
     private final Map<String, SurfaceOcclusionSampler> occlusionSamplers = new HashMap<>();
+    private final Map<String, SurfaceSampler> samplers = new HashMap<>();
+    private float arcDriftSpeed = 1.5f;
+    private float arcNoiseStrength = 0.27f;
+    private float time;
+
+    public VfxSystemSimulator(VfxSystem system, VfxBlockRegistry blockRegistry,
+                              VfxOperatorRegistry operatorRegistry, long seed, List<GraphParameter> parameters) {
+        this.random = new Random(seed);
+        for (var p : parameters) {
+            defaults.put(p.id(), p.defaultValue());
+            liveParams.put(p.id(), p.defaultValue());
+            if (p.type() == ValueType.CURVE) {
+                curves.put(p.id(), p.defaultValue().asCurve());
+            } else if (p.type() == ValueType.GRADIENT) {
+                gradients.put(p.id(), p.defaultValue().asGradient());
+            }
+        }
+        buildPlan(system, blockRegistry, operatorRegistry);
+        curveConfig = new CurveSimulation.Config(arcDriftSpeed, arcNoiseStrength);
+    }
+
+    public VfxSystemSimulator(VfxSystem system, VfxBlockRegistry blockRegistry, long seed, List<GraphParameter> parameters) {
+        this(system, blockRegistry, new VfxOperatorRegistry(), seed, parameters);
+    }
+
+    private static float floatProp(Map<String, String> props, String key, float fallback) {
+        var v = props.getOrDefault(key, "").trim();
+        try {
+            return v.isEmpty() ? fallback : Float.parseFloat(v);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    public void transferSourcesTo(VfxSystemSimulator next) {
+        next.surfaces.putAll(surfaces);
+        next.occlusionSamplers.putAll(occlusionSamplers);
+        next.samplers.putAll(samplers);
+        next.arcSources.putAll(arcSources);
+    }
+
+    public void clearSources() {
+        surfaces.clear();
+        occlusionSamplers.clear();
+        samplers.clear();
+        arcSources.clear();
+    }
 
     public void setOcclusionSampler(String name, SurfaceOcclusionSampler sampler) {
         occlusionSamplers.put(name, Objects.requireNonNull(sampler));
     }
-
-    private final Map<String, SurfaceSampler> samplers = new HashMap<>();
 
     public void setSurfaceSampler(String name, SurfaceSampler sampler) {
         samplers.put(name, Objects.requireNonNull(sampler));
@@ -67,30 +105,15 @@ public final class VfxSystemSimulator {
         surfaces.put(name, Objects.requireNonNull(surface));
     }
 
-    private record BlockNode(String blockId, SimNode node) {
-    }
-
-    public VfxSystemSimulator(VfxSystem system, VfxBlockRegistry blockRegistry,
-                              VfxOperatorRegistry operatorRegistry, long seed, List<GraphParameter> parameters) {
-        this.random = new Random(seed);
-        for (var p : parameters) {
-            liveParams.put(p.id(), p.defaultValue());
-            if (p.type() == ValueType.CURVE) {
-                curves.put(p.id(), p.defaultValue().asCurve());
-            } else if (p.type() == ValueType.GRADIENT) {
-                gradients.put(p.id(), p.defaultValue().asGradient());
-            }
-        }
-        buildPlan(system, blockRegistry, operatorRegistry);
-    }
-
-    public VfxSystemSimulator(VfxSystem system, VfxBlockRegistry blockRegistry, long seed, List<GraphParameter> parameters) {
-        this(system, blockRegistry, new VfxOperatorRegistry(), seed, parameters);
-    }
-
     public void setLiveParam(String parameterId, Value value) {
         liveParams.put(parameterId, value);
         overriddenParams.add(parameterId);
+    }
+
+    public void resetLiveParams() {
+        liveParams.clear();
+        liveParams.putAll(defaults);
+        overriddenParams.clear();
     }
 
     public void step(float dt) {
@@ -101,55 +124,23 @@ public final class VfxSystemSimulator {
         ctx.setSamplers(samplers);
         ctx.setArcSources(arcSources);
 
-        var spawnBatchesByBlock = new HashMap<String, List<SpawnBatch>>();
-        var spawnBatchesByContext = new HashMap<String, List<SpawnBatch>>();
-        for (var contextId : spawnOrder) {
-            var ctxBatches = new ArrayList<SpawnBatch>();
-            for (var bn : spawnBlocks.getOrDefault(contextId, List.of())) {
-                bn.node().step(buffer, ctx);
-                var blockBatches = new ArrayList<>(ctx.emittedBatches());
-                ctx.clearEmittedBatches();
-                spawnBatchesByBlock.put(bn.blockId(), blockBatches);
-                ctxBatches.addAll(blockBatches);
-            }
-            spawnBatchesByContext.put(contextId, ctxBatches);
+        for (var spawn : spawns) {
+            spawn.node().step(buffer, ctx);
+            ctx.drainEmittedBatches(spawn.batches());
         }
-
-        for (var contextId : initOrder) {
-            for (var bn : initBlocks.getOrDefault(contextId, List.of())) {
-                var upstreamBlocks = initUpstreamSpawnBlocks.getOrDefault(bn.blockId(), List.of());
-                var incoming = new ArrayList<SpawnBatch>();
-                if (!upstreamBlocks.isEmpty()) {
-                    for (var spawnBlockId : upstreamBlocks) {
-                        var batches = spawnBatchesByBlock.get(spawnBlockId);
-                        if (batches != null) {
-                            incoming.addAll(batches);
-                        }
-                    }
-                } else if (!hasBlockFlows) {
-                    for (var upstream : initUpstreamSpawns.getOrDefault(contextId, List.of())) {
-                        var batches = spawnBatchesByContext.get(upstream);
-                        if (batches != null) {
-                            incoming.addAll(batches);
-                        }
-                    }
-                }
-                ctx.setIncomingBatches(incoming);
-                bn.node().step(buffer, ctx);
+        for (var init : initializers) {
+            incoming.clear();
+            for (var source : init.sources()) {
+                if (!source.batches().isEmpty()) incoming.addAll(source.batches());
             }
+            ctx.setIncomingBatches(incoming);
+            init.node().step(buffer, ctx);
         }
-
         ctx.setIncomingBatches(List.of());
-        for (var contextId : updateOrder) {
-            for (var bn : updateBlocks.getOrDefault(contextId, List.of())) {
-                bn.node().step(buffer, ctx);
-            }
-        }
-
-        for (var output : outputBlocks) output.node().step(buffer, ctx);
-
-        CurveSimulations.get().simulate(ctx, arcBuffer,
-                new CurveSimulation.Config(arcDriftSpeed, arcNoiseStrength));
+        for (var update : updates) update.step(buffer, ctx);
+        for (var output : outputs) output.step(buffer, ctx);
+        trails.step(buffer, ctx);
+        CurveSimulations.get().simulate(ctx, arcBuffer, curveConfig);
         arcBuffer.advance(dt, random);
 
         time += dt;
@@ -173,19 +164,31 @@ public final class VfxSystemSimulator {
 
     private void buildPlan(VfxSystem system, VfxBlockRegistry blockRegistry, VfxOperatorRegistry operatorRegistry) {
         var contextsById = new LinkedHashMap<String, VfxContext>();
+        var blockTypes = new HashMap<String, VfxContextType>();
         for (var ctx : system.contexts()) {
-            contextsById.put(ctx.id(), ctx);
+            if (contextsById.put(ctx.id(), ctx) != null)
+                throw new IllegalArgumentException("Duplicate context " + ctx.id());
+            for (var block : ctx.blocks()) {
+                if (blockTypes.put(block.id(), ctx.type()) != null)
+                    throw new IllegalArgumentException("Duplicate block " + block.id());
+            }
         }
 
         var operators = new LinkedHashMap<String, VfxOperator>();
         var operatorInputs = new LinkedHashMap<String, Map<String, Edge.PortRef>>();
         var operatorById = new LinkedHashMap<String, VfxOperatorNode>();
         for (var node : system.operators()) {
-            operatorById.put(node.id(), node);
+            if (blockTypes.containsKey(node.id()) || operatorById.put(node.id(), node) != null) {
+                throw new IllegalArgumentException("Duplicate node " + node.id());
+            }
         }
         var blockPortInputs = new LinkedHashMap<String, Map<String, Edge.PortRef>>();
         for (var edge : system.dataEdges()) {
             var to = edge.to();
+            if (!operatorById.containsKey(edge.from().nodeId())
+                    || (!operatorById.containsKey(to.nodeId()) && !blockTypes.containsKey(to.nodeId()))) {
+                throw new IllegalArgumentException("Invalid data edge " + edge);
+            }
             if (operatorById.containsKey(to.nodeId())) {
                 operatorInputs.computeIfAbsent(to.nodeId(), unused -> new LinkedHashMap<>()).put(to.portId(), edge.from());
             } else {
@@ -198,7 +201,7 @@ public final class VfxSystemSimulator {
             buildOperator(opId, operatorById, operatorInputs, operators, building, operatorRegistry);
         }
 
-        var inDegree = new HashMap<String, Integer>();
+        var inDegree = new LinkedHashMap<String, Integer>();
         var adjacency = new HashMap<String, List<String>>();
         for (var id : contextsById.keySet()) {
             inDegree.put(id, 0);
@@ -207,7 +210,9 @@ public final class VfxSystemSimulator {
         for (var edge : system.flowEdges()) {
             var from = edge.fromContextId();
             var to = edge.toContextId();
-            if (!adjacency.containsKey(from) || !adjacency.containsKey(to)) continue;
+            if (!adjacency.containsKey(from) || !adjacency.containsKey(to)) {
+                throw new IllegalArgumentException("Invalid context flow " + edge);
+            }
             adjacency.get(from).add(to);
             inDegree.merge(to, 1, Integer::sum);
         }
@@ -224,52 +229,60 @@ public final class VfxSystemSimulator {
             }
         }
 
-        for (var edge : system.flowEdges()) {
-            var fromCtx = contextsById.get(edge.fromContextId());
-            if (fromCtx != null && fromCtx.type() == VfxContextType.SPAWN) {
-                initUpstreamSpawns.computeIfAbsent(edge.toContextId(), unused -> new ArrayList<>()).add(edge.fromContextId());
+        if (topoOrder.size() != contextsById.size())
+            throw new IllegalArgumentException("Context cycle in " + system.id());
+        for (var edge : system.blockFlows()) {
+            if (blockTypes.get(edge.fromBlockId()) != VfxContextType.SPAWN
+                    || blockTypes.get(edge.toBlockId()) != VfxContextType.INITIALIZE) {
+                throw new IllegalArgumentException("Invalid spawn flow " + edge);
             }
         }
 
-        for (var edge : system.blockFlows()) {
-            hasBlockFlows = true;
-            initUpstreamSpawnBlocks.computeIfAbsent(edge.toBlockId(), unused -> new ArrayList<>())
-                    .add(edge.fromBlockId());
-        }
-
+        var byBlock = new HashMap<String, Spawn>();
+        var byContext = new HashMap<String, List<Spawn>>();
         for (var contextId : topoOrder) {
             var ctx = contextsById.get(contextId);
-            if (ctx == null) continue;
-            var nodes = new ArrayList<BlockNode>();
             for (var block : ctx.blocks()) {
                 var factory = blockRegistry.find(block.type());
                 if (factory == null) {
-                    throw new IllegalStateException("no VFX block factory for: " + block.type());
+                    throw new IllegalStateException("Unknown VFX block " + block.id() + " of type " + block.type());
                 }
-                var portSource = blockPortSource(blockPortInputs.getOrDefault(block.id(), Map.of()), operators);
-                nodes.add(new BlockNode(block.id(), factory.create(block, portSource)));
-            }
-            switch (ctx.type()) {
-                case SPAWN -> {
-                    spawnBlocks.put(contextId, nodes);
-                    spawnOrder.add(contextId);
-                }
-                case INITIALIZE -> {
-                    initBlocks.put(contextId, nodes);
-                    initOrder.add(contextId);
-                }
-                case UPDATE -> {
-                    updateBlocks.put(contextId, nodes);
-                    updateOrder.add(contextId);
-                }
-                case OUTPUT -> {
-                    outputBlocks.addAll(nodes);
-                    for (var block : ctx.blocks()) {
+                var ports = blockPortSource(blockPortInputs.getOrDefault(block.id(), Map.of()), operators);
+                var node = factory.create(block, ports);
+                switch (ctx.type()) {
+                    case SPAWN -> {
+                        var spawn = new Spawn(node, new ArrayList<>());
+                        spawns.add(spawn);
+                        byBlock.put(block.id(), spawn);
+                        byContext.computeIfAbsent(contextId, unused -> new ArrayList<>()).add(spawn);
+                    }
+                    case INITIALIZE -> initializers.add(new Initialize(node, new ArrayList<>()));
+                    case UPDATE -> updates.add(node);
+                    case OUTPUT -> {
+                        if (node instanceof TrailSampler sampler) trails.include(sampler);
+                        else outputs.add(node);
                         if ("vfx.block.output_arc".equals(block.type())) {
-                            var props = block.properties();
-                            arcDriftSpeed = floatProp(props, "drift_speed", arcDriftSpeed);
-                            arcNoiseStrength = floatProp(props, "noise_strength", arcNoiseStrength);
+                            arcDriftSpeed = floatProp(block.properties(), "drift_speed", arcDriftSpeed);
+                            arcNoiseStrength = floatProp(block.properties(), "noise_strength", arcNoiseStrength);
                         }
+                    }
+                }
+            }
+        }
+        int index = 0;
+        for (var id : topoOrder) {
+            var context = contextsById.get(id);
+            if (context.type() != VfxContextType.INITIALIZE) continue;
+            for (var block : context.blocks()) {
+                var sources = initializers.get(index++).sources();
+                if (system.blockFlows().isEmpty()) {
+                    for (var edge : system.flowEdges()) {
+                        if (edge.toContextId().equals(id))
+                            sources.addAll(byContext.getOrDefault(edge.fromContextId(), List.of()));
+                    }
+                } else {
+                    for (var edge : system.blockFlows()) {
+                        if (edge.toBlockId().equals(block.id())) sources.add(byBlock.get(edge.fromBlockId()));
                     }
                 }
             }
@@ -325,12 +338,9 @@ public final class VfxSystemSimulator {
         };
     }
 
-    private static float floatProp(Map<String, String> props, String key, float fallback) {
-        var v = props.getOrDefault(key, "").trim();
-        try {
-            return v.isEmpty() ? fallback : Float.parseFloat(v);
-        } catch (NumberFormatException e) {
-            return fallback;
-        }
+    private record Spawn(SimNode node, List<SpawnBatch> batches) {
+    }
+
+    private record Initialize(SimNode node, List<Spawn> sources) {
     }
 }

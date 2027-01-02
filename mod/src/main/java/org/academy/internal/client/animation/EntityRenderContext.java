@@ -37,6 +37,12 @@ public final class EntityRenderContext implements AutoCloseable {
         CURRENT.set(this);
     }
 
+    public static EntityRenderContext hudPreview(LivingEntity entity, float partialTick, int light) {
+        var state = extract(entity, partialTick, light);
+        state.outlineColor = 0;
+        return new EntityRenderContext(state, true);
+    }
+
     public static EntityRenderContext inventoryPreview(LivingEntity entity) {
         var body = entity.yBodyRot;
         var head = entity.yHeadRot;
@@ -73,6 +79,11 @@ public final class EntityRenderContext implements AutoCloseable {
             AcademyCraftClient.extractRenderState(living, body);
         }
         return state;
+    }
+
+    static @Nullable AvatarRenderState currentAvatar() {
+        var context = CURRENT.get();
+        return context != null && context.state instanceof AvatarRenderState avatar ? avatar : null;
     }
 
     public static @Nullable EntityRenderState current(Entity entity) {

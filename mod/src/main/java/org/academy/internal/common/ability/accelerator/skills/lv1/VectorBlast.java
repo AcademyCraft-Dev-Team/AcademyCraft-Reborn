@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.accelerator.skills.lv1;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -10,7 +9,6 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -35,7 +33,6 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.network.SpawnVfxGraphPacket;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
@@ -43,24 +40,22 @@ import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.HostileTargets;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
 public final class VectorBlast extends Skill {
-    private static final String BLAST_STACK_GROUP = "vector_blast:blast";
-    private static final int BLAST_STACK_LIMIT = 10;
     static final double RANGE = 64.0;
     static final double BEAM_RADIUS = 1.0;
     static final float BASE_DAMAGE = 10.0f;
+    private static final String BLAST_STACK_GROUP = "vector_blast:blast";
+    private static final int BLAST_STACK_LIMIT = 10;
 
     public VectorBlast() {
         super(Builder
@@ -75,6 +70,23 @@ public final class VectorBlast extends Skill {
                 .dependsOn(Skills.VECTOR_ACCEL)
                 .devCondition(new DevCondition.LevelCondition(AbilityLevel.LEVEL1))
         );
+    }
+
+    static boolean isInsideBeam(Vec3 origin, Vec3 direction, Vec3 target, double length) {
+        return direction.lengthSqr() > 1.0e-6
+                && ViewTargetScanner.matches(
+                origin,
+                direction,
+                length,
+                ViewTargetScanner.openCenteredCylinder(BEAM_RADIUS),
+                new AABB(target, target)
+        );
+    }
+
+    static Vec3 blastImpulse(Vec3 direction, double distance, double range) {
+        if (direction.lengthSqr() < 1.0e-8 || range <= 0) return Vec3.ZERO;
+        double strength = 3.2 * (1.0 - 0.55 * Math.clamp(distance / range, 0.0, 1.0));
+        return direction.normalize().scale(strength).add(0, 0.35, 0);
     }
 
     @Override
@@ -98,23 +110,6 @@ public final class VectorBlast extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-    }
-
-    static boolean isInsideBeam(Vec3 origin, Vec3 direction, Vec3 target, double length) {
-        return direction.lengthSqr() > 1.0e-6
-                && ViewTargetScanner.matches(
-                origin,
-                direction,
-                length,
-                ViewTargetScanner.openCenteredCylinder(BEAM_RADIUS),
-                new AABB(target, target)
-        );
-    }
-
-    static Vec3 blastImpulse(Vec3 direction, double distance, double range) {
-        if (direction.lengthSqr() < 1.0e-8 || range <= 0) return Vec3.ZERO;
-        double strength = 3.2 * (1.0 - 0.55 * Math.clamp(distance / range, 0.0, 1.0));
-        return direction.normalize().scale(strength).add(0, 0.35, 0);
     }
 
     public static final class Client {
@@ -166,8 +161,8 @@ public final class VectorBlast extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(UsePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(UsePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (packet.action == UsePacket.Action.BLAST) tryAutomatedAttack(player);
         }
 
@@ -250,8 +245,7 @@ public final class VectorBlast extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public static final class UsePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.VAR_INT.map(
                 ordinal -> {
                     if (ordinal != 0) throw new IllegalArgumentException("Obsolete vector blast action");
@@ -263,11 +257,6 @@ public final class VectorBlast extends Skill {
 
         public UsePacket(Action action) {
             this.action = action;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return PacketTypes.VECTOR_BLAST_USE.get();
         }
 
         public enum Action {

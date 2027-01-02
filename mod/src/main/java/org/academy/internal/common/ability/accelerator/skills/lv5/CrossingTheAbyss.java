@@ -1,14 +1,11 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5;
 
-import org.academy.api.common.ability.data.SkillData;
-import org.lwjgl.glfw.GLFW;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -33,6 +30,7 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
@@ -51,7 +49,6 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing
 import org.academy.internal.common.ability.program.ProgramDamage;
 import org.academy.internal.common.ability.program.ProgramReach;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.CtaFriendlyFireWhitelist;
@@ -61,25 +58,22 @@ import org.academy.internal.common.world.entity.misaka.protection.MisakaVitalSta
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.entity.EntityVitalTransferRuntime;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.*;
 import java.util.function.Predicate;
-
 import static com.mojang.blaze3d.platform.InputConstants.*;
 
 public final class CrossingTheAbyss extends Skill {
-    private static final float RESERVED_CP = 100.0f;
     public static final int SEPARATION_CP = 240;
     public static final int SEPARATION_DELAY_TICKS = 20;
     public static final int SEPARATION_ITERATION_POINTS = 80;
     public static final double SEPARATION_RANGE = 32.0;
+    private static final float RESERVED_CP = 100.0f;
 
     public CrossingTheAbyss() {
         super(Builder.of(AbilityCategories.ACCELERATOR.get())
@@ -122,13 +116,29 @@ public final class CrossingTheAbyss extends Skill {
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
         EntityAbilityService.register(new AbilitySkillExecutor() {
-            @Override public Skill skill() { return CrossingTheAbyss.this; }
-            @Override public int minimumLevel() { return 5; }
-            @Override public int cooldownTicks() { return 0; }
-            @Override public double range() { return SEPARATION_RANGE; }
+            @Override
+            public Skill skill() {
+                return CrossingTheAbyss.this;
+            }
+
+            @Override
+            public int minimumLevel() {
+                return 5;
+            }
+
+            @Override
+            public int cooldownTicks() {
+                return 0;
+            }
+
+            @Override
+            public double range() {
+                return SEPARATION_RANGE;
+            }
+
             @Override
             public @Nullable AbilityExecutionHandle start(AbilityActorContext actor, AbilityCastRequest request,
-                                                Predicate<LivingEntity> permittedTarget) {
+                                                          Predicate<LivingEntity> permittedTarget) {
                 var target = request.target();
                 if (target == null || MisakaVitalState.protects(target) || !permittedTarget.test(target)) return null;
                 var handle = EntityExecutionService.authorize(actor.subject(), target,
@@ -154,7 +164,8 @@ public final class CrossingTheAbyss extends Skill {
         public static final String KEY_NAME_SEPARATE = SkillNames.CROSSING_THE_ABYSS + "_separate";
         public static Config CONFIG = new Config();
 
-        private Client() {}
+        private Client() {
+        }
 
         private static void toggle() {
             if (!AbilitySystemClient.beginToggleRequest(Skills.CROSSING_THE_ABYSS.get())) return;
@@ -171,9 +182,19 @@ public final class CrossingTheAbyss extends Skill {
         public static class Config extends KeyBindingConfig {
             public static final class Action implements TypeHandler<Config> {
                 public static final TypeHandler<Config> INSTANCE = new Action();
-                private Action() {}
-                @Override public Config getDefault() { return new Config(); }
-                @Override public Class<Config> getTypeClass() { return Config.class; }
+
+                private Action() {
+                }
+
+                @Override
+                public Config getDefault() {
+                    return new Config();
+                }
+
+                @Override
+                public Class<Config> getTypeClass() {
+                    return Config.class;
+                }
             }
         }
     }
@@ -182,16 +203,14 @@ public final class CrossingTheAbyss extends Skill {
         private static final Map<ServerPlayer, Long> DAMAGE_EPOCHS = new WeakHashMap<>();
         private static final int MAX_SUPPRESSIONS = 4096;
         private static final List<SeparationPresentation> SEPARATION_POSES = new ArrayList<>();
-
-        private record SeparationPresentation(LivingEntity actor, ServerLevel level, EntityExecutionHandle handle) {}
         private static final Map<SuppressionKey, Suppression> SUPPRESSIONS = new HashMap<>();
         private static final Map<ShieldKey, ShieldSuppression> SHIELD_SUPPRESSIONS = new HashMap<>();
-
-        private Server() {}
+        private Server() {
+        }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.CROSSING_THE_ABYSS.get();
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
@@ -204,8 +223,8 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         @SubscribePacket
-        public static void handleSeparate(SeparatePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleSeparate(SeparatePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var target = pickTarget(player);
             if (target != null) trySeparate(player, target, 1.0f);
         }
@@ -225,9 +244,10 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         private static @Nullable EntityExecutionHandle trySeparate(ServerPlayer player, LivingEntity target,
-                float costMultiplier, boolean precision) {
+                                                                   float costMultiplier, boolean precision) {
             var skill = Skills.CROSSING_THE_ABYSS.get();
-            if (!Float.isFinite(costMultiplier) || costMultiplier <= 0 || !canSeparate(player, target, precision)) return null;
+            if (!Float.isFinite(costMultiplier) || costMultiplier <= 0 || !canSeparate(player, target, precision))
+                return null;
             var accepted = new EntityExecutionHandle[1];
             var binding = precision ? PrecisionTarget.current(player) : null;
             SkillAction action = (context, actualCost) -> {
@@ -381,7 +401,8 @@ public final class CrossingTheAbyss extends Skill {
             var attacker = resolvePlayer(event.source());
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker
                     || target.isRemoved() || !(event.before() > event.remaining())
-                    || target instanceof LivingEntity living && CtaFriendlyFireWhitelist.shouldProtect(attacker, living)) return;
+                    || target instanceof LivingEntity living && CtaFriendlyFireWhitelist.shouldProtect(attacker, living))
+                return;
             var duration = VitalSuppressionService.UNTIL_RELEASED;
             var key = new ShieldKey(attacker.getUUID(), target.getUUID(), event.pool());
             var existing = SHIELD_SUPPRESSIONS.get(key);
@@ -398,7 +419,8 @@ public final class CrossingTheAbyss extends Skill {
             var target = event.getEntity();
             var attacker = resolvePlayer(event.source());
             if (!(target.level() instanceof ServerLevel) || !isActive(attacker) || target == attacker || target.isRemoved()
-                    || CtaFriendlyFireWhitelist.shouldProtect(attacker, target) || PvpSetting.shouldPrevent(attacker, target)) return;
+                    || CtaFriendlyFireWhitelist.shouldProtect(attacker, target) || PvpSetting.shouldPrevent(attacker, target))
+                return;
             float absorbed = event.bypassAbsorption() ? 0 : Math.min(event.beforeAbsorption(), event.damage());
             if (absorbed > 0) suppressIntendedShield(new ShieldDamageIntentEvent(
                     target, ShieldSuppressionService.ABSORPTION,
@@ -511,13 +533,21 @@ public final class CrossingTheAbyss extends Skill {
             }
         }
 
-        private record SuppressionKey(UUID attacker, UUID target) {}
+        private record SeparationPresentation(LivingEntity actor, ServerLevel level, EntityExecutionHandle handle) {
+        }
+
+        private record SuppressionKey(UUID attacker, UUID target) {
+        }
+
         private record Suppression(ServerPlayer attacker, LivingEntity originalTarget, VitalSuppressionLease lease) {
             LivingEntity target() {
                 return lease.subject() instanceof LivingEntity current ? current : originalTarget;
             }
         }
-        private record ShieldKey(UUID attacker, UUID target, ResourceLocation pool) {}
+
+        private record ShieldKey(UUID attacker, UUID target, ResourceLocation pool) {
+        }
+
         private record ShieldSuppression(ServerPlayer attacker, Entity originalTarget,
                                          ShieldSuppressionLease lease) {
             Entity target() {
@@ -529,7 +559,8 @@ public final class CrossingTheAbyss extends Skill {
 
     @EventBusSubscriber
     public static final class Events {
-        private Events() {}
+        private Events() {
+        }
 
         @SubscribeEvent
         public static void onPlayerTick(PlayerTickEvent.Post event) {
@@ -539,7 +570,9 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         @SubscribeEvent
-        public static void onDamageApplied(LivingDamageEvent.Post event) { Server.commitDamage(event); }
+        public static void onDamageApplied(LivingDamageEvent.Post event) {
+            Server.commitDamage(event);
+        }
 
         @SubscribeEvent(priority = EventPriority.HIGHEST)
         public static void onHealthCommitted(LivingHealthCommitEvent event) {
@@ -562,32 +595,34 @@ public final class CrossingTheAbyss extends Skill {
         }
 
         @SubscribeEvent
-        public static void onDeath(LivingDeathEvent event) { Server.spreadHealingReduction(event); }
+        public static void onDeath(LivingDeathEvent event) {
+            Server.spreadHealingReduction(event);
+        }
 
         @SubscribeEvent
-        public static void onServerTick(ServerTickEvent.Post ignored) { Server.cleanup(); }
+        public static void onServerTick(ServerTickEvent.Post ignored) {
+            Server.cleanup();
+        }
 
         @SubscribeEvent
-        public static void onServerStopped(ServerStoppedEvent ignored) { Server.clearAll(); }
-    }
-
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SeparatePacket extends Packet<ServerGamePacketListenerImpl, SeparatePacket> {
-        public static final SeparatePacket INSTANCE = new SeparatePacket();
-        public static final StreamCodec<ByteBuf, SeparatePacket> CODEC = StreamCodec.unit(INSTANCE);
-        private SeparatePacket() {}
-        @Override public PacketType<ServerGamePacketListenerImpl, SeparatePacket> getPacketType() {
-            return PacketTypes.CROSSING_THE_ABYSS_SEPARATE.get();
+        public static void onServerStopped(ServerStoppedEvent ignored) {
+            Server.clearAll();
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class SeparatePacket implements Serverbound {
+        public static final SeparatePacket INSTANCE = new SeparatePacket();
+        public static final StreamCodec<ByteBuf, SeparatePacket> CODEC = StreamCodec.unit(INSTANCE);
+
+        private SeparatePacket() {
+        }
+    }
+
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
-        private TogglePacket() {}
-        @Override public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.CROSSING_THE_ABYSS_TOGGLE.get();
+
+        private TogglePacket() {
         }
     }
 }

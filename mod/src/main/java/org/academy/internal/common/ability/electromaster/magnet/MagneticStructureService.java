@@ -374,7 +374,7 @@ public final class MagneticStructureService {
         var playerId = player.getUUID();
         var existing = PROGRAM_CONTROLS.get(playerId);
         if (existing != null && reference.equals(existing.session.reference())) {
-            if (SubLevelStructureRefs.isSubLevel(reference)) {
+            if (StructureBackendRouter.supportsDirectControl(reference)) {
                 return controlSubLevelExisting(player, existing, runtimeId);
             }
             if (!programControlUsable(player, existing.session, runtimeId)) {
@@ -388,7 +388,7 @@ public final class MagneticStructureService {
             }
         }
         var level = player.serverLevel();
-        if (SubLevelStructureRefs.isSubLevel(reference)) {
+        if (StructureBackendRouter.supportsDirectControl(reference)) {
             return controlSubLevel(player, level, reference, runtimeId);
         }
         var handle = StructureSpaces.resolve(level.getServer(), reference).orElse(null);
@@ -1027,7 +1027,7 @@ public final class MagneticStructureService {
                         return false;
                     }
                 }
-                if (SubLevelStructureRefs.isSubLevel(reference)) {
+                if (StructureBackendRouter.supportsDirectControl(reference)) {
                     if (!program) {
                         return startSubLevelSkillPull(player, destination, fallback, maxSpeedPerTick, stopDistance, range);
                     }
@@ -1050,7 +1050,7 @@ public final class MagneticStructureService {
             if (stage == Stage.AWAITING_PHYSICS) {
                 return tickAwaitingPhysics(player, destination, fallback, maxSpeedPerTick, stopDistance, milestone);
             }
-            if (SubLevelStructureRefs.isSubLevel(reference)) {
+            if (StructureBackendRouter.supportsDirectControl(reference)) {
                 return tickSubLevelPull(player, destination, fallback, maxSpeedPerTick, stopDistance, range);
             }
             return tickPulling(player, destination, fallback, maxSpeedPerTick, stopDistance, range);
@@ -1094,7 +1094,7 @@ public final class MagneticStructureService {
                 close();
                 return false;
             }
-            if (SubLevelStructureRefs.isSubLevel(reference)) {
+            if (StructureBackendRouter.supportsDirectControl(reference)) {
                 var localPoint = forcePoint == null ? motion.localCenterOfMass() : Vec3.atCenterOf(forcePoint);
                 var state = new StructureMotionState(motion.pose(), motion.linearVelocity(), motion.angularVelocity(),
                         motion.localCenterOfMass(), motion.mass(), false, 0, 0);

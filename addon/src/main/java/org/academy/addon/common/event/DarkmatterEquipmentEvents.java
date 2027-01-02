@@ -1,7 +1,6 @@
 package org.academy.addon.common.event;
 
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -43,10 +42,9 @@ import org.academy.addon.registry.AddonAbilityCategories;
 import org.academy.addon.registry.AddonItems;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.damage.SkillDamageSource;
-
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
-
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 import static org.academy.AcademyServices.*;
 
 public final class DarkmatterEquipmentEvents {
@@ -54,11 +52,6 @@ public final class DarkmatterEquipmentEvents {
             AcademyCraft.academy("darkmatter_enchantment_penetration");
     private static final Set<LivingIncomingDamageEvent> CONVERTED_DAMAGE_EVENTS =
             Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
-    private static final Map<AttackPair, Long> NEXT_CORROSION_TICK = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> NEXT_GAMMA_ARMOR_TICK = new ConcurrentHashMap<>();
-
-    private record AttackPair(UUID defender, UUID attacker) {
-    }
 
     private DarkmatterEquipmentEvents() {
     }
@@ -90,12 +83,12 @@ public final class DarkmatterEquipmentEvents {
         return new MatterConversionPlan(converted, remaining);
     }
 
-    record MatterConversionPlan(float consumedMatter, float remainingDamage) {
-    }
-
     static int integrityLifetimeTicks(int shapingMilestone) {
         return Math.clamp(shapingMilestone, 0, 3) >= 3 ? 18_000
                 : Math.clamp(shapingMilestone, 0, 3) >= 2 ? 14_400 : 12_000;
+    }
+
+    record MatterConversionPlan(float consumedMatter, float remainingDamage) {
     }
 
     @EventBusSubscriber
@@ -106,9 +99,9 @@ public final class DarkmatterEquipmentEvents {
         @SubscribeEvent
         public static void onAttackEntity(AttackEntityEvent event) {
             if (!(event.getEntity() instanceof ServerPlayer player)
-                    || !(player.level() instanceof ServerLevel level)
                     || !(event.getTarget() instanceof LivingEntity target)
                     || target == player || COMBAT.areAllied(player, target)) return;
+            var level = player.level();
             var held = player.getMainHandItem();
             var nativeEffects = DarkmatterItemUtil.hasNativeItemEffects(held);
             var coating = DarkmatterItemUtil.hasCoating(held);
@@ -132,7 +125,7 @@ public final class DarkmatterEquipmentEvents {
             if (nativeEffects && shape != DarkmatterShape.MACE) event.setCanceled(true);
             if (nativeEffects || coating) DarkmatterModifierRuntime.applyMelee(player, target, held);
             if (held.is(AddonItems.DARKMATTER_SPEAR.get())) {
-                for (var other : DarkmatterSpearItem.targets(level, player)) {
+                for (var other : DarkmatterSpearItem.targets(player.serverLevel(), player)) {
                     if (other == target) continue;
                     hurtWithPenetration(other,
                             SkillDamageSource.of(player, AddonSkills.DARKMATTER_SHAPING.get()),
@@ -150,7 +143,8 @@ public final class DarkmatterEquipmentEvents {
                         .gammaShapingMultiplier(shapingMilestone);
                 var count = 1 + (int) Math.floor(phase.gamma() * shapingGamma);
                 var pursuitDamage = (1.0f + 0.5f * phase.gamma() * shapingGamma)
-                        * DarkmatterSixWings.Server.gammaMagnitudeMultiplier(sixMilestone);
+                        * DarkmatterSixWings.Server.gammaMagnitudeMultiplier(sixMilestone)
+                        * ABILITIES.system(player).getPlayerDamageMultiplier(player.getUUID());
                 var pursuitRange = 8.0
                         * DarkmatterSixWings.Server.areaMultiplier(sixMilestone);
                 var processed = 0;
@@ -186,8 +180,7 @@ public final class DarkmatterEquipmentEvents {
                     player, requested, AddonSkills.DARKMATTER_GENERATION.get(),
                     AddonSkills.DARKMATTER_GENERATION.get().getIterationTicks(player));
             if (absorbed > 0.0f) {
-                event.setAmount(Float.isInfinite(rawDamage)
-                        ? rawDamage : Math.max(0.0f, rawDamage - absorbed));
+                event.setAmount(damageAfterMatterConversion(rawDamage, level, absorbed));
             }
         }
 
@@ -272,10 +265,7 @@ public final class DarkmatterEquipmentEvents {
                     * (1.0f - fullSetReduction * protectedPieces / 4.0f));
             if (protectedPieces > 0 && armorBeta > 0.0f
                     && event.getSource().getEntity() instanceof LivingEntity attacker) {
-                var now = player.level().getGameTime();
-                var pair = new AttackPair(player.getUUID(), attacker.getUUID());
-                if (now >= NEXT_CORROSION_TICK.getOrDefault(pair, 0L)) {
-                    NEXT_CORROSION_TICK.put(pair, now + 20L);
+                if (CombatCooldowns.corrode(player, attacker.getUUID())) {
                     attacker.addEffect(new MobEffectInstance(
                             MobEffects.WEAKNESS,
                             DarkmatterShaping.Server.armorWeaknessTicks(armorBeta), 0));
@@ -289,9 +279,7 @@ public final class DarkmatterEquipmentEvents {
                     || !(event.getNewDamage() > 0.0f)) return;
             var phase = DarkmatterPhase.snapshot(player);
             if (!(phase.activeGammaPower() > 0.0f) || !hasOperationalNativeArmorSet(player)) return;
-            var now = player.level().getGameTime();
-            if (now < NEXT_GAMMA_ARMOR_TICK.getOrDefault(player.getUUID(), 0L)) return;
-            NEXT_GAMMA_ARMOR_TICK.put(player.getUUID(), now + 100L);
+            if (!CombatCooldowns.gamma(player)) return;
             var shapingMilestone = AddonSkills.DARKMATTER_SHAPING.get()
                     .getEffectiveProficiencyMilestone(player);
             var cap = (1.0f + phase.activeGammaPower())

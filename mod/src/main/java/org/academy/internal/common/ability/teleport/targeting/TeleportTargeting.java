@@ -1,6 +1,7 @@
 package org.academy.internal.common.ability.teleport.targeting;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -129,7 +130,7 @@ public final class TeleportTargeting {
         var direction = normalizedDirection(viewDirection);
         if (direction == null || invalidPlacementRequest(eyePosition, selectedDistance)) return null;
         var center = eyePosition.add(direction.scale(selectedDistance));
-        return source.level().isLoaded(BlockPos.containing(center)) ? center : null;
+        return hasLoadedColumn(source, center) ? center : null;
     }
 
     public static @Nullable Vec3 findDefaultPiercingTeleportCenter(
@@ -202,8 +203,14 @@ public final class TeleportTargeting {
         return direction.normalize();
     }
 
+    private static boolean hasLoadedColumn(LivingEntity source, Vec3 center) {
+        var x = SectionPos.blockToSectionCoord(center.x);
+        var z = SectionPos.blockToSectionCoord(center.z);
+        return source.level().getChunkSource().hasChunk(x, z);
+    }
+
     public static boolean isSafeCenter(LivingEntity source, Vec3 center) {
-        if (!source.level().isLoaded(BlockPos.containing(center))) return false;
+        if (!hasLoadedColumn(source, center)) return false;
         var dimensions = source.getDimensions(Pose.STANDING);
         var halfWidth = dimensions.width() / 2.0;
         var halfHeight = dimensions.height() / 2.0;

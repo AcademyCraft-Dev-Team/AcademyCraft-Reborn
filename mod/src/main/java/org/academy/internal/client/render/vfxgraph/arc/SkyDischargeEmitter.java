@@ -11,19 +11,16 @@ import org.academy.api.client.render.vfxgraph.sim.SimContext;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-
 import java.util.List;
 import java.util.Optional;
-
 import static org.academy.internal.client.render.vfxgraph.arc.SkyDischargeGeometry.*;
 
-
 public final class SkyDischargeEmitter {
-    static long newGroup() {
-        return ArcGroups.next();
+    private SkyDischargeEmitter() {
     }
 
-    private SkyDischargeEmitter() {
+    static long newGroup() {
+        return ArcGroups.next();
     }
 
     public static List<PropertySpec> channelProperties() {
@@ -197,6 +194,7 @@ public final class SkyDischargeEmitter {
 
     private static void particle(ParticleBuffer buffer, float owner, String layer, float x, float y, float z,
                                  float size, float r, float g, float b, float alpha, float rotation, float time) {
+        if (buffer.remainingSpawns() == 0) return;
         var i = buffer.spawn();
         buffer.setMass(i, owner);
         buffer.setLayer(i, ParticleBuffer.layerByte(layer));

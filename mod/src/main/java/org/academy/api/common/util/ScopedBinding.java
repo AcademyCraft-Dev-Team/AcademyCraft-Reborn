@@ -3,54 +3,66 @@ package org.academy.api.common.util;
 import org.jspecify.annotations.Nullable;
 
 import java.util.NoSuchElementException;
+import java.util.Objects;
 
-public final class ScopedBinding<T extends @Nullable Object> {
-    private final ThreadLocal<@Nullable Scope<T>> active = new ThreadLocal<>();
+public final class ScopedBinding<T> {
+    private final ThreadLocal<T> local = new ThreadLocal<>();
 
-    private ScopedBinding() {
-    }
+    private ScopedBinding() {}
 
-    public static <T extends @Nullable Object> ScopedBinding<T> newInstance() {
+    public static <T> ScopedBinding<T> newInstance() {
         return new ScopedBinding<>();
     }
 
-    public static <T extends @Nullable Object> Scope<T> where(ScopedBinding<T> key, T value) {
-        return new Scope<>(key, value);
+    public T get() {
+        var value = local.get();
+        if (value == null) throw new NoSuchElementException();
+        return value;
+    }
+
+    public T orElse(T fallback) {
+        var value = local.get();
+        return value == null ? fallback : value;
     }
 
     public boolean isBound() {
-        return active.get() != null;
+        return local.get() != null;
     }
 
-    public T get() {
-        var scope = active.get();
-        if (scope == null) throw new NoSuchElementException();
-        return scope.value();
-    }
-
-    public record Scope<T extends @Nullable Object>(ScopedBinding<T> key, T value) {
-        public void run(Runnable action) {
-            call(() -> {
-                action.run();
-                return null;
-            });
-        }
-
-        public <R extends @Nullable Object, E extends Throwable> R call(Operation<R, E> action) throws E {
-            var binding = key.active;
-            var previous = binding.get();
-            binding.set(this);
-            try {
-                return action.apply();
-            } finally {
-                if (previous == null) binding.remove();
-                else binding.set(previous);
-            }
-        }
+    public static <T> Carrier<T> where(ScopedBinding<T> key, T value) {
+        return new Carrier<>(key, Objects.requireNonNull(value));
     }
 
     @FunctionalInterface
-    public interface Operation<R extends @Nullable Object, E extends Throwable> {
-        R apply() throws E;
+    public interface Operation<R extends @Nullable Object, E extends Exception> {
+        R get() throws E;
+    }
+
+    public static final class Carrier<T> {
+        private final ScopedBinding<T> key;
+        private final T value;
+
+        private Carrier(ScopedBinding<T> key, T value) {
+            this.key = key;
+            this.value = value;
+        }
+
+        public <R extends @Nullable Object, E extends Exception> R call(Operation<R, E> action) throws E {
+            var previous = key.local.get();
+            key.local.set(value);
+            try {
+                return action.get();
+            } finally {
+                if (previous == null) key.local.remove();
+                else key.local.set(previous);
+            }
+        }
+
+        public void run(Runnable action) {
+            call(() -> {
+                action.run();
+                return true;
+            });
+        }
     }
 }

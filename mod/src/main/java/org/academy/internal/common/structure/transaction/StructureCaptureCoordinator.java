@@ -1,13 +1,11 @@
 package org.academy.internal.common.structure.transaction;
 
-import org.academy.api.common.util.BlockUpdateFlags;
-import org.academy.api.common.data.TagReader;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -22,7 +20,9 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.data.TagReader;
 import org.academy.api.common.structure.*;
+import org.academy.api.common.util.BlockUpdateFlags;
 import org.academy.internal.common.structure.BlockStructureTransferState;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.StructureHostBlockUpdates;
@@ -33,7 +33,6 @@ import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.server.ability.MagneticStructureData;
 import org.jspecify.annotations.Nullable;
-
 import java.io.IOException;
 import java.util.*;
 import java.util.function.BiPredicate;
@@ -42,19 +41,7 @@ import java.util.function.IntPredicate;
 
 @EventBusSubscriber
 public final class StructureCaptureCoordinator {
-    public enum CheckpointPhase { COPIED_SAVED, COMMIT_SAVED }
-    public record Checkpoint(ServerLevel host, StructureRef target, UUID operation, CheckpointPhase phase) {}
     private static final Map<MinecraftServer, Consumer<Checkpoint>> OBSERVERS = new IdentityHashMap<>();
-
-    public static void observeCheckpoints(MinecraftServer server, Consumer<Checkpoint> observer) {
-        if (!server.isSameThread()) throw new IllegalStateException("Capture observation requires the server thread");
-        OBSERVERS.put(server, Objects.requireNonNull(observer));
-    }
-
-    private static void checkpoint(PendingCapture capture, CheckpointPhase phase) {
-        var observer = OBSERVERS.get(capture.host.getServer());
-        if (observer != null) observer.accept(new Checkpoint(capture.host, capture.target, capture.transactionId, phase));
-    }
     private static final int ACTIVATION_TIMEOUT_TICKS = 200;
     private static final int SAVE_TIMEOUT_TICKS = 600;
     private static final int MAX_FINISHED_RESULTS = 256;
@@ -63,7 +50,6 @@ public final class StructureCaptureCoordinator {
             | BlockUpdateFlags.UPDATE_SKIP_ON_PLACE | BlockUpdateFlags.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS
             | Block.UPDATE_SUPPRESS_DROPS;
     private static final Map<MinecraftServer, StructureCaptureCoordinator> SERVERS = new IdentityHashMap<>();
-
     private final MinecraftServer server;
     private final StructureCaptureClaims claims = new StructureCaptureClaims();
     private final Map<UUID, PendingCapture> pending = new LinkedHashMap<>();
@@ -75,9 +61,19 @@ public final class StructureCaptureCoordinator {
     private boolean journalAttempted;
     private boolean uncertainRecovery;
     private boolean closed;
-
     private StructureCaptureCoordinator(MinecraftServer server) {
         this.server = server;
+    }
+
+    public static void observeCheckpoints(MinecraftServer server, Consumer<Checkpoint> observer) {
+        if (!server.isSameThread()) throw new IllegalStateException("Capture observation requires the server thread");
+        OBSERVERS.put(server, Objects.requireNonNull(observer));
+    }
+
+    private static void checkpoint(PendingCapture capture, CheckpointPhase phase) {
+        var observer = OBSERVERS.get(capture.host.getServer());
+        if (observer != null)
+            observer.accept(new Checkpoint(capture.host, capture.target, capture.transactionId, phase));
     }
 
     public static StructureCaptureResult capture(ServerLevel host, StructureCaptureRequest request) {
@@ -101,7 +97,9 @@ public final class StructureCaptureCoordinator {
             throw new IllegalStateException("Structure capture requires the server thread");
         }
         StructureCaptureCoordinator coordinator;
-        synchronized (SERVERS) { coordinator = SERVERS.get(server); }
+        synchronized (SERVERS) {
+            coordinator = SERVERS.get(server);
+        }
         if (coordinator == null || coordinator.closed) return Optional.empty();
         return coordinator.currentResult(transactionId);
     }
@@ -109,7 +107,9 @@ public final class StructureCaptureCoordinator {
     public static boolean isPending(MinecraftServer server, StructureRef reference) {
         if (!server.isSameThread()) throw new IllegalStateException("Structure capture requires the server thread");
         StructureCaptureCoordinator coordinator;
-        synchronized (SERVERS) { coordinator = SERVERS.get(server); }
+        synchronized (SERVERS) {
+            coordinator = SERVERS.get(server);
+        }
         if (coordinator == null || coordinator.closed) return false;
         var stable = StructureProvenanceLedger.stable(reference);
         return coordinator.uncertainRecovery || coordinator.retainedTargets.contains(stable)
@@ -124,7 +124,9 @@ public final class StructureCaptureCoordinator {
             throw new IllegalStateException("Structure capture requires the server thread");
         }
         StructureCaptureCoordinator coordinator;
-        synchronized (SERVERS) { coordinator = SERVERS.get(server); }
+        synchronized (SERVERS) {
+            coordinator = SERVERS.get(server);
+        }
         return coordinator == null || coordinator.closed ? Optional.empty()
                 : Optional.ofNullable(coordinator.finishedEvidence.get(transactionId));
     }
@@ -144,14 +146,6 @@ public final class StructureCaptureCoordinator {
                 && coordinator.extractionPreviews.size() >= MAX_EXTRACTION_PREVIEWS) return false;
         coordinator.extractionPreviews.put(request, new PreviewInterest(host.dimension(), expiresAt));
         return true;
-    }
-
-    private void expireExtractionPreviews() {
-        if (extractionPreviews.isEmpty()) return;
-        extractionPreviews.values().removeIf(preview -> {
-            var host = server.getLevel(preview.dimension());
-            return host == null || host.getGameTime() > preview.expiresAt();
-        });
     }
 
     private static StructureCaptureCoordinator coordinator(MinecraftServer server) {
@@ -194,6 +188,179 @@ public final class StructureCaptureCoordinator {
         }
     }
 
+    private static void loadRecoverySourceChunks(PendingCapture capture) {
+        var chunks = new LinkedHashSet<ChunkPos>();
+        for (var position : capture.positions) {
+            if (!capture.host.isInWorldBounds(position)) {
+                throw new IllegalStateException("Recovery source is outside world bounds at " + position);
+            }
+            chunks.add(new ChunkPos(position.getX() >> 4, position.getZ() >> 4));
+        }
+
+        for (var chunk : chunks) capture.host.getChunk(chunk.x, chunk.z);
+    }
+
+    public static StructurePipeline.CaptureSlice advance(@Nullable ServerLevel host, @Nullable UUID transactionId,
+                                                         StructurePipeline.@Nullable WorkLimit limit) {
+        if (host == null || transactionId == null || limit == null) {
+            return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
+                    "invalid_request");
+        }
+        var server = host.getServer();
+        if (server == null || !server.isSameThread()) {
+            throw new IllegalStateException("Structure capture slice requires the server thread");
+        }
+        if (limit.maximumNanos() <= 0 || limit.maximumCells() <= 0 || limit.maximumPublications() < 0) {
+            return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
+                    "invalid_limit");
+        }
+        StructureCaptureCoordinator coordinator;
+        synchronized (SERVERS) {
+            coordinator = SERVERS.get(server);
+        }
+        if (coordinator == null || coordinator.closed) {
+            return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
+                    "coordinator_unavailable");
+        }
+        var capture = coordinator.pending.get(transactionId);
+        if (capture == null) {
+            var result = coordinator.finished.get(transactionId);
+            if (result == null) {
+                return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
+                        "unknown_transaction");
+            }
+            return new StructurePipeline.CaptureSlice(result.succeeded()
+                    ? StructurePipeline.CaptureStage.COMPLETE : StructurePipeline.CaptureStage.FAILED,
+                    result.affectedBlocks(), true, result.status().name().toLowerCase(Locale.ROOT));
+        }
+        if (capture.host != host) {
+            return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
+                    "host_mismatch");
+        }
+        return coordinator.slice(capture, limit);
+    }
+
+    private static boolean sourceChanged(PendingCapture capture) {
+        for (int index = 0; index < capture.positions.size(); index++) {
+            var position = capture.positions.get(index);
+            if (!capture.host.isLoaded(position)) return true;
+            if (!StructureCellPayload.read(capture.host, position).equals(capture.data.get(index))) return true;
+        }
+        return false;
+    }
+
+    private static @Nullable CaptureTarget targetFor(MinecraftServer server, ResourceLocation backendId) {
+        if (StructureBackendRouter.SABLE_ID.equals(backendId)) return StructureBackendRouter.captureTarget(server).orElse(null);
+        if (NativeCaptureTarget.ID.equals(backendId)) return new NativeCaptureTarget(server);
+        if (SubLevelStructureRefs.BACKEND.equals(backendId)) {
+            return SubLevelServer.runtime(server).isPresent()
+                    ? new SubLevelCaptureTarget(server) : null;
+        }
+        return null;
+    }
+
+    static int firstSeedIndex(int cellCount, IntPredicate canSeed) {
+        for (int index = 0; index < cellCount; index++) {
+            if (canSeed.test(index)) return index;
+        }
+        return -1;
+    }
+
+    private static boolean seededAllocation(CaptureTarget backend, StructureRef target, BlockPos seedOffset,
+                                            BlockState seedState) {
+        try {
+            return backend.readCell(target, seedOffset).filter(seedState::equals).isPresent();
+        } catch (RuntimeException | LinkageError failure) {
+            AcademyCraft.LOGGER.error("Structure capture could not verify the allocation seed for {}",
+                    target, failure);
+            return false;
+        }
+    }
+
+    private static List<BlockState> decodeStates(ServerLevel host, StructureTransactionJournal.Record record) {
+        var states = new ArrayList<BlockState>(record.cells().size());
+        for (var cell : record.cells()) {
+            var input = new TagReader(host.registryAccess(), cell.payload());
+            states.add(input.read("state", SavedBlockState.CODEC).orElseThrow(() ->
+                    new IllegalStateException("Missing structure transaction state payload")));
+        }
+        return List.copyOf(states);
+    }
+
+    private static BlockPos minimumCorner(List<BlockPos> positions) {
+        int x = Integer.MAX_VALUE, y = Integer.MAX_VALUE, z = Integer.MAX_VALUE;
+        for (var position : positions) {
+            x = Math.min(x, position.getX());
+            y = Math.min(y, position.getY());
+            z = Math.min(z, position.getZ());
+        }
+        return new BlockPos(x, y, z);
+    }
+
+    private static void notifyBoundaries(ServerLevel host, List<BlockPos> positions) {
+        try {
+            var updated = new HashSet<BlockPos>();
+            for (var position : positions) {
+                if (updated.add(position)) {
+                    host.updateNeighborsAt(position, host.getBlockState(position).getBlock());
+                }
+                for (var direction : Direction.values()) {
+                    var adjacent = position.relative(direction);
+                    if (updated.add(adjacent) && host.isLoaded(adjacent)) {
+                        host.updateNeighborsAt(adjacent, host.getBlockState(adjacent).getBlock());
+                    }
+                }
+            }
+        } catch (RuntimeException failure) {
+
+            AcademyCraft.LOGGER.error("Structure capture boundary notification failed after commit", failure);
+        }
+    }
+
+    @SubscribeEvent
+    public static void started(ServerStartedEvent event) {
+        var server = event.getServer();
+        var mode = StructureBackendRouter.status(server).mode();
+        if (mode != StructureBackendStatus.Mode.NATIVE && mode != StructureBackendStatus.Mode.SABLE) return;
+        coordinator(server).recoverPending();
+    }
+
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post event) {
+        StructureCaptureCoordinator coordinator;
+        synchronized (SERVERS) {
+            coordinator = SERVERS.get(event.getServer());
+        }
+        if (coordinator == null || coordinator.closed) return;
+        coordinator.expireExtractionPreviews();
+        coordinator.driveAll();
+    }
+
+    @SubscribeEvent
+    public static void stopped(ServerStoppedEvent event) {
+        OBSERVERS.remove(event.getServer());
+        PayloadIsolation.stop(event.getServer());
+        StructureCaptureCoordinator coordinator;
+        synchronized (SERVERS) {
+            coordinator = SERVERS.remove(event.getServer());
+        }
+        if (coordinator == null) return;
+        coordinator.closed = true;
+        coordinator.pending.clear();
+        coordinator.claims.clear();
+        coordinator.finished.clear();
+        coordinator.finishedEvidence.clear();
+        coordinator.extractionPreviews.clear();
+    }
+
+    private void expireExtractionPreviews() {
+        if (extractionPreviews.isEmpty()) return;
+        extractionPreviews.values().removeIf(preview -> {
+            var host = server.getLevel(preview.dimension());
+            return host == null || host.getGameTime() > preview.expiresAt();
+        });
+    }
+
     private StructureCaptureResult begin(ServerLevel host, StructureCaptureRequest request) {
         long totalStarted = CaptureTimings.begin();
         requireRunning();
@@ -205,7 +372,8 @@ public final class StructureCaptureCoordinator {
         var backend = StructureBackendRouter.captureTarget(host, request.physical()).orElse(null);
         if (backend == null) {
             return StructureCaptureResult.failure(transactionId, StructureCaptureResult.Status.BACKEND_UNAVAILABLE,
-                    "sublevel_runtime_unavailable");
+                    StructureBackendRouter.nativeEnabled(server) ? "sublevel_runtime_unavailable"
+                            : StructureBackendRouter.status(server).diagnostic());
         }
         var journal = journal();
         if (journal == null || !journal.healthy()) {
@@ -296,7 +464,7 @@ public final class StructureCaptureCoordinator {
             var record = new StructureTransactionJournal.Record(transactionId, backend.backendId(),
                     host.dimension().location(), origin, StructureTransactionJournal.Stage.PREPARED, null,
                     cells, null, request.skillCreation().map(intent -> intent.capture(transactionId, host.getGameTime()))
-                            .orElse(null));
+                    .orElse(null));
             long journalStarted = CaptureTimings.begin();
             boolean journalWritten = persistNew(record);
             CaptureTimings.record(transactionId.toString(), "journal_prepare", journalStarted);
@@ -415,18 +583,6 @@ public final class StructureCaptureCoordinator {
         }
     }
 
-    private static void loadRecoverySourceChunks(PendingCapture capture) {
-        var chunks = new LinkedHashSet<ChunkPos>();
-        for (var position : capture.positions) {
-            if (!capture.host.isInWorldBounds(position)) {
-                throw new IllegalStateException("Recovery source is outside world bounds at " + position);
-            }
-            chunks.add(new ChunkPos(position.getX() >> 4, position.getZ() >> 4));
-        }
-
-        for (var chunk : chunks) capture.host.getChunk(chunk.x, chunk.z);
-    }
-
     private void stepAwaitActivation(PendingCapture capture) {
         if (resolveHandle(capture) == null) {
             if (capture.recovery && ++capture.waited <= ACTIVATION_TIMEOUT_TICKS) return;
@@ -449,7 +605,8 @@ public final class StructureCaptureCoordinator {
     private void stepCopy(PendingCapture capture) {
         if (copyBlocked(capture)) return;
         for (int index = 0; index < capture.positions.size(); index++) {
-            if (capture.seeded && index == capture.seedIndex && capture.data.get(index).blockEntityData() == null) continue;
+            if (capture.seeded && index == capture.seedIndex && capture.data.get(index).blockEntityData() == null)
+                continue;
             var offset = capture.positions.get(index).subtract(capture.origin);
             var write = capture.backend.writeData(capture.target, offset, capture.data.get(index));
             if (write == StructureWriteResult.RECOVERY_REQUIRED) {
@@ -600,50 +757,13 @@ public final class StructureCaptureCoordinator {
         return copied;
     }
 
-    public static StructurePipeline.CaptureSlice advance(@Nullable ServerLevel host, @Nullable UUID transactionId,
-                                                         StructurePipeline.@Nullable WorkLimit limit) {
-        if (host == null || transactionId == null || limit == null) {
-            return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
-                    "invalid_request");
-        }
-        var server = host.getServer();
-        if (server == null || !server.isSameThread()) {
-            throw new IllegalStateException("Structure capture slice requires the server thread");
-        }
-        if (limit.maximumNanos() <= 0 || limit.maximumCells() <= 0 || limit.maximumPublications() < 0) {
-            return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
-                    "invalid_limit");
-        }
-        StructureCaptureCoordinator coordinator;
-        synchronized (SERVERS) { coordinator = SERVERS.get(server); }
-        if (coordinator == null || coordinator.closed) {
-            return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
-                    "coordinator_unavailable");
-        }
-        var capture = coordinator.pending.get(transactionId);
-        if (capture == null) {
-            var result = coordinator.finished.get(transactionId);
-            if (result == null) {
-                return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
-                        "unknown_transaction");
-            }
-            return new StructurePipeline.CaptureSlice(result.succeeded()
-                    ? StructurePipeline.CaptureStage.COMPLETE : StructurePipeline.CaptureStage.FAILED,
-                    result.affectedBlocks(), true, result.status().name().toLowerCase(Locale.ROOT));
-        }
-        if (capture.host != host) {
-            return new StructurePipeline.CaptureSlice(StructurePipeline.CaptureStage.FAILED, 0, false,
-                    "host_mismatch");
-        }
-        return coordinator.slice(capture, limit);
-    }
-
     private void stepRemoveSource(PendingCapture capture) {
         if (capture.recovery) {
 
             if (resolveHandle(capture) == null || !capture.backend.ready(capture.target)) {
 
-                if (++capture.waited > ACTIVATION_TIMEOUT_TICKS) retain(capture, "recovery_target_unavailable_before_source_removal", null);
+                if (++capture.waited > ACTIVATION_TIMEOUT_TICKS)
+                    retain(capture, "recovery_target_unavailable_before_source_removal", null);
                 return;
             }
             for (int index = 0; index < capture.positions.size(); index++) {
@@ -661,6 +781,7 @@ public final class StructureCaptureCoordinator {
             }
         }
         var transfer = new BlockStructureTransferState(false);
+        var eroded = new HashMap<BlockPos, StructureBlockData>();
         try {
             for (int index = 0; index < capture.positions.size(); index++) {
                 var position = capture.positions.get(index);
@@ -676,6 +797,8 @@ public final class StructureCaptureCoordinator {
                     }
                     throw new IllegalStateException("Source changed during removal at " + position);
                 }
+                var image = capture.data.get(index);
+                if (image.erosion().isPresent()) eroded.put(position, image);
                 transfer.writeCell(capture.host, position, Blocks.AIR.defaultBlockState(), null,
                         HOST_UPDATE_FLAGS);
             }
@@ -686,6 +809,14 @@ public final class StructureCaptureCoordinator {
                     capture.host, capture.positions);
         } catch (RuntimeException failure) {
             boolean restored = transfer.rollback(capture.host, HOST_UPDATE_FLAGS);
+            if (restored) {
+                for (var entry : eroded.entrySet()) {
+                    if (!StructureCellPayload.restoreMaterial(capture.host, entry.getKey(), entry.getValue())) {
+                        restored = false;
+                        break;
+                    }
+                }
+            }
 
             StructureHostBlockUpdates.publish(
                     capture.host, capture.positions);
@@ -1014,15 +1145,6 @@ public final class StructureCaptureCoordinator {
         return true;
     }
 
-    private static boolean sourceChanged(PendingCapture capture) {
-        for (int index = 0; index < capture.positions.size(); index++) {
-            var position = capture.positions.get(index);
-            if (!capture.host.isLoaded(position)) return true;
-            if (!StructureCellPayload.read(capture.host, position).equals(capture.data.get(index))) return true;
-        }
-        return false;
-    }
-
     private @Nullable StructureTransactionJournal journal() {
         if (journalAttempted) return journal;
         journalAttempted = true;
@@ -1044,7 +1166,7 @@ public final class StructureCaptureCoordinator {
     private void recoverPending() {
         requireRunning();
         var mode = StructureBackendRouter.status(server).mode();
-        if (mode != StructureBackendStatus.Mode.NATIVE) return;
+        if (mode != StructureBackendStatus.Mode.NATIVE && mode != StructureBackendStatus.Mode.SABLE) return;
         var journal = journal();
         if (journal == null || !journal.healthy()) {
             uncertainRecovery = true;
@@ -1139,104 +1261,7 @@ public final class StructureCaptureCoordinator {
         AcademyCraft.LOGGER.info("Prepared structure transaction {} rolled back before any copy", record.transactionId());
     }
 
-    private static @Nullable CaptureTarget targetFor(MinecraftServer server, ResourceLocation backendId) {
-        if (NativeCaptureTarget.ID.equals(backendId)) return new NativeCaptureTarget(server);
-        if (SubLevelStructureRefs.BACKEND.equals(backendId)) {
-            return SubLevelServer.runtime(server).isPresent()
-                    ? new SubLevelCaptureTarget(server) : null;
-        }
-        return null;
-    }
-
-    static int firstSeedIndex(int cellCount, IntPredicate canSeed) {
-        for (int index = 0; index < cellCount; index++) {
-            if (canSeed.test(index)) return index;
-        }
-        return -1;
-    }
-
-    private static boolean seededAllocation(CaptureTarget backend, StructureRef target, BlockPos seedOffset,
-                                            BlockState seedState) {
-        try {
-            return backend.readCell(target, seedOffset).filter(seedState::equals).isPresent();
-        } catch (RuntimeException | LinkageError failure) {
-            AcademyCraft.LOGGER.error("Structure capture could not verify the allocation seed for {}",
-                    target, failure);
-            return false;
-        }
-    }
-
-    private static List<BlockState> decodeStates(ServerLevel host, StructureTransactionJournal.Record record) {
-        var states = new ArrayList<BlockState>(record.cells().size());
-        for (var cell : record.cells()) {
-            var input = new TagReader(host.registryAccess(), cell.payload());
-            states.add(input.read("state", SavedBlockState.CODEC).orElseThrow(() ->
-                    new IllegalStateException("Missing structure transaction state payload")));
-        }
-        return List.copyOf(states);
-    }
-
-    private static BlockPos minimumCorner(List<BlockPos> positions) {
-        int x = Integer.MAX_VALUE, y = Integer.MAX_VALUE, z = Integer.MAX_VALUE;
-        for (var position : positions) {
-            x = Math.min(x, position.getX());
-            y = Math.min(y, position.getY());
-            z = Math.min(z, position.getZ());
-        }
-        return new BlockPos(x, y, z);
-    }
-
-    private static void notifyBoundaries(ServerLevel host, List<BlockPos> positions) {
-        try {
-            var updated = new HashSet<BlockPos>();
-            for (var position : positions) {
-                if (updated.add(position)) {
-                    host.updateNeighborsAt(position, host.getBlockState(position).getBlock());
-                }
-                for (var direction : Direction.values()) {
-                    var adjacent = position.relative(direction);
-                    if (updated.add(adjacent) && host.isLoaded(adjacent)) {
-                        host.updateNeighborsAt(adjacent, host.getBlockState(adjacent).getBlock());
-                    }
-                }
-            }
-        } catch (RuntimeException failure) {
-
-            AcademyCraft.LOGGER.error("Structure capture boundary notification failed after commit", failure);
-        }
-    }
-
-    @SubscribeEvent
-    public static void started(ServerStartedEvent event) {
-        var server = event.getServer();
-        var mode = StructureBackendRouter.status(server).mode();
-        if (mode != StructureBackendStatus.Mode.NATIVE) return;
-        coordinator(server).recoverPending();
-    }
-
-    @SubscribeEvent
-    public static void tick(ServerTickEvent.Post event) {
-        StructureCaptureCoordinator coordinator;
-        synchronized (SERVERS) { coordinator = SERVERS.get(event.getServer()); }
-        if (coordinator == null || coordinator.closed) return;
-        coordinator.expireExtractionPreviews();
-        coordinator.driveAll();
-    }
-
-    @SubscribeEvent
-    public static void stopped(ServerStoppedEvent event) {
-        OBSERVERS.remove(event.getServer());
-        PayloadIsolation.stop(event.getServer());
-        StructureCaptureCoordinator coordinator;
-        synchronized (SERVERS) { coordinator = SERVERS.remove(event.getServer()); }
-        if (coordinator == null) return;
-        coordinator.closed = true;
-        coordinator.pending.clear();
-        coordinator.claims.clear();
-        coordinator.finished.clear();
-        coordinator.finishedEvidence.clear();
-        coordinator.extractionPreviews.clear();
-    }
+    public enum CheckpointPhase {COPIED_SAVED, COMMIT_SAVED}
 
     private enum Phase {
         AWAIT_ACTIVATION("awaiting_target_activation"),
@@ -1256,7 +1281,11 @@ public final class StructureCaptureCoordinator {
         }
     }
 
-    private record PreviewInterest(ResourceKey<Level> dimension, long expiresAt) {}
+    public record Checkpoint(ServerLevel host, StructureRef target, UUID operation, CheckpointPhase phase) {
+    }
+
+    private record PreviewInterest(ResourceKey<Level> dimension, long expiresAt) {
+    }
 
     private static final class PendingCapture {
         private final UUID transactionId;

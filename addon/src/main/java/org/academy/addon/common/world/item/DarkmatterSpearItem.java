@@ -1,6 +1,7 @@
 package org.academy.addon.common.world.item;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.EquipmentSlotGroup;
@@ -18,6 +19,10 @@ import net.minecraft.world.phys.AABB;
 import org.academy.AcademyCraft;
 import org.academy.addon.common.darkmatter.DarkmatterShape;
 import org.academy.addon.common.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.addon.registry.AddonSkills;
+import org.academy.api.common.damage.SkillDamageSource;
+
+import static org.academy.AcademyServices.ABILITIES;
 
 import java.util.HashMap;
 import java.util.List;
@@ -89,9 +94,15 @@ public final class DarkmatterSpearItem extends DarkmatterEquipmentItem {
             if (speed >= 0 && relativeSpeed >= 4.6 * factor) {
                 var damage = (float) (attacker.getAttributeBaseValue(Attributes.ATTACK_DAMAGE)
                         + Math.floor(relativeSpeed * .7));
-                var source = attacker instanceof Player player
-                        ? level.damageSources().playerAttack(player) : level.damageSources().mobAttack(attacker);
-                target.hurt(source, damage);
+                if (attacker instanceof ServerPlayer player) {
+                    damage *= ABILITIES.system(player).getPlayerDamageMultiplier(player.getUUID());
+                    DarkmatterTargeting.hurt(level, target,
+                            SkillDamageSource.of(player, AddonSkills.DARKMATTER_SHAPING.get()), damage);
+                } else {
+                    var source = attacker instanceof Player player
+                            ? level.damageSources().playerAttack(player) : level.damageSources().mobAttack(attacker);
+                    target.hurt(source, damage);
+                }
             }
             if (ticks <= 200 && speed >= 5.1 * factor) target.knockback(.38, -direction.x, -direction.z);
             if (ticks <= 100 && speed >= 14 * factor) target.stopRiding();

@@ -14,16 +14,11 @@ import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.client.time.TemporalReplayClient;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.jspecify.annotations.Nullable;
-
 import java.util.Optional;
 import java.util.function.Consumer;
 
 public final class AcademyVisualServices {
-    private AcademyVisualServices() {}
-
-    public interface Replay {
-        boolean playing();
-        void capture(ActiveEffect effect, EffectBudget budget);
+    private AcademyVisualServices() {
     }
 
     public static @Nullable Replay replay(ActiveEffect effect) {
@@ -33,6 +28,10 @@ public final class AcademyVisualServices {
         var track = TemporalReplayClient.track(position.x, position.y, position.z);
         var center = effect.cullingCenter();
         return track != null || center == position ? track : TemporalReplayClient.track(center.x, center.y, center.z);
+    }
+
+    public static long frameNanos() {
+        return TemporalPresentationClock.frameNanos();
     }
 
     public static float rate(ActiveEffect effect) {
@@ -65,5 +64,11 @@ public final class AcademyVisualServices {
 
     public static Optional<EntityVisualSnapshot> capture(LivingEntity entity, float partialTick) {
         return EntitySnapshotCapture.capture(entity, partialTick);
+    }
+
+    public interface Replay {
+        boolean playing();
+
+        void capture(ActiveEffect effect, EffectBudget budget);
     }
 }

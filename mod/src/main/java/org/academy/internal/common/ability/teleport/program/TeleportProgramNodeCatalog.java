@@ -6,11 +6,10 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.AbilityCategoryNames;
+import org.academy.api.common.ability.program.*;
 import org.academy.api.common.ability.program.registry.ProgramNodeLookup;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 import java.util.function.Function;
 
@@ -46,15 +45,6 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
         put(result, TeleportProgramNodeIds.SPACE_SAFETY, unitType(
                 spaceSafetySchema()));
         types = Map.copyOf(result);
-    }
-
-    @Override
-    public @Nullable ProgramNodeType<?> find(ResourceLocation id) {
-        return types.get(id);
-    }
-
-    public Map<ResourceLocation, ProgramNodeType<?>> types() {
-        return types;
     }
 
     private static ProgramNodeSchema querySchema() {
@@ -167,6 +157,90 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
         }
     }
 
+    @Override
+    public @Nullable ProgramNodeType<?> find(ResourceLocation id) {
+        return types.get(id);
+    }
+
+    public Map<ResourceLocation, ProgramNodeType<?>> types() {
+        return types;
+    }
+
+    public enum RelativeMode implements StringRepresentable {
+        TARGET, CASTER;
+
+        public static final Codec<RelativeMode> CODEC = StringRepresentable
+                .fromEnum(RelativeMode::values).optionalFieldOf("mode")
+                .<RelativeMode>xmap(value -> value.orElse(CASTER), Optional::of).codec();
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public enum BlockItemTeleportMode {
+        PLACE("place"),
+        COLLECT("collect");
+
+        private static final Codec<BlockItemTeleportMode> CODEC = Codec.STRING.xmap(
+                BlockItemTeleportMode::byName, BlockItemTeleportMode::wireName);
+        private final String wireName;
+
+        BlockItemTeleportMode(String wireName) {
+            this.wireName = wireName;
+        }
+
+        private static BlockItemTeleportMode byName(String value) {
+            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
+            throw new IllegalArgumentException("Unknown block-item teleport mode " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+    }
+
+    public enum TargetType {
+        ENTITY("entity", "entity", ProgramValueTypes.ENTITY_REFERENCE),
+        BLOCK("block", "block", ProgramValueTypes.BLOCK_POSITION),
+        STRUCTURE("structure", "structure", ProgramValueTypes.STRUCTURE_REFERENCE);
+
+        private static final Codec<TargetType> CODEC = Codec.STRING.xmap(
+                TargetType::byName, TargetType::wireName);
+        private final String wireName;
+        private final String port;
+        private final ProgramValueType valueType;
+
+        TargetType(String wireName, String port,
+                   ProgramValueType valueType) {
+            this.wireName = wireName;
+            this.port = port;
+            this.valueType = valueType;
+        }
+
+        private static TargetType byName(String value) {
+            for (var type : values()) if (type.wireName.equals(value)) return type;
+            throw new IllegalArgumentException("Unknown teleport target type " + value);
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public String port() {
+            return port;
+        }
+
+        public ProgramValueType valueType() {
+            return valueType;
+        }
+    }
+
+    private enum EmptyConfiguration {
+        INSTANCE
+    }
+
     public record PowerConfiguration(float power) {
         public static final Codec<PowerConfiguration> CODEC = Codec.floatRange(0.0f, 2.0f)
                 .fieldOf("power")
@@ -192,81 +266,6 @@ public final class TeleportProgramNodeCatalog implements ProgramNodeLookup {
                         Codec.BOOL.optionalFieldOf("impact_damage", false).forGetter(BlockItemTeleportConfiguration::damage),
                         Codec.floatRange(0, 2).optionalFieldOf("power", 1.0f).forGetter(BlockItemTeleportConfiguration::power)
                 ).apply(instance, BlockItemTeleportConfiguration::new));
-    }
-
-    public enum RelativeMode implements StringRepresentable {
-        TARGET, CASTER;
-
-        public static final Codec<RelativeMode> CODEC = StringRepresentable
-                .fromEnum(RelativeMode::values).optionalFieldOf("mode")
-                .xmap(value -> value.orElse(CASTER), Optional::of).codec();
-
-        @Override
-        public String getSerializedName() {
-            return name().toLowerCase(Locale.ROOT);
-        }
-    }
-
-    public enum BlockItemTeleportMode {
-        PLACE("place"),
-        COLLECT("collect");
-
-        private static final Codec<BlockItemTeleportMode> CODEC = Codec.STRING.xmap(
-                BlockItemTeleportMode::byName, BlockItemTeleportMode::wireName);
-        private final String wireName;
-
-        BlockItemTeleportMode(String wireName) {
-            this.wireName = wireName;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        private static BlockItemTeleportMode byName(String value) {
-            for (var mode : values()) if (mode.wireName.equals(value)) return mode;
-            throw new IllegalArgumentException("Unknown block-item teleport mode " + value);
-        }
-    }
-
-    public enum TargetType {
-        ENTITY("entity", "entity", ProgramValueTypes.ENTITY_REFERENCE),
-        BLOCK("block", "block", ProgramValueTypes.BLOCK_POSITION),
-        STRUCTURE("structure", "structure", ProgramValueTypes.STRUCTURE_REFERENCE);
-
-        private static final Codec<TargetType> CODEC = Codec.STRING.xmap(
-                TargetType::byName, TargetType::wireName);
-        private final String wireName;
-        private final String port;
-        private final ProgramValueType valueType;
-
-        TargetType(String wireName, String port,
-                   ProgramValueType valueType) {
-            this.wireName = wireName;
-            this.port = port;
-            this.valueType = valueType;
-        }
-
-        public String wireName() {
-            return wireName;
-        }
-
-        public String port() {
-            return port;
-        }
-
-        public ProgramValueType valueType() {
-            return valueType;
-        }
-
-        private static TargetType byName(String value) {
-            for (var type : values()) if (type.wireName.equals(value)) return type;
-            throw new IllegalArgumentException("Unknown teleport target type " + value);
-        }
-    }
-
-    private enum EmptyConfiguration {
-        INSTANCE
     }
 
     private record FixedNodeType<C>(

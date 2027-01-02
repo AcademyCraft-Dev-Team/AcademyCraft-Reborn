@@ -1,87 +1,43 @@
 package org.misaka.api.server.network.future;
 
-import io.netty.buffer.Unpooled;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.network.ClientboundPacketListener;
-import net.minecraft.network.ServerboundPacketListener;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.jspecify.annotations.Nullable;
-import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.annotation.SubscribePacket;
+import org.misaka.api.common.network.NetworkSystem;
 import org.misaka.api.common.network.future.AbstractFutureManager;
+import org.misaka.api.common.network.future.packet.FuturePacket;
 import org.misaka.api.common.network.future.packet.FutureRequestPacket;
 import org.misaka.api.common.network.future.packet.FutureResponsePacket;
-import org.misaka.api.common.network.future.packet.RequestPacket;
-import org.misaka.api.common.network.future.packet.ResponsePacket;
-import org.misaka.api.common.network.packet.S2CPacket;
+import org.misaka.api.common.network.packet.*;
+import org.misaka.api.server.network.ServerReceiveContext;
 
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
-public class FutureManagerServer extends AbstractFutureManager {
-    public FutureManagerServer() {
+public final class FutureManagerServer extends AbstractFutureManager<ServerReceiveContext> {
+    public <Q extends ServerboundRequest<R>, R> void register(ServerboundRpc<Q, R> rpc, BiFunction<Q, ServerReceiveContext, R> handler) {
+        bind(rpc, handler);
     }
 
-    public <
-            RES_L extends ClientboundPacketListener,
-            RES_P extends ResponsePacket<RES_L, RES_P>,
-            REQ_L extends ServerboundPacketListener,
-            REQ_P extends RequestPacket<REQ_L, REQ_P, RES_L, RES_P>
-            >
-    void sendRequestToClient(ServerPlayer player, REQ_P requestPacket, Consumer<@Nullable RES_P> callback, long timeoutMillis) {
-        var futureId = createPendingFuture(requestPacket.getResponsePacketType(), callback, timeoutMillis);
-        if (futureId == -1) return;
-        var requestTypeId = requestPacket.getPacketType().getPacketId();
-        var buffer = Unpooled.buffer();
-        requestPacket.getPacketType().codec().encode(buffer, requestPacket);
-
-        var bytes = new byte[buffer.readableBytes()];
-        buffer.readBytes(bytes);
-
-        var packet = new FutureRequestPacket<ClientPacketListener>(futureId, requestTypeId, bytes);
-        MisakaNetworkServer.send(player, packet);
+    public <R> void sendRequestToClient(ServerPlayer player, ClientboundRequest<R> request, Consumer<@Nullable R> callback,
+                                        long timeoutMillis) {
+        var listener = player.connection;
+        if (listener == null || !listener.isAcceptingMessages()) {
+            callback.accept(null);
+            return;
+        }
+        sendRequest(NetworkSystem.clientboundRpc(request), request, callback, timeoutMillis, listener, player.level().getServer(),
+                message -> S2CPacket.sendRpc(listener, message));
     }
 
-    public <
-            RES_L extends ClientboundPacketListener,
-            RES_P extends ResponsePacket<RES_L, RES_P>,
-            REQ_L extends ServerboundPacketListener,
-            REQ_P extends RequestPacket<REQ_L, REQ_P, RES_L, RES_P>
-            >
-    void sendRequestToClient(ServerPlayer player, REQ_P requestPacket, Consumer<@Nullable RES_P> callback) {
-        sendRequestToClient(player, requestPacket, callback, DEFAULT_TIMEOUT_MS);
+    public <R> void sendRequestToClient(ServerPlayer player, ClientboundRequest<R> request, Consumer<@Nullable R> callback) {
+        sendRequestToClient(player, request, callback, DEFAULT_TIMEOUT_MS);
     }
 
-    @SubscribePacket
-    public void handleFutureRequestFromClient(FutureRequestPacket<ServerGamePacketListenerImpl> futureRequestPacket) {
-        var packetListener = futureRequestPacket.getPacketListener();
-        var player = packetListener.getPlayer();
-
-        handleRequest(
-                futureRequestPacket, futureRequestPacket.getPacketListener(), response -> {
-                    var responseTypeId = response.getPacketType().getPacketId();
-                    var responseBuffer = Unpooled.buffer();
-                    response.getPacketType().codec().encode(responseBuffer, response);
-
-                    var bytes = new byte[responseBuffer.readableBytes()];
-                    responseBuffer.readBytes(bytes);
-
-                    var responsePkt = new FutureResponsePacket<ClientPacketListener>(
-                            futureRequestPacket.getFutureId(), responseTypeId, bytes
-                    );
-                    player.connection.send(new S2CPacket(responsePkt));
-                }
-        );
-    }
-
-    @SubscribePacket
-    public void handleFutureResponseFromClient(FutureResponsePacket<ServerGamePacketListenerImpl> responsePacket) {
-        handleResponse(responsePacket, resPacket ->
-                responsePacket.getPacketListener().server.execute(
-                        () -> executeCallback(
-                                responsePacket.getFutureId(), resPacket
-                        )
-                )
-        );
+    public void receive(FuturePacket message, ServerReceiveContext context) {
+        switch (message) {
+            case FutureRequestPacket request -> handleRequest(request, context,
+                    reply -> S2CPacket.sendRpc(context.listener(), reply));
+            case FutureResponsePacket response -> handleResponse(response, context.listener());
+        }
     }
 }

@@ -4,26 +4,20 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.server.util.ServerPlayerUtil;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.InteractionGate;
 import org.academy.internal.common.world.entity.misaka.MisakaInteractionFeedback;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.UUID;
 
-@PacketTarget(ThreadType.SERVER)
 public final class TogglePickUpMisakaPacket
-        extends Packet<ServerGamePacketListenerImpl, TogglePickUpMisakaPacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, TogglePickUpMisakaPacket> CODEC = StreamCodec.composite(
             MisakaPacketCodecs.UUID_STREAM_CODEC,
             TogglePickUpMisakaPacket::entityUuid,
@@ -37,10 +31,6 @@ public final class TogglePickUpMisakaPacket
         this.entityUuid = entityUuid;
     }
 
-    public UUID entityUuid() {
-        return entityUuid;
-    }
-
     public static synchronized void initServer() {
         if (serverInitialized) {
             return;
@@ -49,9 +39,8 @@ public final class TogglePickUpMisakaPacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, TogglePickUpMisakaPacket> getPacketType() {
-        return PacketTypes.TOGGLE_PICK_UP_MISAKA.get();
+    public UUID entityUuid() {
+        return entityUuid;
     }
 
     public static final class Server {
@@ -59,8 +48,8 @@ public final class TogglePickUpMisakaPacket
         }
 
         @SubscribePacket
-        public static void handle(TogglePickUpMisakaPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(TogglePickUpMisakaPacket packet, ServerReceiveContext received) {
+            var player = received.player();
 
             for (var passenger : player.getPassengers()) {
                 if (passenger instanceof MisakaSisterEntity sister && sister.getUUID().equals(packet.entityUuid())) {

@@ -18,7 +18,6 @@ import org.academy.internal.server.config.MusicConfig;
 import org.academy.internal.server.util.ChatConfirmLinks;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-
 import java.security.SecureRandom;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -64,13 +63,27 @@ public final class MusicRoomManager {
         restoreRooms();
     }
 
+    public static void shutdown(MinecraftServer owner, boolean save) {
+        if (server != owner) return;
+        try {
+            if (save && !shuttingDown) saveState();
+        } finally {
+            shuttingDown = true;
+            server = null;
+            ROOMS.clear();
+            PLAYER_ROOMS.clear();
+            PENDING_ACTIONS.clear();
+            ResolveService.shutdown();
+        }
+    }
+
     public static void saveState() {
         persist(true);
     }
 
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (server == null || shuttingDown) return;
+        if (server == null || shuttingDown || event.getEntity().level().getServer() != server) return;
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         var code = PLAYER_ROOMS.get(player.getUUID());
         if (code == null) return;
@@ -97,16 +110,17 @@ public final class MusicRoomManager {
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().getServer() != server) return;
         if (server != null && !server.isRunning()) {
             if (!shuttingDown) saveState();
             return;
         }
         if (shuttingDown) return;
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
         leaveInternal(player, true);
     }
 
     public static void tick(MinecraftServer minecraftServer) {
+        if (server != minecraftServer || shuttingDown) return;
         var now = cleanupTokens();
         for (var room : ROOMS.values()) {
             room.channel.advanceIfEnded(now);
@@ -126,8 +140,7 @@ public final class MusicRoomManager {
         }
     }
 
-    public static void handleAction(MusicRoomPackets.ActionPacket packet) {
-        var player = packet.getPacketListener().getPlayer();
+    public static void handleAction(MusicRoomPackets.ActionPacket packet, ServerPlayer player) {
         var action = packet.action();
         switch (action) {
             case CREATE -> create(player, packet.text());
@@ -893,10 +906,10 @@ public final class MusicRoomManager {
 
     static final class Room {
         final String code;
-        volatile String name;
-        volatile UUID host;
         final Map<UUID, String> members = new LinkedHashMap<>();
         final SharedPlaybackChannel channel = new SharedPlaybackChannel();
+        volatile String name;
+        volatile UUID host;
 
         Room(String code, String name, UUID host, String hostName) {
             this.code = code;

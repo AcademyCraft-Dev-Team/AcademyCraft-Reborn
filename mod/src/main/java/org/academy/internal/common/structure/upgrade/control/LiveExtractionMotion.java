@@ -108,7 +108,8 @@ final class LiveExtractionMotion {
 
     static boolean hasActive(ServerLevel host) {
         var registry = SERVERS.get(host.getServer());
-        return registry != null && registry.active.values().stream().anyMatch(entry -> entry.context.host() == host);
+        return registry != null && registry.active.values().stream().anyMatch(entry -> entry.context.host() == host
+                && !StructureBackendRouter.SABLE_ID.equals(entry.context.reference().backend()));
     }
 
     static boolean controls(ServerLevel host, StructureRef reference) {
@@ -148,12 +149,17 @@ final class LiveExtractionMotion {
     }
 
     static void beforeSubstep(ServerLevel host, double seconds) {
+        beforeSubstep(host, false, seconds);
+    }
+
+    static void beforeSubstep(ServerLevel host, boolean sable, double seconds) {
         var registry = SERVERS.get(host.getServer());
         if (registry == null || registry.active.isEmpty()) return;
         long sequence = ++registry.sequence;
         int[] remainingCells = {65_536};
         for (var entry : List.copyOf(registry.active.values())) {
-            if (entry.context.host() != host) continue;
+            if (entry.context.host() != host
+                    || StructureBackendRouter.SABLE_ID.equals(entry.context.reference().backend()) != sable) continue;
             try {
                 advance(registry, entry, seconds, sequence, remainingCells);
             } catch (RuntimeException | LinkageError failed) {

@@ -1,6 +1,6 @@
 package org.academy.api.client.render.gpu;
 
-public final class GpuTextureView implements AutoCloseable {
+public class GpuTextureView implements AutoCloseable {
     private final GpuTexture texture;
     private boolean closed;
 

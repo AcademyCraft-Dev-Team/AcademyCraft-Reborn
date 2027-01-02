@@ -2,103 +2,85 @@ package org.misaka.api.common.network.packet;
 
 import com.mojang.logging.LogUtils;
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketUtils;
 import net.minecraft.network.VarInt;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.PacketType;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.neoforge.common.NeoForge;
-import org.jetbrains.annotations.ApiStatus;
 import org.misaka.MisakaNetwork;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.NetworkSystem;
-import org.misaka.api.common.network.ThreadType;
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.future.packet.FuturePacket;
 import org.misaka.api.common.network.event.C2SPacketEvent;
 import org.slf4j.Logger;
 
-public final class C2SPacket implements net.minecraft.network.protocol.Packet<ServerGamePacketListenerImpl> {
+public final class C2SPacket implements Packet<ServerGamePacketListenerImpl> {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final PacketType<C2SPacket> TYPE = new PacketType<>(PacketFlow.SERVERBOUND, MisakaNetwork.location("c2s_packet"));
-    public static final StreamCodec<ByteBuf, C2SPacket> STREAM_CODEC = net.minecraft.network.protocol.Packet.codec(
+    public static final StreamCodec<ByteBuf, C2SPacket> STREAM_CODEC = Packet.codec(
             C2SPacket::write, C2SPacket::new
     );
 
     private final int id;
-    private final ByteBuf byteBuf;
+    private final byte[] bytes;
 
-    public <L extends ServerGamePacketListenerImpl, T extends Packet<L, T>> C2SPacket(T packet) {
-        id = packet.getPacketType().getPacketId();
-        byteBuf = Unpooled.buffer();
-
-        var startTime = NetworkSystem.isDebugInfo() ? System.nanoTime() : 0;
-        packet.getPacketType().codec().encode(byteBuf, packet);
-
-        if (NetworkSystem.isDebugInfo()) {
-            var endTime = System.nanoTime();
-            var packetSize = byteBuf.readableBytes();
-            LOGGER.debug(
-                    "[SEND][C2S] Packet: {}(ID: {}), Size: {} bytes, Encode Time: {} ns",
-                    packet.getClass().getSimpleName(),
-                    id,
-                    packetSize,
-                    endTime - startTime
-            );
-        }
+    public static C2SPacket rpc(FuturePacket message) {
+        return new C2SPacket(NetworkSystem.getPacketType(message.getClass()), message);
     }
 
-    @ApiStatus.Internal
-    private C2SPacket(ByteBuf byteBuf) {
-        id = VarInt.read(byteBuf);
-        this.byteBuf = byteBuf.readBytes(byteBuf.readableBytes());
+    public C2SPacket(Serverbound packet) {
+        this(NetworkSystem.getPacketType(packet.getClass()), packet);
     }
 
-    public void write(ByteBuf byteBuf) {
-        VarInt.write(byteBuf, id);
-        byteBuf.writeBytes(this.byteBuf, this.byteBuf.readerIndex(), this.byteBuf.readableBytes());
+    private <P> C2SPacket(org.misaka.api.common.network.packet.PacketType<P> type, Object packet) {
+        if (!type.acceptsOuter(PacketFlow.SERVERBOUND)) throw new IllegalArgumentException("Invalid outer packet " + type);
+        id = type.getPacketId();
+        long start = NetworkSystem.isDebugInfo() ? System.nanoTime() : 0;
+        bytes = type.encode(type.packetClass().cast(packet));
+        if (start != 0) LOGGER.debug("[SEND][C2S] {} ID {} size {} in {} ns",
+                type.packetClass().getSimpleName(), id, bytes.length, System.nanoTime() - start);
+    }
+
+    private C2SPacket(ByteBuf source) {
+        id = VarInt.read(source);
+        if (id < 0) throw new IllegalArgumentException("Invalid packet ID");
+        bytes = PacketBytes.read(source);
+    }
+
+    public void write(ByteBuf output) {
+        VarInt.write(output, id);
+        output.writeBytes(bytes);
     }
 
     @Override
-    public PacketType<? extends net.minecraft.network.protocol.Packet<ServerGamePacketListenerImpl>> type() {
+    public PacketType<C2SPacket> type() {
         return TYPE;
     }
 
     @Override
     public void handle(ServerGamePacketListenerImpl handler) {
-        handler.server.execute(() -> {
-            var event = new C2SPacketEvent(this);
-            NeoForge.EVENT_BUS.post(event);
-
-            var packetType = NetworkSystem.<org.misaka.api.common.network.packet.PacketType
-                    <ServerGamePacketListenerImpl, ?>>getPacketTypeById(id);
-            var packetClass = packetType.packetClass();
-
-            if (NetworkSystem.isDebugInfo()) {
-                var packetSize = byteBuf.readableBytes();
-                LOGGER.debug(
-                        "[RECEIVE][C2S] Packet: {}(ID: {}), Size: {} bytes",
-                        packetClass.getSimpleName(),
-                        id,
-                        packetSize
-                );
+        PacketUtils.ensureRunningOnSameThread(this, handler, handler.server);
+        if (!handler.isAcceptingMessages() || handler.player.connection != handler) return;
+        var type = NetworkSystem.getPacketTypeById(id);
+        if (!type.acceptsOuter(PacketFlow.SERVERBOUND)) return;
+        if (NeoForge.EVENT_BUS.post(new C2SPacketEvent(this)).isCanceled()) return;
+        if (NetworkSystem.isDebugInfo()) LOGGER.debug("[RECEIVE][C2S] {} ID {} size {}",
+                type.packetClass().getSimpleName(), id, bytes.length);
+        try {
+            var packet = type.decode(bytes);
+            var context = new ServerReceiveContext(handler);
+            if (packet instanceof FuturePacket envelope) {
+                MisakaNetworkServer.FUTURE_MANAGER.receive(envelope, context);
+                return;
             }
-
-            if (!NetworkSystem.shouldReceive(packetClass, ThreadType.SERVER)) return;
-
-            try {
-                var instance = packetType.codec().decode(byteBuf);
-                instance.setPacketListener(handler);
-                MisakaNetworkServer.NETWORK_MANAGER.dispatchPacket(instance);
-            } catch (Throwable e) {
-                LOGGER.error(
-                        "Exception processing C2S packet. Class: {}, ID: {}. Player: {}. Error: {}",
-                        packetClass.getSimpleName(),
-                        id,
-                        handler.player.getGameProfile().getName(),
-                        e.getMessage(),
-                        e
-                );
-            }
-        });
+            var message = (Serverbound) packet;
+            MisakaNetworkServer.NETWORK_MANAGER.dispatchPacket(message, context);
+        } catch (Exception e) {
+            LOGGER.error("Exception processing C2S packet {} ID {}", type.packetClass().getSimpleName(), id, e);
+        }
     }
 }

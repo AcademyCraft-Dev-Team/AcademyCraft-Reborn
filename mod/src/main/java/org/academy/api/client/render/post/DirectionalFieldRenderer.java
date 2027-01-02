@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
+import org.academy.api.client.render.vfxgraph.runtime.VfxCleanup;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.render.TextureBinding;
 import org.academy.api.client.render.gpu.*;
@@ -84,16 +85,22 @@ public final class DirectionalFieldRenderer {
         var viewProjection = new Matrix4f(projection).mul(view);
         var inverse = new Matrix4f(viewProjection).invert();
         if (!inverse.isFinite()) return;
+        var surface = Graphics.colorView(current.surface);
+        var volume = Graphics.colorView(current.volume);
+        var output = Graphics.colorView(GlowEffect.getInstance().getInput());
+        if (surface.isClosed() || volume.isClosed() || output.isClosed()) return;
+        var bindings = bindings(surface, volume);
+        if (bindings.isEmpty()) return;
         var encoder = Graphics.getDevice().createCommandEncoder();
-        encoder.clearColorTexture(Graphics.colorTexture(current.surface), new Vector4f(0));
-        encoder.clearColorTexture(Graphics.colorTexture(current.volume), new Vector4f(0));
+        encoder.clearColorTexture(surface.texture(), new Vector4f(0));
+        encoder.clearColorTexture(volume.texture(), new Vector4f(0));
         for (var start = 0; start < fields.size(); start += BATCH_SIZE) {
             var batch = fields.subList(start, Math.min(start + BATCH_SIZE, fields.size()));
             writeUniforms(current.uniforms, level, camera, inverse, batch);
-            draw(current, Graphics.colorView(current.surface), SURFACE, null);
-            draw(current, Graphics.colorView(current.volume), VOLUME, volumeBounds(current.volume, camera, viewProjection, batch));
+            draw(current, bindings, surface, SURFACE, null);
+            draw(current, bindings, volume, VOLUME, volumeBounds(current.volume, camera, viewProjection, batch));
         }
-        draw(current, Graphics.colorView(GlowEffect.getInstance().getInput()), COMPOSITE, null);
+        draw(current, bindings, output, COMPOSITE, null);
         renderedFrames++;
     }
 
@@ -195,18 +202,34 @@ public final class DirectionalFieldRenderer {
         return new ScreenRect(x, y, Math.max(0, x1 - x), Math.max(0, y1 - y));
     }
 
-    private static void draw(Targets current, GpuTextureView output, RenderPipeline pipeline, @Nullable ScreenRect bounds) {
-        if (bounds != null && (bounds.width == 0 || bounds.height == 0)) return;
+    private static List<TextureBinding> bindings(GpuTextureView surface, GpuTextureView volume) {
+        var sceneDepth = WorldSurfaceMasks.sceneDepth();
+        var transparent = WorldSurfaceMasks.transparent();
+        var entities = WorldSurfaceMasks.entities();
+        var selected = WorldSurfaceMasks.selected();
+        if (sceneDepth == null || sceneDepth.isClosed() || transparent == null || entities == null || selected == null)
+            return List.of();
+        var depth = Graphics.depthView(transparent);
+        var transparentMask = Graphics.colorView(transparent);
+        var entityMask = Graphics.colorView(entities);
+        var selectedMask = Graphics.colorView(selected);
+        if (depth == null || depth.isClosed() || transparentMask.isClosed() || entityMask.isClosed() || selectedMask.isClosed())
+            return List.of();
         var nearest = Graphics.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-        var bindings = List.of(
-                new TextureBinding("SceneDepth", WorldSurfaceMasks.sceneDepth(), nearest),
-                new TextureBinding("TransparentDepth", Graphics.depthView(WorldSurfaceMasks.transparent()), nearest),
-                new TextureBinding("TransparentMask", Graphics.colorView(WorldSurfaceMasks.transparent()), nearest),
-                new TextureBinding("EntityMask", Graphics.colorView(WorldSurfaceMasks.entities()), nearest),
-                new TextureBinding("SelectedMask", Graphics.colorView(WorldSurfaceMasks.selected()), nearest),
-                new TextureBinding("SurfaceMask", Graphics.colorView(current.surface), nearest),
-                new TextureBinding("VolumeMask", Graphics.colorView(current.volume), nearest)
+        return List.of(
+                new TextureBinding("SceneDepth", sceneDepth, nearest),
+                new TextureBinding("TransparentDepth", depth, nearest),
+                new TextureBinding("TransparentMask", transparentMask, nearest),
+                new TextureBinding("EntityMask", entityMask, nearest),
+                new TextureBinding("SelectedMask", selectedMask, nearest),
+                new TextureBinding("SurfaceMask", surface, nearest),
+                new TextureBinding("VolumeMask", volume, nearest)
         );
+    }
+
+    private static void draw(Targets current, List<TextureBinding> bindings, GpuTextureView output,
+                             RenderPipeline pipeline, @Nullable ScreenRect bounds) {
+        if (bounds != null && (bounds.width == 0 || bounds.height == 0)) return;
         var names = samplerNames(pipeline.getLocation().getPath());
         try (var pass = Graphics.getDevice().createCommandEncoder().createRenderPass(
                 () -> "Directional field " + pipeline.getLocation(), output, Optional.empty())) {
@@ -227,13 +250,18 @@ public final class DirectionalFieldRenderer {
         if (targets == null) return;
         var previous = targets;
         targets = null;
-        previous.surface.destroyBuffers();
-        previous.volume.destroyBuffers();
+        var failures = new VfxCleanup();
+        failures.attempt(previous.surface::destroyBuffers);
+        failures.attempt(previous.volume::destroyBuffers);
+        failures.finish();
     }
 
     public static void close() {
-        releaseTargets();
-        if (uniforms != null) uniforms.close();
+        var buffer = uniforms;
         uniforms = null;
+        var failures = new VfxCleanup();
+        failures.attempt(DirectionalFieldRenderer::releaseTargets);
+        if (buffer != null) failures.attempt(buffer::close);
+        failures.finish();
     }
 }

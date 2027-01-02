@@ -14,30 +14,17 @@ import org.academy.api.common.geometry.EntityMaterialProfiles;
 import org.academy.api.common.geometry.MaterialGrid;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Quaternionf;
-
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
 public final class LivingErosion {
-    private LivingErosion() {}
-
-    public record Frame(Vec3 size, float yaw) {
-        public static Frame of(LivingEntity entity, float partial) {
-            return new Frame(new Vec3(entity.getBbWidth(), entity.getBbHeight(), entity.getBbWidth()),
-                    Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot));
-        }
-        public Vec3 unit(Vec3 offset) {
-            var p = offset.yRot(yaw * Mth.DEG_TO_RAD);
-            return new Vec3(p.x / size.x + .5, p.y / size.y, p.z / size.z + .5);
-        }
-        public Vec3 offset(Vec3 unit) {
-            return unit.subtract(.5, 0, .5).multiply(size).yRot(-yaw * Mth.DEG_TO_RAD);
-        }
+    private LivingErosion() {
     }
 
     public static void hit(ServerLevel level, LivingEntity entity, Vec3 start, Vec3 end, float radius) {
-        if (entity instanceof Player || entity.isRemoved() || entity.getBbWidth() <= 0 || entity.getBbHeight() <= 0) return;
+        if (entity instanceof Player || entity.isRemoved() || entity.getBbWidth() <= 0 || entity.getBbHeight() <= 0)
+            return;
         if (entity instanceof Zombie zombie && ZombieErosion.supported(zombie)) {
             ZombieErosion.hit(level, zombie, start, end, radius);
             return;
@@ -55,7 +42,7 @@ public final class LivingErosion {
         for (var part : parts) {
             if (part == core) continue;
             var source = new ErosionFragment.Source(entity.getUUID(), BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
-            var piece = new ErosionFragment.Piece(Vec3.ZERO, frame.size, new Quaternionf().rotationY(-frame.yaw*Mth.DEG_TO_RAD),
+            var piece = new ErosionFragment.Piece(Vec3.ZERO, frame.size, new Quaternionf().rotationY(-frame.yaw * Mth.DEG_TO_RAD),
                     Blocks.AIR.defaultBlockState(), -1, part.withHeat(remaining.heat()), Optional.of(source));
             if (ErosionFragment.spawn(level, entity.position().add(frame.offset(Vec3.ZERO)), List.of(piece), entity.getDeltaMovement(), 0))
                 remaining = remaining.subtract(part).withHeat(remaining.heat());
@@ -69,11 +56,15 @@ public final class LivingErosion {
         var a = frame.unit(from.subtract(entity.position()));
         var b = frame.unit(to.subtract(entity.position()));
         var shape = grid.sweptShape(ProjectileClearance.normalized(radius, frame.size));
-        var hit = shape.clip(a,b,BlockPos.ZERO);
+        var hit = shape.clip(a, b, BlockPos.ZERO);
         return hit == null ? Optional.empty() : Optional.of(frame.offset(hit.getLocation()).add(entity.position()));
     }
 
     public static Vec3 aimPoint(LivingEntity entity) {
+        if (entity instanceof Zombie zombie && ZombieErosion.supported(zombie)
+                && zombie.hasData(AttachmentTypes.ZOMBIE_EROSION)) {
+            return ZombieErosion.aimPoint(zombie);
+        }
         var grid = entity.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
         if (grid == null || grid.count() == 0) return entity.getBoundingBox().getCenter();
         return entity.position().add(Frame.of(entity, 1).offset(nearestSolid(grid)));
@@ -100,24 +91,54 @@ public final class LivingErosion {
         return best;
     }
 
+    public static boolean allowsBeamDamage(LivingEntity entity, Vec3 start, Vec3 end, float radius) {
+        return beamContact(entity, start, end, radius) != BeamContact.GAP;
+    }
+
     public static boolean contacts(LivingEntity entity, Vec3 start, Vec3 end, float radius) {
+        return beamContact(entity, start, end, radius) == BeamContact.SOLID;
+    }
+
+    private static BeamContact beamContact(LivingEntity entity, Vec3 start, Vec3 end, float radius) {
         if (entity instanceof Zombie zombie && ZombieErosion.supported(zombie)
                 && zombie.hasData(AttachmentTypes.ZOMBIE_EROSION)) {
-            if (ZombieErosion.touchesBeam(zombie, start, end, radius)) return true;
-            if (entity.level() instanceof ServerLevel level) ZombieErosion.hit(level, zombie, start, end, radius);
-            return false;
+            var contact = ZombieErosion.beamContact(zombie, start, end, radius);
+            if (contact == BeamContact.GAP && entity.level() instanceof ServerLevel level)
+                ZombieErosion.hit(level, zombie, start, end, radius);
+            return contact;
         }
         var grid = entity.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
-        if (grid == null) return true;
+        if (grid == null) return BeamContact.SOLID;
+        if (grid.count() == 0) return BeamContact.EMPTY;
         var frame = Frame.of(entity, 1);
         var a = frame.unit(start.subtract(entity.position())).multiply(frame.size);
         var b = frame.unit(end.subtract(entity.position())).multiply(frame.size);
         var bounds = new AABB(Vec3.ZERO, frame.size);
-        if (grid.touchesBeam(a, b, radius, bounds)) return true;
+        if (grid.touchesBeam(a, b, radius, bounds)) return BeamContact.SOLID;
         if (entity.level() instanceof ServerLevel level) {
             var reheated = grid.melt(a, b, radius, bounds, EntityMaterialProfiles.original(entity), level.getGameTime());
             if (reheated != grid) entity.setData(AttachmentTypes.LIVING_EROSION, reheated);
         }
-        return false;
+        return BeamContact.GAP;
+    }
+
+    enum BeamContact {
+        SOLID, GAP, EMPTY
+    }
+
+    public record Frame(Vec3 size, float yaw) {
+        public static Frame of(LivingEntity entity, float partial) {
+            return new Frame(new Vec3(entity.getBbWidth(), entity.getBbHeight(), entity.getBbWidth()),
+                    Mth.rotLerp(partial, entity.yBodyRotO, entity.yBodyRot));
+        }
+
+        public Vec3 unit(Vec3 offset) {
+            var p = offset.yRot(yaw * Mth.DEG_TO_RAD);
+            return new Vec3(p.x / size.x + .5, p.y / size.y, p.z / size.z + .5);
+        }
+
+        public Vec3 offset(Vec3 unit) {
+            return unit.subtract(.5, 0, .5).multiply(size).yRot(-yaw * Mth.DEG_TO_RAD);
+        }
     }
 }

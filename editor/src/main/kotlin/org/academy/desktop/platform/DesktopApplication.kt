@@ -3,7 +3,9 @@ package org.academy.desktop.platform
 import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.SharedConstants
 import net.minecraft.Util
-import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.api.client.gui.environment.UiDeviceResources
+import com.google.common.io.Closer
+import java.io.Closeable
 import org.academy.api.client.gui.text.font.FontRepository
 import org.academy.api.client.render.Render
 import org.academy.api.client.render.gpu.Graphics
@@ -14,36 +16,37 @@ object DesktopApplication {
     private val LOGGER = LoggerFactory.getLogger(DesktopApplication::class.java)
     private const val NANOS_PER_TICK = 50_000_000L
 
-    fun run(app: EditorApp, environment: DesktopEnvironment) {
-        UiEnvironment.set(environment)
+    fun run(app: EditorApp, environment: DesktopEnvironment) = run(environment) { app }
+
+    fun run(environment: DesktopEnvironment, createApp: () -> EditorApp) {
         SharedConstants.tryDetectVersion()
         RenderSystem.initRenderThread()
         RenderSystem.beginInitialization()
         Util.timeSource = RenderSystem.initBackendSystem()
         ClasspathShaderSource.sourceDir = modResources(environment.workingDir)
-        try {
-            DesktopWindow(app.title, environment.physicalWidth, environment.physicalHeight).use { window ->
-                RenderSystem.initRenderer(0, false)
-                RenderSystem.finishInitialization()
-                reloadShaderPipelines()
-                Render.Buffers.init()
-                initFonts()
-                val host = DesktopUiHost(app, environment)
-                try {
-                    host.bind(window)
-                    glfwShowWindow(window.handle)
-                    runLoop(app, window, host)
-                } finally {
-                    app.onDispose()
-                    host.close()
-                    DesktopTextures.close()
-                    Render.Buffers.close()
-                    Graphics.close()
-                    ClasspathShaderSource.close()
+        Closer.create().use { platform ->
+            platform.register(Closeable { glfwTerminate() })
+            UiDeviceResources(environment).use {
+                val app = createApp()
+                Closeable(app::onDispose).use {
+                    val window = DesktopWindow(app.title, environment.physicalWidth, environment.physicalHeight)
+                    platform.register(Closeable(window::close))
+                    RenderSystem.initRenderer(0, false)
+                    RenderSystem.finishInitialization()
+                    platform.register(Closeable(ClasspathShaderSource::close))
+                    platform.register(Closeable(Graphics::close))
+                    platform.register(Closeable(Render.Buffers::close))
+                    platform.register(environment.textures)
+                    DesktopUiHost(app, environment).use { host ->
+                        host.bind(window)
+                        reloadShaderPipelines()
+                        Render.Buffers.init()
+                        initFonts()
+                        glfwShowWindow(window.handle)
+                        runLoop(app, window, host)
+                    }
                 }
             }
-        } finally {
-            glfwTerminate()
         }
     }
 
@@ -100,7 +103,6 @@ object DesktopApplication {
             val cjkFont = FontRepository.DEFAULT_FONT_ID.withPath("fonts/wqy-microhei-modified.ttf")
             FontRepository.loadFont(cjkFont)
             FontRepository.setFontSearchOrder(listOf(FontRepository.DEFAULT_FONT_ID, cjkFont))
-            FontRepository.markFontsReady()
         } catch (e: Exception) {
             LOGGER.warn("Failed to initialize fonts", e)
         }

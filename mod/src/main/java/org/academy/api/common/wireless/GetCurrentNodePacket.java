@@ -1,17 +1,12 @@
 package org.academy.api.common.wireless;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.api.common.network.PacketTypes;
-import org.misaka.api.common.network.future.packet.RequestPacket;
-import org.misaka.api.common.network.future.packet.ResponsePacket;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.ServerboundRequest;
 
-public class GetCurrentNodePacket extends RequestPacket<ServerGamePacketListenerImpl, GetCurrentNodePacket, ClientPacketListener, GetCurrentNodePacket.Response> {
+public class GetCurrentNodePacket implements ServerboundRequest<GetCurrentNodePacket.Response> {
     public static final StreamCodec<ByteBuf, GetCurrentNodePacket> CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC,
             GetCurrentNodePacket::getUserPos,
@@ -28,17 +23,7 @@ public class GetCurrentNodePacket extends RequestPacket<ServerGamePacketListener
         return userPos;
     }
 
-    @Override
-    public PacketType<ClientPacketListener, Response> getResponsePacketType() {
-        return PacketTypes.GET_CURRENT_NODE_RESPONSE.get();
-    }
-
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, GetCurrentNodePacket> getPacketType() {
-        return PacketTypes.GET_CURRENT_NODE.get();
-    }
-
-    public static class Response extends ResponsePacket<ClientPacketListener, Response> {
+    public static class Response {
         public static final StreamCodec<ByteBuf, Response> CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL,
                 Response::isNone,
@@ -61,11 +46,6 @@ public class GetCurrentNodePacket extends RequestPacket<ServerGamePacketListener
 
         public String getNodeName() {
             return nodeName;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, Response> getPacketType() {
-            return PacketTypes.GET_CURRENT_NODE_RESPONSE.get();
         }
     }
 }

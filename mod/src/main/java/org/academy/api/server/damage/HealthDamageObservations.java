@@ -1,5 +1,7 @@
 package org.academy.api.server.damage;
 
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -389,6 +391,27 @@ public final class HealthDamageObservations {
         }
     }
 
+    public static double guardPayment(LivingEntity subject, ResourceLocation guard) {
+        var scopes = ACTIVE.get();
+        if (scopes != null) for (var scope : scopes) {
+            if (scope.subject != subject) continue;
+            var paid = scope.intent.guardPayments;
+            return paid == null ? 0 : paid.getOrDefault(guard, 0.0);
+        }
+        return 0;
+    }
+
+    public static void recordGuardPayment(LivingEntity subject, ResourceLocation guard, double cost) {
+        if (!(cost > 0) || !Double.isFinite(cost)) return;
+        var scopes = ACTIVE.get();
+        if (scopes != null) for (var scope : scopes) {
+            if (scope.subject != subject) continue;
+            if (scope.intent.guardPayments == null) scope.intent.guardPayments = new HashMap<>();
+            scope.intent.guardPayments.merge(guard, cost, Double::sum);
+            return;
+        }
+    }
+
     public static @Nullable DamageSource currentSource(LivingEntity subject) {
         if (provider().isHurtNotification(subject)) return null;
         var scopes = ACTIVE.get();
@@ -454,6 +477,7 @@ public final class HealthDamageObservations {
         boolean deferredDeath, deathDeclared, skillKillDeclared, suppressSideEffects;
         @Nullable DamageContainer completion;
         @Nullable LivingDamageIntentEvent event;
+        @Nullable Map<ResourceLocation, Double> guardPayments;
         @Nullable LethalReceipt lethal;
         Intent(float health, float absorption, float damage, boolean bypassAbsorption, boolean vectorProtected) {
             this.beforeHealth = health;

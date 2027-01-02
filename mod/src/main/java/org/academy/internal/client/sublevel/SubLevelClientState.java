@@ -19,12 +19,12 @@ import org.academy.internal.common.network.SubLevelChestLidsPacket;
 import org.academy.internal.common.network.SubLevelPoseBatchPacket;
 import org.academy.internal.common.network.SubLevelPosePacket;
 import org.academy.internal.common.network.SubLevelStatePacket;
+import org.academy.internal.common.network.SubLevelViewVersion;
 import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.internal.common.sublevel.*;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.structure.NativeStructureProjectionEntity;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -46,8 +46,18 @@ public final class SubLevelClientState {
     private static @Nullable ClientLevel carryLevel;
     private static @Nullable ClientLevel retainedCurrentLevel;
     private static long discardedOnLevelChange;
+    private static long pickRevision;
 
     private SubLevelClientState() {
+    }
+
+    static long pickRevision() {
+        return pickRevision;
+    }
+
+    static boolean current(ClientLevel level, Hit hit) {
+        var snapshot = STATES.getOrDefault(level, Map.of()).get(hit.id());
+        return snapshot != null && snapshot.view() == hit.view() && snapshot.version().equals(hit.version());
     }
 
     public static synchronized void accept(SubLevelStatePacket packet) {
@@ -57,6 +67,7 @@ public final class SubLevelClientState {
             var counts = PACKET_COUNTS.computeIfAbsent(level, ignored -> new long[5]);
             counts[packet.removed() ? 4 : 0]++;
         }
+        pickRevision++;
         var states = STATES.computeIfAbsent(level, ignored -> new LinkedHashMap<>());
         var entities = ENTITIES.computeIfAbsent(level, ignored -> new LinkedHashMap<>());
         if (packet.removed()) {
@@ -76,7 +87,7 @@ public final class SubLevelClientState {
         }
         var existing = states.get(packet.id());
         var view = packet.fullView() || existing == null ? packet.view() : existing.view();
-        states.put(packet.id(), new Snapshot(packet.plot(), packet.pose(), packet.boxes(), view));
+        states.put(packet.id(), new Snapshot(packet.plot(), packet.pose(), packet.boxes(), view, packet.version()));
         var projection = entities.get(packet.id());
         if (projection == null) {
             projection = new NativeStructureProjectionEntity(EntityTypes.NATIVE_STRUCTURE_PROJECTION.get(), level);
@@ -121,7 +132,8 @@ public final class SubLevelClientState {
         var level = Minecraft.getInstance().level;
         if (PACKET_DIAGNOSTICS && level != null && level.dimension().location().equals(packet.dimension())) {
             var counts = PACKET_COUNTS.computeIfAbsent(level, ignored -> new long[5]);
-            counts[1]++; counts[2] += packet.entries().size();
+            counts[1]++;
+            counts[2] += packet.entries().size();
         }
         for (var entry : packet.entries()) acceptPose(packet.dimension(), entry.id(), entry.pose(), entry.teleport());
     }
@@ -133,7 +145,8 @@ public final class SubLevelClientState {
         var states = STATES.get(level);
         var previous = states == null ? null : states.get(id);
         if (previous == null) return;
-        var updated = new Snapshot(previous.plot(), pose, previous.boxes(), previous.view());
+        pickRevision++;
+        var updated = new Snapshot(previous.plot(), pose, previous.boxes(), previous.view(), previous.version());
         states.put(id, updated);
         var projection = ENTITIES.getOrDefault(level, Map.of()).get(id);
         if (projection != null) {
@@ -157,6 +170,7 @@ public final class SubLevelClientState {
     }
 
     public static synchronized void tick() {
+        pickRevision++;
         pendingCarry = List.of();
         carryLevel = null;
         var minecraft = Minecraft.getInstance();
@@ -216,9 +230,12 @@ public final class SubLevelClientState {
         if (retainedCurrentLevel == current) return;
         retainedCurrentLevel = current;
         var oldLevels = new HashSet<ClientLevel>();
-        oldLevels.addAll(STATES.keySet()); oldLevels.addAll(ENTITIES.keySet());
-        oldLevels.addAll(INDEXES.keySet()); oldLevels.addAll(COLLISION_POSES.keySet());
-        oldLevels.addAll(PACKET_COUNTS.keySet()); oldLevels.addAll(TELEPORT_OBSERVATIONS.keySet());
+        oldLevels.addAll(STATES.keySet());
+        oldLevels.addAll(ENTITIES.keySet());
+        oldLevels.addAll(INDEXES.keySet());
+        oldLevels.addAll(COLLISION_POSES.keySet());
+        oldLevels.addAll(PACKET_COUNTS.keySet());
+        oldLevels.addAll(TELEPORT_OBSERVATIONS.keySet());
         for (var level : oldLevels) {
             if (level == current) continue;
             var entities = ENTITIES.remove(level);
@@ -229,36 +246,42 @@ public final class SubLevelClientState {
             }
             var index = INDEXES.remove(level);
             if (index != null) SubLevelCollisionRuntime.unregister(level, index);
-            STATES.remove(level); COLLISION_POSES.remove(level);
-            PACKET_COUNTS.remove(level); TELEPORT_OBSERVATIONS.remove(level);
+            STATES.remove(level);
+            COLLISION_POSES.remove(level);
+            PACKET_COUNTS.remove(level);
+            TELEPORT_OBSERVATIONS.remove(level);
         }
         var liveIds = new HashSet<Integer>();
-        if (current != null) for (var projection : ENTITIES.getOrDefault(current, Map.of()).values()) liveIds.add(projection.getId());
+        if (current != null)
+            for (var projection : ENTITIES.getOrDefault(current, Map.of()).values()) liveIds.add(projection.getId());
         PROJECTION_IDS.keySet().retainAll(liveIds);
-        if (carryLevel != current) { pendingCarry = List.of(); carryLevel = null; }
+        if (carryLevel != current) {
+            pendingCarry = List.of();
+            carryLevel = null;
+        }
     }
 
-    public record LifecycleDiagnostics(int retainedLevels, int projectionIds, int pendingCarryFrames, long discardedProjections) {}
     public static synchronized LifecycleDiagnostics lifecycleDiagnostics() {
         var levels = new HashSet<ClientLevel>();
-        levels.addAll(STATES.keySet()); levels.addAll(ENTITIES.keySet()); levels.addAll(INDEXES.keySet());
-        levels.addAll(COLLISION_POSES.keySet()); levels.addAll(PACKET_COUNTS.keySet()); levels.addAll(TELEPORT_OBSERVATIONS.keySet());
+        levels.addAll(STATES.keySet());
+        levels.addAll(ENTITIES.keySet());
+        levels.addAll(INDEXES.keySet());
+        levels.addAll(COLLISION_POSES.keySet());
+        levels.addAll(PACKET_COUNTS.keySet());
+        levels.addAll(TELEPORT_OBSERVATIONS.keySet());
         return new LifecycleDiagnostics(levels.size(), PROJECTION_IDS.size(), pendingCarry.size(), discardedOnLevelChange);
     }
 
-    public record SnapObservation(StructurePose targetPose, StructurePose contactPose,
-                                  StructurePose render0, StructurePose renderHalf, StructurePose render1, long count) {}
     public static synchronized Optional<SnapObservation> teleportObservation(ClientLevel level, SubLevelId id) {
         return Optional.ofNullable(TELEPORT_OBSERVATIONS.getOrDefault(level, Map.of()).get(id));
     }
 
-    public record Diagnostics(int snapshots, int projections, int contactPoses, long statePackets,
-                              long batchPackets, long poseEntries, long legacyPosePackets, long removals) {}
     public static synchronized Diagnostics diagnostics(ClientLevel level) {
         var counts = PACKET_COUNTS.getOrDefault(level, new long[5]);
         return new Diagnostics(STATES.getOrDefault(level, Map.of()).size(), ENTITIES.getOrDefault(level, Map.of()).size(),
                 COLLISION_POSES.getOrDefault(level, Map.of()).size(), counts[0], counts[1], counts[2], counts[3], counts[4]);
     }
+
     public static synchronized Optional<StructurePose> snapshotPose(ClientLevel level, SubLevelId id) {
         var snapshot = STATES.getOrDefault(level, Map.of()).get(id);
         return snapshot == null ? Optional.empty() : Optional.of(snapshot.pose());
@@ -272,12 +295,15 @@ public final class SubLevelClientState {
     }
 
     public static synchronized @Nullable Hit raycast(ClientLevel level, @Nullable Vec3 from, @Nullable Vec3 to) {
+        return raycast(level, from, to, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
+    }
+
+    public static synchronized @Nullable Hit raycast(ClientLevel level, @Nullable Vec3 from, @Nullable Vec3 to, float partialTick) {
         var states = STATES.get(level);
         if (states == null || from == null || to == null) return null;
         double best = Double.POSITIVE_INFINITY;
         Hit result = null;
         var entities = ENTITIES.getOrDefault(level, Map.of());
-        float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         for (var entry : states.entrySet()) {
             var snapshot = entry.getValue();
             if (snapshot.view().isEmpty()) continue;
@@ -285,23 +311,43 @@ public final class SubLevelClientState {
             var pose = projection == null ? snapshot.pose() : projection.renderPose(partialTick);
             var localStart = pose.worldToLocalPoint(from);
             var localEnd = pose.worldToLocalPoint(to);
+            if (!snapshot.view().intersectsRay(localStart, localEnd)) continue;
             var clip = snapshot.view().clip(new ClipContext(localStart, localEnd,
-                    ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.empty()));
+                    ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, Minecraft.getInstance().player == null
+                    ? CollisionContext.empty() : CollisionContext.of(Minecraft.getInstance().player)));
             if (clip.getType() != HitResult.Type.BLOCK) continue;
             var point = pose.localToWorldPoint(clip.getLocation());
             double distance = from.distanceToSqr(point);
             if (distance >= best) continue;
             best = distance;
-            result = new Hit(entry.getKey(), clip.getBlockPos(), clip.getDirection(), point, clip.isInside());
+            result = new Hit(entry.getKey(), clip.getBlockPos(), clip.getDirection(), point,
+                    clip.getLocation(), clip.isInside(), pose, snapshot.view(), snapshot.version());
         }
         return result;
     }
 
-    public record Hit(SubLevelId id, BlockPos localPosition, Direction localFace, Vec3 worldPoint, boolean inside) {
+    public record LifecycleDiagnostics(int retainedLevels, int projectionIds, int pendingCarryFrames,
+                                       long discardedProjections) {
+    }
+
+    public record SnapObservation(StructurePose targetPose, StructurePose contactPose,
+                                  StructurePose render0, StructurePose renderHalf, StructurePose render1, long count) {
+    }
+
+    public record Diagnostics(int snapshots, int projections, int contactPoses, long statePackets,
+                              long batchPackets, long poseEntries, long legacyPosePackets, long removals) {
+    }
+
+    public record Hit(SubLevelId id, BlockPos localPosition, Direction face, Vec3 worldPoint,
+                      Vec3 localPoint, boolean inside, StructurePose pose, NativeStructureView view,
+                      SubLevelViewVersion version) {
         public Hit {
             Objects.requireNonNull(id, "id");
             localPosition = Objects.requireNonNull(localPosition, "localPosition").immutable();
-            Objects.requireNonNull(localFace, "localFace");
+            Objects.requireNonNull(face, "face");
+            Objects.requireNonNull(localPoint, "localPoint");
+            Objects.requireNonNull(view, "view");
+            Objects.requireNonNull(version, "version");
             Objects.requireNonNull(worldPoint, "worldPoint");
         }
     }
@@ -310,7 +356,7 @@ public final class SubLevelClientState {
     }
 
     public record Snapshot(PlotPos plot, StructurePose pose, List<AABB> boxes,
-                           NativeStructureView view) {
+                           NativeStructureView view, SubLevelViewVersion version) {
         public Snapshot {
             boxes = List.copyOf(boxes);
         }

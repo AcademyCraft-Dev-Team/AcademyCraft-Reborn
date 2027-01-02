@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv5;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -8,7 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -25,6 +23,7 @@ import org.academy.api.client.input.InputSystem;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.api.common.damage.MaxHealthDamage;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.util.ViewTargetScanner;
@@ -33,24 +32,20 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.api.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeam;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
@@ -135,8 +130,8 @@ public class Disintegrate extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(UsePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(UsePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             Skills.DISINTEGRATE.get().executeActive(
                     player,
                     context -> Math.max(
@@ -183,7 +178,8 @@ public class Disintegrate extends Skill {
                     .sorted(Comparator.comparingDouble(target -> target.distanceToSqr(center)))
                     .limit(count)
                     .toList();
-            if (!targets.isEmpty()) (pending.stage() == 0 ? SkillSounds.DISINTEGRATE_SPLIT : SkillSounds.DISINTEGRATE_CHAIN).play(level, center);
+            if (!targets.isEmpty())
+                (pending.stage() == 0 ? SkillSounds.DISINTEGRATE_SPLIT : SkillSounds.DISINTEGRATE_CHAIN).play(level, center);
             for (var target : targets) {
                 var stage = pending.stage() + 1;
                 spawnBeam(player, center, target.getBoundingBox().getCenter(), stage, false,
@@ -192,7 +188,7 @@ public class Disintegrate extends Skill {
         }
 
         private static @Nullable LivingEntity findFirstTarget(ServerLevel level, ServerPlayer player,
-                                                    Vec3 start, Vec3 end) {
+                                                              Vec3 start, Vec3 end) {
             var segment = end.subtract(start);
             var length = segment.length();
             var direction = length > 1.0E-12
@@ -304,17 +300,11 @@ public class Disintegrate extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public static final class UsePacket implements Serverbound {
         public static final UsePacket INSTANCE = new UsePacket();
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private UsePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return PacketTypes.DISINTEGRATE_USE.get();
         }
     }
 }

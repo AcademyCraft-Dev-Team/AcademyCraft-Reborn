@@ -1,6 +1,5 @@
 package org.academy.internal.common.ability.teleport.skills.lv2;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -8,7 +7,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.Vec3;
@@ -38,17 +36,14 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.Teleport;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.List;
 
 /**
@@ -69,6 +64,18 @@ public final class PiercingTeleportation extends Skill {
                 .devCondition(new DevCondition.LevelCondition(AbilityLevel.LEVEL2))
                 .devCondition(new DevCondition.DependencyCondition("Self Teleport", "academy:self_teleport"))
         );
+    }
+
+    static double resolveScrolledDistance(
+            double currentDistance,
+            double defaultDestinationDistance,
+            boolean useDefaultTarget,
+            double scrollOffset
+    ) {
+        var baseDistance = useDefaultTarget && Double.isFinite(defaultDestinationDistance)
+                ? defaultDestinationDistance
+                : currentDistance;
+        return Math.clamp(baseDistance + scrollOffset, 0.0, MAX_DISTANCE);
     }
 
     @Override
@@ -208,22 +215,10 @@ public final class PiercingTeleportation extends Skill {
         }
     }
 
-    static double resolveScrolledDistance(
-            double currentDistance,
-            double defaultDestinationDistance,
-            boolean useDefaultTarget,
-            double scrollOffset
-    ) {
-        var baseDistance = useDefaultTarget && Double.isFinite(defaultDestinationDistance)
-                ? defaultDestinationDistance
-                : currentDistance;
-        return Math.clamp(baseDistance + scrollOffset, 0.0, MAX_DISTANCE);
-    }
-
     public static final class Server {
         @SubscribePacket
-        public static void handle(TeleportPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(TeleportPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var distance = packet.getDistance();
             var skill = Skills.PIERCING_TELEPORTATION.get();
             double maxDistance = CoordinatedEmpowermentQuery.isCoordinated(player)
@@ -260,8 +255,7 @@ public final class PiercingTeleportation extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TeleportPacket extends Packet<ServerGamePacketListenerImpl, TeleportPacket> {
+    public static final class TeleportPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, TeleportPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE,
                 TeleportPacket::getDistance,
@@ -283,11 +277,6 @@ public final class PiercingTeleportation extends Skill {
 
         public boolean useDefaultTarget() {
             return useDefaultTarget;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TeleportPacket> getPacketType() {
-            return PacketTypes.PIERCING_TELEPORTATION_TELEPORT.get();
         }
     }
 }

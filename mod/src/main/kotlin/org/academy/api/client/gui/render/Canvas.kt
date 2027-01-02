@@ -1,27 +1,39 @@
 package org.academy.api.client.gui.render
 
-import org.joml.Quaternionf
 import com.mojang.blaze3d.vertex.PoseStack
+import kotlin.math.max
+import kotlin.math.sqrt
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.SubmittedCommand
 import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.api.client.gui.frame.UiSampleWindow
+import org.academy.api.client.gui.widget.AbstractWidget
+import org.academy.api.client.gui.widget.Widget
 import org.joml.Matrix4f
+import org.joml.Quaternionf
 import org.joml.Quaternionfc
 import java.util.*
-import kotlin.math.max
-import kotlin.math.sqrt
 
-class Canvas {
+enum class RenderMode { NORMAL, REFERENCE }
+
+class Canvas @JvmOverloads constructor(
+    val mode: RenderMode = RenderMode.NORMAL,
+    internal val viewport: RenderViewport = RenderViewport.UNBOUNDED
+) {
     val commands = mutableListOf<SubmittedCommand>()
 
     val density get() = UiEnvironment.get().density
 
+    private var localRecorder: Canvas? = null
+    private var localOps: MutableList<LocalDrawing.Op>? = null
     private val pose = PoseStack()
     private val pose2D = PoseStack2D()
     private val scissorStack: ScissorStack
     private val alphaStack: AlphaStack
-    var commandCounter = 0
-        private set
+    private val trace = if (UiSampleWindow.active.isBound) UiSampleWindow.active.get().trace else null
+    private var occurrence = trace?.host
+    private var placements: DrawingPlacements? = null
+    val commandCounter get() = localOps?.size ?: commands.size
 
     val blurRegions = mutableListOf<BlurRegion>()
 
@@ -30,84 +42,101 @@ class Canvas {
         alphaStack = AlphaStack()
     }
 
-    fun submit(command: DrawCommand) {
+    fun drawWidget(widget: Widget) {
+        check(localOps == null) { "Draw children outside drawLocal" }
+        placements?.let { return it.draw(this, widget) }
+        if (trace == null || widget !is AbstractWidget) return widget.render(this)
+        val previous = occurrence
+        occurrence = trace.enter(widget, previous ?: trace.host)
+        try {
+            widget.render(this)
+        } finally {
+            occurrence = previous
+        }
+    }
+
+    fun submit(command: DrawCommand) = submit(command, 1f)
+
+    internal fun submit(command: DrawCommand, alphaMul: Float) {
         val currentPose = pose.last().copy()
-        val currentScissor = scissorStack.peek()
-        commands.add(SubmittedCommand(command, currentPose, currentScissor, commandCounter))
-        commandCounter++
-    }
-
-    fun addCached(cache: SubtreeCache, currentOrigin: Matrix4f): Boolean {
-        if (isClippedOut()) return true
-
-        val cachedCommands = cache.commands
-        if (cachedCommands.isEmpty() && cache.regions.isEmpty()) return true
-
-        val anchor =
-            if (cachedCommands.isNotEmpty()) cachedCommands.first().commandIndex else cache.regions.first().commandIndex
-        val offset = commandCounter - anchor
-
-        val alphaMul = alphaMulCorrection(cache)
-        val poseChanged = !SubtreeCache.sameMatrix(cache.recordOrigin, currentOrigin)
-
-        if (poseChanged) {
-            if (cache.regions.isNotEmpty()) return false
-            addRecomposed(cachedCommands, offset, currentOrigin, cache.recordOrigin, alphaMul)
-            return true
-        }
-
-        if (cachedCommands.isNotEmpty()) {
-            for (c in cachedCommands) {
-                commands.add(
-                    SubmittedCommand(
-                        c.command,
-                        c.pose,
-                        replayScissor(c),
-                        c.commandIndex + offset,
-                        alphaMul
-                    )
-                )
-            }
-            commandCounter = commands.size
-        }
-        for ((x, y, width, height, radius, commandIndex) in cache.regions) {
-            blurRegions.add(BlurRegion(x, y, width, height, radius, commandIndex + offset))
-        }
-        return true
-    }
-
-    private fun addRecomposed(
-        cachedCommands: List<SubmittedCommand>,
-        offset: Int,
-        currentOrigin: Matrix4f,
-        recordOrigin: Matrix4f,
-        alphaMul: Float
-    ) {
-        if (cachedCommands.isEmpty()) return
-        val invRecordOrigin = Matrix4f(recordOrigin).invert()
-        for (c in cachedCommands) {
-            val replayPose = SubtreeCache.recomposePose(c.pose, currentOrigin, invRecordOrigin)
+        val ops = localOps
+        if (ops != null) {
+            ops.add(LocalDrawing.Op(command, currentPose, alphaMul))
+        } else {
+            requireRedraw()
             commands.add(
                 SubmittedCommand(
-                    c.command,
-                    replayPose,
-                    replayScissor(c),
-                    c.commandIndex + offset,
-                    alphaMul
+                    command,
+                    currentPose,
+                    currentScissor(),
+                    commandCounter,
+                    alphaMul,
+                    occurrence = occurrence
                 )
             )
         }
-        commandCounter = commands.size
     }
 
-    private fun replayScissor(c: SubmittedCommand): ScissorRect? = c.scissorRect ?: scissorStack.peek()
+    internal fun recordLocal(draw: (Canvas) -> Unit): LocalDrawing {
+        val local = localRecorder ?: Canvas().also { localRecorder = it }
+        val ops = ArrayList<LocalDrawing.Op>()
+        local.localOps = ops
+        local.pose.pushPose()
+        try {
+            draw(local)
+            local.pose.popPose()
+            return LocalDrawing(ops)
+        } catch (failure: Throwable) {
+            localRecorder = null
+            throw failure
+        } finally {
+            local.localOps = null
+            local.alphaStack.clear()
+        }
+    }
 
-    private fun alphaMulCorrection(cache: SubtreeCache): Float {
-        val record = cache.recordAlphaMul
-        val current = alphaStack.peek()
-        if (record == current) return 1.0f
-        if (record == 0f) return 1.0f
-        return current / record
+    internal fun recordWith(placements: DrawingPlacements?, draw: () -> Unit) {
+        if (placements == null) return draw()
+        if (mode != RenderMode.NORMAL || trace != null) {
+            placements.clear()
+            return draw()
+        }
+        this.placements = placements
+        placements.begin()
+        try {
+            draw()
+            placements.finish()
+        } catch (failure: Throwable) {
+            placements.clear()
+            throw failure
+        } finally {
+            this.placements = null
+        }
+    }
+
+    internal fun requireRedraw() {
+        placements?.requireRedraw()
+    }
+
+    internal fun replay(widget: AbstractWidget, drawing: LocalDrawing) {
+        check(localOps == null) { "Draw children outside drawLocal" }
+        if (isClippedOut()) return
+        placements?.watch(widget, drawing)
+        val origin = pose.last()
+        val clip = currentScissor()
+        val opacity = accumulatedAlpha
+        for (op in drawing.ops) {
+            val alpha = opacity * op.alpha
+            val cached = placements?.place(op, origin, clip, commandCounter, alpha)
+            if (cached != null) {
+                commands.add(cached)
+            } else {
+                val placed = origin.copy()
+                placed.pose().mul(op.pose.pose())
+                placed.normal().mul(op.pose.normal())
+                commands.add(SubmittedCommand(op.command, placed, clip, commandCounter, alpha, occurrence = occurrence))
+            }
+        }
     }
 
     fun pose(): PoseStack2D {
@@ -119,17 +148,22 @@ class Canvas {
     }
 
     fun registerBlurRegion(region: BlurRegion) {
-        if (isClippedOut()) return
-        blurRegions.add(region)
+        check(localOps == null) { "Register backdrops in renderInternal, not drawLocal" }
+        if (region.radius <= 0f || !region.radius.isFinite() || region.bounds.isEmpty) return
+        val clip = currentScissor()
+        val area = ScissorRect(region.x, region.y, region.width, region.height)
+        val visible = if (clip == null) area else area.intersection(clip) ?: return
+        if (viewport.pixels(visible).isEmpty) return
+        blurRegions.add(
+            region.copy(
+                x = visible.left, y = visible.top, width = visible.width, height = visible.height,
+                occurrence = occurrence ?: region.occurrence
+            )
+        )
     }
 
-    fun blurRegionCount(): Int = blurRegions.size
-
-    fun blurRegionsSince(fromIndex: Int): List<BlurRegion> =
-        if (fromIndex < blurRegions.size) blurRegions.subList(fromIndex, blurRegions.size).toList()
-        else emptyList()
-
     fun enableScissor(scissorRect: ScissorRect) {
+        check(localOps == null) { "Apply clips in renderInternal, not drawLocal" }
         scissorStack.push(scissorRect)
     }
 
@@ -138,7 +172,7 @@ class Canvas {
     }
 
     fun clipRect(left: Float, top: Float, right: Float, bottom: Float) {
-        scissorStack.push(ScissorRect.fromLocal(left, top, right, bottom, pose.last().pose()))
+        enableScissor(ScissorRect.fromLocal(left, top, right, bottom, pose.last().pose()))
     }
 
     fun currentScissor(): ScissorRect? = scissorStack.peek()
@@ -152,7 +186,6 @@ class Canvas {
         commands.clear()
         alphaStack.clear()
         blurRegions.clear()
-        commandCounter = 0
     }
 
     companion object {

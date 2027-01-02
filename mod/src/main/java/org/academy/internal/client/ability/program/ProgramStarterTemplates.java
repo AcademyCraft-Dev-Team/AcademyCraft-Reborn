@@ -7,17 +7,11 @@ import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.ability.program.registry.CommonProgramNodeIds;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinition;
-
 import java.util.Set;
 import java.util.stream.Collectors;
 
 public final class ProgramStarterTemplates {
     private ProgramStarterTemplates() {
-    }
-
-    public enum Kind {
-        MANUAL,
-        CHAT
     }
 
     public static AbilityProgram create(
@@ -38,14 +32,18 @@ public final class ProgramStarterTemplates {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("No manual program entry"))
                 .id();
-        var entryConfiguration = catalog.entry(entryId).defaultConfiguration().getAsJsonObject().deepCopy();
+        var entrySpec = catalog.entry(entryId);
+        var outputSpec = catalog.entry(CommonProgramNodeIds.CHAT_TEXT);
+        if (entrySpec == null || outputSpec == null) {
+            throw new IllegalStateException("Missing starter program entry or chat output");
+        }
+        var entryConfiguration = entrySpec.defaultConfiguration().getAsJsonObject().deepCopy();
         if (kind == Kind.CHAT) {
             entryConfiguration.addProperty("mode", "equals");
             entryConfiguration.addProperty("keyword", chatKeyword);
             entryConfiguration.addProperty("sender", "self");
         }
-        var outputConfiguration = catalog.entry(CommonProgramNodeIds.CHAT_TEXT)
-                .defaultConfiguration().getAsJsonObject();
+        var outputConfiguration = outputSpec.defaultConfiguration().getAsJsonObject();
         var valueConfiguration = new JsonObject();
         valueConfiguration.addProperty("value", outputText);
 
@@ -86,6 +84,11 @@ public final class ProgramStarterTemplates {
         var updated = result.document();
         if (updated == null) throw new IllegalStateException("Starter template connection failed");
         return updated;
+    }
+
+    public enum Kind {
+        MANUAL,
+        CHAT
     }
 
     private record Added(ProgramEditorDocument document, int id) {

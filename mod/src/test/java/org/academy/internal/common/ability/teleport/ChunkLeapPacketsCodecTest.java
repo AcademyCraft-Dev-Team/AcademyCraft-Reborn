@@ -16,15 +16,25 @@ import org.academy.internal.common.ability.teleport.chunk.ChunkLeapSelection;
 import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
 import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class ChunkLeapPacketsCodecTest {
     private static final ResourceKey<Level> OVERWORLD =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse("minecraft:overworld"));
+
+    private static <P> P roundTrip(P packet, StreamCodec<ByteBuf, P> codec) {
+        var buffer = Unpooled.buffer();
+        try {
+            codec.encode(buffer, packet);
+            var decoded = codec.decode(buffer);
+            assertEquals(0, buffer.readableBytes(), "codec must consume exactly what it wrote");
+            return decoded;
+        } finally {
+            buffer.release();
+        }
+    }
 
     @Test
     void travelAndCancellationAreScopedToTheCarrierDestination() {
@@ -179,8 +189,9 @@ class ChunkLeapPacketsCodecTest {
         var markers = List.of(
                 new ChunkLeapPackets.Marker(1, ChunkLeapPackets.CAT_HOSTILE, 55, 100, 200, null, null, entityUuid),
                 new ChunkLeapPackets.Marker(2, ChunkLeapPackets.CAT_PLAYER, -1, -100, -200, playerId, null, playerId));
-        var packet = new ChunkLeapPackets.EntitiesPacket("minecraft:the_nether", markers);
+        var packet = new ChunkLeapPackets.EntitiesPacket("minecraft:the_nether", 53, markers);
         var decoded = roundTrip(packet, ChunkLeapPackets.EntitiesPacket.CODEC);
+        assertEquals(53, decoded.epoch());
         assertEquals("minecraft:the_nether", decoded.dimensionId());
         assertEquals(markers, decoded.markers());
         assertEquals(entityUuid, decoded.markers().getFirst().entityUuid());
@@ -198,7 +209,8 @@ class ChunkLeapPacketsCodecTest {
                 ChunkLeapPackets.TeleportResultPacket.CODEC);
         assertEquals(opId, correlated.opId());
         assertNull(legacy.opId());
-        ChunkMapClientState.drainTeleportResults();
+        ChunkMapClientState.beginView(OVERWORLD, 53);
+        ChunkMapClientState.startTeleport(opId);
         try {
             ChunkMapClientState.handleTeleportResult(correlated);
             ChunkMapClientState.handleTeleportResult(legacy);
@@ -206,7 +218,7 @@ class ChunkLeapPacketsCodecTest {
                     new ChunkMapClientState.TeleportResult(null, true, "")), ChunkMapClientState.drainTeleportResults());
             assertTrue(ChunkMapClientState.drainTeleportResults().isEmpty());
         } finally {
-            ChunkMapClientState.drainTeleportResults();
+            ChunkMapClientState.clear();
         }
     }
 
@@ -225,21 +237,10 @@ class ChunkLeapPacketsCodecTest {
 
     @Test
     void viewStatusPreservesCounters() {
-        var packet = new ChunkLeapPackets.ViewStatusPacket("minecraft:overworld", 12, 30);
+        var packet = new ChunkLeapPackets.ViewStatusPacket("minecraft:overworld", 53, 12, 30);
         var decoded = roundTrip(packet, ChunkLeapPackets.ViewStatusPacket.CODEC);
+        assertEquals(53, decoded.epoch());
         assertEquals(12, decoded.loaded());
         assertEquals(30, decoded.total());
-    }
-
-    private static <P> P roundTrip(P packet, StreamCodec<ByteBuf, P> codec) {
-        var buffer = Unpooled.buffer();
-        try {
-            codec.encode(buffer, packet);
-            var decoded = codec.decode(buffer);
-            assertEquals(0, buffer.readableBytes(), "codec must consume exactly what it wrote");
-            return decoded;
-        } finally {
-            buffer.release();
-        }
     }
 }

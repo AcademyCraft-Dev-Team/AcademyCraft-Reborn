@@ -41,9 +41,8 @@ import org.academy.internal.server.world.level.storage.WorldData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.future.annotation.HandleFuture;
+import org.misaka.api.server.network.ServerReceiveContext;
 import org.slf4j.Logger;
-
 import java.net.URL;
 import java.security.ProtectionDomain;
 import java.util.*;
@@ -56,12 +55,13 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
     );
+    private static final ConcurrentHashMap<UUID, DevelopData> DEVELOP_DATA_MAP = new ConcurrentHashMap<>();
+    private static volatile boolean DEV_MODE = false;
 
     static {
         SkillSystems.register(AbilitySystemServer::getSystem);
     }
-    private static final ConcurrentHashMap<UUID, DevelopData> DEVELOP_DATA_MAP = new ConcurrentHashMap<>();
-    private static volatile boolean DEV_MODE = false;
+
     private final Map<UUID, Set<ServerContext>> activeContexts;
     private final SkillDataManager skillDataManager;
     private final PlayerDataManager playerDataManager;
@@ -70,26 +70,19 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     private final PropsManager propsManager;
     private final SyncManager syncManager;
     private final MinecraftServer minecraftServer;
+    private final Deque<Runnable> bindings = new ArrayDeque<>();
     private final InitialAbilityRecommendationCache initialAbilityRecommendations =
             new InitialAbilityRecommendationCache();
+    private boolean stopped;
 
     public AbilitySystemServer(MinecraftServerContext context, WorldData worldData, AbilityConfig abilityConfig) {
         minecraftServer = context.getMinecraftServer();
         syncManager = new SyncManager(context);
 
         playerDataManager = new PlayerDataManager(worldData, syncManager);
-        SubsystemRegistry.registerSubsystem(playerDataManager, SyncTypes.ABILITY_CATEGORY);
-
         playerCPManager = new PlayerCPManager(playerDataManager, abilityConfig, syncManager);
-        NeoForge.EVENT_BUS.register(playerCPManager);
-        SubsystemRegistry.registerSubsystem(playerCPManager, SyncTypes.CP_DATA);
-
         propsManager = new PropsManager(playerDataManager, syncManager);
-        NeoForge.EVENT_BUS.register(propsManager);
-        SubsystemRegistry.registerSubsystem(propsManager, SyncTypes.PROPS_DATA);
-
         skillDataManager = new SkillDataManager(playerDataManager, syncManager);
-        SubsystemRegistry.registerSubsystem(skillDataManager, SyncTypes.SKILL_DATA);
         skillDataManager.setOnSkillLevelUp((uuid, unused) ->
                 playerCPManager.refreshCommonSkillBonuses(uuid));
         skillDataManager.setOnSkillSetChanged(playerCPManager::refreshCommonSkillBonuses);
@@ -99,15 +92,19 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         });
 
         activeContexts = new ConcurrentHashMap<>();
-        NeoForge.EVENT_BUS.register(this);
-
-        MisakaNetworkServer.FUTURE_MANAGER.register(AbilitySystemServer.class);
-        MisakaNetworkServer.NETWORK_MANAGER.register(AbilitySystemServer.class);
-    }
-
-    public void init() {
-        for (var category : Registries.ABILITY_CATEGORIES) category.initServer(minecraftServer);
-        for (var skill : Registries.SKILLS) skill.initServer(minecraftServer);
+        try {
+            bindSubsystem(playerDataManager, SyncTypes.ABILITY_CATEGORY);
+            bindSubsystem(playerCPManager, SyncTypes.CP_DATA);
+            bindSubsystem(propsManager, SyncTypes.PROPS_DATA);
+            bindSubsystem(skillDataManager, SyncTypes.SKILL_DATA);
+            subscribe(playerCPManager);
+            subscribe(propsManager);
+            subscribe(this);
+            MisakaNetworkServer.NETWORK_MANAGER.register(AbilitySystemServer.class);
+        } catch (RuntimeException | Error failure) {
+            onServerStopping();
+            throw failure;
+        }
     }
 
     public static boolean isDevMode() {
@@ -122,8 +119,8 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     @SubscribePacket
-    public static void handleStopDev(StopDevPacket packet) {
-        var player = packet.getPacketListener().getPlayer();
+    public static void handleStopDev(StopDevPacket packet, ServerReceiveContext received) {
+        var player = received.player();
         var source = packet.getSource();
         if (source instanceof DevelopmentSource.BlockDevelopmentSource(var pos)
                 && player.position().distanceToSqr(Vec3.atCenterOf(pos)) > 64.0) {
@@ -136,14 +133,12 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         }
     }
 
-    @HandleFuture
-    public static LearnSkillPacket.Response handleLearnSkill(LearnSkillPacket payload) {
+    public static LearnSkillPacket.Response handleLearnSkill(LearnSkillPacket payload, ServerReceiveContext received) {
         return new LearnSkillPacket.Response(false);
     }
 
-    @HandleFuture
-    public static StartSkillDevPacket.Response handleStartSkillDev(StartSkillDevPacket payload) {
-        var player = payload.getPacketListener().getPlayer();
+    public static StartSkillDevPacket.Response handleStartSkillDev(StartSkillDevPacket payload, ServerReceiveContext received) {
+        var player = received.player();
         var source = payload.getSource();
         var developer = AbilityDeveloperSources.resolve(player, source);
         if (developer == null) {
@@ -246,9 +241,8 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         return new StartSkillDevPacket.Response(started, started ? "Started" : "Already developing");
     }
 
-    @HandleFuture
-    public static StartLevelDevPacket.Response handleStartLevelDev(StartLevelDevPacket payload) {
-        var player = payload.getPacketListener().getPlayer();
+    public static StartLevelDevPacket.Response handleStartLevelDev(StartLevelDevPacket payload, ServerReceiveContext received) {
+        var player = received.player();
         var source = payload.getSource();
         var developer = AbilityDeveloperSources.resolve(player, source);
         if (developer == null) {
@@ -484,15 +478,15 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         var player = serverContext.player();
 
         var instance = getSystem(player);
-        instance.activeContexts.computeIfAbsent(player.getUUID(), unused -> ConcurrentHashMap.newKeySet())
-                .add(serverContext);
-
-        NeoForge.EVENT_BUS.register(serverContext.busListener());
-        MisakaNetworkServer.NETWORK_MANAGER.register(serverContext);
-    }
-
-    public void unregisterContext(ServerContext serverContext) {
-        removeContext(serverContext);
+        if (instance.stopped || !instance.activeContexts
+                .computeIfAbsent(player.getUUID(), unused -> ConcurrentHashMap.newKeySet()).add(serverContext)) return;
+        try {
+            NeoForge.EVENT_BUS.register(serverContext.busListener());
+            MisakaNetworkServer.NETWORK_MANAGER.register(serverContext);
+        } catch (RuntimeException | Error failure) {
+            instance.removeContext(serverContext);
+            throw failure;
+        }
     }
 
     public static AbilitySystemServer getSystem(Entity entity) {
@@ -534,6 +528,77 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         return Math.max(1, Mth.ceil(baseCost * 0.5f));
     }
 
+    private static void cleanup(Runnable action) {
+        try {
+            action.run();
+        } catch (Throwable failure) {
+            LOGGER.error("Failed to release ability binding", failure);
+        }
+    }
+
+    public static AbilityResourceAccount resourceAccount(ServerPlayer player, Skill skill, int iterationPoints) {
+        return getSystem(player).playerCPManager.resourceAccount(player, skill, iterationPoints);
+    }
+
+    private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {
+        var caller = STATE_STACK_WALKER.walk(frames -> frames
+                .dropWhile(frame -> frame.getDeclaringClass() != AbilitySystemServer.class
+                        || !frame.getMethodName().equals(entryMethod))
+                .skip(1)
+                .map(StackWalker.StackFrame::getDeclaringClass)
+                .findFirst()).orElse(null);
+        return sameStateCodeSource(caller, AcademyCraft.class)
+                || sameStateCodeSource(caller, owner);
+    }
+
+    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
+        if (left == null || right == null) return false;
+        var leftDomain = stateProtectionDomain(left);
+        var rightDomain = stateProtectionDomain(right);
+        if (leftDomain != null && leftDomain == rightDomain) return true;
+        var leftLocation = stateCodeSourceLocation(leftDomain);
+        var rightLocation = stateCodeSourceLocation(rightDomain);
+        return leftLocation != null && leftLocation.equals(rightLocation);
+    }
+
+    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
+        try {
+            return type.getProtectionDomain();
+        } catch (SecurityException ignored) {
+            return null;
+        }
+    }
+
+    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
+        return domain == null || domain.getCodeSource() == null
+                ? null : domain.getCodeSource().getLocation();
+    }
+
+    private void subscribe(Object listener) {
+        bindings.push(() -> NeoForge.EVENT_BUS.unregister(listener));
+        NeoForge.EVENT_BUS.register(listener);
+    }
+
+    private void bindSubsystem(AbilitySubsystem subsystem, ResourceLocation type) {
+        bindings.push(SubsystemRegistry.bind(subsystem, type));
+    }
+
+    @Override
+    public void bindSubsystem(AbilitySubsystem subsystem, ResourceLocation type, Runnable release) {
+        if (stopped) throw new IllegalStateException("Ability system stopped");
+        bindings.push(release);
+        bindSubsystem(subsystem, type);
+    }
+
+    public void init() {
+        for (var category : Registries.ABILITY_CATEGORIES) category.initServer(minecraftServer);
+        for (var skill : Registries.SKILLS) skill.initServer(minecraftServer);
+    }
+
+    public void unregisterContext(ServerContext serverContext) {
+        removeContext(serverContext);
+    }
+
     private void removeContext(ServerContext serverContext) {
         var player = serverContext.player();
         var contexts = activeContexts.get(player.getUUID());
@@ -541,9 +606,9 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
 
         if (contexts.isEmpty()) activeContexts.remove(player.getUUID(), contexts);
 
-        NeoForge.EVENT_BUS.unregister(serverContext.busListener());
-        MisakaNetworkServer.NETWORK_MANAGER.unregister(serverContext);
-        serverContext.notifyUnregistered();
+        cleanup(() -> NeoForge.EVENT_BUS.unregister(serverContext.busListener()));
+        cleanup(() -> MisakaNetworkServer.NETWORK_MANAGER.unregister(serverContext));
+        cleanup(serverContext::notifyUnregistered);
     }
 
     public void schedulePlayerSync(UUID uuid, ResourceLocation syncType) {
@@ -564,17 +629,18 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void onPlayerLogout(ServerPlayer player) {
-        var development = DEVELOP_DATA_MAP.remove(player.getUUID());
-        if (development != null) development.abort();
-        initialAbilityRecommendations.clear(player.getUUID());
         try {
-            for (var sub : SubsystemRegistry.getSubsystems()) {
-                sub.onPlayerLogout(player);
+            if (!stopped && SubsystemRegistry.getHandler(SyncTypes.CP_DATA).orElse(null) == playerCPManager) {
+                var development = DEVELOP_DATA_MAP.remove(player.getUUID());
+                if (development != null) cleanup(development::abort);
+                for (var sub : SubsystemRegistry.getSubsystems()) {
+                    cleanup(() -> sub.onPlayerLogout(player));
+                }
             }
-
-            var contexts = activeContexts.get(player.getUUID());
-            if (contexts != null) List.copyOf(contexts).forEach(ServerContext::unregister);
         } finally {
+            initialAbilityRecommendations.clear(player.getUUID());
+            var contexts = activeContexts.get(player.getUUID());
+            if (contexts != null) List.copyOf(contexts).forEach(this::removeContext);
             syncManager.onPlayerLogout(player);
         }
     }
@@ -692,15 +758,17 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
     }
 
     public void onServerStopping() {
-        DEVELOP_DATA_MAP.values().forEach(DevelopData::abort);
-        DEVELOP_DATA_MAP.clear();
-        NeoForge.EVENT_BUS.unregister(playerCPManager);
-        NeoForge.EVENT_BUS.unregister(this);
-        activeContexts.values().stream()
-                .flatMap(Set::stream)
-                .toList()
-                .forEach(ServerContext::unregister);
+        if (stopped) return;
+        stopped = true;
+        if (SubsystemRegistry.getHandler(SyncTypes.CP_DATA).orElse(null) == playerCPManager) {
+            DEVELOP_DATA_MAP.values().forEach(data -> cleanup(data::abort));
+            DEVELOP_DATA_MAP.clear();
+        }
+        activeContexts.values().stream().flatMap(Set::stream).toList().forEach(this::removeContext);
         activeContexts.clear();
+        while (!bindings.isEmpty()) cleanup(bindings.pop());
+        resourceLedgers.clear();
+        syncManager.close();
     }
 
     public void addTask(Runnable runnable) {
@@ -830,10 +898,14 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         if (!wasLearned && playerData.isSkillLearned(skillKey)) {
             switch (skillKey) {
                 case "academy:space_folding_theorem" -> SkillSounds.SPACE_FOLDING_THEOREM_LEARN.play(serverPlayer);
-                case "academy:brain_domain_development" -> SkillSounds.BRAIN_DOMAIN_DEVELOPMENT_LEARN.play(serverPlayer);
-                case "academy:multiple_brain_domain_segmentation" -> SkillSounds.MULTIPLE_BRAIN_DOMAIN_SEGMENTATION_LEARN.play(serverPlayer);
-                case "academy:parallel_thought_computation" -> SkillSounds.PARALLEL_THOUGHT_COMPUTATION_LEARN.play(serverPlayer);
-                case "academy:complete_consciousness_analysis" -> SkillSounds.COMPLETE_CONSCIOUSNESS_ANALYSIS_LEARN.play(serverPlayer);
+                case "academy:brain_domain_development" ->
+                        SkillSounds.BRAIN_DOMAIN_DEVELOPMENT_LEARN.play(serverPlayer);
+                case "academy:multiple_brain_domain_segmentation" ->
+                        SkillSounds.MULTIPLE_BRAIN_DOMAIN_SEGMENTATION_LEARN.play(serverPlayer);
+                case "academy:parallel_thought_computation" ->
+                        SkillSounds.PARALLEL_THOUGHT_COMPUTATION_LEARN.play(serverPlayer);
+                case "academy:complete_consciousness_analysis" ->
+                        SkillSounds.COMPLETE_CONSCIOUSNESS_ANALYSIS_LEARN.play(serverPlayer);
                 case "academy:absolute_self_control" -> SkillSounds.ABSOLUTE_SELF_CONTROL_LEARN.play(serverPlayer);
                 case "academy:endurance_training" -> SkillSounds.ENDURANCE_TRAINING_LEARN.play(serverPlayer);
                 case "academy:physical_training" -> SkillSounds.PHYSICAL_TRAINING_LEARN.play(serverPlayer);
@@ -878,11 +950,12 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
 
     @Override
     public boolean enableSkillReplacingMaintenance(ServerPlayer player, @Nullable Skill target,
-            @Nullable Collection<Skill> replacedSkills) {
+                                                   @Nullable Collection<Skill> replacedSkills) {
         if (target == null || replacedSkills == null || !minecraftServer.isSameThread() || player.serverLevel().getServer() != minecraftServer
                 || !player.isAlive() || player.isSpectator() || player.hasDisconnected()
                 || !isStateMutationCallerAllowed("enableSkillReplacingMaintenance", target.getClass())
-                || Registries.SKILLS.getHolder(target.getKey()).map(reference -> reference.value() != target).orElse(true)) return false;
+                || Registries.SKILLS.get(target.getKey()) != target)
+            return false;
         var uuid = player.getUUID();
         var data = playerDataManager.getData(uuid);
         if (data == null) return false;
@@ -896,7 +969,8 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         for (var replaced : replacedSkills) {
             if (replaced == null || replaced == target
                     || !isStateMutationCallerAllowed("enableSkillReplacingMaintenance", replaced.getClass())
-                    || Registries.SKILLS.getHolder(replaced.getKey()).map(reference -> reference.value() != replaced).orElse(true)) return false;
+                    || Registries.SKILLS.get(replaced.getKey()) != replaced)
+                return false;
             var runtime = data.getSkillDataMap().get(replaced.getKeyString());
             if (runtime == null) continue;
             originalStates.put(replaced, runtime.isEnabled());
@@ -1062,15 +1136,6 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         boolean paid = playerCPManager.tryOccupation(
                 uuid, actualCost, skill, iterationPoints, false, stackGroup, stackLimit
         );
-        if (!paid && Float.isFinite(actualCost) && actualCost > 0.0f
-                && getPlayerStatus(uuid) != AbilityData.Status.OVERLOAD) {
-            float available = Math.max(0.0f, playerCPManager.getAvailableCP(uuid));
-            float shortfall = actualCost - available;
-            if (shortfall > 0.0f && CpSponsorshipService.tryPayShortfall(uuid, shortfall)) {
-                paid = available <= 0.0f || playerCPManager.tryOccupation(
-                        uuid, available, skill, iterationPoints, false, stackGroup, stackLimit);
-            }
-        }
         if (paid) {
             EntityMotionGuard.runWithMotionSource(
                     player,
@@ -1186,10 +1251,6 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
                 ? skill.getIterationTicks(player)
                 : skill.getIterationTicks(getPlayerSkillLevel(uuid, skill.getKeyString()));
         return tryTimedOccupation(uuid, amount, skill, iterationTicks);
-    }
-
-    public static AbilityResourceAccount resourceAccount(ServerPlayer player, Skill skill, int iterationPoints) {
-        return getSystem(player).playerCPManager.resourceAccount(player, skill, iterationPoints);
     }
 
     public float quoteTimedOccupation(ServerPlayer player, float amount, Skill skill) {
@@ -1341,12 +1402,6 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         }
         return new MixedOccupationCharges(
                 Math.max(0.0f, permanentAmount * intensity), List.copyOf(actualTimed));
-    }
-
-    private record MixedOccupationCharges(
-            float permanentAmount,
-            List<PlayerCPManager.TimedOccupationCharge> timedCharges
-    ) {
     }
 
     public boolean castWithPermanentOccupations(
@@ -1572,38 +1627,26 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         return isStateMutationCallerAllowed(entryMethod, category.getClass());
     }
 
-    private static boolean isStateMutationCallerAllowed(String entryMethod, Class<?> owner) {
-        var caller = STATE_STACK_WALKER.walk(frames -> frames
-                .dropWhile(frame -> frame.getDeclaringClass() != AbilitySystemServer.class
-                        || !frame.getMethodName().equals(entryMethod))
-                .skip(1)
-                .map(StackWalker.StackFrame::getDeclaringClass)
-                .findFirst()).orElse(null);
-        return sameStateCodeSource(caller, AcademyCraft.class)
-                || sameStateCodeSource(caller, owner);
+    public void setPlayerEquipmentMaxCpBonus(UUID uuid, ResourceLocation source, float bonus) {
+        playerCPManager.setEquipmentMaxCpBonus(uuid, source, bonus);
     }
 
-    private static boolean sameStateCodeSource(@Nullable Class<?> left, @Nullable Class<?> right) {
-        if (left == null || right == null) return false;
-        var leftDomain = stateProtectionDomain(left);
-        var rightDomain = stateProtectionDomain(right);
-        if (leftDomain != null && leftDomain == rightDomain) return true;
-        var leftLocation = stateCodeSourceLocation(leftDomain);
-        var rightLocation = stateCodeSourceLocation(rightDomain);
-        return leftLocation != null && leftLocation.equals(rightLocation);
+    public void setPlayerEquipmentMaxCpBonuses(UUID uuid, Map<ResourceLocation, Float> bonuses) {
+        playerCPManager.setEquipmentMaxCpBonuses(uuid, bonuses);
     }
 
-    private static @Nullable ProtectionDomain stateProtectionDomain(Class<?> type) {
-        try {
-            return type.getProtectionDomain();
-        } catch (SecurityException ignored) {
-            return null;
-        }
+    public void refreshPlayerCommonSkillBonuses(UUID uuid) {
+        playerCPManager.refreshCommonSkillBonuses(uuid);
     }
 
-    private static @Nullable URL stateCodeSourceLocation(@Nullable ProtectionDomain domain) {
-        return domain == null || domain.getCodeSource() == null
-                ? null : domain.getCodeSource().getLocation();
+    public AbilityResourceAccount itemCpAccount(ServerPlayer player, Item item, int iterationPoints) {
+        return playerCPManager.itemCpAccount(player, item, iterationPoints);
+    }
+
+    private record MixedOccupationCharges(
+            float permanentAmount,
+            List<PlayerCPManager.TimedOccupationCharge> timedCharges
+    ) {
     }
 
     public static final class SubsystemRegistry {
@@ -1611,6 +1654,11 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
 
         public static void registerSubsystem(AbilitySubsystem subsystem, ResourceLocation syncType) {
             SYNC_ROUTERS.put(syncType, subsystem);
+        }
+
+        static Runnable bind(AbilitySubsystem subsystem, ResourceLocation type) {
+            SYNC_ROUTERS.put(type, subsystem);
+            return () -> SYNC_ROUTERS.computeIfPresent(type, (unused, current) -> current == subsystem ? null : current);
         }
 
         public static Optional<AbilitySubsystem> getHandler(ResourceLocation type) {
@@ -1665,21 +1713,5 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
                 });
             });
         }
-    }
-
-    public void setPlayerEquipmentMaxCpBonus(UUID uuid, ResourceLocation source, float bonus) {
-        playerCPManager.setEquipmentMaxCpBonus(uuid, source, bonus);
-    }
-
-    public void setPlayerEquipmentMaxCpBonuses(UUID uuid, Map<ResourceLocation, Float> bonuses) {
-        playerCPManager.setEquipmentMaxCpBonuses(uuid, bonuses);
-    }
-
-    public void refreshPlayerCommonSkillBonuses(UUID uuid) {
-        playerCPManager.refreshCommonSkillBonuses(uuid);
-    }
-
-    public AbilityResourceAccount itemCpAccount(ServerPlayer player, Item item, int iterationPoints) {
-        return playerCPManager.itemCpAccount(player, item, iterationPoints);
     }
 }

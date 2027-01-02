@@ -4,23 +4,16 @@ import com.google.common.reflect.TypeToken;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.ability.data.SkillDataSerializer;
-import org.academy.api.common.network.PacketTypes;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Clientbound;
 import java.lang.reflect.Type;
 import java.util.Map;
 
-@PacketTarget(ThreadType.CLIENT)
-public class SyncSkillDataPacket extends Packet<ClientPacketListener, SyncSkillDataPacket> {
-    private static final Gson GSON = new GsonBuilder()
+public class SyncSkillDataPacket implements Clientbound {
+    static final Gson GSON = new GsonBuilder()
             .registerTypeAdapter(SkillData.class, new SkillDataSerializer<>())
             .enableComplexMapKeySerialization()
             .create();
@@ -38,7 +31,6 @@ public class SyncSkillDataPacket extends Packet<ClientPacketListener, SyncSkillD
                 return new SyncSkillDataPacket(map);
             }
     );
-
     private final Map<String, SkillData> skillDataMap;
 
     public SyncSkillDataPacket(Map<String, SkillData> skillDataMap) {
@@ -47,10 +39,5 @@ public class SyncSkillDataPacket extends Packet<ClientPacketListener, SyncSkillD
 
     public Map<String, SkillData> getSkillDataMap() {
         return skillDataMap;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, SyncSkillDataPacket> getPacketType() {
-        return PacketTypes.SYNC_SKILL_DATA.get();
     }
 }

@@ -14,8 +14,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.BedBlock;
+import net.neoforged.neoforge.common.Tags;
 import org.academy.AcademyCraft;
 import org.academy.internal.common.world.inventory.OmniCraftingMenu;
 import org.academy.internal.common.world.item.Items;
@@ -45,8 +47,12 @@ public final class OmniCraftingRecipeCategory
 
     @Override
     public void setRecipe(IRecipeLayoutBuilder builder, DisplayRecipe recipe, IFocusGroup focuses) {
-        addItem(builder, 0, 0, net.minecraft.world.item.Items.BLUE_STAINED_GLASS_PANE);
-        addItem(builder, 1, 0, net.minecraft.world.item.Items.BLUE_STAINED_GLASS_PANE);
+        var panes = Ingredient.of(Tags.Items.GLASS_PANES);
+        for (int column = 0; column < 2; column++) {
+            builder.addInputSlot(3 + column * 18, 3)
+                    .setStandardSlotBackground()
+                    .addIngredients(panes);
+        }
         addItem(builder, 2, 0, Items.ABILITY_CONTROL_TABLET.get());
         addItem(builder, 0, 1, Items.WIND_GEN_BASE_SCREEN.get());
         builder.addInputSlot(3 + 18, 3 + 18)

@@ -1,71 +1,149 @@
 package org.academy.api.client.gui.screen
 
-import org.academy.api.client.gui.GuiRenderTarget
-import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.pipeline.RenderTarget
-import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.client.event.ScreenEvent
-import net.neoforged.neoforge.event.GameShuttingDownEvent
 import net.neoforged.neoforge.common.NeoForge
+import net.neoforged.neoforge.event.GameShuttingDownEvent
 import org.academy.AcademyCraft
-import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.api.client.gui.GuiRenderTarget
+import org.academy.api.client.gui.UiFailures
+import org.academy.api.client.gui.frame.UiFrame
+import org.academy.api.client.gui.frame.UiFrameAccounting
 import org.academy.api.client.gui.imgui.ImGuiUIDebugger
 import org.academy.api.client.gui.imgui.ImGuiUtilApi
 import org.academy.api.client.gui.render.UiContext
+import org.academy.api.client.gui.render.UiRecording
+import org.academy.api.client.render.gpu.GpuFormat
+import org.academy.api.client.render.gpu.Graphics
 import org.academy.api.client.render.post.BackdropBlurEngine
 import org.academy.api.client.thread.RenderThread
 import org.academy.api.client.vanilla.ResizeDisplayEvent
 import org.academy.api.client.vanilla.WorldCompositeEvent
+import java.util.*
 
 class ScreenDispatcher private constructor() {
-    private val renderTarget: RenderTarget
-    private val aboveTarget: RenderTarget
+    private val layers = IdentityHashMap<RenderRoot, LayerState>()
+    private val frameLayers = ArrayList<LayerState>()
+    private val activeExtractions = ArrayDeque<Extraction>()
+    private var nextLayerId = 0
     private val backdropBlur = BackdropBlurEngine()
-    private val uiContext: UiContext
 
-    init {
-        val window = Minecraft.getInstance().window
-        renderTarget = Graphics.target("Screen", window.width, window.height, true)
-        aboveTarget =
-            Graphics.target("Screen-above", window.width, window.height, true)
-        uiContext = UiContext()
+    private class LayerState(
+        val root: RenderRoot,
+        val layerId: Int,
+        width: Int,
+        height: Int
+    ) {
+        val frames = ScreenFrames()
+        val pointer = ScreenPointer(root)
+        val context = UiContext().apply { onInvalidated = frames::invalidatePending }
+        var rootGeneration = root.rootGeneration
+        var target: RenderTarget = createTarget(width, height)
+            private set
+        var aboveTarget: RenderTarget? = null
+            private set
+        private var resizePending = false
+
+        private fun createTarget(width: Int, height: Int) =
+            Graphics.target("Screen-$layerId", width, height, GpuFormat.RGBA8_UNORM, null)
+
+        fun invalidateTarget() {
+            context.invalidateTarget()
+            resizePending = true
+        }
+
+        fun prepareTarget(width: Int, height: Int) {
+            if (!resizePending) return
+            val replacement = createTarget(width, height)
+            retireTargets()
+            target = replacement
+            aboveTarget = null
+            resizePending = false
+        }
+
+        fun retireTargets() {
+            UiContext.retire(target::destroyBuffers)
+            aboveTarget?.let { UiContext.retire(it::destroyBuffers) }
+        }
+
+        fun acquireAbove(): RenderTarget = aboveTarget ?: Graphics.target(
+            "Screen-$layerId-above", target.width, target.height, GpuFormat.RGBA8_UNORM, null
+        ).also { aboveTarget = it }
     }
 
-    @SubscribeEvent
-    fun onResizeDisplay(event: ResizeDisplayEvent) {
-        renderTarget.resize(event.width, event.height, Minecraft.ON_OSX)
-        aboveTarget.resize(event.width, event.height, Minecraft.ON_OSX)
-    }
+    private class Extraction(
+        val root: RenderRoot,
+        val layer: LayerState?,
+        val recording: UiRecording?
+    )
 
     @SubscribeEvent
+    fun onResizeDisplay(@Suppress("unused") event: ResizeDisplayEvent) {
+        for (layer in layers.values) layer.invalidateTarget()
+    }
+
+    @SubscribeEvent(receiveCanceled = true)
     fun onScreenRenderPre(event: ScreenEvent.Render.Pre) {
+        val root = event.screen as? RenderRoot ?: return
         val mc = Minecraft.getInstance()
-        val screen = mc.screen
-        if (screen == null || screen !== event.screen || screen !is RenderRoot) return
         val w = mc.window
-        uiContext.perform(
-            screen.root,
-            mc.mouseHandler.xpos() * w.guiScaledWidth / w.screenWidth, mc.mouseHandler.ypos() * w.guiScaledHeight / w.screenHeight,
-            mc.timer.gameTimeDeltaTicks
+        if (event.isCanceled || !root.readyForExtraction || w.width <= 0 || w.height <= 0) {
+            activeExtractions.addLast(Extraction(root, null, null))
+            return
+        }
+        val currentFrameId = UiFrame.currentFrameId
+        val layer = layers.getOrPut(root) { LayerState(root, nextLayerId++, w.width, w.height) }
+        layer.prepareTarget(w.width, w.height)
+        if (layer.rootGeneration != root.rootGeneration) {
+            layer.rootGeneration = root.rootGeneration
+            layer.context.invalidateRoot()
+        }
+        val recording = layer.context.record(
+            root.root, event.mouseX.toDouble(), event.mouseY.toDouble(), event.partialTick,
+            w.guiScaledWidth.toFloat(), w.guiScaledHeight.toFloat(), w.guiScale.toFloat(),
+            w.width, w.height, currentFrameId, "screen", root.javaClass.name, layer.rootGeneration,
+            refreshPointer = layer.pointer.update(mc.screen === root && !ImGuiUtilApi.wantCaptureMouse())
         )
-        val env = UiEnvironment.get()
-        uiContext.uploadSplit(
-            renderTarget, true,
-            env.physicalWidth / env.guiScale, env.physicalHeight / env.guiScale,
-            aboveTarget, uiContext.blurRegions(), backdropBlur
-        )
+        if (recording != null) layer.frames.publish(recording)
+        activeExtractions.addLast(Extraction(root, layer, recording))
+    }
+
+    @SubscribeEvent
+    fun onScreenRenderPost(event: ScreenEvent.Render.Post) {
+        val root = event.screen as? RenderRoot ?: return
+        val extraction = activeExtractions
+            .lastOrNull { it.root === root }
+            ?: return
+        activeExtractions.remove(extraction)
+        val layer = extraction.layer ?: return
+        extraction.recording?.let(layer.frames::discard)
     }
 
     @SubscribeEvent
     fun onWorldComposite(event: WorldCompositeEvent) {
         val mc = Minecraft.getInstance()
         val mainTarget = mc.mainRenderTarget
-        val screen = mc.screen as? RenderRoot
-        if (screen != null) renderImGuiInspector(screen)
+        (mc.screen as? RenderRoot)?.let(::renderImGuiInspector)
         ImGuiUtilApi.endFrame(mainTarget)
+    }
+
+    private fun finishLayers() {
+        val failures = UiFailures()
+        layers.entries.removeIf { (root, layer) ->
+            layer.frames.finishFrame()
+            if (frameLayers.any { it.root === root }) return@removeIf false
+            failures.attempt { layer.pointer.update(false) }
+            failures.attempt(layer.context::close)
+            failures.attempt(layer::retireTargets)
+            true
+        }
+        frameLayers.clear()
+        activeExtractions.clear()
+        failures.throwIfAny()
     }
 
     private fun renderImGuiInspector(screen: RenderRoot) {
@@ -84,10 +162,18 @@ class ScreenDispatcher private constructor() {
 
     @SubscribeEvent
     fun onClientStopped(event: GameShuttingDownEvent) {
-        uiContext.close()
-        backdropBlur.close()
-        renderTarget.destroyBuffers()
-        aboveTarget.destroyBuffers()
+        val failures = UiFailures()
+        failures.attempt(backdropBlur::close)
+        for (layer in layers.values) {
+            layer.frames.finishFrame()
+            failures.attempt(layer.context::close)
+            failures.attempt(layer.target::destroyBuffers)
+            layer.aboveTarget?.let { failures.attempt(it::destroyBuffers) }
+        }
+        layers.clear()
+        frameLayers.clear()
+        activeExtractions.clear()
+        failures.throwIfAny()
     }
 
     companion object {
@@ -100,12 +186,54 @@ class ScreenDispatcher private constructor() {
             NeoForge.EVENT_BUS.register(INSTANCE)
         }
 
-        internal fun draw(graphics: GuiGraphics) {
-            GuiRenderTarget.blit(graphics, getRenderTarget(), 0, 0, graphics.guiWidth(), graphics.guiHeight())
+        @JvmStatic
+        @RenderThread
+        fun beforeGuiRender() {
+            if (!::INSTANCE.isInitialized) return
+            val failures = UiFailures()
+            for (layer in INSTANCE.frameLayers) {
+                failures.attempt {
+                    layer.frames.beforeSampling({ layer.root.acceptsGeneration(it.rootGeneration) }) {
+                        layer.context.invalidateRoot()
+                        layer.context.clearTarget(layer.target)
+                    }
+                }
+            }
+            failures.throwIfAny()
         }
 
-        fun getRenderTarget(): RenderTarget {
-            return INSTANCE.renderTarget
+        @JvmStatic
+        @RenderThread
+        fun finishFrame() {
+            if (::INSTANCE.isInitialized) INSTANCE.finishLayers()
         }
+
+        internal fun extractLayer(root: RenderRoot, graphics: GuiGraphics): Boolean {
+            if (!::INSTANCE.isInitialized) return false
+            val extraction = INSTANCE.activeExtractions.peekLast() ?: return false
+            if (extraction.root !== root) return false
+            val layer = extraction.layer ?: return false
+            val recording = extraction.recording ?: return false
+            if (!root.acceptsGeneration(recording.rootGeneration)) return false
+            val registered = layer.frames.reference(recording) {
+                true
+            }
+            if (!registered) return false
+            if (layer !in INSTANCE.frameLayers) INSTANCE.frameLayers += layer
+            graphics.flush()
+            layer.frames.upload {
+                layer.context.submit(layer.target, true, it, INSTANCE.backdropBlur, layer::acquireAbove)
+            }
+            beforeGuiRender()
+            return layer.target.extractUiOutput(graphics)
+        }
+
+        internal fun accounting(root: RenderRoot): UiFrameAccounting.Snapshot? =
+            INSTANCE.layers[root]?.frames?.snapshot()
     }
+}
+
+internal fun RenderTarget.extractUiOutput(graphics: GuiGraphics): Boolean {
+    GuiRenderTarget.blit(graphics, this, 0, 0, graphics.guiWidth(), graphics.guiHeight())
+    return true
 }

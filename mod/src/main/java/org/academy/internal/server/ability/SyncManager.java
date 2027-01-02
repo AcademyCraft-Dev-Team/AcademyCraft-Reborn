@@ -5,30 +5,30 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.server.ability.AbilitySync;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.jspecify.annotations.Nullable;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 public class SyncManager implements AbilitySync {
-    private final Map<UUID, Set<ResourceLocation>> playerSyncQueueMap = new ConcurrentHashMap<>();
-    private final List<Runnable> pendingTasks = new CopyOnWriteArrayList<>();
-    private final MinecraftServerContext context;
+    private final Map<UUID, PendingSync> playerSyncQueueMap = new ConcurrentHashMap<>();
+    private final List<Runnable> pendingTasks = new ArrayList<>();
+    private volatile @Nullable MinecraftServerContext context;
 
     public SyncManager(MinecraftServerContext context) {
         this.context = context;
     }
 
-    public void addTask(Runnable runnable) {
-        pendingTasks.add(runnable);
+    public synchronized void addTask(Runnable runnable) {
+        if (context != null) pendingTasks.add(runnable);
     }
 
-    public void halt() {
+    public synchronized void halt() {
         playerSyncQueueMap.clear();
         pendingTasks.clear();
+    }
+
+    synchronized void close() {
+        context = null;
+        halt();
     }
 
     public void onPlayerLogin(ServerPlayer player) {
@@ -52,8 +52,8 @@ public class SyncManager implements AbilitySync {
         }) != null;
     }
 
-    void registerPlayer(@Nullable UUID uuid) {
-        if (uuid != null) playerSyncQueueMap.put(uuid, ConcurrentHashMap.newKeySet());
+    synchronized void registerPlayer(@Nullable UUID uuid) {
+        if (uuid != null && context != null) playerSyncQueueMap.put(uuid, new PendingSync());
     }
 
     void unregisterPlayer(@Nullable UUID uuid) {
@@ -61,27 +61,48 @@ public class SyncManager implements AbilitySync {
     }
 
     @Nullable ServerPlayer getOnlinePlayer(UUID uuid) {
-        return context.getMinecraftServer().getPlayerList().getPlayer(uuid);
+        var owner = context;
+        return owner == null ? null : owner.getMinecraftServer().getPlayerList().getPlayer(uuid);
     }
 
     public void processPendingTasks() {
-        if (!pendingTasks.isEmpty()) {
-            pendingTasks.forEach(Runnable::run);
+        List<Runnable> tasks;
+        synchronized (this) {
+            if (pendingTasks.isEmpty()) return;
+            tasks = List.copyOf(pendingTasks);
             pendingTasks.clear();
+        }
+        for (var task : tasks) {
+            if (context == null) break;
+            task.run();
         }
     }
 
     public void tick(ServerPlayer player) {
-        if (context.getMinecraftServer().isPaused()) return;
-        if (!playerSyncQueueMap.containsKey(player.getUUID())) return;
+        var owner = context;
+        if (owner == null || owner.getMinecraftServer().isPaused()) return;
 
         var syncQueue = playerSyncQueueMap.get(player.getUUID());
-        if (syncQueue == null || syncQueue.isEmpty()) return;
+        if (syncQueue == null) return;
 
-        for (var identifier : syncQueue) {
+        for (var identifier : syncQueue.drain()) {
             AbilitySystemServer.SubsystemRegistry.getHandler(identifier)
                     .ifPresent(subsystem -> subsystem.processSync(player));
         }
-        syncQueue.clear();
+    }
+
+    static final class PendingSync {
+        private Set<ResourceLocation> types = new LinkedHashSet<>();
+
+        synchronized void add(ResourceLocation type) {
+            types.add(type);
+        }
+
+        synchronized Set<ResourceLocation> drain() {
+            if (types.isEmpty()) return Set.of();
+            var queued = types;
+            types = new LinkedHashSet<>();
+            return queued;
+        }
     }
 }

@@ -4,8 +4,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,7 +25,6 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
 import org.academy.api.server.time.*;
@@ -38,11 +37,10 @@ import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.common.world.item.Items;
 import org.academy.internal.server.entity.EntityExecutionRuntime;
-import org.academy.internal.server.entity.EntityExecutionWorldCleanup;
 import org.academy.internal.server.entity.EntityExecutionWorldCleanup.IndexedTarget;
+import org.academy.internal.server.entity.EntityExecutionWorldCleanup;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 
 @EventBusSubscriber
@@ -58,13 +56,14 @@ public final class ControlTerminal {
     private static final Map<MinecraftServer, RuntimeState> SERVERS = new IdentityHashMap<>();
     private static final ThreadLocal<@Nullable Removal> REMOVAL = new ThreadLocal<>();
 
-    private ControlTerminal() {}
+    private ControlTerminal() {
+    }
 
     public static boolean canUse(ServerPlayer player) {
         return player.isAlive()
                 && hasPermission(player)
                 && (player.getMainHandItem().is(Items.ACADEMY_CONTROL_TERMINAL)
-                    || player.getOffhandItem().is(Items.ACADEMY_CONTROL_TERMINAL));
+                || player.getOffhandItem().is(Items.ACADEMY_CONTROL_TERMINAL));
     }
 
     private static boolean hasPermission(ServerPlayer player) {
@@ -181,7 +180,8 @@ public final class ControlTerminal {
                 else message(player, "unsupported");
             }
             case REMOVE -> remove(player, target, setting.drops);
-            default -> { }
+            default -> {
+            }
         }
     }
 
@@ -208,7 +208,8 @@ public final class ControlTerminal {
     private static void control(ServerPlayer actor, LivingEntity subject, Settings setting, ControlTerminalData data) {
         var server = actor.serverLevel().getServer();
         switch (setting.ai) {
-            case STUPOR -> reportControl(actor, subject, apply(actor, subject, STUPOR, new ControlDirective.FreezeAi()));
+            case STUPOR ->
+                    reportControl(actor, subject, apply(actor, subject, STUPOR, new ControlDirective.FreezeAi()));
             case IMPRESSION -> reportControl(actor, subject,
                     apply(actor, subject, IMPRESSION, new ControlDirective.ImpressionAlliance()));
             case FACTION -> {
@@ -392,7 +393,7 @@ public final class ControlTerminal {
         var bounds = new AABB(start, end).inflate(1.0);
         var candidates = includeInactive ? EntityExecutionWorldCleanup.scanLoadedBoxes(level, bounds)
                 : level.getEntities(player, bounds, entity -> entity.isAlive() && !entity.isSpectator())
-                        .stream().map(entity -> new IndexedTarget(entity, entity.getUUID())).toList();
+                .stream().map(entity -> new IndexedTarget(entity, entity.getUUID())).toList();
         IndexedTarget best = null;
         double nearest = start.distanceToSqr(end);
         for (var candidate : candidates) {
@@ -464,7 +465,7 @@ public final class ControlTerminal {
         var server = player.serverLevel().getServer();
         var dimensions = server.levelKeys().stream().map(ResourceKey::location).sorted().toList();
         var dimension = player.level().dimension().location();
-        PacketDistributor.sendToPlayer(player, new State(setting.mode, setting.ai, setting.dimensionStep,
+        State.CHANNEL.send(player, new State(setting.mode, setting.ai, setting.dimensionStep,
                 setting.entityStep, setting.drops, setting.group, setting.bypassProtection, setting.faction, state.data.factions(),
                 dimensions, dimension, scale(state.data.rate(dimension)), player.getX(), player.getY(), player.getZ(), open));
         if (setting.mode == Mode.REWIND) setting.rewind.sync(player);
@@ -488,12 +489,15 @@ public final class ControlTerminal {
         SERVERS.remove(event.getServer());
     }
 
-    private record Removal(ServerPlayer actor, Entity target, ServerLevel level, boolean drops) {}
-    private record RateLease(int rate, TemporalFieldLease lease) {}
+    private record Removal(ServerPlayer actor, Entity target, ServerLevel level, boolean drops) {
+    }
+
+    private record RateLease(int rate, TemporalFieldLease lease) {
+    }
 
     private static final class Settings {
-        private Mode mode = Mode.DIMENSION_TIME;
         private final ControlTerminalRewind rewind = new ControlTerminalRewind();
+        private Mode mode = Mode.DIMENSION_TIME;
         private Ai ai = Ai.STUPOR;
         private int dimensionStep = 10;
         private int entityStep = 10;

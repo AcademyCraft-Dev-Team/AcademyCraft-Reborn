@@ -1,10 +1,12 @@
 package org.academy.api.client.gui.command
 
 import com.mojang.blaze3d.vertex.PoseStack
-import org.academy.api.client.render.gpu.RenderPipeline
+import com.mojang.blaze3d.vertex.VertexFormat
 import org.academy.api.client.gui.render.VertexWriter
+import org.academy.api.client.gui.text.record.GlyphBatchDrawCommand
 import org.academy.api.client.render.TextureBinding
 import org.academy.api.client.render.UniformPayload
+import org.academy.api.client.render.gpu.RenderPipeline
 
 data class LocalBounds(
     val left: Float,
@@ -15,9 +17,12 @@ data class LocalBounds(
 
 abstract class DrawCommand protected constructor(
     val pipeline: RenderPipeline,
-    val textures: List<TextureBinding>,
-    val uniforms: List<UniformPayload<*>>
+    textures: List<TextureBinding>,
+    uniforms: List<UniformPayload<*>>
 ) {
+    val textures: List<TextureBinding> = java.util.List.copyOf(textures)
+    val uniforms: List<UniformPayload<*>> = java.util.List.copyOf(uniforms)
+
     init {
         validatePipelineMode(pipeline)
     }
@@ -27,6 +32,8 @@ abstract class DrawCommand protected constructor(
     open fun localBounds(): LocalBounds? = null
 
     open fun allowsOverlapMerge(): Boolean = false
+
+    open fun allowsReorder(): Boolean = false
 
     open fun isGeometryFixed(): Boolean = false
 
@@ -47,10 +54,16 @@ abstract class DrawCommand protected constructor(
 
     companion object {
         private fun validatePipelineMode(pipeline: RenderPipeline) {
-            require(!pipeline.primitiveTopology.connectedPrimitives) {
-                ("Connected primitive modes (e.g., TRIANGLE_STRIP, LINE_STRIP) are forbidden in DrawCommands. "
-                        + "To ensure correct batching, please generate independent triangles using TRIANGLES or QUADS mode.")
+            require(pipeline.primitiveTopology == VertexFormat.Mode.QUADS) {
+                "UI draw commands require QUADS, got ${pipeline.primitiveTopology}"
             }
         }
     }
+}
+
+internal fun DrawCommand.hasStableGeometry() = when (this) {
+    is FillRectDrawCommand, is ImageDrawCommand, is ImageCircleDrawCommand, is MonochromeImageDrawCommand,
+    is RoundedRectDrawCommand, is SkillProgressDrawCommand, is GlyphBatchDrawCommand -> true
+
+    else -> javaClass == PosTexRectDrawCommand::class.java
 }

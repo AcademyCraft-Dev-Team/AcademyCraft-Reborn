@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -13,7 +12,10 @@ import org.academy.addon.client.AddonResources;
 import org.academy.addon.common.mentalout.control.MentaloutControlContext;
 import org.academy.addon.common.mentalout.control.MentaloutRequestGuard;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.addon.registry.*;
+import org.academy.addon.registry.AddonAbilityCategories;
+import org.academy.addon.registry.AddonSkillNames;
+import org.academy.addon.registry.AddonSkillSounds;
+import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
@@ -31,16 +33,12 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.academy.AcademyServices.COMBAT;
 
 public final class TargetMisidentification extends Skill {
@@ -57,6 +55,22 @@ public final class TargetMisidentification extends Skill {
                 .devCondition(new DevCondition.DependencyCondition(
                         "Mental Intervention", "academy:mental_intervention"))
         );
+    }
+
+    public static ApplicationResult applyToSubjects(
+            ServerPlayer player,
+            @Nullable LivingEntity target,
+            @Nullable Set<UUID> subjectIds
+    ) {
+        var context = MentaloutControlContext.get(player);
+        if (context == null || target == null) {
+            return new ApplicationResult(MentaloutControlContext.BatchResult.NONE, false);
+        }
+        var clearing = subjectIds == null && context.isTargetMisidentificationTarget(target);
+        var result = subjectIds == null
+                ? context.applyTargetMisidentification(target)
+                : context.applyTargetMisidentification(target, subjectIds);
+        return new ApplicationResult(result, clearing);
     }
 
     @Override
@@ -78,22 +92,6 @@ public final class TargetMisidentification extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-    }
-
-    public static ApplicationResult applyToSubjects(
-            ServerPlayer player,
-            @Nullable LivingEntity target,
-            @Nullable Set<UUID> subjectIds
-    ) {
-        var context = MentaloutControlContext.get(player);
-        if (context == null || target == null) {
-            return new ApplicationResult(MentaloutControlContext.BatchResult.NONE, false);
-        }
-        var clearing = subjectIds == null && context.isTargetMisidentificationTarget(target);
-        var result = subjectIds == null
-                ? context.applyTargetMisidentification(target)
-                : context.applyTargetMisidentification(target, subjectIds);
-        return new ApplicationResult(result, clearing);
     }
 
     public record ApplicationResult(
@@ -150,23 +148,15 @@ public final class TargetMisidentification extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(UsePacket packet) {
+        public static void handle(UsePacket packet, ServerReceiveContext received) {
             if (!MentaloutRequestGuard.acceptSkillUse(
-                    packet.getPacketListener(),
+                    received.listener(),
                     MentaloutRequestGuard.SkillUse.TARGET_MISIDENTIFICATION,
                     packet.requestSequence
             )) return;
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             var skill = AddonSkills.TARGET_MISIDENTIFICATION.get();
-            if (!skill.isEnabled(player)) {
-                feedback(player, "message.academy.mentalout.skill_unavailable");
-                return;
-            }
-            var context = MentaloutControlContext.get(player);
-            if (context == null || !context.hasEntries()) {
-                feedback(player, "message.academy.mentalout.roster_empty");
-                return;
-            }
+            if (MentaloutControlContext.requireRoster(player, skill) == null) return;
             var target = MentaloutTargeting.findLookedAtLivingExtended(player,
                     skill.hasProficiencyMilestone(player, 2) ? 80.0 : 64.0);
             if (target != null && COMBAT.preventsPvp(player, target)) return;
@@ -205,25 +195,10 @@ public final class TargetMisidentification extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public record UsePacket(long requestSequence) implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = AcademyStreamCodecs.LONG.map(
                 UsePacket::new,
-                UsePacket::getRequestSequence
+                UsePacket::requestSequence
         );
-        private final long requestSequence;
-
-        public UsePacket(long requestSequence) {
-            this.requestSequence = requestSequence;
-        }
-
-        public long getRequestSequence() {
-            return requestSequence;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return AddonPacketTypes.TARGET_MISIDENTIFICATION_USE.get();
-        }
     }
 }

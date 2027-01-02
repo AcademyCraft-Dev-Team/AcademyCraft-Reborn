@@ -1,12 +1,10 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv3;
 
-import org.lwjgl.glfw.GLFW;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
@@ -46,18 +44,15 @@ import org.academy.internal.common.ability.aeromanip.skills.lv2.BreathingBubble;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.*;
 
 public final class AtmosphereShield extends Skill {
@@ -90,6 +85,29 @@ public final class AtmosphereShield extends Skill {
         return Double.isFinite(maxCp) && damage > 0 && damage < (float) (maxCp * 0.02);
     }
 
+    @Override
+    public void initClient() {
+        var key = getKey();
+        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
+        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
+        var defaultBinding = InputSystem.combo(
+                InputSystem.InputType.KEYBOARD,
+                InputConstants.KEY_R,
+                InputConstants.RELEASE,
+                GLFW.GLFW_MOD_CONTROL);
+        var binding = Client.CONFIG.getKeyBindingMigratingDefaults(
+                Client.KEY_NAME_TOGGLE,
+                defaultBinding,
+                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
+                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT));
+        InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, unused -> Client.toggle());
+    }
+
+    @Override
+    public void initServer(MinecraftServerContext context) {
+        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+    }
+
     static final class NegationBudget {
         static final int ITERATION_POINTS = 20;
         private static final double COST = 5;
@@ -116,29 +134,6 @@ public final class AtmosphereShield extends Skill {
             charges[Math.floorMod(lastTick, charges.length)] += amount;
             spent += amount;
         }
-    }
-
-    @Override
-    public void initClient() {
-        var key = getKey();
-        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
-        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        var defaultBinding = InputSystem.combo(
-                InputSystem.InputType.KEYBOARD,
-                InputConstants.KEY_R,
-                InputConstants.RELEASE,
-                GLFW.GLFW_MOD_CONTROL);
-        var binding = Client.CONFIG.getKeyBindingMigratingDefaults(
-                Client.KEY_NAME_TOGGLE,
-                defaultBinding,
-                InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_N,
-                        InputConstants.RELEASE, GLFW.GLFW_MOD_ALT));
-        InputSystem.addKeyBinding(Client.KEY_NAME_TOGGLE, binding, unused -> Client.toggle());
-    }
-
-    @Override
-    public void initServer(MinecraftServerContext context) {
-        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
     public static final class Client {
@@ -192,8 +187,8 @@ public final class AtmosphereShield extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             Skills.ATMOSPHERE_SHIELD.get().toggle(player);
             if (!Skills.ATMOSPHERE_SHIELD.get().isEnabled(player)) stop(player);
         }
@@ -439,9 +434,9 @@ public final class AtmosphereShield extends Skill {
                     "stopped_projectile", 20, 1.0f)) return;
             TimedSkillEffectRuntime.schedule(player, 20, () -> {
                 if (projectile.isAlive()) {
-                        SkillSounds.ATMOSPHERE_SHIELD_DROP.pulse(player, projectile.position(), 3);
-                        projectile.discard();
-                    }
+                    SkillSounds.ATMOSPHERE_SHIELD_DROP.pulse(player, projectile.position(), 3);
+                    projectile.discard();
+                }
             });
         }
 
@@ -470,17 +465,11 @@ public final class AtmosphereShield extends Skill {
     private record StoppedProjectile(UUID ownerId, long expiresAt) {
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.ATMOSPHERE_SHIELD_TOGGLE.get();
         }
     }
 }

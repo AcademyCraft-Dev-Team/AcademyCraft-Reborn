@@ -15,10 +15,12 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -64,6 +66,61 @@ class StructureTransactionJournalTest {
         assertEquals(2,journal.readSnapshot().records().size());
         assertEquals(List.of(first),original.records(), "a cached complete observation must remain immutable");
         assertThrows(UnsupportedOperationException.class,() -> original.records().add(second));
+    }
+
+    @Test
+    void stalledRefreshDoesNotBlockOrQueueAnotherScanAndRetriesUnreadableDirectories() throws IOException {
+        var path = directory.resolve("active");
+        var saved = directory.resolve("saved");
+        var journal = new StructureTransactionJournal(path);
+        var jobs = new ArrayDeque<Runnable>();
+        assertTrue(journal.pollSnapshot(jobs::add).readable());
+        Files.move(path, saved);
+        for (int tick = 0; tick < 40; tick++) {
+            assertFalse(journal.pollSnapshot(jobs::add).readable());
+        }
+        assertEquals(1, jobs.size());
+        jobs.remove().run();
+        assertTrue(journal.healthy());
+        assertFalse(journal.pollSnapshot(jobs::add).readable());
+        assertFalse(journal.healthy());
+        Files.move(saved, path);
+        Files.writeString(path.resolve("broken.dat"), "invalid");
+        jobs.remove().run();
+        var recovered = journal.pollSnapshot(jobs::add);
+        assertTrue(recovered.readable());
+        assertTrue(journal.healthy());
+        assertEquals(List.of("broken.dat"), recovered.corruptFiles());
+        assertEquals(1, jobs.size());
+    }
+
+    @Test
+    void staleScansCannotOverwriteWritesOrRestoreDeletedTransactions() throws IOException {
+        var journal = new StructureTransactionJournal(directory);
+        var record = prepared(UUID.randomUUID(), List.of(cell(0, 0, 0, "minecraft:stone")));
+        var jobs = new ArrayDeque<Runnable>();
+        journal.pollSnapshot(jobs::add);
+        jobs.remove().run();
+        journal.persist(record);
+        assertEquals(List.of(record), journal.pollSnapshot(jobs::add).records());
+        jobs.remove().run();
+        journal.delete(record.transactionId());
+        assertTrue(journal.pollSnapshot(jobs::add).records().isEmpty());
+        assertFalse(journal.exists(record.transactionId()));
+        jobs.remove().run();
+        Files.writeString(directory.resolve("bad.dat"), "invalid");
+        var snapshot = journal.readSnapshot();
+        assertEquals(List.of("bad.dat"), snapshot.corruptFiles());
+        assertEquals(snapshot, journal.pollSnapshot(jobs::add));
+    }
+
+    @Test
+    void rejectedRefreshPreservesStartupRecoveryAndCanBeRetried() throws IOException {
+        var record = prepared(UUID.randomUUID(), List.of(cell(0, 0, 0, "minecraft:stone")));
+        new StructureTransactionJournal(directory).persist(record);
+        var journal = new StructureTransactionJournal(directory);
+        assertFalse(journal.pollSnapshot(job -> { throw new RejectedExecutionException(); }).readable());
+        assertEquals(List.of(record), journal.pollSnapshot(Runnable::run).records());
     }
 
     private static final ResourceLocation BACKEND = ResourceLocation.fromNamespaceAndPath("academy", "native_level");

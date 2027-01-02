@@ -2,30 +2,18 @@ package org.academy.internal.common.network.misaka;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.gui.screen.MisakaNetworkPanelScreen;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import java.util.*;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-
-@PacketTarget(ThreadType.CLIENT)
 public final class MisakaNetManageDataPacket
-        extends Packet<ClientPacketListener, MisakaNetManageDataPacket> {
+        implements Clientbound {
     public static final StreamCodec<ByteBuf, MisakaNetManageDataPacket> CODEC = StreamCodec.of(
             MisakaNetManageDataPacket::encode,
             MisakaNetManageDataPacket::decode
@@ -34,8 +22,6 @@ public final class MisakaNetManageDataPacket
 
     private final UUID misakaUuid;
     private final String networkLabel;
-
-    public String networkLabel() { return networkLabel; }
     private final int pageIndex;
     private final int totalCount;
     private final float totalMskPerSecond;
@@ -50,7 +36,6 @@ public final class MisakaNetManageDataPacket
     private final List<String> adminNames;
     private final List<MemberSummary> members;
     private final boolean viewerCanEditMembers;
-
     public MisakaNetManageDataPacket(
             UUID misakaUuid,
             String networkLabel,
@@ -223,6 +208,10 @@ public final class MisakaNetManageDataPacket
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
+    public String networkLabel() {
+        return networkLabel;
+    }
+
     public UUID misakaUuid() {
         return misakaUuid;
     }
@@ -285,11 +274,6 @@ public final class MisakaNetManageDataPacket
 
     public int allocatedSum() {
         return MisakaNetworkAllocations.sum(toMap(playerPercents));
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, MisakaNetManageDataPacket> getPacketType() {
-        return PacketTypes.MISAKA_NET_MANAGE_DATA.get();
     }
 
     public record SisterSummary(

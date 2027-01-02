@@ -19,6 +19,7 @@ public final class AcademyMixinPlugin implements IMixinConfigPlugin, IExtension 
 
     @Override
     public void onLoad(String mixinPackage) {
+        if (AcademyCoremodProvider.TRANSFORMER.isEmpty()) return;
         var transformer = (IMixinTransformer) MixinEnvironment.getCurrentEnvironment().getActiveTransformer();
         ((Extensions) transformer.getExtensions()).add(this);
     }
@@ -27,7 +28,7 @@ public final class AcademyMixinPlugin implements IMixinConfigPlugin, IExtension 
     public void acceptTargets(Set<String> own, Set<String> others) {
         var targets = new HashSet<>(others);
         targets.addAll(own);
-        AcademyCoremodProvider.TRANSFORMER.deferToMixin(targets);
+        AcademyCoremodProvider.TRANSFORMER.ifPresent(transformer -> transformer.deferToMixin(targets));
     }
 
     @Override
@@ -44,7 +45,7 @@ public final class AcademyMixinPlugin implements IMixinConfigPlugin, IExtension 
     public void postApply(ITargetClassContext context) {
         var node = context.getClassNode();
         integrity.restore(node);
-        AcademyCoremodProvider.TRANSFORMER.apply(node);
+        AcademyCoremodProvider.TRANSFORMER.ifPresent(transformer -> transformer.apply(node));
     }
 
     @Override public void export(MixinEnvironment env, String name, boolean force, ClassNode node) {}

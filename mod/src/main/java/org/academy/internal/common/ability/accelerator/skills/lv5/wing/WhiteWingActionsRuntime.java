@@ -42,6 +42,7 @@ public final class WhiteWingActionsRuntime {
         long sequence;
         long controlSequence = -1;
         WingFlightService.@Nullable Session flight;
+        @Nullable AbilityActorContext externalActor;
         @Nullable AbilityExecutionHandle running;
         AbilityResourceAccount.@Nullable Debit debit;
         @Nullable WhiteWingAction action;
@@ -71,6 +72,10 @@ public final class WhiteWingActionsRuntime {
         if (!subject.isAlive() || subject.isRemoved() || subject.isSpectator() || subject.isPassenger()) return false;
         if (CategoryDamageRuntime.electricalInterruptionTicks(subject) > 0)
             return false;
+        var existing = SESSIONS.get(subject);
+        if (existing != null && existing.externalActor != null && existing.flight != null) {
+            return existing.level == subject.level() && existing.externalActor.resource().current() > 1e-5;
+        }
         if (subject instanceof ServerPlayer player) return !player.hasDisconnected() && WhiteWing.Server.isActive(player)
                 && AbilitySystemServer.getSystem(player).getPlayerStatus(player.getUUID()) != AbilityData.Status.OVERLOAD;
         var state = EntityAbilityService.inspect(subject).orElse(null);
@@ -86,11 +91,27 @@ public final class WhiteWingActionsRuntime {
 
     private static @Nullable AbilityActorContext authoritative(AbilityActorContext requested) {
         if (requested.skill() != Skills.WHITE_WING.get() || !requested.level().getServer().isSameThread()) return null;
+        var existing = SESSIONS.get(requested.subject());
+        if (existing != null && existing.externalActor != null && existing.level == requested.level()) {
+            return existing.externalActor;
+        }
         if (requested.subject() instanceof ServerPlayer player) return context(player);
         var subject = requested.subject();
         var state = EntityAbilityService.inspect(subject).orElse(null);
         return state == null ? null : new AbilityActorContext(subject, Skills.WHITE_WING.get(), state.profile().abilityPower(),
                 state.profile().damageMultiplier(), state.milestone(Skills.WHITE_WING.get().getKey()), state.cp());
+    }
+
+    public static void activate(AbilityActorContext actor) {
+        var skill = Skills.WHITE_WING.get();
+        if (actor.skill() != skill || !actor.level().getServer().isSameThread()) return;
+        var subject = actor.subject();
+        var session = session(subject);
+        session.externalActor = actor;
+        if (session.flight != null) return;
+        session.flight = WingFlightService.start(actor, skill.getKey(), 1, 1);
+        publish(subject, session, 0);
+        if (session.flight != null) SkillSounds.WHITE_WING_OPEN.play(subject);
     }
 
     public static void activate(LivingEntity subject) {
@@ -440,6 +461,7 @@ public final class WhiteWingActionsRuntime {
         finally {
             if (session.flight != null) session.flight.stop();
             session.flight = null;
+            session.externalActor = null;
             if (session.guard != null && !session.guard.standalone) endGuard(subject, session);
             else finishState(subject, session);
         }

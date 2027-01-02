@@ -19,17 +19,8 @@ final class SubLevelMiningRules {
         float hardness = state.getDestroySpeed(storage, position);
         if (!Float.isFinite(hardness) || hardness < 0.0f && !player.hasInfiniteMaterials()) return false;
         if (player.blockActionRestricted(storage, position, player.gameMode.getGameModeForPlayer())) return false;
-        var tool = player.getMainHandItem();
-
-        if (!tool.isEmpty() && !tool.getItem().canAttackBlock(state, storage, position, player)) return false;
         return state.hasBlockEntity() ? blockEntity != null && !blockEntity.isRemoved()
                 && blockEntity.getType().isValid(state) : blockEntity == null;
-    }
-
-    static double increment(float hardness, float speed, boolean harvest) {
-        if (!Float.isFinite(hardness) || hardness < 0.0f || !Float.isFinite(speed) || speed < 0.0f) return 0.0;
-        if (hardness == 0.0f) return 1.0;
-        return (double) speed / hardness / (harvest ? 30.0 : 100.0);
     }
 
     static boolean acceptsMessages(ServerPlayer player) {
@@ -44,6 +35,6 @@ final class SubLevelMiningRules {
     }
 
     static boolean sameTool(ItemStack current, ItemStack expected) {
-        return ItemStack.matches(current, expected);
+        return !expected.shouldCauseBlockBreakReset(current);
     }
 }

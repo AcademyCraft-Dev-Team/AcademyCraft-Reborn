@@ -25,8 +25,12 @@ public final class ElectromasterArcEffects {
     }
 
     public static void spawnSkyStrike(ServerLevel level, Vec3 impact, SkyStrikeProfile profile) {
+        spawnSkyStrike(level, impact, profile, profile.ringEndRadius());
+    }
+
+    public static void spawnSkyStrike(ServerLevel level, Vec3 impact, SkyStrikeProfile profile, float radius) {
         var random = level.getRandom();
-        SkyStrikeVisualPacket.broadcast(level, impact, profile);
+        SkyStrikeVisualPacket.broadcast(level, impact, profile, radius);
         level.playSound(
                 null,
                 impact.x,

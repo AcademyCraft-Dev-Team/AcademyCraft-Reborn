@@ -1,6 +1,7 @@
 package org.academy.internal.common.sublevel;
 
 import org.academy.api.common.data.TagValues;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
@@ -53,7 +54,7 @@ public final class SubLevelFractures {
     public static void advance(SubLevelRuntime runtime) {
         if (runtime.host().getGameTime() % 20 == 0) recover(runtime);
         var queue = QUEUES.get(runtime);
-        if (queue == null || queue.isEmpty()) return;
+        if (queue == null || queue.isEmpty() || observation(runtime.host().getServer()).uncertain()) return;
         var id = queue.getFirst(); queue.remove(id);
         try { splitDisconnected(runtime, id); }
         catch (RuntimeException failure) { AcademyCraft.LOGGER.error("Native topology retained after failed preflight: {}", id, failure); }
@@ -376,7 +377,7 @@ public final class SubLevelFractures {
         long tick = server.getTickCount();
         var cached = OBSERVATIONS.get(server);
         if (cached == null || tick < cached.tick() || tick - cached.tick() >= 20) {
-            var snapshot = journal(server).readSnapshot();
+            var snapshot = journal(server).pollSnapshot(Util.ioPool());
             var pending = new LinkedHashMap<ResourceLocation, Set<SubLevelId>>();
             boolean uncertain = !snapshot.readable() || !snapshot.corruptFiles().isEmpty();
             try {
@@ -396,12 +397,22 @@ public final class SubLevelFractures {
 
     private static void persist(SubLevelRuntime runtime, StructureTransactionJournal journal,
                                 StructureTransactionJournal.Record record) throws IOException {
-        try { journal.persist(record); }
-        finally { OBSERVATIONS.remove(runtime.host().getServer()); }
+        OBSERVATIONS.remove(runtime.host().getServer());
+        try {
+            journal.persist(record);
+        } catch (IOException | RuntimeException failure) {
+            journal.readSnapshot();
+            throw failure;
+        }
     }
 
     private static void delete(SubLevelRuntime runtime, StructureTransactionJournal journal, UUID id) throws IOException {
-        try { journal.delete(id); }
-        finally { OBSERVATIONS.remove(runtime.host().getServer()); }
+        OBSERVATIONS.remove(runtime.host().getServer());
+        try {
+            journal.delete(id);
+        } catch (IOException | RuntimeException failure) {
+            journal.readSnapshot();
+            throw failure;
+        }
     }
 }

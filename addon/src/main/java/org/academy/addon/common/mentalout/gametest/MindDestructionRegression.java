@@ -23,16 +23,12 @@ import org.academy.api.server.ability.AbilityResourceAccount;
 import org.academy.api.server.time.TemporalApi;
 import org.academy.api.server.time.TemporalChannel;
 import org.jspecify.annotations.Nullable;
-
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-
-import static org.academy.AcademyServices.ABILITIES;
-import static org.academy.AcademyServices.ABILITY_TESTS;
-import static org.academy.AcademyServices.COMBAT;
-import static org.academy.AcademyServices.SKILL_ACTIONS;
+import static org.academy.AcademyServices.*;
 
 final class MindDestructionRegression {
     private static final ResourceLocation SOURCE = AcademyCraft.academy("test_mind_destruction");
@@ -253,8 +249,7 @@ final class MindDestructionRegression {
 
     private static void input(ServerPlayer player, long sequence, int mask) {
         var packet = new MentalResistanceManager.InputPacket(sequence, mask);
-        packet.setPacketListener(player.connection);
-        MentalResistanceManager.Server.input(packet);
+        MentalResistanceManager.Server.input(packet, new ServerReceiveContext(player.connection));
     }
 
     private static Map<?, ?> effects() {

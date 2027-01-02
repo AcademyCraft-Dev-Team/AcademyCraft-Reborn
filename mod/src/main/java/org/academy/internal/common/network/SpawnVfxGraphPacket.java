@@ -1,43 +1,39 @@
 package org.academy.internal.common.network;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.academy.api.server.util.ServerPlayerUtil;
+import org.academy.internal.client.render.effect.VfxContexts;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
+import org.misaka.api.client.network.ClientReceiveContext;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 import org.slf4j.Logger;
-
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.IntFunction;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, SpawnVfxGraphPacket> {
-    private static final Logger LOGGER = AcademyCraft.getLogger();
+public final class SpawnVfxGraphPacket implements Clientbound {
     private static final StreamCodec<ByteBuf, Map<String, Float>> PARAM_CODEC =
             ByteBufCodecs.map((IntFunction<Map<String, Float>>) HashMap::new,
                     ByteBufCodecs.STRING_UTF8, ByteBufCodecs.FLOAT, 16);
-
     public static final StreamCodec<ByteBuf, SpawnVfxGraphPacket> CODEC = StreamCodec.of(
             (buffer, packet) -> {
                 ResourceLocation.STREAM_CODEC.encode(buffer, packet.assetId);
@@ -48,6 +44,7 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
                 ByteBufCodecs.FLOAT.encode(buffer, packet.scale);
                 ByteBufCodecs.FLOAT.encode(buffer, packet.lifetimeSeconds);
                 PARAM_CODEC.encode(buffer, packet.floatParams);
+                packet.source.ifPresent(source -> source.write(buffer));
             },
             buffer -> new SpawnVfxGraphPacket(
                     ResourceLocation.STREAM_CODEC.decode(buffer),
@@ -57,9 +54,10 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
                     ByteBufCodecs.VAR_INT.decode(buffer),
                     ByteBufCodecs.FLOAT.decode(buffer),
                     ByteBufCodecs.FLOAT.decode(buffer),
-                    PARAM_CODEC.decode(buffer)
+                    PARAM_CODEC.decode(buffer), GraphPlayback.read(buffer)
             )
     );
+    private static final Logger LOGGER = AcademyCraft.getLogger();
     private static final double BROADCAST_RANGE = 96.0;
     private static boolean clientInitialized;
 
@@ -71,6 +69,7 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
     private final float scale;
     private final float lifetimeSeconds;
     private final Map<String, Float> floatParams;
+    private final Optional<GraphPlayback> source;
 
     SpawnVfxGraphPacket(ResourceLocation assetId, Vec3 position, Vec3 direction, int followEntityId,
                         float scale, float lifetimeSeconds, Map<String, Float> floatParams) {
@@ -80,6 +79,13 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
 
     SpawnVfxGraphPacket(ResourceLocation assetId, Vec3 position, Vec3 direction, Vec3 localXDirection,
                         int followEntityId, float scale, float lifetimeSeconds, Map<String, Float> floatParams) {
+        this(assetId, position, direction, localXDirection, followEntityId, scale, lifetimeSeconds, floatParams, Optional.empty());
+    }
+
+    private SpawnVfxGraphPacket(ResourceLocation assetId, Vec3 position, Vec3 direction, Vec3 localXDirection,
+                                int followEntityId, float scale, float lifetimeSeconds,
+                                Map<String, Float> floatParams, Optional<GraphPlayback> source) {
+        this.source = source;
         this.assetId = assetId;
         this.position = position;
         this.direction = direction;
@@ -94,38 +100,7 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
         if (clientInitialized) return;
         clientInitialized = true;
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
-    }
-
-    public ResourceLocation assetId() {
-        return assetId;
-    }
-
-    public Vec3 position() {
-        return position;
-    }
-
-    public Vec3 direction() {
-        return direction;
-    }
-
-    public Vec3 localXDirection() {
-        return localXDirection;
-    }
-
-    public int followEntityId() {
-        return followEntityId;
-    }
-
-    public float scale() {
-        return scale;
-    }
-
-    public float lifetimeSeconds() {
-        return lifetimeSeconds;
-    }
-
-    public Map<String, Float> floatParams() {
-        return floatParams;
+        VfxContexts.onWorldReset(Client.REVISIONS::clear);
     }
 
     public static void broadcast(ServerLevel level, ResourceLocation assetId, Vec3 position) {
@@ -148,36 +123,35 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
     public static void broadcast(ServerLevel level, ResourceLocation assetId, Vec3 position,
                                  Vec3 direction, Vec3 localXDirection, int followEntityId, float scale,
                                  float lifetimeSeconds, Map<String, Float> floatParams) {
-        var packet = new SpawnVfxGraphPacket(assetId, position, direction, localXDirection,
-                followEntityId, scale, lifetimeSeconds, floatParams);
-        var broadcastRange = BROADCAST_RANGE + Math.clamp(scale, 0.0, 128.0);
-        var rangeSquared = broadcastRange * broadcastRange;
-        for (var observer : level.players()) {
-            if (!ServerPlayerUtil.isOnline(observer)) continue;
-            if (packet.distanceToEffectSquared(observer.position()) <= rangeSquared) {
-                MisakaNetworkServer.send(observer, packet);
-            }
-        }
+        broadcast(level, new SpawnVfxGraphPacket(assetId, position, direction, localXDirection,
+                followEntityId, scale, lifetimeSeconds, floatParams), Optional.empty());
     }
 
-    double distanceToEffectSquared(Vec3 observer) {
-        var length = floatParams.getOrDefault("length", 0f) * (double) scale;
-        if (!Double.isFinite(length) || length <= 0 || direction.lengthSqr() < 1.0e-8)
-            return observer.distanceToSqr(position);
-        var axis = direction.normalize();
-        var along = Math.clamp(observer.subtract(position).dot(axis), 0, length);
-        return observer.distanceToSqr(position.add(axis.scale(along)));
+    public static void broadcastRefresh(ServerLevel level, ResourceLocation assetId, Vec3 position, Vec3 direction,
+                                        int followEntityId, float scale, float lifetimeSeconds,
+                                        Map<String, Float> floatParams, long cast, long revision) {
+        var expiresAt = level.getGameTime() + Math.max(1L, (long) Math.ceil(lifetimeSeconds * 20f));
+        var refresh = new GraphPlayback.Refresh(cast, revision, expiresAt);
+        broadcast(level, new SpawnVfxGraphPacket(assetId, position, direction, followEntityId,
+                scale, lifetimeSeconds, floatParams), Optional.of(refresh));
+    }
+
+    private static void broadcast(ServerLevel level, SpawnVfxGraphPacket request, Optional<GraphPlayback.Refresh> refresh) {
+        var follow = request.followEntityId < 0 ? null : level.getEntity(request.followEntityId);
+        if (request.followEntityId >= 0 && (follow == null || follow.isRemoved())) return;
+        var packet = request.from(new GraphPlayback(level.dimension().location(),
+                Optional.ofNullable(follow).map(Entity::getUUID), refresh));
+        var broadcastRange = BROADCAST_RANGE + Math.clamp(packet.scale, 0.0, 128.0);
+        var rangeSquared = broadcastRange * broadcastRange;
+        MisakaNetworkServer.broadcast(level.players(), observer -> ServerPlayerUtil.isOnline(observer)
+                && packet.distanceToEffectSquared(observer.position()) <= rangeSquared, packet);
     }
 
     public static void send(ServerPlayer observer, ResourceLocation assetId, Vec3 position,
                             Vec3 direction, float scale, float lifetimeSeconds, Map<String, Float> floatParams) {
         MisakaNetworkServer.send(observer, new SpawnVfxGraphPacket(assetId, position, direction,
-                -1, scale, lifetimeSeconds, floatParams));
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, SpawnVfxGraphPacket> getPacketType() {
-        return PacketTypes.SPAWN_VFX_GRAPH.get();
+                -1, scale, lifetimeSeconds, floatParams).from(new GraphPlayback(
+                observer.level().dimension().location(), Optional.empty(), Optional.empty())));
     }
 
     private static boolean valid(SpawnVfxGraphPacket packet) {
@@ -222,26 +196,93 @@ public final class SpawnVfxGraphPacket extends Packet<ClientPacketListener, Spaw
         return new Quaternionf().fromAxisAngleRad(forward, angle).mul(rotation).normalize();
     }
 
+    Optional<GraphPlayback> source() {
+        return source;
+    }
+
+    SpawnVfxGraphPacket from(GraphPlayback source) {
+        return new SpawnVfxGraphPacket(assetId, position, direction, localXDirection, followEntityId, scale,
+                lifetimeSeconds, floatParams, Optional.of(source));
+    }
+
+    public ResourceLocation assetId() {
+        return assetId;
+    }
+
+    public Vec3 position() {
+        return position;
+    }
+
+    public Vec3 direction() {
+        return direction;
+    }
+
+    public Vec3 localXDirection() {
+        return localXDirection;
+    }
+
+    public int followEntityId() {
+        return followEntityId;
+    }
+
+    public float scale() {
+        return scale;
+    }
+
+    public float lifetimeSeconds() {
+        return lifetimeSeconds;
+    }
+
+    public Map<String, Float> floatParams() {
+        return floatParams;
+    }
+
+    double distanceToEffectSquared(Vec3 observer) {
+        var length = floatParams.getOrDefault("length", 0f) * (double) scale;
+        if (!Double.isFinite(length) || length <= 0 || direction.lengthSqr() < 1.0e-8)
+            return observer.distanceToSqr(position);
+        var axis = direction.normalize();
+        var along = Math.clamp(observer.subtract(position).dot(axis), 0, length);
+        return observer.distanceToSqr(position.add(axis.scale(along)));
+    }
+
     public static final class Client {
-        public static void spawn(ResourceLocation assetId, Vec3 position, Vec3 direction, float scale, float lifetime,
-                                 Map<String, Float> parameters) {
-            handle(new SpawnVfxGraphPacket(assetId, position, direction, -1, scale, lifetime, parameters));
-        }
+        private static final GraphPlayback.Tracker REVISIONS = new GraphPlayback.Tracker(16384);
 
         private Client() {
         }
 
+        public static void spawn(ResourceLocation assetId, Vec3 position, Vec3 direction, float scale, float lifetime,
+                                 Map<String, Float> parameters) {
+            play(new SpawnVfxGraphPacket(assetId, position, direction, -1, scale, lifetime, parameters));
+        }
+
         @SubscribePacket
-        public static void handle(SpawnVfxGraphPacket packet) {
+        public static void handle(SpawnVfxGraphPacket packet, ClientReceiveContext received) {
+            if (received.listener() == Minecraft.getInstance().getConnection()) play(packet);
+        }
+
+        private static void play(SpawnVfxGraphPacket packet) {
             if (!valid(packet)) return;
             var minecraft = Minecraft.getInstance();
             if (minecraft.level == null) return;
             try {
                 var manager = VfxGraphManager.INSTANCE;
                 var follow = packet.followEntityId >= 0 ? minecraft.level.getEntity(packet.followEntityId) : null;
+                if (packet.followEntityId >= 0 && (follow == null || follow.isRemoved())) return;
+                var dimension = minecraft.level.dimension().location();
+                var subject = Optional.ofNullable(follow).map(Entity::getUUID);
+                var refresh = packet.source.flatMap(GraphPlayback::refresh);
+                var instance = packet.floatParams.get("instance_id");
+                if (refresh.isEmpty() && instance != null
+                        && (instance < 0 || instance > 0xFFFFFF || instance != instance.intValue())) return;
+                if (packet.source.isPresent() && !REVISIONS.accept(packet.assetId, packet.source.orElseThrow(),
+                        dimension, subject, minecraft.level.getGameTime())) return;
                 ActiveEffect effect;
-                if (packet.floatParams.containsKey("instance_id")) {
-                    var refreshKey = packet.followEntityId + ":" + packet.floatParams.get("instance_id");
+                if (refresh.isPresent() || instance != null) {
+                    var owner = subject.map(Object::toString).orElse("world");
+                    var id = refresh.isPresent() ? "cast:" + refresh.orElseThrow().cast() : "legacy:" + instance.intValue();
+                    var refreshKey = dimension + ":" + owner + ":" + id;
                     effect = manager.spawnOrRefresh(packet.assetId, packet.position.toVector3f(), refreshKey);
                     effect.follow(follow);
                 } else if (follow != null) {

@@ -1,14 +1,11 @@
 package org.academy.addon.common.mentalout.control;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,28 +17,25 @@ import org.academy.addon.common.mentalout.resistance.MentalResistanceManager;
 import org.academy.addon.common.mentalout.skills.lv1.MentalIntervention;
 import org.academy.addon.common.mentalout.skills.lv2.SensoryDistortion;
 import org.academy.addon.common.mentalout.targeting.MentaloutTargeting;
-import org.academy.addon.registry.AddonPacketTypes;
 import org.academy.addon.registry.AddonSkillSounds;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.registry.AddonSoundEvents;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.ability.SkillProficiencyProfile;
 import org.academy.api.common.entitycontrol.*;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.COMBAT;
 
@@ -228,7 +222,8 @@ public final class MentalIntrusionManager {
                 SkillProficiencyProfile.CostKind.MAINTENANCE,
                 MentaloutConfig.sensoryDistortionCost(player, level)
         );
-        cost *= MentaloutControlCost.multiplier(player, target);
+        cost = MentaloutControlCost.capSingleEntityCost(player,
+                cost * MentaloutControlCost.multiplier(player, target));
         if (!ABILITIES.system(player).replacePermanentOccupation(
                 player.getUUID(),
                 cost,
@@ -278,15 +273,19 @@ public final class MentalIntrusionManager {
         return session == null ? null : session.target;
     }
 
+    static double maximumDistance(ServerPlayer player) {
+        var configured = MentaloutConfig.intrusionMaximumDistance(player);
+        return AddonSkills.MENTAL_INTRUSION.get().hasProficiencyMilestone(player, 2)
+                ? Math.max(128.0, configured) : configured;
+    }
+
     public static void tick(MinecraftServer server) {
         MentalPerceptionRuntime.tick(server);
         var now = server.overworld().getGameTime();
         for (var session : List.copyOf(SESSIONS.values())) {
             var player = session.player;
             var target = session.target;
-            var maxDistance = AddonSkills.MENTAL_INTRUSION.get().hasProficiencyMilestone(player, 2)
-                    ? Math.max(128.0, MentaloutConfig.intrusionMaximumDistance(player))
-                    : MentaloutConfig.intrusionMaximumDistance(player);
+            var maxDistance = maximumDistance(player);
             var protectedTarget = MentalControlRuntime.isProtectedTarget(target);
             var pvpProtected = COMBAT.preventsPvp(player, target);
             if (!player.isAlive()
@@ -312,9 +311,7 @@ public final class MentalIntrusionManager {
         for (var session : List.copyOf(DISTORTIONS.values())) {
             var player = session.player;
             var target = session.target;
-            var maxDistance = AddonSkills.MENTAL_INTRUSION.get().hasProficiencyMilestone(player, 2)
-                    ? Math.max(128.0, MentaloutConfig.intrusionMaximumDistance(player))
-                    : MentaloutConfig.intrusionMaximumDistance(player);
+            var maxDistance = maximumDistance(player);
             var protectedTarget = MentalControlRuntime.isProtectedTarget(target);
             var pvpProtected = COMBAT.preventsPvp(player, target);
             if (!player.isAlive()
@@ -514,13 +511,13 @@ public final class MentalIntrusionManager {
         }
 
         @SubscribePacket
-        public static void toggle(TogglePacket packet) {
+        public static void toggle(TogglePacket packet, ServerReceiveContext received) {
             if (!MentaloutRequestGuard.acceptSkillUse(
-                    packet.getPacketListener(),
+                    received.listener(),
                     MentaloutRequestGuard.SkillUse.MENTAL_INTRUSION,
                     packet.sequence
             )) return;
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             switch (MentalIntrusionManager.toggle(player)) {
                 case INVALID_TARGET -> feedback(player, "message.academy.mentalout.invalid_target");
                 case PROTECTED -> feedback(player, "message.academy.mentalout.protected_target");
@@ -533,13 +530,13 @@ public final class MentalIntrusionManager {
         }
 
         @SubscribePacket
-        public static void distortion(DistortionPacket packet) {
+        public static void distortion(DistortionPacket packet, ServerReceiveContext received) {
             if (!MentaloutRequestGuard.acceptSkillUse(
-                    packet.getPacketListener(),
+                    received.listener(),
                     MentaloutRequestGuard.SkillUse.SENSORY_DISTORTION,
                     packet.sequence
             )) return;
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             switch (MentalIntrusionManager.toggleDistortion(player)) {
                 case INVALID_TARGET -> feedback(player, "message.academy.mentalout.invalid_target");
                 case PROTECTED -> feedback(player, "message.academy.mentalout.protected_target");
@@ -551,9 +548,9 @@ public final class MentalIntrusionManager {
         }
 
         @SubscribePacket
-        public static void ready(ReadyPacket packet) {
+        public static void ready(ReadyPacket packet, ServerReceiveContext received) {
             MentalIntrusionManager.ready(
-                    packet.getPacketListener().getPlayer(),
+                    received.player(),
                     packet.sessionId,
                     packet.revision,
                     packet.ready
@@ -561,9 +558,9 @@ public final class MentalIntrusionManager {
         }
 
         @SubscribePacket
-        public static void clientStop(ClientStopPacket packet) {
+        public static void clientStop(ClientStopPacket packet, ServerReceiveContext received) {
             MentalIntrusionManager.stopFromClient(
-                    packet.getPacketListener().getPlayer(),
+                    received.player(),
                     packet.sessionId,
                     packet.revision
             );
@@ -601,8 +598,7 @@ public final class MentalIntrusionManager {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = AcademyStreamCodecs.LONG.map(
                 TogglePacket::new,
                 packet -> packet.sequence
@@ -612,15 +608,9 @@ public final class MentalIntrusionManager {
         public TogglePacket(long sequence) {
             this.sequence = sequence;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_INTRUSION_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class DistortionPacket extends Packet<ServerGamePacketListenerImpl, DistortionPacket> {
+    public static final class DistortionPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, DistortionPacket> CODEC = AcademyStreamCodecs.LONG.map(
                 DistortionPacket::new,
                 packet -> packet.sequence
@@ -630,15 +620,9 @@ public final class MentalIntrusionManager {
         public DistortionPacket(long sequence) {
             this.sequence = sequence;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, DistortionPacket> getPacketType() {
-            return AddonPacketTypes.SENSORY_DISTORTION_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ReadyPacket extends Packet<ServerGamePacketListenerImpl, ReadyPacket> {
+    public static final class ReadyPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ReadyPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -656,15 +640,9 @@ public final class MentalIntrusionManager {
             this.revision = revision;
             this.ready = ready;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ReadyPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_INTRUSION_READY.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ClientStopPacket extends Packet<ServerGamePacketListenerImpl, ClientStopPacket> {
+    public static final class ClientStopPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ClientStopPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -679,15 +657,9 @@ public final class MentalIntrusionManager {
             this.sessionId = sessionId;
             this.revision = revision;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ClientStopPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_INTRUSION_CLIENT_STOP.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class BeginPacket extends Packet<ClientPacketListener, BeginPacket> {
+    public static final class BeginPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, BeginPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -713,15 +685,9 @@ public final class MentalIntrusionManager {
             this.targetEntityId = targetEntityId;
             this.targetUuid = targetUuid;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, BeginPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_INTRUSION_BEGIN.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class EndPacket extends Packet<ClientPacketListener, EndPacket> {
+    public static final class EndPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, EndPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.sessionId);
@@ -736,15 +702,9 @@ public final class MentalIntrusionManager {
             this.sessionId = sessionId;
             this.revision = revision;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, EndPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_INTRUSION_END.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class PerceptionPacket extends Packet<ClientPacketListener, PerceptionPacket> {
+    public static final class PerceptionPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, PerceptionPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.hiddenUuid);
@@ -779,11 +739,6 @@ public final class MentalIntrusionManager {
             this.active = active;
             this.suppressAmbient = suppressAmbient;
             this.revision = revision;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, PerceptionPacket> getPacketType() {
-            return AddonPacketTypes.MENTAL_PERCEPTION_UPDATE.get();
         }
     }
 

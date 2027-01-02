@@ -18,7 +18,7 @@ import java.util.Map;
 
 public final class WingFlightAnimations {
     public static final ResourceLocation RESOURCE = ResourceLocation.fromNamespaceAndPath("academy", "geo/entity/wing_flight.geo.json");
-    private static final ResourceLocation ANIMATIONS = ResourceLocation.fromNamespaceAndPath("academy", "animations/entity/wing_flight.animation.json");
+    public static final ResourceLocation ANIMATIONS = ResourceLocation.fromNamespaceAndPath("academy", "animations/entity/wing_flight.animation.json");
 
     private WingFlightAnimations() {
     }

@@ -16,6 +16,7 @@ import org.academy.api.client.render.entitycut.EntityVisualSnapshot;
 import org.academy.api.client.render.entitycut.EntityVisualSnapshotProvider;
 import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.api.common.geometry.MaterialGrid;
+import org.academy.internal.client.animation.EntityRenderContext;
 import org.academy.internal.client.render.erosion.AnimatedMaterialSurface;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.erosion.LivingErosion.Frame;
@@ -54,28 +55,28 @@ public final class VanillaEntitySnapshot implements EntityVisualSnapshotProvider
                 entity.getPosition(partialTick), entity.getDeltaMovement().scale(20), collector.omitted));
     }
 
-    public record Damage(Frame frame, MaterialGrid solid, MaterialGrid original, int entityId, float partialTick) {}
+    public record Damage(Frame frame, MaterialGrid solid, MaterialGrid original, LivingEntity actor, float partialTick) {}
 
     public static boolean submitDamaged(Damage damage, PoseStack root, SubmitNodeCollector out,
                                          Consumer<SubmitNodeCollector> submitLocal) {
         var level = Minecraft.getInstance().level;
         double now = level == null ? 0 : (double)level.getGameTime() + damage.partialTick;
-        var entity = level == null ? null : level.getEntity(damage.entityId);
-        if (entity instanceof LivingEntity actor) {
-            var provided = EntitySnapshotCapture.custom(actor, damage.partialTick);
-            if (provided.isPresent()) {
-                AnimatedMaterialSurface.submit(actor, provided.get(), damage.frame, damage.solid,
-                        damage.original, now, root, out);
-                return true;
-            }
+        var actor = damage.actor;
+        var provided = EntitySnapshotCapture.custom(actor, damage.partialTick);
+        if (provided.isPresent()) {
+            AnimatedMaterialSurface.submit(actor, provided.get(), damage.frame, damage.solid,
+                    damage.original, now, root, out);
+            return true;
         }
         var collector = new Collector();
         try (collector) {
             submitLocal.accept(new SubmitNodeCollector(collector));
         }
         if (collector.omitted != 0 || collector.triangles.isEmpty()) return false;
-        var raw = new EntityVisualSnapshot(new CutMesh(collector.triangles), collector.materials, Vec3.ZERO, 0);
-        AnimatedMaterialSurface.submit(entity == null ? damage : entity, raw, damage.frame, damage.solid,
+        var state = EntityRenderContext.current(actor);
+        var origin = state == null ? actor.getPosition(damage.partialTick) : new Vec3(state.x, state.y, state.z);
+        var raw = new EntityVisualSnapshot(new CutMesh(collector.triangles), collector.materials, origin, 0);
+        AnimatedMaterialSurface.submit(actor, raw, damage.frame, damage.solid,
                 damage.original, now, root, out);
         return true;
     }

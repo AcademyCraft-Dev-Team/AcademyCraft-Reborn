@@ -8,7 +8,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
-public final class GpuDevice implements AutoCloseable {
+public class GpuDevice implements AutoCloseable {
     private final Map<RenderPipeline, CompiledRenderPipeline> programs = new IdentityHashMap<>();
     private final CommandEncoder encoder = new CommandEncoder();
     private static final DeviceInfo INFO = new DeviceInfo(false, 1.0);
@@ -29,8 +29,17 @@ public final class GpuDevice implements AutoCloseable {
 
     public GpuBuffer createBuffer(Supplier<String> name, int usage, ByteBuffer bytes) {
         var buffer = createBuffer(name, usage, bytes.remaining());
-        encoder.writeToBuffer(buffer.slice(), bytes);
-        return buffer;
+        try {
+            createCommandEncoder().writeToBuffer(buffer.slice(), bytes);
+            return buffer;
+        } catch (Throwable failure) {
+            try {
+                buffer.close();
+            } catch (Throwable closeFailure) {
+                failure.addSuppressed(closeFailure);
+            }
+            throw failure;
+        }
     }
 
     public GpuTexture createTexture(Supplier<String> label, int usage, GpuFormat format, int width, int height, int layers, int mips) {

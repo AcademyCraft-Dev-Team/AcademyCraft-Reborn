@@ -24,9 +24,7 @@ import org.academy.addon.registry.AddonSkills;
 import org.academy.addon.server.ability.DarkmatterGraphEffects;
 import org.academy.api.common.damage.SkillDamageSource;
 import org.jspecify.annotations.Nullable;
-
 import java.util.UUID;
-
 import static org.academy.AcademyServices.SKILL_ACTIONS;
 
 public final class DarkmatterFeatherProjectile extends AbstractArrow implements ItemSupplier {
@@ -51,7 +49,9 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
         builder.define(PASSED_TARGET, false);
     }
 
-    public boolean hasPassedTarget() { return entityData.get(PASSED_TARGET); }
+    public boolean hasPassedTarget() {
+        return entityData.get(PASSED_TARGET);
+    }
 
     @Override
     protected boolean canHitEntity(Entity entity) {
@@ -62,7 +62,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     public void configure(
             ServerPlayer owner,
             @Nullable LivingEntity target,
-            Vec3 direction,
+            @Nullable Vec3 direction,
             float damage,
             float exposureBurstDamage
     ) {
@@ -72,7 +72,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     public void configure(
             ServerPlayer owner,
             @Nullable LivingEntity target,
-            Vec3 direction,
+            @Nullable Vec3 direction,
             float damage,
             float exposureBurstDamage,
             boolean outputAdjustmentBypassed
@@ -83,7 +83,7 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
     public void configure(
             LivingEntity owner,
             @Nullable LivingEntity target,
-            Vec3 direction,
+            @Nullable Vec3 direction,
             float damage,
             float exposureBurstDamage,
             boolean outputAdjustmentBypassed
@@ -162,7 +162,10 @@ public final class DarkmatterFeatherProjectile extends AbstractArrow implements 
             DarkmatterGraphEffects.lightContact(target);
         }
         var velocity = getDeltaMovement();
-        if (!hit || velocity.lengthSqr() < 1.0e-8) { discard(); return; }
+        if (!hit || velocity.lengthSqr() < 1.0e-8) {
+            discard();
+            return;
+        }
         var forward = velocity.normalize();
         var farSide = result.getLocation().add(forward.scale(target.getBbWidth() + target.getBbHeight() + 2));
         var exit = target.getBoundingBox().inflate(0.1).clip(farSide, result.getLocation()).orElse(target.position());

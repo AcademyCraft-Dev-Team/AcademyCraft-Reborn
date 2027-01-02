@@ -122,7 +122,8 @@ public final class TrueHealthOffsetRuntime {
         var state = new HealthOffsetState(maximum, expected, entity.level().getGameTime());
         access.academy$setHealthOffset(state);
         float observed = useCombatReader ? effectiveHealth(entity) : entity.getHealth();
-        if (!Float.isFinite(observed) || Math.abs(observed - expected) > 0.05f) {
+        float tolerance = Math.max(0.05f, Math.ulp(Math.max(Math.abs(observed), Math.abs(expected))) * 2.0f);
+        if (!Float.isFinite(observed) || Math.abs(observed - expected) > tolerance) {
             access.academy$setHealthOffset(previous);
             return false;
         }

@@ -6,11 +6,10 @@ import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.graph.type.ValueType;
 import org.academy.api.client.render.vfxgraph.curve.CurveBuffer;
 import org.academy.api.client.render.vfxgraph.curve.EffectCurveSource;
+import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceProjector;
 import org.academy.api.client.render.vfxgraph.shape.SurfaceSampler;
-import org.academy.api.client.render.vfxgraph.shape.SurfaceOcclusionSampler;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 import java.util.function.IntConsumer;
 
@@ -23,48 +22,12 @@ public final class SimContext {
     private final Map<String, Value> liveParams;
     private final Set<String> overriddenParams;
     private final CurveBuffer arcs;
+    private final List<SpawnBatch> emittedBatches = new ArrayList<>();
+    public int spawnStart;
     private Map<String, SurfaceProjector> surfaces = Map.of();
     private Map<String, EffectCurveSource> arcSources = Map.of();
-
-    public void setArcSources(Map<String, EffectCurveSource> sources) {
-        arcSources = sources;
-    }
-
-    public @Nullable EffectCurveSource arcSource(String name) {
-        return arcSources.get(name);
-    }
-
     private Map<String, SurfaceOcclusionSampler> occlusionSamplers = Map.of();
-
-    void setOcclusionSamplers(Map<String, SurfaceOcclusionSampler> samplers) {
-        occlusionSamplers = samplers;
-    }
-
-    public @Nullable SurfaceOcclusionSampler occlusionSampler(String name) {
-        return occlusionSamplers.get(name);
-    }
-
     private Map<String, SurfaceSampler> samplers = Map.of();
-
-    public void setSamplers(Map<String, SurfaceSampler> value) {
-        samplers = value;
-    }
-
-    public @Nullable SurfaceSampler sampler(String name) {
-        return samplers.get(name);
-    }
-
-    public int spawnStart;
-
-    public void setSurfaces(Map<String, SurfaceProjector> surfaces) {
-        this.surfaces = surfaces;
-    }
-
-    public SurfaceProjector surface(String name) {
-        return surfaces.getOrDefault(name, SurfaceProjector.IDENTITY);
-    }
-
-    private final List<SpawnBatch> emittedBatches = new ArrayList<>();
     private List<SpawnBatch> incomingBatches = List.of();
 
     public SimContext(float dt, float time, Random random) {
@@ -98,6 +61,38 @@ public final class SimContext {
         this.spawnStart = 0;
     }
 
+    public void setArcSources(Map<String, EffectCurveSource> sources) {
+        arcSources = sources;
+    }
+
+    public @Nullable EffectCurveSource arcSource(String name) {
+        return arcSources.get(name);
+    }
+
+    void setOcclusionSamplers(Map<String, SurfaceOcclusionSampler> samplers) {
+        occlusionSamplers = samplers;
+    }
+
+    public @Nullable SurfaceOcclusionSampler occlusionSampler(String name) {
+        return occlusionSamplers.get(name);
+    }
+
+    public void setSamplers(Map<String, SurfaceSampler> value) {
+        samplers = value;
+    }
+
+    public @Nullable SurfaceSampler sampler(String name) {
+        return samplers.get(name);
+    }
+
+    public void setSurfaces(Map<String, SurfaceProjector> surfaces) {
+        this.surfaces = surfaces;
+    }
+
+    public SurfaceProjector surface(String name) {
+        return surfaces.getOrDefault(name, SurfaceProjector.IDENTITY);
+    }
+
     public float dt() {
         return dt;
     }
@@ -115,7 +110,15 @@ public final class SimContext {
     }
 
     public void emitBatch(int start, int end) {
-        emittedBatches.add(new SpawnBatch(start, end));
+        if (start != end) emittedBatches.add(new SpawnBatch(start, end));
+    }
+
+    void drainEmittedBatches(List<SpawnBatch> batches) {
+        batches.clear();
+        if (!emittedBatches.isEmpty()) {
+            batches.addAll(emittedBatches);
+            emittedBatches.clear();
+        }
     }
 
     public List<SpawnBatch> emittedBatches() {

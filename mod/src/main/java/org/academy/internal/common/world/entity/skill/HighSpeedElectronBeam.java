@@ -19,7 +19,7 @@ import org.academy.internal.common.ability.shared.linear.ResolvedLinearAttack;
 import org.academy.internal.common.network.SkillVfxState;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
-
+import java.util.Optional;
 import java.util.UUID;
 
 public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
@@ -102,18 +102,11 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
     private boolean betaTrailOnFire;
     private int proficiencyMilestone;
     private @Nullable OrbitAttachment attachment;
+    private Optional<SkillVfxState.BeamAnchor> visualAnchor = Optional.empty();
 
     public HighSpeedElectronBeam(EntityType<?> entityType, Level level) {
         super(entityType, level);
         setNoGravity(false);
-    }
-
-    public @Nullable OrbitAttachment getAttachment() {
-        return attachment;
-    }
-
-    public void setAttachment(@Nullable OrbitAttachment attachment) {
-        this.attachment = attachment;
     }
 
     private static void spawnBetaTrail(ServerLevel level, ResolvedLinearAttack attack) {
@@ -125,6 +118,22 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
                         1, 0.02, 0.02, 0.02, 0.01);
             }
         }
+    }
+
+    public @Nullable OrbitAttachment getAttachment() {
+        return attachment;
+    }
+
+    public void setAttachment(@Nullable OrbitAttachment attachment) {
+        this.attachment = attachment;
+    }
+
+    public Optional<SkillVfxState.BeamAnchor> getVisualAnchor() {
+        return visualAnchor;
+    }
+
+    public void setVisualAnchor(SkillVfxState.BeamAnchor anchor) {
+        visualAnchor = Optional.of(anchor);
     }
 
     public void configure(
@@ -355,6 +364,7 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
         setPos(state.position());
         setXRot(state.xRot());
         setYRot(state.yRot());
+        visualAnchor = state.anchor();
         attachment = state.attached()
                 ? new OrbitAttachment(state.ownerEntityId(), state.orbitIndex(), state.orbitCount())
                 : null;
@@ -524,23 +534,13 @@ public class HighSpeedElectronBeam extends InterpolatedRenderEntity {
             target.setPos(origin(owner.getEyePosition(), owner.getLookAngle()));
         }
 
-        public Vec3 origin(Entity owner, float partialTick) {
-            return origin(owner.getEyePosition(partialTick), Vec3.directionFromRotation(
-                    xRot(owner, partialTick), yRot(owner, partialTick)));
-        }
-
-        public float xRot(Entity owner, float partialTick) {
-            return Mth.lerp(partialTick, owner.xRotO, owner.getXRot());
-        }
-
-        public float yRot(Entity owner, float partialTick) {
-            return Mth.rotLerp(partialTick, owner.yRotO, owner.getYRot());
-        }
-
         private Vec3 origin(Vec3 eye, Vec3 forward) {
             var right = forward.cross(WORLD_UP);
             if (right.lengthSqr() < AXIS_EPSILON_SQUARED) right = new Vec3(1.0, 0.0, 0.0);
-            right = right.normalize();
+            return origin(eye, forward, right.normalize());
+        }
+
+        public Vec3 origin(Vec3 eye, Vec3 forward, Vec3 right) {
             var up = right.cross(forward).normalize();
             var angle = index * Math.PI * 2.0 / count;
             var offset = right.scale(Math.cos(angle) * HORIZONTAL_RADIUS)

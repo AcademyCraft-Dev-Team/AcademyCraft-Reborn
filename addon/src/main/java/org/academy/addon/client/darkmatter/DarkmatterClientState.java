@@ -1,6 +1,7 @@
 package org.academy.addon.client.darkmatter;
 
 import org.academy.addon.common.darkmatter.network.SyncDarkmatterStatePacket;
+import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
 public final class DarkmatterClientState {
@@ -13,6 +14,20 @@ public final class DarkmatterClientState {
     private static volatile float reservedMatter;
 
     private DarkmatterClientState() {
+    }
+
+    public static void init() {
+        MisakaNetworkClient.NETWORK_MANAGER.register(DarkmatterClientState.class);
+    }
+
+    public static void clearLocal() {
+        level = 0;
+        totalPoints = 0;
+        alphaPoints = 0;
+        gammaActive = false;
+        naturalMatter = 0.0f;
+        createdMatter = 0.0f;
+        reservedMatter = 0.0f;
     }
 
     @SubscribePacket

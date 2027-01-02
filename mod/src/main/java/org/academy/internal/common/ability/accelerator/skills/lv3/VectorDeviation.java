@@ -1,17 +1,10 @@
 package org.academy.internal.common.ability.accelerator.skills.lv3;
 
-import org.lwjgl.glfw.GLFW;
-import org.academy.api.common.ability.sovereignty.ControlSovereignty;
-
-import net.minecraft.sounds.SoundSource;
-import org.academy.api.server.ability.AbilitySoundFeedback;
-import org.academy.internal.common.sounds.SoundEvents;
-
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -31,7 +24,9 @@ import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilitySoundFeedback;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
@@ -40,18 +35,16 @@ import org.academy.internal.common.ability.accelerator.reflection.VectorDefenseP
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.reflection.compat.*;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
-import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.VectorRedirectedDamageSourceInfo;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -164,7 +157,7 @@ public class VectorDeviation extends Skill {
             if (settingsRegistered) return;
             settingsRegistered = true;
             VectorRedirectEffectPacket.initClient();
-        SkillSettingsRegistry.register(
+            SkillSettingsRegistry.register(
                     Skills.VECTOR_DEVIATION.get(),
                     new SkillSettingsRegistry.Module(
                             "distortion_ring",
@@ -219,19 +212,19 @@ public class VectorDeviation extends Skill {
 
     public static final class Server {
         private static final float[] DAMAGE_REDUCTION_BY_MILESTONE = {0.5f, 0.7f, 0.9f};
-        public static void playDeviationSound(ServerPlayer player) {
-            AbilitySoundFeedback.playThrottled(player, "academy:vector_deviation", 10,
-                    SoundEvents.VECTOR_REFLECTION.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
-        }
-
         private static final ThreadLocal<Integer> HEALTH_WRITE_LIMIT_BYPASS =
                 ThreadLocal.withInitial(() -> 0);
         private static final ThreadLocal<@Nullable Deque<HealthReductionContext>> HEALTH_REDUCTION_CONTEXT =
                 new ThreadLocal<>();
 
+        public static void playDeviationSound(ServerPlayer player) {
+            AbilitySoundFeedback.playThrottled(player, "academy:vector_deviation", 10,
+                    SoundEvents.VECTOR_REFLECTION.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
+        }
+
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.VECTOR_DEVIATION.get();
             if (!skill.isEnabled(player)) {
                 VectorReflection.Server.forceDeactivate(player);
@@ -487,9 +480,6 @@ public class VectorDeviation extends Skill {
             return VectorIncomingDamageResult.partial(result.remainingDamage());
         }
 
-        private record HealthReductionContext(UUID playerId, DamageSource source) {
-        }
-
         public static boolean absorbAnomalousDamage(
                 ServerPlayer player,
                 DamageSource source,
@@ -645,6 +635,9 @@ public class VectorDeviation extends Skill {
             if (executed) VectorReflection.Server.deactivateAfterVectorChargeIfNeeded(player);
             return executed;
         }
+
+        private record HealthReductionContext(UUID playerId, DamageSource source) {
+        }
     }
 
     @EventBusSubscriber
@@ -676,17 +669,11 @@ public class VectorDeviation extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.VECTOR_DEVIATION_TOGGLE.get();
         }
     }
 }

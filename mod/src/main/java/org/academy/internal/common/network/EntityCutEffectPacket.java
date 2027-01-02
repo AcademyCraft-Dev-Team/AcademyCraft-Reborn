@@ -1,32 +1,22 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.effect.EntityCutEffectRequest;
 import org.academy.api.common.network.AcademyStreamCodecs;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Clientbound;
 import java.util.Objects;
 import java.util.UUID;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class EntityCutEffectPacket extends Packet<ClientPacketListener, EntityCutEffectPacket> {
+public final class EntityCutEffectPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, EntityCutEffectPacket> CODEC = StreamCodec.of(
             EntityCutEffectPacket::write, EntityCutEffectPacket::read);
     private final EntityCutEffectRequest request;
 
     public EntityCutEffectPacket(EntityCutEffectRequest request) {
         this.request = Objects.requireNonNull(request, "request");
-    }
-
-    public EntityCutEffectRequest request() {
-        return request;
     }
 
     private static void write(ByteBuf buffer, EntityCutEffectPacket packet) {
@@ -53,16 +43,15 @@ public final class EntityCutEffectPacket extends Packet<ClientPacketListener, En
                 entityId, phases[phase], plane, buffer.readLong()));
     }
 
-    @Override
-    public PacketType<ClientPacketListener, EntityCutEffectPacket> getPacketType() {
-        return PacketTypes.ENTITY_CUT_EFFECT.get();
-    }
-
     private static void writeUuid(ByteBuf buffer, UUID id) {
         buffer.writeLong(id.getMostSignificantBits()).writeLong(id.getLeastSignificantBits());
     }
 
     private static UUID readUuid(ByteBuf buffer) {
         return new UUID(buffer.readLong(), buffer.readLong());
+    }
+
+    public EntityCutEffectRequest request() {
+        return request;
     }
 }

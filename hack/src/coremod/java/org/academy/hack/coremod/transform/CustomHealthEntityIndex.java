@@ -1,11 +1,13 @@
 package org.academy.hack.coremod.transform;
 
+import com.google.gson.JsonParser;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
-
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -26,9 +28,46 @@ final class CustomHealthEntityIndex {
     private volatile Set<String> damageCapTargets = Set.of();
     private volatile Set<String> allTargets = Set.of();
 
+    static boolean isDamageMethod(MethodNode method) {
+        if ((method.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) return false;
+        String desc = method.desc;
+        return desc.contains(DAMAGE_SOURCE) && (desc.contains("F)") || desc.contains("(F") || desc.contains(";F"));
+    }
+
+    private static boolean containsMathMin(MethodNode method) {
+        for (var insn : method.instructions) {
+            if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESTATIC
+                    && "java/lang/Math".equals(call.owner) && "min".equals(call.name)
+                    && ("(FF)F".equals(call.desc) || "(DD)D".equals(call.desc))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean loadHackAllDamageVitalSuppression(Path file) {
+        if (file == null || !Files.isRegularFile(file)) return false;
+        try (var reader = Files.newBufferedReader(file)) {
+            var root = JsonParser.parseReader(reader).getAsJsonObject();
+            if (!root.has("generic") || !root.get("generic").isJsonObject()) return false;
+            var generic = root.getAsJsonObject("generic");
+            if (!generic.has("general") || !generic.get("general").isJsonObject()) return false;
+            var general = generic.getAsJsonObject("general");
+            return general.has("hackAllDamageVitalSuppression")
+                    && general.get("hackAllDamageVitalSuppression").isJsonPrimitive()
+                    && general.get("hackAllDamageVitalSuppression").getAsBoolean();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     void inspect(byte[] bytes) {
         var node = new ClassNode();
         new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        inspect(node);
+    }
+
+    void inspect(ClassNode node) {
         if (node.name == null || node.superName == null) return;
         superNames.put(node.name, node.superName);
         if (node.name.equals(LIVING_ENTITY) || node.name.startsWith("org/academy/")
@@ -84,38 +123,5 @@ final class CustomHealthEntityIndex {
         boolean result = parent != null && isLivingSubclass(parent, cache, visiting);
         cache.put(internalName, result);
         return result;
-    }
-
-    static boolean isDamageMethod(MethodNode method) {
-        if ((method.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE)) != 0) return false;
-        String desc = method.desc;
-        return desc.contains(DAMAGE_SOURCE) && (desc.contains("F)") || desc.contains("(F") || desc.contains(";F"));
-    }
-
-    private static boolean containsMathMin(MethodNode method) {
-        for (var insn : method.instructions) {
-            if (insn instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESTATIC
-                    && "java/lang/Math".equals(call.owner) && "min".equals(call.name)
-                    && ("(FF)F".equals(call.desc) || "(DD)D".equals(call.desc))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    static boolean loadHackAllDamageVitalSuppression(java.nio.file.Path file) {
-        if (file == null || !java.nio.file.Files.isRegularFile(file)) return false;
-        try (var reader = java.nio.file.Files.newBufferedReader(file)) {
-            var root = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject();
-            if (!root.has("generic") || !root.get("generic").isJsonObject()) return false;
-            var generic = root.getAsJsonObject("generic");
-            if (!generic.has("general") || !generic.get("general").isJsonObject()) return false;
-            var general = generic.getAsJsonObject("general");
-            return general.has("hackAllDamageVitalSuppression")
-                    && general.get("hackAllDamageVitalSuppression").isJsonPrimitive()
-                    && general.get("hackAllDamageVitalSuppression").getAsBoolean();
-        } catch (Throwable ignored) {
-            return false;
-        }
     }
 }

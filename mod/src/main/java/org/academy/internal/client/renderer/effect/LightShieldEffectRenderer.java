@@ -1,23 +1,22 @@
 package org.academy.internal.client.renderer.effect;
 
-import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.player.LocalPlayer;
-import org.academy.api.client.render.state.SubmitNodeCollector;
-
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
 import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParam;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.api.client.resources.R;
+import org.academy.internal.common.ability.meltdowner.skills.lv3.LightShield;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Matrix4f;
-
 import static org.academy.AcademyCraft.academy;
 
 public final class LightShieldEffectRenderer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
@@ -69,26 +68,25 @@ public final class LightShieldEffectRenderer extends RenderLayer<AbstractClientP
                 .setNormal(0, 0, 1);
     }
 
+    public static void renderFirstPerson(PoseStack poseStack, SubmitNodeCollector collector,
+                                         LocalPlayer player, int packedLight, float partialTick) {
+        if (!player.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get())) return;
+        poseStack.pushPose();
+        LightShield.Client.ShieldPose.firstPerson(poseStack, player, partialTick);
+        poseStack.mulPose(Axis.ZP.rotationDegrees((player.tickCount + partialTick) * 12.0f));
+        submitShield(poseStack, collector, packedLight, FIRST_PERSON_HALF_SIZE);
+        poseStack.popPose();
+    }
+
     @Override
     public void render(PoseStack poseStack, MultiBufferSource buffers, int packedLight, AbstractClientPlayer player,
                        float walk, float speed, float partialTick, float age, float yaw, float xRot) {
         if (!player.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get())) return;
         var collector = new SubmitNodeCollector(buffers);
         poseStack.pushPose();
-        poseStack.translate(0, -0.25, -1.4);
-        poseStack.mulPose(Axis.XP.rotationDegrees(-xRot));
+        LightShield.Client.ShieldPose.thirdPerson(poseStack, player, partialTick, yaw, xRot);
         poseStack.mulPose(Axis.ZP.rotationDegrees(age * 12.0f));
         submitShield(poseStack, collector, packedLight, THIRD_PERSON_HALF_SIZE);
-        poseStack.popPose();
-    }
-
-    public static void renderFirstPerson(PoseStack poseStack, SubmitNodeCollector collector,
-                                  LocalPlayer player, int packedLight, float partialTick) {
-        if (!player.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get())) return;
-        poseStack.pushPose();
-        poseStack.translate(0, 0, -1.5);
-        poseStack.mulPose(Axis.ZP.rotationDegrees((player.tickCount + partialTick) * 12.0f));
-        submitShield(poseStack, collector, packedLight, FIRST_PERSON_HALF_SIZE);
         poseStack.popPose();
     }
 }

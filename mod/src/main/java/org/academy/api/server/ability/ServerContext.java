@@ -1,12 +1,11 @@
 package org.academy.api.server.ability;
 
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.Context;
 import org.academy.api.common.ability.SkillSystems;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.packet.Packet;
+import org.misaka.api.common.network.packet.Clientbound;
 
 public abstract class ServerContext implements Context {
     protected final ServerPlayer player;
@@ -15,7 +14,7 @@ public abstract class ServerContext implements Context {
         this.player = player;
     }
 
-    public final <P extends Packet<ClientPacketListener, P>> void send(P packet) {
+    public final void send(Clientbound packet) {
         MisakaNetworkServer.send(player, packet);
     }
 

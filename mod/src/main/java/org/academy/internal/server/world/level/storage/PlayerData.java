@@ -77,6 +77,7 @@ public final class PlayerData implements AbilityPlayerData {
     private @Nullable Set<String> legacySkills;
     @SerializedName("abilityCategory")
     private @Nullable String abilityCategory;
+    private transient @Nullable ResourceLocation abilityCategoryId;
     @SerializedName("propsData")
     private @Nullable PropsData propsData = new PropsData();
 
@@ -176,10 +177,18 @@ public final class PlayerData implements AbilityPlayerData {
         return abilityCategory;
     }
 
+    public @Nullable ResourceLocation getAbilityCategoryId() {
+        if (abilityCategoryId == null && abilityCategory != null) {
+            abilityCategoryId = ResourceLocation.tryParse(abilityCategory);
+        }
+        return abilityCategoryId;
+    }
+
     public void setAbilityCategory(String abilityCategory) {
         if (!isStateMutationCallerAllowed("setAbilityCategory")) return;
         if (!Objects.equals(this.abilityCategory, abilityCategory)) {
             this.abilityCategory = abilityCategory;
+            abilityCategoryId = null;
             markDirty();
         }
     }
@@ -528,6 +537,7 @@ public final class PlayerData implements AbilityPlayerData {
             return false;
         }
         abilityCategory = AcademyCraft.MOD_ID + ":" + abilityCategory;
+        abilityCategoryId = null;
         return true;
     }
 

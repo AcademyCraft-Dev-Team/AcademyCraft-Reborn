@@ -13,14 +13,19 @@ import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.AABB;
 import org.academy.api.common.entitycontrol.WorkBudget;
-
+import org.jspecify.annotations.Nullable;
 import java.util.function.ToIntFunction;
 
 final class CommandedSupplies {
-    private CommandedSupplies() {}
+    private CommandedSupplies() {
+    }
+
+    static @Nullable Container containerAt(ServerLevel level, BlockPos pos) {
+        return HopperBlockEntity.getContainerAt(level, pos);
+    }
 
     static ItemStack take(ServerLevel level, BlockPos pos, WorkBudget budget, ToIntFunction<ItemStack> priority) {
-        Container container = HopperBlockEntity.getContainerAt(level, pos);
+        Container container = containerAt(level, pos);
         int bestPriority = 0;
         int bestSlot = -1;
         ItemEntity bestItem = null;

@@ -9,7 +9,6 @@ import org.academy.internal.common.ability.program.registry.AbilityProgramDefini
 import org.academy.internal.common.ability.program.registry.ProgramExecutorLookup;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 
 public final class ElectromasterProgramExecutionBridge {
@@ -435,7 +434,7 @@ public final class ElectromasterProgramExecutionBridge {
     }
 
     private static <C> void put(
-            Map<ResourceLocation, ProgramNodeExecutor<?>> result,
+            Map<ResourceLocation, ? super ProgramNodeExecutor<C>> result,
             ResourceLocation id,
             ProgramNodeExecutor<C> executor
     ) {

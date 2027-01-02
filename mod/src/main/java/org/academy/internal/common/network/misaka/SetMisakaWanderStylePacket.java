@@ -3,25 +3,19 @@ package org.academy.internal.common.network.misaka;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.InteractionGate;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.WanderStyle;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
 import org.academy.internal.server.world.level.storage.MisakaSisterRoster;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.UUID;
 
-@PacketTarget(ThreadType.SERVER)
 public final class SetMisakaWanderStylePacket
-        extends Packet<ServerGamePacketListenerImpl, SetMisakaWanderStylePacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, SetMisakaWanderStylePacket> CODEC = StreamCodec.composite(
             MisakaPacketCodecs.UUID_STREAM_CODEC,
             SetMisakaWanderStylePacket::entityUuid,
@@ -39,14 +33,6 @@ public final class SetMisakaWanderStylePacket
         this.style = style;
     }
 
-    public UUID entityUuid() {
-        return entityUuid;
-    }
-
-    public int style() {
-        return style;
-    }
-
     public static synchronized void initServer() {
         if (serverInitialized) {
             return;
@@ -55,9 +41,12 @@ public final class SetMisakaWanderStylePacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, SetMisakaWanderStylePacket> getPacketType() {
-        return PacketTypes.SET_MISAKA_WANDER_STYLE.get();
+    public UUID entityUuid() {
+        return entityUuid;
+    }
+
+    public int style() {
+        return style;
     }
 
     public static final class Server {
@@ -65,8 +54,8 @@ public final class SetMisakaWanderStylePacket
         }
 
         @SubscribePacket
-        public static void handle(SetMisakaWanderStylePacket packet) {
-            var session = MisakaPanelSupport.load(packet.getPacketListener().getPlayer(), packet.entityUuid());
+        public static void handle(SetMisakaWanderStylePacket packet, ServerReceiveContext received) {
+            var session = MisakaPanelSupport.load(received.player(), packet.entityUuid());
             if (session == null) {
                 return;
             }

@@ -5,22 +5,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaDeviceOwnership;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.Objects;
 
-@PacketTarget(ThreadType.SERVER)
 public final class TransferDeviceOwnerPacket
-        extends Packet<ServerGamePacketListenerImpl, TransferDeviceOwnerPacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, TransferDeviceOwnerPacket> CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC,
             TransferDeviceOwnerPacket::devicePos,
@@ -38,14 +32,6 @@ public final class TransferDeviceOwnerPacket
         this.targetPlayerName = Objects.toString(targetPlayerName, "");
     }
 
-    public BlockPos devicePos() {
-        return devicePos;
-    }
-
-    public String targetPlayerName() {
-        return targetPlayerName;
-    }
-
     public static synchronized void initServer() {
         if (serverInitialized) {
             return;
@@ -54,9 +40,12 @@ public final class TransferDeviceOwnerPacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, TransferDeviceOwnerPacket> getPacketType() {
-        return PacketTypes.TRANSFER_DEVICE_OWNER.get();
+    public BlockPos devicePos() {
+        return devicePos;
+    }
+
+    public String targetPlayerName() {
+        return targetPlayerName;
     }
 
     public static final class Server {
@@ -64,8 +53,8 @@ public final class TransferDeviceOwnerPacket
         }
 
         @SubscribePacket
-        public static void handle(TransferDeviceOwnerPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(TransferDeviceOwnerPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var level = player.serverLevel();
             var result = MisakaDeviceOwnership.transfer(
                     level,

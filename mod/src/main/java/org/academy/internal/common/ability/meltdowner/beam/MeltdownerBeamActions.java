@@ -20,12 +20,12 @@ import org.academy.internal.common.ability.meltdowner.skills.lv2.MiningBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv4.ParticleWaveCannon;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.shared.linear.*;
+import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.LevelUtil;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.server.ability.AbilityEffectPolicy;
 import org.jspecify.annotations.Nullable;
-
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.UUID;
@@ -33,21 +33,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 public final class MeltdownerBeamActions {
+    public static final float CANNON_CORE_RADIUS = 3f / 16;
+    public static final float CANNON_TERRAIN_RADIUS = 10f / 16;
+    private static final float PULSE_CORE_RADIUS = 2f / 16;
     private MeltdownerBeamActions() {
     }
 
-    private static final float PULSE_CORE_RADIUS = 2f / 16;
-    public static final float CANNON_CORE_RADIUS = 3f / 16;
-    public static final float CANNON_TERRAIN_RADIUS = 10f / 16;
     public static boolean hasMeltingSurface(Skill skill) {
         return skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()
                 || skill == Skills.SCATTER_BOMB.get() || skill == Skills.PARTICLE_WAVE_CANNON.get()
                 || skill == Skills.DISINTEGRATE.get() || skill == Skills.JET_STRIKE.get();
     }
-    public record Pulse(Skill skill, float baseDamage, float maxHealthRatio, float abilityPower,
-                        float damageMultiplier, boolean powerScaledBase, boolean radiationEnabled,
-                        boolean destroysBlocks, boolean destroysProjectiles, int proficiencyMilestone,
-                        @Nullable UUID ignoredTarget) {}
 
     public static Optional<ResolvedLinearAttack> firePulse(ServerLevel level, ServerPlayer owner, LinearSegment path, Pulse pulse) {
         if (pulse.skill() == Skills.MINING_BEAM.get()) {
@@ -84,19 +80,22 @@ public final class MeltdownerBeamActions {
                     var maxHealth = living == null ? 0.0f : living.getMaxHealth();
                     return pulse.powerScaledBase()
                             ? MeltdownerBeamDamage.calculatePowerScaledBase(damage, maxHealthRatio, maxHealth,
-                                    pulse.abilityPower(), pulse.damageMultiplier(), marked, markMultiplier)
+                            pulse.abilityPower(), pulse.damageMultiplier(), marked, markMultiplier)
                             : MeltdownerBeamDamage.calculate(damage, maxHealthRatio, maxHealth,
-                                    pulse.damageMultiplier(), marked, markMultiplier);
+                            pulse.damageMultiplier(), marked, markMultiplier);
                 })
                 .onHit((target, ignored, hurt) -> {
                     if (!hurt) return;
                     hitIndex.incrementAndGet();
-                    if (skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get()) SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_HIT.pulse(owner, target.position(), 3);
-                    if (skill == Skills.SCATTER_BOMB.get()) SkillSounds.SCATTER_BOMB_HIT.pulse(owner, target.position(), 2);
+                    if (skill == Skills.SINGLE_HIGH_SPEED_ELECTRON_BEAM.get())
+                        SkillSounds.SINGLE_HIGH_SPEED_ELECTRON_BEAM_HIT.pulse(owner, target.position(), 3);
+                    if (skill == Skills.SCATTER_BOMB.get())
+                        SkillSounds.SCATTER_BOMB_HIT.pulse(owner, target.position(), 2);
                     if (pulse.radiationEnabled() && target instanceof LivingEntity living) {
                         RadiationIntensify.mark(owner, living, level.getGameTime());
                     }
                 })
+                .segmentContact((target, segment) -> allowsDamage(skill, target, segment))
                 .onSegmentHurt((target, segment) -> {
                     if (hasMeltingSurface(skill))
                         BeamMeltEffects.meltHit(level, target, segment.start(), segment.end(), coreRadius(skill));
@@ -137,7 +136,7 @@ public final class MeltdownerBeamActions {
     }
 
     private static OptionalDouble destroyPulseBlocks(ServerLevel level, ServerPlayer breaker, ServerPlayer owner,
-                                                      LinearSegment segment, Pulse pulse) {
+                                                     LinearSegment segment, Pulse pulse) {
         var skill = pulse.skill();
         if (skill == Skills.MINING_BEAM.get()) {
             return OptionalDouble.of(MiningBeam.executeMiningSegment(level, segment, 0.25f, false, breaker, owner));
@@ -150,6 +149,12 @@ public final class MeltdownerBeamActions {
         }
         return OptionalDouble.of(LevelUtil.destroyBlocksAlongPath(level, segment.start(), segment.end(), 0.25f,
                 miningLevel, false, true, true, false, breaker).getRight());
+    }
+
+    private static boolean allowsDamage(Skill skill, Entity target, LinearSegment segment) {
+        return skill == Skills.PARTICLE_WAVE_CANNON.get() || !hasMeltingSurface(skill)
+                || !(target instanceof LivingEntity living)
+                || LivingErosion.allowsBeamDamage(living, segment.start(), segment.end(), coreRadius(skill));
     }
 
     private static float coreRadius(Skill skill) {
@@ -239,6 +244,7 @@ public final class MeltdownerBeamActions {
                 .maximumHealthDamage(target -> target instanceof LivingEntity living
                         ? living.getMaxHealth() * Math.max(0.0f, maxHealthRatio) : 0.0f)
                 .targetFilter(targetFilter)
+                .segmentContact((target, segment) -> allowsDamage(skill, target, segment))
                 .onSegmentHurt((target, segment) -> {
                     if (hasMeltingSurface(skill))
                         BeamMeltEffects.meltHit(level, target, segment.start(), segment.end(), coreRadius(skill));
@@ -263,8 +269,8 @@ public final class MeltdownerBeamActions {
                 })
                 .onHit((target, reflected, hurt) -> {
                     if (hurt && skill == Skills.PARTICLE_WAVE_CANNON.get()) {
-                            SkillSounds.PARTICLE_WAVE_CANNON_BURN.pulse(player, target.position(), 6);
-                        }
+                        SkillSounds.PARTICLE_WAVE_CANNON_BURN.pulse(player, target.position(), 6);
+                    }
                     if (hurt && radiationEnabled && target instanceof LivingEntity living) {
                         RadiationIntensify.mark(player, living, level.getGameTime());
                     }
@@ -368,5 +374,11 @@ public final class MeltdownerBeamActions {
         var result = BeamMeltEffects.breakPath(level, breaker, segment.start(), segment.end(),
                 radius, miningLevel, dropBlocks, spawnParticles, canBlock, simulate, dropHandler);
         return Mth.clamp(result, 0.0, segment.length());
+    }
+
+    public record Pulse(Skill skill, float baseDamage, float maxHealthRatio, float abilityPower,
+                        float damageMultiplier, boolean powerScaledBase, boolean radiationEnabled,
+                        boolean destroysBlocks, boolean destroysProjectiles, int proficiencyMilestone,
+                        @Nullable UUID ignoredTarget) {
     }
 }

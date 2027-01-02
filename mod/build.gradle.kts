@@ -14,12 +14,15 @@ val verifyApiBoundary = tasks.register("verifyApiBoundary") {
         include("java/org/academy/api/**/*.java", "kotlin/org/academy/api/**/*.kt")
     }
     inputs.files(sources)
+    val verified = layout.buildDirectory.file("verification/api-boundary.ok")
+    outputs.file(verified)
     doLast {
         val internal = Regex("""org[./]academy[./]internal\b""")
         val violations = sources.filter { internal.containsMatchIn(it.readText()) }
         check(violations.isEmpty) {
             "Public API references core internals:\n" + violations.joinToString("\n")
         }
+        verified.get().asFile.writeText("OK\n")
     }
 }
 
@@ -117,6 +120,13 @@ sourceSets.main {
 sourceSets.named("test") {
     compileClasspath += sourceSets.main.get().compileClasspath
     runtimeClasspath += sourceSets.main.get().runtimeClasspath
+}
+
+tasks.withType<Test>().configureEach {
+    inputs.files(fileTree("src/main/java") { include("**/*.java") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(rootProject.fileTree("addon/src/main/resources/assets"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 neoForge {

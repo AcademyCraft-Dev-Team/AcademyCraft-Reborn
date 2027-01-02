@@ -1,11 +1,11 @@
 package org.academy.api.server.ability;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.ability.AbilityCategory;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.data.SkillData;
 import org.academy.api.common.data.AbilityData;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -13,7 +13,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public interface ServerAbilities {
-    record TimedOccupationCharge(float amount, int iterationPoints) {}
+    void bindSubsystem(AbilitySubsystem subsystem, ResourceLocation type, Runnable release);
 
     AbilitySync getSyncManager();
 
@@ -76,4 +76,7 @@ public interface ServerAbilities {
     float getPlayerCalculationIntensity(UUID uuid);
 
     float getPlayerAbilityPowerMultiplier(UUID uuid);
+
+    record TimedOccupationCharge(float amount, int iterationPoints) {
+    }
 }

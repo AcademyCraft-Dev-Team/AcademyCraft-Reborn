@@ -1,18 +1,16 @@
 package org.academy.api.client.gui.text.glyph.msdf;
 
 import org.academy.nativebridge.msdf.MsdfGenerator;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.util.freetype.FT_Face;
 import org.lwjgl.util.freetype.FreeType;
-
 import java.nio.ByteBuffer;
+import static org.junit.jupiter.api.Assertions.*;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
+@Tag("slow")
 class MsdfGeneratorIntegrationTest {
     @Test
     void rasterizesLwjglFreetypeOutline() throws Exception {

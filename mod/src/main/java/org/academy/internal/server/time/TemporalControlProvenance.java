@@ -45,25 +45,27 @@ public final class TemporalControlProvenance {
 
     public static boolean isExternalControl() {
         return WALKER.walk(frames -> frames.filter(frame -> !infrastructure(frame))
-                .findFirst().map(frame -> !trusted(frame)).orElse(true));
+                .limit(1).allMatch(frame -> !trusted(frame)));
     }
 
     public static boolean isExternalCameraControl(boolean shoulderView) {
         return WALKER.walk(frames -> frames.map(CallerAuthority::frame)
                 .filter(caller -> !cameraInfrastructure(caller))
-                .findFirst().map(caller -> !caller.isAcademy()
+                .limit(1).allMatch(caller -> !caller.isAcademy()
                         && (caller.merged() || !CallerAuthority.sameArtifact(caller, Entity.class))
-                        && !cameraProvider(caller, shoulderView)).orElse(true));
+                        && !cameraProvider(caller, shoulderView)));
     }
 
     private static boolean cameraInfrastructure(CallerAuthority.Caller caller) {
+        var declaringClass = caller.declaringClass();
+        if (declaringClass == null) return false;
         if (caller.isAcademy()) {
             if (caller.merged()) return caller.method().contains("academy$guardCamera");
-            return caller.declaringClass() == TemporalControlProvenance.class
-                    || caller.declaringClass().getName().equals("org.academy.internal.client.time.TemporalClientRuntime");
+            return declaringClass == TemporalControlProvenance.class
+                    || declaringClass.getName().equals("org.academy.internal.client.time.TemporalClientRuntime");
         }
         if (caller.merged() || !CallerAuthority.sameArtifact(caller, Entity.class)) return false;
-        var type = caller.declaringClass().getName();
+        var type = declaringClass.getName();
         return type.equals("net.minecraft.client.Camera") && MUTATION_WRAPPERS.contains(caller.method())
                 || type.equals("net.minecraft.client.Minecraft") && caller.method().equals("setCameraEntity");
     }

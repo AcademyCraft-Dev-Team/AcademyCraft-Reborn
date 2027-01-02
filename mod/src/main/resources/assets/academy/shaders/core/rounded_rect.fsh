@@ -72,8 +72,10 @@ void main() {
     float shapeA = 1.0 - smoothstep(-aa, aa, outer);
     float fillCoverage = 1.0 - smoothstep(-aa, aa, inner);
 
-    vec3 shapeRgb = mix(BorderColor.rgb, base.rgb, fillCoverage);
-    vec3 rgb = mix(shadow.rgb, shapeRgb, shapeA);
-    float alpha = max(shadow.a, shapeA);
-    fragColor = vec4(rgb, alpha);
+    float fillA = min(fillCoverage, shapeA) * base.a;
+    float borderA = max(shapeA - fillCoverage, 0.0) * BorderColor.a;
+    float shadowA = shadow.a * (1.0 - shapeA);
+    float alpha = fillA + borderA + shadowA;
+    vec3 rgb = base.rgb * fillA + BorderColor.rgb * borderA + shadow.rgb * shadowA;
+    fragColor = alpha > 0.0 ? vec4(rgb / alpha, alpha) : vec4(0.0);
 }

@@ -6,15 +6,12 @@ import org.academy.api.client.render.graph.type.ValueType;
 import org.academy.api.client.render.vfxgraph.model.VfxBlock;
 import org.academy.api.client.render.vfxgraph.nodes.BlockProps;
 import org.academy.api.client.render.vfxgraph.nodes.PortValueSource;
+import org.academy.api.client.render.vfxgraph.nodes.ShapeParticleSlots;
 import org.academy.api.client.render.vfxgraph.sim.ParticleBuffer;
 import org.academy.api.client.render.vfxgraph.sim.SimContext;
 import org.academy.api.client.render.vfxgraph.sim.SimNode;
-
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
-
 import static org.academy.api.client.render.vfxgraph.VfxNoise.unit;
 
 /**
@@ -39,33 +36,16 @@ public final class CloudVortexEmitter {
 
     public static SimNode create(VfxBlock block, PortValueSource ignoredPorts) {
         var count = Math.clamp((int) property(block), 32, 1536);
-        // Stable buffer seeds keep ownership valid when another block swap-removes particles.
-        var owned = new HashMap<Float, Integer>();
-        var indices = new int[count];
+        var slots = new ShapeParticleSlots(count);
         return (buffer, ctx) -> {
             var time = ctx.paramFloat("time", -1);
             if (!Float.isFinite(time) || time < 0) time = ctx.time();
             var duration = value(block, ctx, "duration", 0.65f, 0.01f, 30);
-            Arrays.fill(indices, -1);
-            for (var i = buffer.count() - 1; i >= 0; i--) {
-                var ordinal = owned.get(buffer.seed(i));
-                if (ordinal == null) continue;
-                if (time >= duration) buffer.kill(i);
-                else indices[ordinal] = i;
-            }
             if (time >= duration) {
-                owned.clear();
+                slots.clear(buffer);
                 return;
             }
-            owned.entrySet().removeIf(entry -> indices[entry.getValue()] < 0);
-            var start = buffer.count();
-            for (var ordinal = 0; ordinal < count; ordinal++) {
-                if (indices[ordinal] >= 0) continue;
-                var particle = buffer.spawn();
-                indices[ordinal] = particle;
-                owned.put(buffer.seed(particle), ordinal);
-            }
-            ctx.emitBatch(start, buffer.count());
+            slots.update(buffer, ctx);
             var length = value(block, ctx, "length", 64, 0.1f, 512);
             var width = value(block, ctx, "width", 1, 0.01f, 32);
             var root = value(block, ctx, "root_radius", 0.35f, 0, 16);
@@ -83,7 +63,8 @@ public final class CloudVortexEmitter {
             var fade = smooth(age / 0.1f) * (1 - smooth((age - 0.58f) / 0.42f));
             var seed = (long) ctx.paramFloat("seed", 42);
             for (var ordinal = 0; ordinal < count; ordinal++) {
-                var particle = indices[ordinal];
+                var particle = slots.index(ordinal);
+                if (particle < 0) continue;
                 var random = seed + ordinal * 7919L;
                 var wisp = ordinal % 5 == 0;
                 var u = fract((ordinal + 0.5f) / count + time * flow / length);

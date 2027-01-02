@@ -1,6 +1,10 @@
 package org.academy.api.client.gui.text.glyph.bitmap
 
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import org.academy.AcademyCraft
+import org.academy.api.client.gui.frame.UiSampleWindow
 import org.academy.api.client.gui.text.font.FontFace
 import org.academy.api.client.gui.text.glyph.RasterPathPolicy
 import org.academy.api.client.gui.text.glyph.RasterSpec
@@ -9,12 +13,10 @@ import org.lwjgl.system.MemoryStack
 import org.lwjgl.util.freetype.FT_Bitmap
 import org.lwjgl.util.freetype.FT_Vector
 import org.lwjgl.util.freetype.FreeType
-import kotlin.math.pow
-import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 
 object GlyphRasterizer {
     private val LOGGER = AcademyCraft.getLogger()
+    private val smallGlyphGamma = buildGammaLut()
 
     data class RawGlyph(
         val pixels: ByteArray,
@@ -49,7 +51,18 @@ object GlyphRasterizer {
     fun quantize(px: Float): Float =
         (px * RasterSpec.BITMAP_SUBPIXEL_STEPS).roundToInt() / RasterSpec.BITMAP_SUBPIXEL_STEPS
 
+    internal val emptyRaster = RawGlyph(ByteArray(0), 0, 0, 0f, 0f, 0f)
+
     fun rasterRaw(
+        font: FontFace,
+        glyphIndex: Int,
+        quantizedRasterPx: Float,
+        phaseX: Int,
+        phaseY: Int
+    ): RawGlyph? =
+        rasterForCache(font, glyphIndex, quantizedRasterPx, phaseX, phaseY)?.takeUnless { it === emptyRaster }
+
+    internal fun rasterForCache(
         font: FontFace,
         glyphIndex: Int,
         quantizedRasterPx: Float,
@@ -58,7 +71,7 @@ object GlyphRasterizer {
     ): RawGlyph? {
         val permanent = quantizedRasterPx <= RasterPathPolicy.BITMAP_PX_THRESHOLD
         val loadFlags = if (permanent) (FreeType.FT_RENDER_MODE_LIGHT shl 16) else FreeType.FT_LOAD_NO_HINTING
-        val gammaLut = if (RasterPathPolicy.usesGamma(quantizedRasterPx)) buildGammaLut() else null
+        val gammaLut = if (RasterPathPolicy.usesGamma(quantizedRasterPx)) smallGlyphGamma else null
 
         return runOnRenderThread {
             val face = BitmapFacePool.face(font)
@@ -102,7 +115,10 @@ object GlyphRasterizer {
                     val bitmap = slot.bitmap()
                     val width = bitmap.width()
                     val height = bitmap.rows()
-                    if (width <= 0 || height <= 0) return@runOnRenderThread null
+                    if (width <= 0 || height <= 0) {
+                        UiSampleWindow.count("bitmapEmptyRasters", 1)
+                        return@runOnRenderThread emptyRaster
+                    }
 
                     val pixels = readAlpha(bitmap, width, height, gammaLut)
                     RawGlyph(

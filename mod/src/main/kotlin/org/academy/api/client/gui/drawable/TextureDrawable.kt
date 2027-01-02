@@ -1,9 +1,5 @@
 package org.academy.api.client.gui.drawable
 
-import org.academy.api.client.render.gpu.Graphics
-import org.academy.api.client.render.gpu.FilterMode
-import org.academy.api.client.render.gpu.GpuSampler
-import org.academy.api.client.render.gpu.GpuTextureView
 import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.command.ImageDrawCommand
 import org.academy.api.client.gui.render.Canvas
@@ -11,6 +7,10 @@ import org.academy.api.client.gui.texture.GpuTextureViewSource
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.texture.TextureSource
 import org.academy.api.client.gui.widget.Widget
+import org.academy.api.client.render.gpu.FilterMode
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
+import org.academy.api.client.render.gpu.Graphics
 
 open class TextureDrawable : Drawable {
     private val textureSource: TextureSource?
@@ -54,7 +54,8 @@ open class TextureDrawable : Drawable {
                     view, sampler, width, height,
                     u0, v0, u1, v1, u2, v2, u3, v3,
                     r, g, b, alpha
-                )
+                ),
+                ctx.accumulatedAlpha
             )
         }
     }

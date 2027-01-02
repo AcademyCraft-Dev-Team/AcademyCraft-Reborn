@@ -5,7 +5,9 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -30,6 +32,14 @@ public final class MagneticWeaponAttackContext implements AutoCloseable {
         return new MagneticWeaponAttackContext(player, target, playerDamageMultiplier);
     }
 
+    public static DamageSource prepareSource(Player player, DamageSource source) {
+        var frame = currentFrame(player);
+        if (frame == null || frame.damageSource != null) return source;
+        var phase = ForcedEvolution.phase(player);
+        if (phase == ForcedEvolution.Phase.OFF) return source;
+        return phase.source(SkillDamageSource.from(source, Skills.MAGNETIC_WEAPON.get()).withElectricalChargePoints(0));
+    }
+
     public static float prepareDamage(
             Player player,
             DamageSource source,
@@ -38,7 +48,7 @@ public final class MagneticWeaponAttackContext implements AutoCloseable {
         var frame = currentFrame(player);
         if (frame == null || frame.damageSource != null) return damage;
         frame.damageSource = source;
-        return MagneticWeapon.Server.calculateDamage(
+        return ForcedEvolution.phase(player).damage * MagneticWeapon.Server.calculateDamage(
                 damage, frame.playerDamageMultiplier);
     }
 

@@ -259,17 +259,15 @@ public final class SkillCastAnimationClient {
         state.setRenderData(OVERLAY_TICKET, overlay);
     }
 
-    public static boolean applyUpperBodyOverlay(HumanoidModel<?> model, AvatarRenderState state) {
-        if (MisakaCarryClient.shouldApplyCarryArmPose(state.id)) return false;
-        if (state.isUsingItem) return false;
+    static @Nullable EvaluatedOverlay overlay(AvatarRenderState state) {
         var overlay = state.getRenderData(OVERLAY_TICKET);
-        if (overlay == null || overlay.cast.weight() <= 0.005f) return false;
+        if (overlay == null || overlay.cast.weight() <= 0.005f || state.isUsingItem
+                || MisakaCarryClient.shouldApplyCarryArmPose(state.id)) return null;
+        return overlay;
+    }
+
+    static KinematicPlayerRig.PoseTarget evaluate(EvaluatedOverlay overlay) {
         var cast = overlay.cast;
-
-        boolean attacking = state.swingAnimation > 0.0f && state.currentSwing != null;
-        boolean skipRightArm = attacking && state.currentSwing.asArm(state.mainArm) == HumanoidArm.RIGHT;
-        boolean skipLeftArm = attacking && state.currentSwing.asArm(state.mainArm) == HumanoidArm.LEFT;
-
         var target = new KinematicPlayerRig.PoseTarget();
         boolean worldPlane = CastPoseChoreography.usesWorldProjectedSlashPlane(cast.pose());
         CastPoseChoreography.evaluate(
@@ -293,17 +291,26 @@ public final class SkillCastAnimationClient {
             target.pelvisY = 0.0f;
             target.pelvisZ = 0.0f;
         }
+        return target;
+    }
 
+    public static boolean applyUpperBodyOverlay(HumanoidModel<?> model, AvatarRenderState state) {
+        var overlay = overlay(state);
+        if (overlay == null) return false;
         KinematicPlayerRig.apply(
                 model,
-                target,
-                cast.weight(),
+                evaluate(overlay),
+                overlay.cast.weight(),
                 state.walkAnimationSpeed,
                 overlay.airborneOrFlying,
-                skipRightArm,
-                skipLeftArm
+                swinging(state, HumanoidArm.RIGHT),
+                swinging(state, HumanoidArm.LEFT)
         );
         return true;
+    }
+
+    static boolean swinging(AvatarRenderState state, HumanoidArm arm) {
+        return state.swingAnimation > 0.0f && state.currentSwing != null && state.currentSwing.asArm(state.mainArm) == arm;
     }
 
     public static @Nullable FirstPersonSnapshot sampleFirstPerson(AbstractClientPlayer player) {
@@ -368,7 +375,7 @@ public final class SkillCastAnimationClient {
         );
     }
 
-    private record EvaluatedOverlay(
+    record EvaluatedOverlay(
             FirstPersonSnapshot cast,
             boolean mirrored,
             boolean airborneOrFlying

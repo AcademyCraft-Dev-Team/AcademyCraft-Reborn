@@ -6,7 +6,7 @@ import org.academy.api.common.ability.aeromanip.JetStructureControl;
 import org.academy.api.common.structure.*;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.skills.lv4.HighSpeedJet;
-import org.academy.internal.common.sublevel.SubLevelStructureRefs;
+import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.world.entity.skill.HighSpeedJetNozzle;
 import org.jspecify.annotations.Nullable;
 
@@ -71,7 +71,7 @@ final class MountedJetStructureControls {
     private static @Nullable Control acquire(ServerPlayer player, ServerLevel host, StructureHandle handle,
                                    StructurePhysicsControl command) {
         var control = new Control(host, handle.reference(), handle.runtimeId());
-        if (SubLevelStructureRefs.isSubLevel(handle.reference())) {
+        if (StructureBackendRouter.supportsDirectControl(handle.reference())) {
             if (StructureDirectControl.occupied(handle.reference(), handle.runtimeId())
                     || StructureDirectControl.acquire(host, handle.reference(), player, control.id)
                     != StructureDirectControl.Status.ACTIVE) return null;

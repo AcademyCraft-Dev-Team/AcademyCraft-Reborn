@@ -4,6 +4,12 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.Window;
+import org.academy.internal.client.sublevel.SubLevelPrediction;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -162,7 +168,7 @@ public abstract class MixinMinecraft {
             cir.setReturnValue(false);
             return;
         }
-        if (SubLevelClientInteraction.attack(minecraft)) {
+        if (SubLevelClientInteraction.attack(minecraft, missTime)) {
             NativeStructureMiningClient.abort(minecraft);
         } else if (!NativeStructureMiningClient.startAttack(minecraft, missTime)) {
             return;
@@ -182,7 +188,7 @@ public abstract class MixinMinecraft {
             ci.cancel();
             return;
         }
-        if (SubLevelClientInteraction.continueAttack(minecraft, down)) {
+        if (SubLevelClientInteraction.continueAttack(minecraft, down, missTime)) {
             NativeStructureMiningClient.abort(minecraft);
         } else if (!NativeStructureMiningClient.continueAttack(minecraft, down, missTime)) {
             return;
@@ -191,22 +197,36 @@ public abstract class MixinMinecraft {
         ci.cancel();
     }
 
-    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
-    private void startUseItem(CallbackInfo ci) {
-        var minecraft = Minecraft.class.cast(this);
-        if (TerminalHud.Companion.blocksWorldAction(minecraft.options.keyUse)
+    @WrapMethod(method = "startUseItem")
+    private void academy$useStructure(Operation<Void> original) {
+        var mc = Minecraft.class.cast(this);
+        if (TerminalHud.Companion.blocksWorldAction(mc.options.keyUse)
                 || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()
-                || TemporalClientRuntime.worldInputFrozen(minecraft)
-                || ClientAddonHooks.blocksWorldInteraction(true)) {
-            ci.cancel();
+                || TemporalClientRuntime.worldInputFrozen(mc) || ClientAddonHooks.blocksWorldInteraction(true)) return;
+        if (SubLevelClientInteraction.use(mc, () -> original.call())) {
+            ActionReplay.markUse();
             return;
         }
-        if (SubLevelClientInteraction.use(minecraft) || NativeStructureClientInteraction.tryUse(minecraft)) {
-            minecraft.rightClickDelay = 4;
+        if (!NativeStructureClientInteraction.tryUse(mc)) {
+            original.call();
+        } else {
+            mc.rightClickDelay = 4;
             ActionReplay.markUse();
-            ci.cancel();
         }
     }
+
+    @WrapOperation(method = "startUseItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;useItemOn(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
+    private InteractionResult academy$predictStructure(MultiPlayerGameMode mode, LocalPlayer player, InteractionHand hand,
+                                                       BlockHitResult hit, Operation<InteractionResult> original) {
+        return hit instanceof SubLevelPrediction.Target target ? target.use(hand) : original.call(mode, player, hand, hit);
+    }
+
+    @Inject(method = "pickBlock", at = @At("HEAD"), cancellable = true)
+    private void academy$pickStructure(CallbackInfo callback) {
+        if (SubLevelClientInteraction.pick(Minecraft.class.cast(this))) callback.cancel();
+    }
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void academy$tickSubLevelContact(CallbackInfo ignoredCi) {
         SubLevelClientState.tick();

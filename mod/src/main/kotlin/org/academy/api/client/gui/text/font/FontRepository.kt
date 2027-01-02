@@ -1,14 +1,22 @@
 package org.academy.api.client.gui.text.font
 
+import org.academy.api.common.util.ScopedBinding
 import net.minecraft.resources.ResourceLocation
 import org.academy.AcademyCraft
+import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.api.client.gui.render.UiContext
+import org.academy.api.client.gui.text.atlas.AtlasManager
+import org.academy.api.client.gui.text.glyph.bitmap.BitmapFacePool
+import org.academy.api.client.gui.text.glyph.bitmap.GlyphStrikeCache
+import org.academy.api.client.gui.text.glyph.msdf.MsdfGlyphCache
+import org.academy.api.client.gui.text.shape.ShapingCache
 import org.lwjgl.system.MemoryStack
 import org.lwjgl.util.freetype.FT_Face
 import org.lwjgl.util.freetype.FreeType
 import java.lang.Long.toHexString
-import java.nio.ByteBuffer
+import java.util.*
+import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
@@ -19,14 +27,23 @@ object FontRepository {
     val DEFAULT_FONT_ID: ResourceLocation = AcademyCraft.academy("fonts/source-sans-3-regular.otf")
 
     val glyphExecutor: ExecutorService = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "AcademyCraft-MSDF-Generator").apply { isDaemon = true }
+        Thread(r, "AcademyCraft-MSDF-Generator").apply {
+            isDaemon = true
+            priority = Thread.NORM_PRIORITY - 1
+        }
     }
 
-    private val loadedFonts = ConcurrentHashMap<ResourceLocation, FontFace>()
+    @Volatile
+    private var loadedFonts: Map<ResourceLocation, FontFace> = emptyMap()
     private val library: Long
     private val libraryLock = Any()
-    private val fontSearchOrder = CopyOnWriteArrayList<ResourceLocation>()
-    private val charToFontCache = ConcurrentHashMap<Int, ResourceLocation>()
+    private val sources = IdentityHashMap<FT_Face, FontBytes>()
+
+    @Volatile
+    private var fontSearchOrder: List<ResourceLocation> = emptyList()
+
+    @Volatile
+    private var charToFontCache = ConcurrentHashMap<Int, ResourceLocation>()
     private val resolutionCount = AtomicLong()
     private val fallbackCount = AtomicLong()
 
@@ -44,72 +61,130 @@ object FontRepository {
 
     fun isFontsReady(): Boolean = fontsReady
 
-    fun setFontSearchOrder(availableFonts: List<ResourceLocation>) {
-        val previous = fontSearchOrder.toList()
-        val (academyFonts, fallbackFonts) = availableFonts.partition { it.namespace == AcademyCraft.MOD_ID }
-        fontSearchOrder.clear()
-        fontSearchOrder.add(DEFAULT_FONT_ID)
-        fontSearchOrder.addAll(academyFonts.filterNot { it == DEFAULT_FONT_ID })
-        fontSearchOrder.addAll(fallbackFonts)
-        charToFontCache.clear()
-        val missing = fontSearchOrder.filter { it != DEFAULT_FONT_ID && !loadedFonts.containsKey(it) }
-        fontsReady = missing.isEmpty()
-        LOGGER.info(
-            "[FontRepository] search order updated: prev={} new={} loaded={} missing={} fontsReady={}",
-            previous, fontSearchOrder.toList(), loadedFonts.keys.toList(), missing, fontsReady
-        )
+    private val preparing = ScopedBinding.newInstance<() -> Boolean>()
+
+    internal fun prepareLayout(valid: () -> Boolean, layout: () -> Unit) {
+        ScopedBinding.where(preparing, valid).run { layout() }
     }
 
-    fun getFont(identifier: ResourceLocation): FontFace =
-        loadedFonts[identifier] ?: loadFont(identifier)
+    internal fun checkLayout() {
+        if (preparing.isBound && !preparing.get()()) throw CancellationException()
+    }
 
+    internal fun searchOrder(): List<ResourceLocation> = fontSearchOrder.toList()
+
+    @Synchronized
+    fun setFontSearchOrder(availableFonts: List<ResourceLocation>) {
+        val order = (listOf(DEFAULT_FONT_ID) + availableFonts).distinct()
+        if (order == fontSearchOrder) return
+        fontSearchOrder = order
+        charToFontCache = ConcurrentHashMap()
+        fontsReady = order.all { it in loadedFonts }
+        ShapingCache.clear()
+    }
+
+    fun getFont(identifier: ResourceLocation): FontFace {
+        loadedFonts[identifier]?.let { return it }
+        if (preparing.isBound) throw CancellationException()
+        return synchronized(this) { loadedFonts[identifier] ?: loadFont(identifier) }
+    }
+
+    @Synchronized
     fun loadFont(identifier: ResourceLocation): FontFace {
-        val font: FontFace
-        val previous: FontFace?
-        synchronized(libraryLock) {
-            font = FontFace(identifier, newFace(identifier))
-            previous = loadedFonts.put(identifier, font)
-            previous?.close()
-        }
-        if (charToFontCache.isNotEmpty()) {
-            LOGGER.info(
-                "[FontRepository] font {} loaded, invalidating {} cached codepoint resolution(s) (replaced={})",
-                identifier, charToFontCache.size, previous != null
-            )
-            charToFontCache.clear()
+        val bytes = UiEnvironment.get().openResource(identifier.namespace, identifier.path)?.use { it.readAllBytes() }
+            ?: error("Font resource not found: $identifier")
+        val font = prepare(identifier, bytes)
+        if (identifier in loadedFonts) {
+            replace(loadedFonts + (identifier to font), fontSearchOrder)
         } else {
-            LOGGER.info("[FontRepository] font {} loaded (replaced={})", identifier, previous != null)
+            loadedFonts = loadedFonts + (identifier to font)
+            if (identifier in fontSearchOrder) {
+                charToFontCache = ConcurrentHashMap()
+                fontsReady = fontSearchOrder.all { it in loadedFonts }
+                ShapingCache.clear()
+            }
         }
         return font
     }
 
+    internal fun prepare(identifier: ResourceLocation, bytes: ByteArray): FontFace {
+        val face = synchronized(libraryLock) {
+            check(!glyphExecutor.isShutdown) { "Font repository is closed" }
+            openFace(identifier, FontBytes(bytes))
+        }
+        try {
+            return FontFace(identifier, face)
+        } catch (failure: Throwable) {
+            closeFace(face)
+            throw failure
+        }
+    }
+
+    @Synchronized
+    internal fun replace(
+        fonts: Map<ResourceLocation, FontFace>, order: List<ResourceLocation>, awt: AwtFaceCache.Faces = AwtFaceCache.Faces()
+    ) {
+        check(!glyphExecutor.isShutdown) { "Font repository is closed" }
+        UiContext.invalidateAllResources()
+        val previous = loadedFonts
+        GlyphStrikeCache.clear()
+        AtlasManager.retireBitmap()
+        BitmapFacePool.clear()
+        MsdfGlyphCache.clear()
+        loadedFonts = fonts
+        fontSearchOrder = order
+        charToFontCache = ConcurrentHashMap()
+        AwtFaceCache.publish(awt)
+        fontsReady = order.isNotEmpty() && order.all { it in fonts }
+        ShapingCache.clear()
+        for ((id, face) in previous) {
+            if (face !== fonts[id]) face.close()
+        }
+    }
+
+    internal fun bytes(id: ResourceLocation): ByteArray {
+        synchronized(libraryLock) { source(id)?.data }?.let { return it }
+        if (preparing.isBound) throw CancellationException()
+        return UiEnvironment.get().openResource(id.namespace, id.path)?.use { it.readAllBytes() }
+            ?: error("Font resource not found: $id")
+    }
+
+    private fun source(id: ResourceLocation): FontBytes? = loadedFonts[id]?.let { sources[it.face] }
+
+    internal fun faceCount(bytes: ByteArray): Int = synchronized(libraryLock) {
+        sources.values.count { it.data === bytes }
+    }
+
     fun newFace(identifier: ResourceLocation): FT_Face = synchronized(libraryLock) {
         check(!glyphExecutor.isShutdown) { "Font repository is closed" }
-        val buffer: ByteBuffer = FontBytes.buffer(identifier)
-            ?: throw RuntimeException("Font resource not found: $identifier")
-        MemoryStack.stackPush().use { stack ->
-            val pp = stack.mallocPointer(1)
-            if (FreeType.FT_New_Memory_Face(library, buffer, 0, pp) != FreeType.FT_Err_Ok) {
-                throw RuntimeException("Failed to load font face: $identifier")
+        openFace(identifier, checkNotNull(source(identifier)) { "Font bytes are not prepared: $identifier" })
+    }
+
+    private fun openFace(identifier: ResourceLocation, source: FontBytes): FT_Face {
+        val buffer = source.retain()
+        try {
+            MemoryStack.stackPush().use { stack ->
+                val pp = stack.mallocPointer(1)
+                check(FreeType.FT_New_Memory_Face(library, buffer, 0, pp) == FreeType.FT_Err_Ok) {
+                    "Failed to load font face: $identifier"
+                }
+                val face = FT_Face.create(pp.get(0))
+                sources[face] = source
+                return face
             }
-            FT_Face.create(pp.get(0))
+        } catch (failure: Throwable) {
+            source.release()
+            throw failure
         }
     }
 
     fun closeFace(face: FT_Face) {
         synchronized(libraryLock) {
+            val source = sources.remove(face) ?: return
             FreeType.FT_Done_Face(face)
+            source.release()
+            if (glyphExecutor.isShutdown && sources.isEmpty()) FreeType.FT_Done_FreeType(library)
         }
-    }
-
-    fun markFontsReady() {
-        val cleared = charToFontCache.size
-        charToFontCache.clear()
-        fontsReady = true
-        LOGGER.info(
-            "[FontRepository] fonts READY: order={} loaded={} clearedFallbacks={}",
-            fontSearchOrder.toList(), loadedFonts.keys.toList(), cleared
-        )
     }
 
     fun getFont(c: Int): FontFace = resolveFontForChar(c)
@@ -171,18 +246,21 @@ object FontRepository {
         return DEFAULT_FONT_ID
     }
 
+    @Synchronized
     fun close() {
         LOGGER.info("[FontRepository] closing: {}", snapshot())
         synchronized(libraryLock) {
             if (glyphExecutor.isShutdown) return
-            glyphExecutor.shutdownNow()
+            GlyphStrikeCache.clear()
             loadedFonts.values.forEach(FontFace::close)
-            loadedFonts.clear()
-            charToFontCache.clear()
-            fontSearchOrder.clear()
+            loadedFonts = emptyMap()
+            charToFontCache = ConcurrentHashMap()
+            fontSearchOrder = emptyList()
             fontsReady = false
-            FontBytes.clear()
-            FreeType.FT_Done_FreeType(library)
+            AwtFaceCache.clear()
+            ShapingCache.clear()
+            glyphExecutor.shutdownNow()
+            if (sources.isEmpty()) FreeType.FT_Done_FreeType(library)
         }
     }
 }

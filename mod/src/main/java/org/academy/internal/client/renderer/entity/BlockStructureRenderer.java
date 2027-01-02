@@ -3,10 +3,10 @@ package org.academy.internal.client.renderer.entity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.multiplayer.ClientLevel;
-import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.api.client.render.state.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import org.academy.api.client.render.state.CameraRenderState;
+import org.academy.api.client.render.state.SubmitNodeCollector;
 import org.academy.internal.client.renderer.entity.state.BlockStructureRenderState;
 import org.academy.internal.common.world.entity.structure.BlockStructureEntity;
 
@@ -54,10 +54,7 @@ public final class BlockStructureRenderer
     ) {
         super.extractRenderState(entity, state, partialTick);
         state.yawDegrees = state.yRot;
-        var snapshot = entity.snapshot();
-        state.pivotX = snapshot.pivotX();
-        state.pivotZ = snapshot.pivotZ();
         if (!(entity.level() instanceof ClientLevel level)) return;
-        state.updateBlocks(snapshot, level, entity.blockPosition());
+        state.updateBlocks(entity.snapshot(), level);
     }
 }

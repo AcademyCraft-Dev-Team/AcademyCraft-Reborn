@@ -3,7 +3,6 @@ package org.academy.addon.common.mentalout.control;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import org.academy.api.common.entitycontrol.*;
-
 import java.util.UUID;
 
 public final class WitherMentalControlAdapter implements MentalControlAdapter {
@@ -71,8 +70,11 @@ public final class WitherMentalControlAdapter implements MentalControlAdapter {
                 clearHeads(wither);
                 return;
             }
-            var target = MentalControlRuntime.findLivingEntity(wither.level().getServer(), targetId);
-            if (target == null || target.level() != wither.level() || !target.isAlive() || target.isRemoved()) return;
+            var level = wither.level();
+            var server = level.getServer();
+            if (server == null) return;
+            var target = MentalControlRuntime.findLivingEntity(server, targetId);
+            if (target == null || target.level() != level || !target.isAlive() || target.isRemoved()) return;
             MentalControlRuntime.maintainTarget(wither);
             lastEntityId = target.getId();
             for (var head = 0; head < 3; head++) wither.setAlternativeTarget(head, target.getId());

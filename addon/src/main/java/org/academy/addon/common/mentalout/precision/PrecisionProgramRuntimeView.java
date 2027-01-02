@@ -15,15 +15,17 @@ import org.academy.api.common.ability.program.ProgramRuntime.Range;
 import org.academy.api.common.ability.program.registry.PrecisionProgramNodeCatalog;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
 import org.jspecify.annotations.Nullable;
-
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-
 import static org.academy.AcademyServices.COMBAT;
 import static org.academy.AcademyServices.PROGRAM_RUNTIME;
 
 interface PrecisionProgramRuntimeView {
+    static PrecisionProgramRuntimeView server(ServerPlayer player) {
+        return new ServerView(player);
+    }
+
     Object caster();
 
     List<?> nearbyLiving(double range);
@@ -58,15 +60,30 @@ interface PrecisionProgramRuntimeView {
 
     int randomIndex(int bound);
 
-    static PrecisionProgramRuntimeView server(ServerPlayer player) {
-        return new ServerView(player);
-    }
-
     final class ServerView implements PrecisionProgramRuntimeView {
         private final ServerPlayer player;
 
         private ServerView(ServerPlayer player) {
             this.player = player;
+        }
+
+        private static double requireRange(double range) {
+            if (!Double.isFinite(range) || range < 0.0) {
+                throw new IllegalArgumentException("Precision query range is outside the allowed limit");
+            }
+            return range;
+        }
+
+        private static List<Entity> entitySet(List<? extends Entity> entities) {
+            return List.copyOf(new LinkedHashSet<>(entities));
+        }
+
+        private static @Nullable LivingEntity effectiveTarget(LivingEntity entity) {
+            if (entity instanceof Mob mob) {
+                var forced = MentalControlRuntime.getForcedTarget(mob);
+                return forced != null ? forced : mob.getTarget();
+            }
+            return null;
         }
 
         @Override
@@ -92,7 +109,7 @@ interface PrecisionProgramRuntimeView {
             }
             var level = player.serverLevel();
             var origin = player.position();
-            var localRadius = Math.min(range, Math.max(128.0, area.maximumRadius()));
+            var localRadius = range <= 128.0 ? range : Math.clamp(area.maximumRadius(), 128.0, range);
             var localSq = localRadius * localRadius;
             var results = new ArrayList<Entity>(level.getEntitiesOfClass(type,
                     new AABB(origin, origin).inflate(localRadius),
@@ -101,8 +118,8 @@ interface PrecisionProgramRuntimeView {
                             && !COMBAT.preventsPvp(player, entity)
                             && origin.distanceToSqr(entity.position()) <= localSq
                             && (area.contains(entity.position())
-                                    || PROGRAM_RUNTIME.loaded(level, entity.blockPosition()) != null
-                                            && level.mayInteract(player, entity.blockPosition()))));
+                            || PROGRAM_RUNTIME.loaded(level, entity.blockPosition()) != null
+                            && level.mayInteract(player, entity.blockPosition()))));
             if (range > localRadius) {
                 PROGRAM_RUNTIME.distant(
                         player, level, origin, localRadius, range, entity -> {
@@ -221,25 +238,6 @@ interface PrecisionProgramRuntimeView {
         private Range queryArea() {
             return PROGRAM_RUNTIME.query(player,
                     PrecisionProgramNodeCatalog.CONTROL).resolve();
-        }
-
-        private static double requireRange(double range) {
-            if (!Double.isFinite(range) || range < 0.0) {
-                throw new IllegalArgumentException("Precision query range is outside the allowed limit");
-            }
-            return range;
-        }
-
-        private static List<Entity> entitySet(List<? extends Entity> entities) {
-            return List.copyOf(new LinkedHashSet<>(entities));
-        }
-
-        private static @Nullable LivingEntity effectiveTarget(LivingEntity entity) {
-            if (entity instanceof Mob mob) {
-                var forced = MentalControlRuntime.getForcedTarget(mob);
-                return forced != null ? forced : mob.getTarget();
-            }
-            return null;
         }
     }
 }

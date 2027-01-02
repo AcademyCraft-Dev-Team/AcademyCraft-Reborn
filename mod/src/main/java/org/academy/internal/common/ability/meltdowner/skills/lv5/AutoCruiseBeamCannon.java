@@ -6,7 +6,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -37,20 +36,17 @@ import org.academy.internal.common.ability.meltdowner.beam.MeltdownerBeamDamage;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntensify;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
 import org.academy.internal.common.ability.meltdowner.skills.lv2.ScatterBomb;
-import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.erosion.LivingErosion;
 import org.academy.internal.common.sounds.SkillSounds;
-import org.academy.internal.server.ability.SkillVfxRuntime;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.ability.HostileTargets;
+import org.academy.internal.server.ability.SkillVfxRuntime;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.*;
 
 public final class AutoCruiseBeamCannon extends Skill {
@@ -141,12 +137,13 @@ public final class AutoCruiseBeamCannon extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.AUTO_CRUISE_BEAM_CANNON.get();
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
-            if (wasEnabled != skill.isEnabled(player)) (wasEnabled ? SkillSounds.AUTO_CRUISE_BEAM_CANNON_STOP : SkillSounds.AUTO_CRUISE_BEAM_CANNON_DEPLOY).play(player);
+            if (wasEnabled != skill.isEnabled(player))
+                (wasEnabled ? SkillSounds.AUTO_CRUISE_BEAM_CANNON_STOP : SkillSounds.AUTO_CRUISE_BEAM_CANNON_DEPLOY).play(player);
             if (!skill.isEnabled(player)) Events.STATES.remove(player);
         }
     }
@@ -222,13 +219,16 @@ public final class AutoCruiseBeamCannon extends Skill {
             var source = SkillDamageSource.of(owner, Skills.AUTO_CRUISE_BEAM_CANNON.get());
             if (target.isInvulnerableTo(source)) return;
             var eye = owner.getEyePosition().add(0, -0.3, 0);
-            var center = target.getBoundingBox().getCenter();
-            if (!DamageComposition.hurt(target, level, source, damage, maxHealthPart)) return;
-
-            var delta = center.subtract(eye);
+            var aim = LivingErosion.aimPoint(target);
+            var delta = aim.subtract(eye);
             var direction = delta.normalize();
+            var axis = direction.scale(Math.max(target.getBbWidth(), target.getBbHeight()) + 1);
+            var start = aim.subtract(axis);
+            var end = aim.add(axis);
+            if (!LivingErosion.allowsBeamDamage(target, start, end, 2f / 16)
+                    || !DamageComposition.hurt(target, level, source, damage, maxHealthPart)) return;
             var origin = eye.add(direction.scale(Math.min(1, delta.length() * 0.5)));
-            SkillVfxRuntime.emitBeamFlash(level, origin, center);
+            SkillVfxRuntime.emitBeamFlash(level, origin, aim);
             level.playSound(null, owner.blockPosition(), SkillSounds.AUTO_CRUISE_BEAM_CANNON_FIRE.event(),
                     SoundSource.PLAYERS, 0.28f, 1.35f);
             var state = STATES.get(owner);
@@ -240,8 +240,7 @@ public final class AutoCruiseBeamCannon extends Skill {
             if (Skills.RADIATION_INTENSIFY.get().isEnabled(owner)) {
                 RadiationIntensify.mark(owner, target, now);
             }
-            var axis = direction.scale(Math.max(target.getBbWidth(), target.getBbHeight()) + 1);
-            BeamMeltEffects.meltHit(level, target, center.subtract(axis), center.add(axis), 2f / 16);
+            BeamMeltEffects.meltHit(level, target, start, end, 2f / 16);
         }
 
         private static void lockTarget(ServerPlayer owner, LivingEntity target, float playerMultiplier,
@@ -252,12 +251,54 @@ public final class AutoCruiseBeamCannon extends Skill {
             PENDING.computeIfAbsent(owner, ignored -> new ArrayList<>()).add(shot);
         }
 
+        static boolean isDetectable(ServerPlayer player, LivingEntity target) {
+            return HostileTargets.isDetectable(player, target);
+        }
+
+        private static @Nullable LivingEntity pollTarget(
+                ServerLevel level,
+                ServerPlayer player,
+                List<UUID> detected,
+                double scanRadius,
+                int milestone
+        ) {
+            if (milestone >= 3) {
+                return detected.stream().map(level::getEntity)
+                        .filter(LivingEntity.class::isInstance)
+                        .map(LivingEntity.class::cast)
+                        .filter(living -> isDetectable(player, living)
+                                && living.distanceToSqr(player) <= scanRadius * scanRadius)
+                        .min(Comparator
+                                .comparing((LivingEntity living) -> !RadiationIntensify.isMarked(living, level.getGameTime()))
+                                .thenComparingDouble(LivingEntity::getHealth))
+                        .orElse(null);
+            }
+            while (!detected.isEmpty()) {
+                var index = level.getRandom().nextInt(detected.size());
+                var entity = level.getEntity(detected.remove(index));
+                if (entity instanceof LivingEntity living
+                        && isDetectable(player, living)
+                        && living.distanceToSqr(player) <= scanRadius * scanRadius) {
+                    return living;
+                }
+            }
+            return null;
+        }
+
+        private static @Nullable LivingEntity findAlternate(ServerLevel level, ServerPlayer player,
+                                                            LivingEntity primary, double scanRadius) {
+            return level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(scanRadius),
+                            target -> target != primary && isDetectable(player, target)
+                                    && target.distanceToSqr(player) <= scanRadius * scanRadius)
+                    .stream().min(Comparator.comparingDouble(LivingEntity::getHealth)).orElse(null);
+        }
+
         private static final class State {
             private static final int POSE_INTERVAL_TICKS = 10;
+            private final List<UUID> detected = new ArrayList<>();
             private long lastDetect = Long.MIN_VALUE / 2;
             private long lastFire = Long.MIN_VALUE / 2;
             private long lastPose = Long.MIN_VALUE / 2;
-            private final List<UUID> detected = new ArrayList<>();
             private @Nullable UUID consecutiveTarget;
             private int consecutiveShots;
 
@@ -304,64 +345,16 @@ public final class AutoCruiseBeamCannon extends Skill {
             }
         }
 
-        static boolean isDetectable(ServerPlayer player, LivingEntity target) {
-            return HostileTargets.isDetectable(player, target);
-        }
-
-        private static @Nullable LivingEntity pollTarget(
-                ServerLevel level,
-                ServerPlayer player,
-                List<UUID> detected,
-                double scanRadius,
-                int milestone
-        ) {
-            if (milestone >= 3) {
-                return detected.stream().map(level::getEntity)
-                        .filter(LivingEntity.class::isInstance)
-                        .map(LivingEntity.class::cast)
-                        .filter(living -> isDetectable(player, living)
-                                && living.distanceToSqr(player) <= scanRadius * scanRadius)
-                        .min(Comparator
-                                .comparing((LivingEntity living) -> !RadiationIntensify.isMarked(living, level.getGameTime()))
-                                .thenComparingDouble(LivingEntity::getHealth))
-                        .orElse(null);
-            }
-            while (!detected.isEmpty()) {
-                var index = level.getRandom().nextInt(detected.size());
-                var entity = level.getEntity(detected.remove(index));
-                if (entity instanceof LivingEntity living
-                        && isDetectable(player, living)
-                        && living.distanceToSqr(player) <= scanRadius * scanRadius) {
-                    return living;
-                }
-            }
-            return null;
-        }
-
-        private static @Nullable LivingEntity findAlternate(ServerLevel level, ServerPlayer player,
-                                                            LivingEntity primary, double scanRadius) {
-            return level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(scanRadius),
-                            target -> target != primary && isDetectable(player, target)
-                                    && target.distanceToSqr(player) <= scanRadius * scanRadius)
-                    .stream().min(Comparator.comparingDouble(LivingEntity::getHealth)).orElse(null);
-        }
-
         private record PendingShot(UUID targetId, ResourceKey<Level> dimension, float playerMultiplier,
                                    float damageScale, int milestone, long applyAtTick) {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.AUTO_CRUISE_BEAM_CANNON_TOGGLE.get();
         }
     }
 }

@@ -8,7 +8,6 @@ import org.objectweb.asm.tree.*;
 import org.objectweb.asm.tree.analysis.AnalyzerException;
 import org.objectweb.asm.tree.analysis.Frame;
 import org.objectweb.asm.tree.analysis.SourceValue;
-
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -19,10 +18,6 @@ public final class SyncedShieldAnalysis {
     private final Map<MethodKey, FieldKey> getters = new HashMap<>();
     private final Set<MethodKey> terminalMethods = new HashSet<>();
     private final Set<MethodKey> superCalls = new HashSet<>();
-
-    private record MethodKey(String owner, String name, String descriptor) {}
-    private record FieldKey(String owner, String name) {}
-    private record Analysis(DeathControlFlow flow, @Nullable Frame<SourceValue>[] frames) {}
 
     private SyncedShieldAnalysis(Map<String, byte[]> hierarchy) {
         for (var bytes : hierarchy.values()) {
@@ -45,6 +40,17 @@ public final class SyncedShieldAnalysis {
     public static Map<String, String> findStorage(Map<String, byte[]> hierarchy) {
         var analysis = new SyncedShieldAnalysis(hierarchy);
         return analysis.findStorage();
+    }
+
+    private static boolean onSelf(MethodInsnNode call) {
+        var previous = call.getPrevious();
+        while (previous != null && previous.getOpcode() < 0) previous = previous.getPrevious();
+        return previous instanceof VarInsnNode self && self.getOpcode() == Opcodes.ALOAD && self.var == 0;
+    }
+
+    private static boolean zero(SourceValue value) {
+        return value.insns.size() == 1 && value.insns.stream().allMatch(source -> source.getOpcode() == Opcodes.FCONST_0
+                || source instanceof LdcInsnNode constant && Float.valueOf(0).equals(constant.cst));
     }
 
     private Map<String, String> findStorage() {
@@ -128,12 +134,6 @@ public final class SyncedShieldAnalysis {
                 || key == null && (call.name.equals("discard") || call.name.equals("kill")) && call.desc.equals("()V");
     }
 
-    private static boolean onSelf(MethodInsnNode call) {
-        var previous = call.getPrevious();
-        while (previous != null && previous.getOpcode() < 0) previous = previous.getPrevious();
-        return previous instanceof VarInsnNode self && self.getOpcode() == Opcodes.ALOAD && self.var == 0;
-    }
-
     private @Nullable MethodKey resolve(MethodInsnNode call) {
         var owner = classes.get(call.owner);
         if (owner != null && call.getOpcode() == Opcodes.INVOKEVIRTUAL) {
@@ -171,7 +171,8 @@ public final class SyncedShieldAnalysis {
             var flow = analysis.flow;
             var frames = analysis.frames;
             for (int i = 0; i < method.instructions.size(); i++) {
-                if (!(method.instructions.get(i) instanceof JumpInsnNode jump) || frames[i] == null) continue;
+                var frame = frames[i];
+                if (!(method.instructions.get(i) instanceof JumpInsnNode jump) || frame == null) continue;
                 int fatal = flow.fatalSuccessor(i);
                 if (fatal < 0 || fatal > method.instructions.size()) continue;
                 boolean fatalAtTarget = fatal == method.instructions.indexOf(jump.label);
@@ -179,10 +180,11 @@ public final class SyncedShieldAnalysis {
                 boolean depleted = fatalAtTarget ? opcode == Opcodes.IFLE || opcode == Opcodes.IFLT
                         : opcode == Opcodes.IFGT || opcode == Opcodes.IFGE;
                 if (!depleted) continue;
-                var condition = frames[i].getStack(frames[i].getStackSize() - 1);
+                var condition = frame.getStack(frame.getStackSize() - 1);
                 for (var source : condition.insns) {
                     if (source.getOpcode() != Opcodes.FCMPG && source.getOpcode() != Opcodes.FCMPL) continue;
                     var comparison = frames[method.instructions.indexOf(source)];
+                    if (comparison == null) continue;
                     var left = comparison.getStack(comparison.getStackSize() - 2);
                     var right = comparison.getStack(comparison.getStackSize() - 1);
                     if (!zero(right)) continue;
@@ -195,22 +197,28 @@ public final class SyncedShieldAnalysis {
     }
 
     private @Nullable FieldKey storageRead(SourceValue value, MethodNode method, @Nullable Frame<SourceValue>[] frames,
-                                 Set<AbstractInsnNode> visited) {
+                                           Set<AbstractInsnNode> visited) {
         if (value.insns.size() != 1) return null;
         var source = value.insns.iterator().next();
         if (!visited.add(source)) return null;
         if (source instanceof MethodInsnNode call && onSelf(call)) return getters.get(resolve(call));
         if (source instanceof VarInsnNode variable) {
             var frame = frames[method.instructions.indexOf(source)];
-            if (variable.getOpcode() == Opcodes.FLOAD) return storageRead(frame.getLocal(variable.var), method, frames, visited);
+            if (frame == null) return null;
+            if (variable.getOpcode() == Opcodes.FLOAD)
+                return storageRead(frame.getLocal(variable.var), method, frames, visited);
             if (variable.getOpcode() == Opcodes.FSTORE)
                 return storageRead(frame.getStack(frame.getStackSize() - 1), method, frames, visited);
         }
         return null;
     }
 
-    private static boolean zero(SourceValue value) {
-        return value.insns.size() == 1 && value.insns.stream().allMatch(source -> source.getOpcode() == Opcodes.FCONST_0
-                || source instanceof LdcInsnNode constant && Float.valueOf(0).equals(constant.cst));
+    private record MethodKey(String owner, String name, String descriptor) {
+    }
+
+    private record FieldKey(String owner, String name) {
+    }
+
+    private record Analysis(DeathControlFlow flow, @Nullable Frame<SourceValue>[] frames) {
     }
 }

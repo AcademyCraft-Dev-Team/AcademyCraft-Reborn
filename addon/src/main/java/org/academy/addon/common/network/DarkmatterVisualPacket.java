@@ -1,8 +1,6 @@
 package org.academy.addon.common.network;
 
-import org.academy.api.common.network.AcademyStreamCodecs;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
@@ -10,58 +8,41 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 import org.academy.addon.common.darkmatter.Darkmatter;
 import org.academy.addon.common.darkmatter.RepairVisualParts;
-import org.academy.addon.registry.AddonPacketTypes;
+import org.academy.api.common.network.AcademyStreamCodecs;
 import org.academy.api.common.util.DirectionalArea;
 import org.academy.api.server.util.ServerPlayerUtil;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, DarkmatterVisualPacket> {
+public final class DarkmatterVisualPacket implements Clientbound {
 
-    public record SurfaceContact(Vec3 localOffset, Vec3 normal) {
-        public SurfaceContact {
-            if (localOffset == null || !Double.isFinite(localOffset.lengthSqr())
-                    || localOffset.lengthSqr() > 128 * 128) throw new IllegalArgumentException("Invalid surface contact");
-            normal = normalizedDirection(normal);
-        }
-    }
-
-    public enum Kind {
-        INTERFERENCE("darkmatter_interference", 12), CONTACT("darkmatter_light_contact", 4),
-        REPAIR("darkmatter_repair", 8), DISASSEMBLE("darkmatter_disassemble", 13),
-        GENERATION("darkmatter_generation", 8), ELIMINATION("darkmatter_elimination", 8),
-        SHAPING("darkmatter_shaping", 13), PHASE_TUNING("darkmatter_phase_tuning", 8),
-        SUMMON("darkmatter_creation_summon", 13), DISMISS("darkmatter_creation_dismiss", 13),
-        CREATURE_CONTACT("darkmatter_creation_contact", 5), CUT("darkmatter_cut", 7),
-        WING_STRIKE("darkmatter_wing_strike", 7);
-        public final String graph;
-        public final int leaseTicks;
-        Kind(String graph, int leaseTicks) { this.graph = graph; this.leaseTicks = leaseTicks; }
-    }
     private static final Kind[] KINDS = Kind.values();
-
     public static final StreamCodec<ByteBuf, DarkmatterVisualPacket> CODEC = StreamCodec.of((b, p) -> {
         ResourceLocation.STREAM_CODEC.encode(b, p.dimension);
         b.writeByte(p.kind.ordinal());
         ByteBufCodecs.VAR_INT.encode(b, p.entityId);
         b.writeBoolean(p.active);
         AcademyStreamCodecs.VEC3.encode(b, p.position);
-        b.writeFloat(p.width); b.writeFloat(p.height); b.writeFloat(p.range);
-        b.writeByte(p.parts); b.writeBoolean(p.finished); b.writeLong(p.seed);
+        b.writeFloat(p.width);
+        b.writeFloat(p.height);
+        b.writeFloat(p.range);
+        b.writeByte(p.parts);
+        b.writeBoolean(p.finished);
+        b.writeLong(p.seed);
         b.writeBoolean(p.area != null);
         if (p.area != null) {
             AcademyStreamCodecs.VEC3.encode(b, p.area.direction());
-            b.writeDouble(p.area.first().radius()); b.writeDouble(p.area.first().minimumDot());
-            b.writeDouble(p.area.second().radius()); b.writeDouble(p.area.second().minimumDot());
+            b.writeDouble(p.area.first().radius());
+            b.writeDouble(p.area.first().minimumDot());
+            b.writeDouble(p.area.second().radius());
+            b.writeDouble(p.area.second().minimumDot());
         }
-        b.writeFloat(p.alpha); b.writeFloat(p.beta); b.writeFloat(p.gamma);
+        b.writeFloat(p.alpha);
+        b.writeFloat(p.beta);
+        b.writeFloat(p.gamma);
         ByteBufCodecs.VAR_INT.encode(b, p.variant);
         AcademyStreamCodecs.VEC3.encode(b, p.direction);
         if (p.kind == Kind.CUT || p.kind == Kind.WING_STRIKE) b.writeFloat(p.roll);
@@ -80,7 +61,9 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         boolean active = b.readBoolean();
         var position = AcademyStreamCodecs.VEC3.decode(b);
         float width = b.readFloat(), height = b.readFloat(), range = b.readFloat();
-        int parts = b.readUnsignedByte(); boolean finished = b.readBoolean(); long seed = b.readLong();
+        int parts = b.readUnsignedByte();
+        boolean finished = b.readBoolean();
+        long seed = b.readLong();
         var area = b.readBoolean() ? new DirectionalArea(position, AcademyStreamCodecs.VEC3.decode(b),
                 new DirectionalArea.Cone(b.readDouble(), b.readDouble()), new DirectionalArea.Cone(b.readDouble(), b.readDouble())) : null;
         float alpha = b.readFloat(), beta = b.readFloat(), gamma = b.readFloat();
@@ -92,7 +75,6 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         return new DarkmatterVisualPacket(dimension, KINDS[kind], entity, active, position,
                 width, height, range, parts, finished, seed, area, alpha, beta, gamma, variant, direction, contact, roll);
     });
-
     public final ResourceLocation dimension;
     public final Kind kind;
     public final int entityId;
@@ -107,12 +89,10 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
     public final Vec3 direction;
     public final float roll;
     public final @Nullable SurfaceContact surfaceContact;
-
     public DarkmatterVisualPacket(ResourceLocation dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed) {
         this(dimension, kind, entityId, active, position, width, height, range, parts, finished, seed, null);
     }
-
     public DarkmatterVisualPacket(ResourceLocation dimension, Kind kind, int entityId, boolean active, Vec3 position,
                                   float width, float height, float range, int parts, boolean finished, long seed,
                                   @Nullable DirectionalArea area) {
@@ -149,13 +129,24 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
                 || !Float.isFinite(roll)) {
             throw new IllegalArgumentException("Invalid matter visual state");
         }
-        this.dimension = dimension; this.kind = kind; this.entityId = entityId; this.active = active;
-        this.position = position; this.width = width; this.height = height; this.range = range;
-        this.parts = parts; this.finished = finished; this.seed = seed;
+        this.dimension = dimension;
+        this.kind = kind;
+        this.entityId = entityId;
+        this.active = active;
+        this.position = position;
+        this.width = width;
+        this.height = height;
+        this.range = range;
+        this.parts = parts;
+        this.finished = finished;
+        this.seed = seed;
         if (area != null && (kind != Kind.INTERFERENCE || !area.origin().equals(position)))
             throw new IllegalArgumentException("Area does not match visual state");
         this.area = area;
-        this.alpha = alpha; this.beta = beta; this.gamma = gamma; this.variant = variant;
+        this.alpha = alpha;
+        this.beta = beta;
+        this.gamma = gamma;
+        this.variant = variant;
         this.direction = normalizedDirection(direction);
         if (surfaceContact != null && kind != Kind.DISASSEMBLE)
             throw new IllegalArgumentException("Surface contact is only valid for disassembly");
@@ -163,7 +154,9 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         this.roll = kind == Kind.CUT || kind == Kind.WING_STRIKE ? roll : 0.0f;
     }
 
-    private static boolean outOfBounds(float value, float max) { return !Float.isFinite(value) || value < 0 || value > max; }
+    private static boolean outOfBounds(float value, float max) {
+        return !Float.isFinite(value) || value < 0 || value > max;
+    }
 
     private static Vec3 normalizedDirection(Vec3 vector) {
         if (vector == null || !Double.isFinite(vector.x) || !Double.isFinite(vector.y) || !Double.isFinite(vector.z)) {
@@ -188,20 +181,42 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
         return scaled.normalize();
     }
 
+    public static void initClient() {
+        MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
+    }
+
     public void broadcast(ServerLevel level) {
         double visibleDistance = 128 + (area == null ? 0 : area.radius());
         double visibleDistanceSquared = visibleDistance * visibleDistance;
         boolean globalStop = kind == Kind.INTERFERENCE && !active;
-        for (var observer : level.players()) {
-            if (!ServerPlayerUtil.isOnline(observer)) continue;
-            if (globalStop || observer.position().distanceToSqr(position) <= visibleDistanceSquared)
-                MisakaNetworkServer.send(observer, this);
+        MisakaNetworkServer.broadcast(level.players(), observer -> ServerPlayerUtil.isOnline(observer)
+                && (globalStop || observer.position().distanceToSqr(position) <= visibleDistanceSquared), this);
+    }
+
+    public enum Kind {
+        INTERFERENCE("darkmatter_interference", 12), CONTACT("darkmatter_light_contact", 4),
+        REPAIR("darkmatter_repair", 8), DISASSEMBLE("darkmatter_disassemble", 13),
+        GENERATION("darkmatter_generation", 8), ELIMINATION("darkmatter_elimination", 8),
+        SHAPING("darkmatter_shaping", 13), PHASE_TUNING("darkmatter_phase_tuning", 8),
+        SUMMON("darkmatter_creation_summon", 13), DISMISS("darkmatter_creation_dismiss", 13),
+        CREATURE_CONTACT("darkmatter_creation_contact", 5), CUT("darkmatter_cut", 7),
+        WING_STRIKE("darkmatter_wing_strike", 7);
+        public final String graph;
+        public final int leaseTicks;
+
+        Kind(String graph, int leaseTicks) {
+            this.graph = graph;
+            this.leaseTicks = leaseTicks;
         }
     }
 
-    @Override public PacketType<ClientPacketListener, DarkmatterVisualPacket> getPacketType() { return AddonPacketTypes.DARKMATTER_VISUAL.get(); }
-    public static void initClient() {
-        MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
+    public record SurfaceContact(Vec3 localOffset, Vec3 normal) {
+        public SurfaceContact {
+            if (localOffset == null || !Double.isFinite(localOffset.lengthSqr())
+                    || localOffset.lengthSqr() > 128 * 128)
+                throw new IllegalArgumentException("Invalid surface contact");
+            normal = normalizedDirection(normal);
+        }
     }
 
     public static final class Client {

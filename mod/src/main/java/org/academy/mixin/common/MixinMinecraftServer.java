@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
 import java.util.function.BooleanSupplier;
 
 @SuppressWarnings("AddedMixinMembersNamePattern")
@@ -20,7 +19,6 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
     @Unique
     @Nullable
     private AcademyCraftServer academyCraftServer;
-
     @Unique
     @Nullable
     private volatile AcademyCraftConfig academyCraftServerConfig;
@@ -37,7 +35,7 @@ public abstract class MixinMinecraftServer implements MinecraftServerContext {
 
     @Inject(method = "halt", at = @At("HEAD"))
     private void halt(boolean ignoredWait, CallbackInfo ignoredCi) {
-        getAcademyCraftServer().getAbilitySystemServer().halt();
+        if (academyCraftServer != null) academyCraftServer.getAbilitySystemServer().halt();
     }
 
     @Inject(method = "tickServer", at = @At("HEAD"))

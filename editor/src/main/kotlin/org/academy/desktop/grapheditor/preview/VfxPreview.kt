@@ -1,7 +1,7 @@
 package org.academy.desktop.grapheditor.preview
 
-import org.academy.api.client.render.gpu.Graphics
 import com.mojang.blaze3d.pipeline.RenderTarget
+import org.academy.api.client.render.gpu.Graphics
 import org.academy.api.client.render.graph.model.GraphNode
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry
@@ -56,7 +56,8 @@ class VfxPreview(
     fun sync() {
         if (containerModel.contexts.isNotEmpty() || containerModel.operators.isNotEmpty()) {
             if (containerModel === lastContainerModel && containerModel.simVersion == lastContainerSimVersion
-                && systemSimulator != null) {
+                && systemSimulator != null
+            ) {
                 return
             }
         } else if (model === lastModel && model.version == lastVersion && simulator != null) {
@@ -235,10 +236,15 @@ class VfxPreview(
     }
 
     fun close() {
-        glow?.destroy()
+        val previousGlow = glow
+        val previousRenderer = renderer
         glow = null
-        renderer?.close()
         renderer = null
+        try {
+            previousGlow?.destroy()
+        } finally {
+            previousRenderer?.close()
+        }
     }
 
     fun stepOnce() {

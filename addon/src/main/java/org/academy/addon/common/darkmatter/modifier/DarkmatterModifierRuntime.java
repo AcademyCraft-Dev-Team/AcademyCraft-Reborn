@@ -8,12 +8,12 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
@@ -42,6 +42,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.IShearable;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
@@ -60,11 +61,9 @@ import org.academy.addon.common.world.item.DarkmatterItemUtil;
 import org.academy.addon.registry.AddonEntityTypes;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.damage.SkillDamageSource;
-
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-
 import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.WORLD_ACTIONS;
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
@@ -110,7 +109,9 @@ public final class DarkmatterModifierRuntime {
                     target.level().getGameTime() + suppression * 100L);
         }
 
-        var extraDamage = attacker instanceof ServerPlayer ? creatureBonus(target, weapon) : 0.0f;
+        var extraDamage = attacker instanceof ServerPlayer player
+                ? creatureBonus(target, weapon) * ABILITIES.system(player).getPlayerDamageMultiplier(player.getUUID())
+                : 0.0f;
         if (extraDamage > 0.0f && target.level() instanceof ServerLevel level) {
             target.invulnerableTime = 0;
             DarkmatterTargeting.hurt(level, target, SkillDamageSource.of(attacker,
@@ -150,13 +151,15 @@ public final class DarkmatterModifierRuntime {
         var feathers = DarkmatterItemUtil.modifierLevel(
                 weapon, DarkmatterModifiers.FEATHER_PURSUIT);
         if (feathers > 0 && target.level() instanceof ServerLevel level) {
+            var featherMultiplier = attacker instanceof ServerPlayer player
+                    ? ABILITIES.system(player).getPlayerDamageMultiplier(player.getUUID()) : 1.0f;
             for (var index = 0; index < feathers; index++) {
                 var feather = AddonEntityTypes.DARKMATTER_FEATHER_PROJECTILE.get().create(level);
                 if (feather == null) continue;
                 var angle = Math.PI * 2.0 * index / feathers;
                 feather.configure(attacker, target,
                         new Vec3(Math.cos(angle), 0.1, Math.sin(angle)),
-                        0.5f + 0.35f * DarkmatterItemUtil.effectAlphaPower(weapon),
+                        (0.5f + 0.35f * DarkmatterItemUtil.effectAlphaPower(weapon)) * featherMultiplier,
                         0.0f, true);
                 level.addFreshEntity(feather);
             }
@@ -169,8 +172,10 @@ public final class DarkmatterModifierRuntime {
         var echo = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.ECHO);
         if (echo > 0 && target.level() instanceof ServerLevel level) {
             var source = SkillDamageSource.of(attacker, AddonSkills.DARKMATTER_SHAPING.get());
-            var damage = 0.75f * echo
-                    + 0.25f * DarkmatterItemUtil.effectAlphaPower(weapon);
+            var damage = (0.75f * echo
+                    + 0.25f * DarkmatterItemUtil.effectAlphaPower(weapon))
+                    * (attacker instanceof ServerPlayer player
+                    ? ABILITIES.system(player).getPlayerDamageMultiplier(player.getUUID()) : 1.0f);
             for (var nearby : level.getEntitiesOfClass(LivingEntity.class,
                     target.getBoundingBox().inflate(3.0), candidate -> candidate != attacker
                             && candidate != target && candidate.isAlive()
@@ -214,6 +219,10 @@ public final class DarkmatterModifierRuntime {
         } else {
             DarkmatterMobWeapons.explode(attacker, position, radius);
         }
+    }
+
+    private static boolean matchesCreatureType(LivingEntity target, TagKey<EntityType<?>> tag) {
+        return target.getType().is(tag);
     }
 
     static float creatureBonus(LivingEntity target, ItemStack weapon) {
@@ -266,129 +275,6 @@ public final class DarkmatterModifierRuntime {
         }
     }
 
-    @EventBusSubscriber
-    public static final class Events {
-        private Events() {
-        }
-
-        @SubscribeEvent
-        public static void onTeleport(EntityTeleportEvent event) {
-            var entity = event.getEntity();
-            var expiry = TELEPORT_SUPPRESSED_UNTIL.get(entity.getUUID());
-            if (expiry == null) return;
-            if (isTeleportSuppressed(entity)) event.setCanceled(true);
-            else TELEPORT_SUPPRESSED_UNTIL.remove(entity.getUUID(), expiry);
-        }
-
-        @SubscribeEvent
-        public static void onProjectileImpact(ProjectileImpactEvent event) {
-            var projectile = event.getProjectile();
-            if (!(projectile.level() instanceof ServerLevel)
-                    || !(projectile.getOwner() instanceof LivingEntity owner)) return;
-            var source = projectileSource(projectile);
-            if (source.isEmpty()) return;
-            var hit = event.getRayTraceResult();
-
-            if (owner instanceof ServerPlayer player && hit instanceof EntityHitResult entityHit
-                    && entityHit.getEntity() instanceof LivingEntity target
-                    && DarkmatterTargeting.isAttackableBy(player, target)) {
-                applyProjectilePhase(player, target, source);
-                applyTargetEffects(player, target, source, true);
-            } else if (hit instanceof BlockHitResult blockHit) {
-                explodeOnHit(owner, source, blockHit.getLocation());
-            }
-        }
-
-        @SubscribeEvent
-        public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
-            if (!(event.getEntity() instanceof ServerPlayer player)
-                    || !(event.getTarget() instanceof Shearable shearable)) return;
-            var held = player.getItemInHand(event.getHand());
-            if (DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.SHEAR) <= 0
-                    || !DarkmatterItemUtil.isOperational(held)
-                    || !shearable.readyForShearing()) return;
-            shearable.shear(SoundSource.PLAYERS);
-            damageForUse(player, held, event.getHand(), 1);
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.SUCCESS);
-        }
-
-        @SubscribeEvent(priority = EventPriority.LOWEST)
-        public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-            if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()
-                    || event.getUseItem().isFalse()) return;
-            var held = player.getItemInHand(event.getHand());
-            if (!usable(held) || player.getCooldowns().isOnCooldown(held.getItem())) return;
-            var harvest = DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.HARVEST);
-            var till = DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.TILL);
-            var changed = harvest > 0 && harvest(player, held, event.getHand(),
-                    event.getPos(), harvest, event.getHitVec());
-            if (!changed && till > 0) {
-                changed = till(player, held, event.getHand(), event.getPos(), till - 1);
-            }
-            if (changed) {
-                event.setCanceled(true);
-                event.setCancellationResult(InteractionResult.SUCCESS);
-            }
-        }
-
-        @SubscribeEvent
-        public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
-            if (!(event.getEntity() instanceof ServerPlayer player) || !player.isShiftKeyDown()) return;
-            var held = player.getItemInHand(event.getHand());
-            if (!usable(held)
-                    || DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.EDIBLE) <= 0
-                    || !player.getFoodData().needsFood()) return;
-            if (!damageForUse(player, held, event.getHand(), 15)) return;
-            player.getFoodData().eat(1, 0.1f);
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.SUCCESS);
-        }
-
-        @SubscribeEvent
-        public static void onBreak(BreakEvent event) {
-            if (!(event.getPlayer() instanceof ServerPlayer player)) return;
-            var held = player.getMainHandItem();
-            if (DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.MAGNETIC) > 0) {
-                MAGNETIC_UNTIL.put(player.getUUID(), player.level().getGameTime() + 30L);
-            }
-        }
-
-        @SubscribeEvent
-        public static void onIncomingDamage(LivingIncomingDamageEvent event) {
-            if (!(event.getEntity() instanceof ServerPlayer player)
-                    || !(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
-            var protection = armorModifier(player, DarkmatterModifiers.TELEPORT_PROTECTION);
-            if (protection > 0 && player.getRandom().nextFloat() < 0.25f) {
-                randomTeleport(attacker, 16 + 8 * (protection - 1));
-            }
-            var guard = armorModifier(player, DarkmatterModifiers.STRUCTURAL_GUARD);
-            if (guard > 0) event.setAmount(event.getAmount()
-                    * Math.max(0.70f, 1.0f - 0.05f * guard));
-        }
-
-        @SubscribeEvent
-        public static void onPlayerTick(PlayerTickEvent.Post event) {
-            if (!(event.getEntity() instanceof ServerPlayer player)) return;
-            updateAttributes(player);
-            tickMagnet(player);
-        }
-
-        @SubscribeEvent
-        public static void onEntityTick(EntityTickEvent.Post event) {
-            if (MAGNETIC_UNTIL.isEmpty() || !(event.getEntity() instanceof LivingEntity living)
-                    || living instanceof Player || living.level().isClientSide()) return;
-            tickMagnet(living);
-        }
-
-        @SubscribeEvent
-        public static void onEntityLeave(EntityLeaveLevelEvent event) {
-            if (event.getLevel().isClientSide() || event.getEntity() instanceof Player) return;
-            MAGNETIC_UNTIL.remove(event.getEntity().getUUID());
-            TELEPORT_SUPPRESSED_UNTIL.remove(event.getEntity().getUUID());
-        }
-    }
-
     private static void applyProjectilePhase(
             ServerPlayer owner, LivingEntity target, ItemStack source
     ) {
@@ -401,25 +287,40 @@ public final class DarkmatterModifierRuntime {
         if (!(damage > 0.0f)) return;
         var penetration = DarkmatterShaping.Server.penetration(
                 shape, DarkmatterItemUtil.effectBetaPower(source));
+        hurtWithPenetration(owner.serverLevel(), target,
+                SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage,
+                PROJECTILE_PENETRATION_ID, Math.clamp(penetration, 0.0f, 0.5f));
+    }
+
+    public static boolean hurtWithPenetration(ServerLevel level, LivingEntity target, DamageSource source,
+                                              float damage, ResourceLocation modifier, float penetration) {
+        if (penetration <= 0.0f) return DarkmatterTargeting.hurt(level, target, source, damage);
+        return hurtWithArmorModifier(level, target, source, damage, modifier, penetration);
+    }
+
+    public static boolean hurtWithArmorModifier(ServerLevel level, LivingEntity target, DamageSource source,
+                                               float damage, ResourceLocation modifier, float penetration) {
         var armor = target.getAttribute(Attributes.ARMOR);
-        if (armor == null || penetration <= 0.0f) {
-            DarkmatterTargeting.hurt(owner.serverLevel(), target,
-                    SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage);
-            return;
-        }
-        var existing = armor.getModifier(PROJECTILE_PENETRATION_ID);
-        if (existing != null) armor.removeModifier(PROJECTILE_PENETRATION_ID);
-        armor.addTransientModifier(new AttributeModifier(
-                PROJECTILE_PENETRATION_ID,
-                -Math.clamp(penetration, 0.0f, 0.50f),
+        if (armor == null) return DarkmatterTargeting.hurt(level, target, source, damage);
+        var previous = armor.getModifier(modifier);
+        if (previous != null) armor.removeModifier(modifier);
+        armor.addTransientModifier(new AttributeModifier(modifier, -penetration,
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
         try {
-            DarkmatterTargeting.hurt(owner.serverLevel(), target,
-                    SkillDamageSource.of(owner, AddonSkills.DARKMATTER_SHAPING.get()), damage);
+            return DarkmatterTargeting.hurt(level, target, source, damage);
         } finally {
-            armor.removeModifier(PROJECTILE_PENETRATION_ID);
-            if (existing != null) armor.addTransientModifier(existing);
+            armor.removeModifier(modifier);
+            if (previous != null) armor.addTransientModifier(previous);
         }
+    }
+
+    public static void detonateAndWeaken(ServerPlayer player, LivingEntity target, SkillDamageSource source) {
+        var detonation = DarkmatterLawMark.detonate(player, target);
+        if (!(detonation > 0.0f)) return;
+        target.invulnerableTime = 0;
+        DarkmatterLawMark.damageDetonation(target, source, detonation);
+        target.invulnerableTime = 0;
+        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
     }
 
     private static boolean till(ServerPlayer player, ItemStack held, InteractionHand hand,
@@ -503,7 +404,8 @@ public final class DarkmatterModifierRuntime {
     private static boolean consumeNearbySeed(ServerLevel level, BlockPos pos, ServerPlayer player) {
         for (var unit : WORLD_ACTIONS.carriedUnits(player)) {
             if (!WORLD_ACTIONS.storageEnabled(unit)) continue;
-            if (WORLD_ACTIONS.consumeStoredItem(level.getServer(), unit, stack -> stack.is(HARVEST_REPLANT_ITEMS))) return true;
+            if (WORLD_ACTIONS.consumeStoredItem(level.getServer(), unit, stack -> stack.is(HARVEST_REPLANT_ITEMS)))
+                return true;
         }
         for (var item : level.getEntitiesOfClass(ItemEntity.class,
                 new AABB(pos).inflate(1.5), entity ->
@@ -571,6 +473,133 @@ public final class DarkmatterModifierRuntime {
             item.setDeltaMovement(item.getDeltaMovement().scale(0.35)
                     .add(delta.normalize().scale(0.32)));
             item.hurtMarked = true;
+        }
+    }
+
+    @EventBusSubscriber
+    public static final class Events {
+        private Events() {
+        }
+
+        @SubscribeEvent
+        public static void onTeleport(EntityTeleportEvent event) {
+            var entity = event.getEntity();
+            var expiry = TELEPORT_SUPPRESSED_UNTIL.get(entity.getUUID());
+            if (expiry == null) return;
+            if (isTeleportSuppressed(entity)) event.setCanceled(true);
+            else TELEPORT_SUPPRESSED_UNTIL.remove(entity.getUUID(), expiry);
+        }
+
+        @SubscribeEvent
+        public static void onProjectileImpact(ProjectileImpactEvent event) {
+            var projectile = event.getProjectile();
+            if (!(projectile.level() instanceof ServerLevel)
+                    || !(projectile.getOwner() instanceof LivingEntity owner)) return;
+            var source = projectileSource(projectile);
+            if (source.isEmpty()) return;
+            var hit = event.getRayTraceResult();
+
+            if (owner instanceof ServerPlayer player && hit instanceof EntityHitResult entityHit
+                    && entityHit.getEntity() instanceof LivingEntity target
+                    && DarkmatterTargeting.isAttackableBy(player, target)) {
+                applyProjectilePhase(player, target, source);
+                applyTargetEffects(player, target, source, true);
+            } else if (hit instanceof BlockHitResult blockHit) {
+                explodeOnHit(owner, source, blockHit.getLocation());
+            }
+        }
+
+        @SubscribeEvent
+        public static void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+            if (!(event.getEntity() instanceof ServerPlayer player)
+                    || !(event.getTarget() instanceof IShearable shearable)) return;
+            var held = player.getItemInHand(event.getHand());
+            if (DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.SHEAR) <= 0
+                    || !DarkmatterItemUtil.isOperational(held)) return;
+            var level = player.level();
+            var pos = event.getTarget().blockPosition();
+            if (!shearable.isShearable(player, held, level, pos)) return;
+            for (var drop : shearable.onSheared(player, held, level, pos)) {
+                shearable.spawnShearedDrop(level, pos, drop);
+            }
+            damageForUse(player, held, event.getHand(), 1);
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+        }
+
+        @SubscribeEvent(priority = EventPriority.LOWEST)
+        public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+            if (!(event.getEntity() instanceof ServerPlayer player) || player.isSpectator()
+                    || event.getUseItem().isFalse()) return;
+            var held = player.getItemInHand(event.getHand());
+            if (!usable(held) || player.getCooldowns().isOnCooldown(held.getItem())) return;
+            var harvest = DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.HARVEST);
+            var till = DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.TILL);
+            var changed = harvest > 0 && harvest(player, held, event.getHand(),
+                    event.getPos(), harvest, event.getHitVec());
+            if (!changed && till > 0) {
+                changed = till(player, held, event.getHand(), event.getPos(), till - 1);
+            }
+            if (changed) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.SUCCESS);
+            }
+        }
+
+        @SubscribeEvent
+        public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+            if (!(event.getEntity() instanceof ServerPlayer player) || !player.isShiftKeyDown()) return;
+            var held = player.getItemInHand(event.getHand());
+            if (!usable(held)
+                    || DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.EDIBLE) <= 0
+                    || !player.getFoodData().needsFood()) return;
+            if (!damageForUse(player, held, event.getHand(), 15)) return;
+            player.getFoodData().eat(1, 0.1f);
+            event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.SUCCESS);
+        }
+
+        @SubscribeEvent
+        public static void onBreak(BreakEvent event) {
+            if (!(event.getPlayer() instanceof ServerPlayer player)) return;
+            var held = player.getMainHandItem();
+            if (DarkmatterItemUtil.modifierLevel(held, DarkmatterModifiers.MAGNETIC) > 0) {
+                MAGNETIC_UNTIL.put(player.getUUID(), player.level().getGameTime() + 30L);
+            }
+        }
+
+        @SubscribeEvent
+        public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+            if (!(event.getEntity() instanceof ServerPlayer player)
+                    || !(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
+            var protection = armorModifier(player, DarkmatterModifiers.TELEPORT_PROTECTION);
+            if (protection > 0 && player.getRandom().nextFloat() < 0.25f) {
+                randomTeleport(attacker, 16 + 8 * (protection - 1));
+            }
+            var guard = armorModifier(player, DarkmatterModifiers.STRUCTURAL_GUARD);
+            if (guard > 0) event.setAmount(event.getAmount()
+                    * Math.max(0.70f, 1.0f - 0.05f * guard));
+        }
+
+        @SubscribeEvent
+        public static void onPlayerTick(PlayerTickEvent.Post event) {
+            if (!(event.getEntity() instanceof ServerPlayer player)) return;
+            updateAttributes(player);
+            tickMagnet(player);
+        }
+
+        @SubscribeEvent
+        public static void onEntityTick(EntityTickEvent.Post event) {
+            if (MAGNETIC_UNTIL.isEmpty() || !(event.getEntity() instanceof LivingEntity living)
+                    || living instanceof Player || living.level().isClientSide()) return;
+            tickMagnet(living);
+        }
+
+        @SubscribeEvent
+        public static void onEntityLeave(EntityLeaveLevelEvent event) {
+            if (event.getLevel().isClientSide() || event.getEntity() instanceof Player) return;
+            MAGNETIC_UNTIL.remove(event.getEntity().getUUID());
+            TELEPORT_SUPPRESSED_UNTIL.remove(event.getEntity().getUUID());
         }
     }
 }

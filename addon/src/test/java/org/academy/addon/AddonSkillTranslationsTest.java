@@ -20,7 +20,8 @@ class AddonSkillTranslationsTest {
     @BeforeAll
     static void setup() {
         AddonAbilityProfiles.register();
-        assertEquals(92, SkillProficiencyProfiles.declaredSkillPaths().size());
+        assertEquals(93, SkillProficiencyProfiles.declaredSkillPaths().size());
+        assertTrue(SkillProficiencyProfiles.isDeclared("academy:forced_evolution"));
     }
 
     @Test

@@ -9,7 +9,6 @@ import java.nio.ByteOrder
 import java.nio.ShortBuffer
 import java.util.concurrent.BlockingQueue
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 
 class DecoderThread(
     private val stream: AudioStream,
@@ -17,10 +16,13 @@ class DecoderThread(
     private val shutdown: AtomicBoolean,
     private val startFrame: Long
 ) : Runnable {
-    private val pendingSeek = AtomicLong(-1)
+    private var pendingSeek: SeekComplete? = null
+    private var finished = false
 
-    fun seek(frame: Long) {
-        pendingSeek.set(frame)
+    @Synchronized
+    fun seek(frame: Long): SeekComplete? {
+        if (finished || shutdown.get()) return null
+        return SeekComplete(frame).also { pendingSeek = it }
     }
 
     override fun run() {
@@ -36,6 +38,7 @@ class DecoderThread(
             Thread.currentThread().interrupt()
             logger.warn("Interrupted")
         } finally {
+            synchronized(this) { finished = true }
             cleanupResources(pcmStagingBuffer)
         }
     }
@@ -55,17 +58,22 @@ class DecoderThread(
             handlePendingSeek()
 
             if (Thread.currentThread().isInterrupted) break
-            if (!processSingleFrame(pcmStagingBuffer)) break
+            if (!processSingleFrame(pcmStagingBuffer)) {
+                synchronized(this) {
+                    if (pendingSeek == null) {
+                        finished = true
+                        return
+                    }
+                }
+            }
         }
     }
 
     private fun handlePendingSeek() {
-        val seekTarget = pendingSeek.getAndSet(-1)
-        if (seekTarget != -1L) {
-            stream.seek(seekTarget)
-            dataQueue.clear()
-            dataQueue.put(SeekComplete)
-        }
+        val request = synchronized(this) { pendingSeek.also { pendingSeek = null } } ?: return
+        stream.seek(request.frame)
+        drain(dataQueue)
+        if (!shutdown.get()) dataQueue.put(request)
     }
 
     private fun processSingleFrame(pcmStagingBuffer: ByteBuffer): Boolean {
@@ -73,7 +81,7 @@ class DecoderThread(
         val channels = stream.channels
         val samplesRead = readFromStream(pcmStagingBuffer.asShortBuffer(), channels)
 
-        if (samplesRead <= 0) return false
+        if (samplesRead <= 0 || shutdown.get()) return false
 
         enqueueData(pcmStagingBuffer, samplesRead, channels)
         return true
@@ -83,23 +91,31 @@ class DecoderThread(
         pcmStagingBuffer.position(0).limit(samplesRead * channels * 2)
 
         val dataCopy = MemoryUtil.memAlloc(pcmStagingBuffer.remaining())
-        dataCopy.order(ByteOrder.nativeOrder())
-        dataCopy.put(pcmStagingBuffer).flip()
-
-        dataQueue.put(dataCopy)
+        var transferred = false
+        try {
+            dataCopy.order(ByteOrder.nativeOrder())
+            dataCopy.put(pcmStagingBuffer).flip()
+            if (!shutdown.get()) {
+                dataQueue.put(dataCopy)
+                transferred = true
+            }
+        } finally {
+            if (!transferred) MemoryUtil.memFree(dataCopy)
+        }
     }
 
     private fun cleanupResources(pcmStagingBuffer: ByteBuffer?) {
-        stream.close()
-        sendPoisonPill()
         if (pcmStagingBuffer != null) MemoryUtil.memFree(pcmStagingBuffer)
-    }
-
-    private fun sendPoisonPill() {
         try {
-            dataQueue.put(PoisonPill)
-        } catch (_: InterruptedException) {
-            Thread.currentThread().interrupt()
+            stream.close()
+        } finally {
+            try {
+                if (!shutdown.get()) dataQueue.put(PoisonPill)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            } finally {
+                if (shutdown.get()) drain(dataQueue)
+            }
         }
     }
 
@@ -111,9 +127,16 @@ class DecoderThread(
     }
 
     object PoisonPill
-    object SeekComplete
+    class SeekComplete(val frame: Long)
 
     companion object {
+        internal fun drain(queue: BlockingQueue<Any>) {
+            while (true) {
+                val item = queue.poll() ?: return
+                if (item is ByteBuffer) MemoryUtil.memFree(item)
+            }
+        }
+
         private val logger: Logger = AcademyCraft.getLogger()
     }
 }

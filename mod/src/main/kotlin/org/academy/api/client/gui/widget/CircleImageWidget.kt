@@ -1,13 +1,15 @@
 package org.academy.api.client.gui.widget
 
-import org.academy.api.client.render.gpu.GpuSampler
-import org.academy.api.client.render.gpu.GpuTextureView
 import net.minecraft.resources.ResourceLocation
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.ImageCircleDrawCommand
 import org.academy.api.client.gui.texture.IdentifierTextureSource
+import org.academy.api.client.render.gpu.GpuSampler
+import org.academy.api.client.render.gpu.GpuTextureView
 
-class CircleImageWidget(texture: ResourceLocation) : ImageWidget(IdentifierTextureSource(texture)) {
+open class CircleImageWidget(texture: ResourceLocation) : ImageWidget(IdentifierTextureSource(texture)) {
+    override val stableImage get() = javaClass == CircleImageWidget::class.java
+
     override fun generateDrawCommand(
         texture: GpuTextureView, sampler: GpuSampler,
         width: Float, height: Float,

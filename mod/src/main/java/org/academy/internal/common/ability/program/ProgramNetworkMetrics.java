@@ -1,16 +1,14 @@
 package org.academy.internal.common.ability.program;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.common.profiler.AcademyProfiler;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.packet.Packet;
-
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 import java.util.*;
@@ -18,24 +16,6 @@ import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.function.Supplier;
 
 public final class ProgramNetworkMetrics {
-    public enum Kind {
-        REQUEST, IMPORT, SAVE, EXECUTE, DISMISS_STARTER, SYNC, RESULT, OTHER, OBSERVE_RUN, RUN_STATUS;
-        private final String label = name().toLowerCase(Locale.ROOT);
-        public String label() { return label; }
-    }
-
-    public enum Phase {
-        SEND, ENCODE, DECODE, CLIENT_SYNC_APPLY, CLIENT_RESULT_APPLY, CLIENT_STATUS_APPLY;
-        private final String label = name().toLowerCase(Locale.ROOT);
-        public String label() { return label; }
-    }
-
-    private enum Field {
-        CALLS, SUCCEEDED, FAILED, PAYLOAD_BYTES, WALL_NANOS, CPU_NANOS,
-        ALLOCATED_BYTES, CPU_SAMPLES, ALLOCATION_SAMPLES;
-        private final String label = name().toLowerCase(Locale.ROOT);
-    }
-
     private static final int KIND_COUNT = Kind.values().length;
     private static final int PHASE_COUNT = Phase.values().length;
     private static final int FIELD_COUNT = Field.values().length;
@@ -43,10 +23,12 @@ public final class ProgramNetworkMetrics {
     private static final Scope DISABLED = new Scope();
     private static final ThreadLocal<@Nullable Boolean> OBSERVING = new ThreadLocal<>();
     private static volatile @Nullable Capture capture;
+    private ProgramNetworkMetrics() {
+    }
 
-    private ProgramNetworkMetrics() {}
-
-    public static void resetCapture(boolean enabled) { capture = enabled ? new Capture() : null; }
+    public static void resetCapture(boolean enabled) {
+        capture = enabled ? new Capture() : null;
+    }
 
     public static Map<String, Object> snapshot() {
         var current = capture;
@@ -57,14 +39,16 @@ public final class ProgramNetworkMetrics {
         result.put("timing_scope", "nanoTime wall elapsed, optional current-thread CPU and heap allocation counters; nested send/encode times must not be summed");
         var rows = new ArrayList<Map<String, Object>>();
         if (current != null) {
-            for (var kind : Kind.values()) for (var phase : Phase.values()) {
-                int base = offset(kind, phase);
-                if (current.values.get(base + Field.CALLS.ordinal()) == 0) continue;
-                var row = new LinkedHashMap<String, Object>();
-                row.put("kind", kind.label()); row.put("phase", phase.label());
-                for (var field : Field.values()) row.put(field.label, current.values.get(base + field.ordinal()));
-                rows.add(Map.copyOf(row));
-            }
+            for (var kind : Kind.values())
+                for (var phase : Phase.values()) {
+                    int base = offset(kind, phase);
+                    if (current.values.get(base + Field.CALLS.ordinal()) == 0) continue;
+                    var row = new LinkedHashMap<String, Object>();
+                    row.put("kind", kind.label());
+                    row.put("phase", phase.label());
+                    for (var field : Field.values()) row.put(field.label, current.values.get(base + field.ordinal()));
+                    rows.add(Map.copyOf(row));
+                }
         }
         result.put("operations", List.copyOf(rows));
         return Map.copyOf(result);
@@ -80,15 +64,18 @@ public final class ProgramNetworkMetrics {
     public static <T> T observeUnprofiled(Supplier<T> action) {
         var previous = OBSERVING.get();
         OBSERVING.set(true);
-        try { return action.get(); }
-        finally {
-            if (previous == null) OBSERVING.remove(); else OBSERVING.set(previous);
+        try {
+            return action.get();
+        } finally {
+            if (previous == null) OBSERVING.remove();
+            else OBSERVING.set(previous);
         }
     }
 
     public static <P> StreamCodec<ByteBuf, P> instrument(Kind kind, StreamCodec<ByteBuf, P> codec) {
         return new StreamCodec<>() {
-            @Override public void encode(ByteBuf buffer, P packet) {
+            @Override
+            public void encode(ByteBuf buffer, P packet) {
                 int start = buffer.writerIndex();
                 try (var scope = begin(kind, Phase.ENCODE)) {
                     codec.encode(buffer, packet);
@@ -96,7 +83,8 @@ public final class ProgramNetworkMetrics {
                 }
             }
 
-            @Override public P decode(ByteBuf buffer) {
+            @Override
+            public P decode(ByteBuf buffer) {
                 int start = buffer.readerIndex();
                 try (var scope = begin(kind, Phase.DECODE)) {
                     var packet = codec.decode(buffer);
@@ -107,21 +95,21 @@ public final class ProgramNetworkMetrics {
         };
     }
 
-    public static <P extends Packet<ClientPacketListener, P>> void send(ServerPlayer player, P packet) {
+    public static void send(ServerPlayer player, Clientbound packet) {
         try (var scope = begin(kind(packet), Phase.SEND)) {
             MisakaNetworkServer.send(player, packet);
             scope.succeeded(0);
         }
     }
 
-    public static <P extends Packet<ServerGamePacketListenerImpl, P>> void sendToServer(P packet) {
+    public static void sendToServer(Serverbound packet) {
         try (var scope = begin(kind(packet), Phase.SEND)) {
             MisakaNetworkClient.send(packet);
             scope.succeeded(0);
         }
     }
 
-    public static Kind kind(Packet<?, ?> packet) {
+    public static Kind kind(Object packet) {
         if (packet instanceof AbilityProgramManager.ObserveRunPacket) return Kind.OBSERVE_RUN;
         if (packet instanceof AbilityProgramManager.RunStatusPacket) return Kind.RUN_STATUS;
         if (packet instanceof AbilityProgramManager.RequestPacket) return Kind.REQUEST;
@@ -134,6 +122,43 @@ public final class ProgramNetworkMetrics {
         return Kind.OTHER;
     }
 
+    private static int offset(Kind kind, Phase phase) {
+        return (kind.ordinal() * PHASE_COUNT + phase.ordinal()) * FIELD_COUNT;
+    }
+
+    private static String[][] zones() {
+        var result = new String[KIND_COUNT][PHASE_COUNT];
+        for (var kind : Kind.values())
+            for (var phase : Phase.values()) {
+                result[kind.ordinal()][phase.ordinal()] = "program.network." + phase.label() + "." + kind.label();
+            }
+        return result;
+    }
+
+    public enum Kind {
+        REQUEST, IMPORT, SAVE, EXECUTE, DISMISS_STARTER, SYNC, RESULT, OTHER, OBSERVE_RUN, RUN_STATUS;
+        private final String label = name().toLowerCase(Locale.ROOT);
+
+        public String label() {
+            return label;
+        }
+    }
+
+    public enum Phase {
+        SEND, ENCODE, DECODE, CLIENT_SYNC_APPLY, CLIENT_RESULT_APPLY, CLIENT_STATUS_APPLY;
+        private final String label = name().toLowerCase(Locale.ROOT);
+
+        public String label() {
+            return label;
+        }
+    }
+
+    private enum Field {
+        CALLS, SUCCEEDED, FAILED, PAYLOAD_BYTES, WALL_NANOS, CPU_NANOS,
+        ALLOCATED_BYTES, CPU_SAMPLES, ALLOCATION_SAMPLES;
+        private final String label = name().toLowerCase(Locale.ROOT);
+    }
+
     public static final class Scope implements AutoCloseable {
         private final @Nullable Capture capture;
         private final Kind kind;
@@ -144,34 +169,49 @@ public final class ProgramNetworkMetrics {
         private long bytes;
 
         private Scope() {
-            capture = null; kind = Kind.OTHER; phase = Phase.SEND; profiler = false;
-            started = 0; cpuStarted = allocatedStarted = -1;
+            capture = null;
+            kind = Kind.OTHER;
+            phase = Phase.SEND;
+            profiler = false;
+            started = 0;
+            cpuStarted = allocatedStarted = -1;
         }
 
         private Scope(@Nullable Capture capture, Kind kind, Phase phase, boolean profiler) {
-            this.capture = capture; this.kind = kind; this.phase = phase; this.profiler = profiler;
+            this.capture = capture;
+            this.kind = kind;
+            this.phase = phase;
+            this.profiler = profiler;
             if (profiler) AcademyProfiler.push(ZONES[kind.ordinal()][phase.ordinal()]);
-            cpuStarted = Sampler.cpu(); allocatedStarted = Sampler.allocated(); started = System.nanoTime();
+            cpuStarted = Sampler.cpu();
+            allocatedStarted = Sampler.allocated();
+            started = System.nanoTime();
         }
 
         public void succeeded(long payloadBytes) {
             if (started == 0) return;
-            succeeded = true; bytes = Math.max(0, payloadBytes);
+            succeeded = true;
+            bytes = Math.max(0, payloadBytes);
         }
 
-        @Override public void close() {
+        @Override
+        public void close() {
             if (started == 0 || closed) return;
             closed = true;
             try {
                 long elapsed = System.nanoTime() - started;
                 long cpu = Sampler.cpu(), allocated = Sampler.allocated();
-                record(Field.CALLS, 1); record(succeeded ? Field.SUCCEEDED : Field.FAILED, 1);
-                record(Field.PAYLOAD_BYTES, bytes); record(Field.WALL_NANOS, elapsed);
+                record(Field.CALLS, 1);
+                record(succeeded ? Field.SUCCEEDED : Field.FAILED, 1);
+                record(Field.PAYLOAD_BYTES, bytes);
+                record(Field.WALL_NANOS, elapsed);
                 if (cpuStarted >= 0 && cpu >= cpuStarted) {
-                    record(Field.CPU_NANOS, cpu - cpuStarted); record(Field.CPU_SAMPLES, 1);
+                    record(Field.CPU_NANOS, cpu - cpuStarted);
+                    record(Field.CPU_SAMPLES, 1);
                 }
                 if (allocatedStarted >= 0 && allocated >= allocatedStarted) {
-                    record(Field.ALLOCATED_BYTES, allocated - allocatedStarted); record(Field.ALLOCATION_SAMPLES, 1);
+                    record(Field.ALLOCATED_BYTES, allocated - allocatedStarted);
+                    record(Field.ALLOCATION_SAMPLES, 1);
                 }
             } finally {
                 if (profiler) AcademyProfiler.pop();
@@ -184,7 +224,8 @@ public final class ProgramNetworkMetrics {
 
                 long remaining = value;
                 while (remaining > Integer.MAX_VALUE) {
-                    AcademyProfiler.incrementCounter(field.label, Integer.MAX_VALUE); remaining -= Integer.MAX_VALUE;
+                    AcademyProfiler.incrementCounter(field.label, Integer.MAX_VALUE);
+                    remaining -= Integer.MAX_VALUE;
                 }
                 AcademyProfiler.incrementCounter(field.label, (int) remaining);
             }
@@ -197,33 +238,31 @@ public final class ProgramNetworkMetrics {
 
     private static final class Sampler {
         private static final @Nullable ThreadMXBean CPU = bean();
+
         private static @Nullable ThreadMXBean bean() {
-            try { return ManagementFactory.getThreadMXBean(); }
-            catch (SecurityException ignored) { return null; }
+            try {
+                return ManagementFactory.getThreadMXBean();
+            } catch (SecurityException ignored) {
+                return null;
+            }
         }
+
         private static long cpu() {
             try {
                 return CPU != null && CPU.isCurrentThreadCpuTimeSupported() && CPU.isThreadCpuTimeEnabled()
                         ? CPU.getCurrentThreadCpuTime() : -1;
-            } catch (UnsupportedOperationException | SecurityException ignored) { return -1; }
+            } catch (UnsupportedOperationException | SecurityException ignored) {
+                return -1;
+            }
         }
+
         private static long allocated() {
             try {
                 return CPU instanceof com.sun.management.ThreadMXBean bean && bean.isThreadAllocatedMemorySupported()
                         && bean.isThreadAllocatedMemoryEnabled() ? bean.getThreadAllocatedBytes(Thread.currentThread().threadId()) : -1;
-            } catch (UnsupportedOperationException | SecurityException ignored) { return -1; }
+            } catch (UnsupportedOperationException | SecurityException ignored) {
+                return -1;
+            }
         }
-    }
-
-    private static int offset(Kind kind, Phase phase) {
-        return (kind.ordinal() * PHASE_COUNT + phase.ordinal()) * FIELD_COUNT;
-    }
-
-    private static String[][] zones() {
-        var result = new String[KIND_COUNT][PHASE_COUNT];
-        for (var kind : Kind.values()) for (var phase : Phase.values()) {
-            result[kind.ordinal()][phase.ordinal()] = "program.network." + phase.label() + "." + kind.label();
-        }
-        return result;
     }
 }

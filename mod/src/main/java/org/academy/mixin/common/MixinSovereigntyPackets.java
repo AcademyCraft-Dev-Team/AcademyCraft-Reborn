@@ -19,21 +19,24 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(ServerGamePacketListenerImpl.class)
 abstract class MixinSovereigntyPackets {
-    @WrapOperation(method = "handleUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItem"))
+    @WrapOperation(method = "handleUseItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItem(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;"))
     private InteractionResult academy$use(ServerPlayerGameMode mode, ServerPlayer player, Level level, ItemStack stack,
-                                           InteractionHand hand, Operation<InteractionResult> original) {
+                                          InteractionHand hand, Operation<InteractionResult> original) {
         return SovereigntyRecheck.check(player, () -> original.call(mode, player, level, stack, hand),
                 () -> SovereigntyRecheck.use(player, hand, stack));
     }
 
-    @WrapOperation(method = "handleUseItemOn", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItemOn"))
+    @WrapOperation(method = "handleUseItemOn", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItemOn(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
     private InteractionResult academy$useOn(ServerPlayerGameMode mode, ServerPlayer player, Level level, ItemStack stack,
-                                             InteractionHand hand, BlockHitResult hit, Operation<InteractionResult> original) {
+                                            InteractionHand hand, BlockHitResult hit, Operation<InteractionResult> original) {
         return SovereigntyRecheck.check(player, () -> original.call(mode, player, level, stack, hand, hit),
                 () -> SovereigntyRecheck.useOn(player, hand, stack, hit));
     }
 
-    @WrapOperation(method = "handlePlayerAction", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayerGameMode;handleBlockBreakAction"))
+    @WrapOperation(method = "handlePlayerAction", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;handleBlockBreakAction(Lnet/minecraft/core/BlockPos;Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/Direction;II)V"))
     private void academy$mine(ServerPlayerGameMode mode, BlockPos pos, Action action, Direction face,
                               int height, int sequence, Operation<Void> original) {
         SovereigntyRecheck.check(mode.player, () -> {

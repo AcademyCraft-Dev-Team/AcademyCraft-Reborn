@@ -20,6 +20,7 @@ class DesktopWindow(
         private set
     var framebufferHeight = height
         private set
+    private var closed = false
     val shouldClose get() = glfwWindowShouldClose(handle)
     val isIconified get() = glfwGetWindowAttrib(handle, GLFW_ICONIFIED) != 0
 
@@ -33,24 +34,29 @@ class DesktopWindow(
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE)
         handle = glfwCreateWindow(width, height, title, 0L, 0L)
         check(handle != 0L) { "Failed to create OpenGL editor window" }
-        glfwSetWindowSizeLimits(handle, MIN_WIDTH, MIN_HEIGHT, GLFW_DONT_CARE, GLFW_DONT_CARE)
-        glfwMakeContextCurrent(handle)
-        GL.createCapabilities()
-        glfwSwapInterval(1)
-        val fbWidth = IntArray(1)
-        val fbHeight = IntArray(1)
-        glfwGetFramebufferSize(handle, fbWidth, fbHeight)
-        framebufferWidth = fbWidth[0].coerceAtLeast(1)
-        framebufferHeight = fbHeight[0].coerceAtLeast(1)
-        glfwSetWindowSizeCallback(handle) { _, w, h ->
-            width = w.coerceAtLeast(1)
-            height = h.coerceAtLeast(1)
-        }
-        glfwSetFramebufferSizeCallback(handle) { _, w, h ->
-            if (w > 0 && h > 0) {
-                framebufferWidth = w
-                framebufferHeight = h
+        try {
+            glfwSetWindowSizeLimits(handle, MIN_WIDTH, MIN_HEIGHT, GLFW_DONT_CARE, GLFW_DONT_CARE)
+            glfwMakeContextCurrent(handle)
+            GL.createCapabilities()
+            glfwSwapInterval(1)
+            val fbWidth = IntArray(1)
+            val fbHeight = IntArray(1)
+            glfwGetFramebufferSize(handle, fbWidth, fbHeight)
+            framebufferWidth = fbWidth[0].coerceAtLeast(1)
+            framebufferHeight = fbHeight[0].coerceAtLeast(1)
+            glfwSetWindowSizeCallback(handle) { _, w, h ->
+                width = w.coerceAtLeast(1)
+                height = h.coerceAtLeast(1)
             }
+            glfwSetFramebufferSizeCallback(handle) { _, w, h ->
+                if (w > 0 && h > 0) {
+                    framebufferWidth = w
+                    framebufferHeight = h
+                }
+            }
+        } catch (failure: Throwable) {
+            runCatching { close() }.onFailure(failure::addSuppressed)
+            throw failure
         }
     }
 
@@ -67,8 +73,13 @@ class DesktopWindow(
     }
 
     override fun close() {
-        Callbacks.glfwFreeCallbacks(handle)
-        glfwDestroyWindow(handle)
+        if (closed) return
+        closed = true
+        try {
+            Callbacks.glfwFreeCallbacks(handle)
+        } finally {
+            glfwDestroyWindow(handle)
+        }
     }
 
     private companion object {

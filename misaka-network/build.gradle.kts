@@ -6,6 +6,18 @@ plugins {
 group = "org.academy"
 version = libs.versions.misaka.get()
 
+dependencies {
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.jspecify)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+sourceSets.test {
+    compileClasspath += sourceSets.main.get().compileClasspath
+    runtimeClasspath += sourceSets.main.get().runtimeClasspath
+}
+
 tasks.processResources {
     val properties = mapOf(
         "mod_version" to project.version,

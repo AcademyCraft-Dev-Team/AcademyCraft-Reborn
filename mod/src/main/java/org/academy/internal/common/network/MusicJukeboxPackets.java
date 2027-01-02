@@ -2,25 +2,24 @@ package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.music.PlaybackTimeline;
 import org.academy.internal.common.music.QueueSnapshot;
 import org.academy.internal.common.music.SharedTrackEntry;
 import org.academy.internal.server.music.ServerJukeboxManager;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.List;
 
 public final class MusicJukeboxPackets {
+    public static final int MODE_IDLE = 0;
+    public static final int MODE_JUKEBOX = 1;
+    public static final int MODE_PRESET = 2;
     private static boolean initialized;
 
     private MusicJukeboxPackets() {
@@ -31,7 +30,6 @@ public final class MusicJukeboxPackets {
         initialized = true;
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
-
     public enum JukeboxAction {
         REQUEST,
         VOTE_SKIP,
@@ -39,15 +37,13 @@ public final class MusicJukeboxPackets {
         REQUEST_STATE;
 
         private static final JukeboxAction[] VALUES = values();
-
         public static final StreamCodec<ByteBuf, JukeboxAction> CODEC = ByteBufCodecs.idMapper(index -> {
             if (index < 0 || index >= VALUES.length) throw new DecoderException("Invalid jukebox action: " + index);
             return VALUES[index];
         }, JukeboxAction::ordinal);
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActionPacket extends Packet<ServerGamePacketListenerImpl, ActionPacket> {
+    public static final class ActionPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ActionPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     JukeboxAction.CODEC.encode(buf, packet.action);
@@ -100,19 +96,9 @@ public final class MusicJukeboxPackets {
         public @Nullable SharedTrackEntry entry() {
             return entry;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActionPacket> getPacketType() {
-            return PacketTypes.MUSIC_JUKEBOX_ACTION.get();
-        }
     }
 
-    public static final int MODE_IDLE = 0;
-    public static final int MODE_JUKEBOX = 1;
-    public static final int MODE_PRESET = 2;
-
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.BOOL.encode(buf, packet.enabled);
@@ -208,11 +194,6 @@ public final class MusicJukeboxPackets {
         public long serverGameTime() {
             return serverGameTime;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.MUSIC_JUKEBOX_SYNC.get();
-        }
     }
 
     public static final class Server {
@@ -220,8 +201,8 @@ public final class MusicJukeboxPackets {
         }
 
         @SubscribePacket
-        public static void onAction(ActionPacket packet) {
-            ServerJukeboxManager.handleAction(packet);
+        public static void onAction(ActionPacket packet, ServerReceiveContext received) {
+            ServerJukeboxManager.handleAction(packet, received.player());
         }
     }
 }

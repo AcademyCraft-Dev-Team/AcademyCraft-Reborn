@@ -1,7 +1,7 @@
 package org.academy.internal.common.world.entity.structure;
 
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
@@ -26,7 +26,6 @@ import org.academy.internal.common.structure.space.NativeStructureViewState;
 import org.academy.internal.common.sublevel.SubLevelPoseInterpolation;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.jspecify.annotations.Nullable;
-
 import java.util.*;
 import java.util.function.Consumer;
 
@@ -43,12 +42,12 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
             EntityDataSerializers.NATIVE_STRUCTURE_LID_TARGETS.get());
     private final Map<BlockPos, ChestLidController> clientChestLids = new HashMap<>();
     private Set<BlockPos> clientOpenChests = Set.of();
+    private final SubLevelPoseInterpolation clientPose = new SubLevelPoseInterpolation();
     private @Nullable NativeStructureView cachedCollisionView;
     private List<AABB> cachedLocalBoxes = List.of();
     private @Nullable StructurePose cachedPose;
     private List<AABB> cachedWorldBoxes = List.of();
     private boolean clientOnly;
-    private final SubLevelPoseInterpolation clientPose = new SubLevelPoseInterpolation();
 
     public NativeStructureProjectionEntity(EntityType<? extends NativeStructureProjectionEntity> type, Level level) {
         super(type, level);
@@ -68,6 +67,12 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
         entityData.set(STATE, new NativeStructureViewState(reference, runtimeId, revision, pose));
         entityData.set(VIEW, Objects.requireNonNull(view, "view"));
         refreshAnchorAndBounds();
+    }
+
+    public static Vec3 anchor(StructurePose pose, NativeStructureView view) {
+        Objects.requireNonNull(pose, "pose");
+        Objects.requireNonNull(view, "view");
+        return view.isEmpty() ? pose.worldOrigin() : pose.localToWorldPoint(view.bounds().getCenter());
     }
 
     @Override
@@ -148,12 +153,6 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
 
     public StructurePose clientContactPose() {
         return clientOnly ? clientPose.current() : viewState().pose();
-    }
-
-    public static Vec3 anchor(StructurePose pose, NativeStructureView view) {
-        Objects.requireNonNull(pose, "pose");
-        Objects.requireNonNull(view, "view");
-        return view.isEmpty() ? pose.worldOrigin() : pose.localToWorldPoint(view.bounds().getCenter());
     }
 
     public void setView(NativeStructureView view, long revision) {
@@ -245,6 +244,7 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
     protected AABB makeBoundingBox() {
         var position = position();
         if (entityData == null || view().isEmpty()) return AABB.ofSize(position, 0.01, 0.01, 0.01);
+        if (clientOnly) return NativeStructureCollisionBoxes.transformBox(view().bounds(), viewState().pose());
 
         return NativeStructureCollisionBoxes.union(worldCollisionBoxes(), position);
     }

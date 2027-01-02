@@ -25,6 +25,8 @@ import org.academy.addon.registry.AddonItems;
 import org.academy.addon.registry.AddonSkills;
 import org.academy.api.common.damage.SkillDamageSource;
 
+import static org.academy.AcademyServices.ABILITIES;
+
 public final class DarkmatterSpearProjectile extends AbstractArrow implements ItemSupplier {
     private static final ResourceLocation PENETRATION_ID =
             AcademyCraft.academy("darkmatter_spear_projectile_penetration");
@@ -47,7 +49,8 @@ public final class DarkmatterSpearProjectile extends AbstractArrow implements It
     public void configure(ServerPlayer owner, float alphaPower, float betaPower, float gammaPower,
                           int shapingMilestone, int sixWingsMilestone) {
         setOwner(owner);
-        this.phaseDamage = DarkmatterShaping.Server.spearDamage(alphaPower);
+        this.phaseDamage = DarkmatterShaping.Server.spearDamage(alphaPower)
+                * ABILITIES.system(owner).getPlayerDamageMultiplier(owner.getUUID());
         this.betaPower = Float.isFinite(betaPower) ? Math.max(0.0f, betaPower) : 0.0f;
         this.penetration = DarkmatterShaping.Server.spearPenetration(this.betaPower);
         this.gammaPower = Math.max(0.0f, gammaPower);
@@ -117,7 +120,8 @@ public final class DarkmatterSpearProjectile extends AbstractArrow implements It
         var shapingGamma = DarkmatterShaping.Server.gammaShapingMultiplier(shapingMilestone);
         var count = 1 + (int) Math.floor(gammaPower * shapingGamma);
         var damageMultiplier = DarkmatterSixWings.Server.gammaMagnitudeMultiplier(sixWingsMilestone);
-        var damage = (1.0f + 0.5f * gammaPower * shapingGamma) * damageMultiplier;
+        var damage = (1.0f + 0.5f * gammaPower * shapingGamma) * damageMultiplier
+                * ABILITIES.system(owner).getPlayerDamageMultiplier(owner.getUUID());
         var pursuitRange = 8.0
                 * DarkmatterSixWings.Server.areaMultiplier(sixWingsMilestone);
         var processed = 0;

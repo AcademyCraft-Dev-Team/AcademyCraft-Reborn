@@ -3,23 +3,18 @@ package org.academy.internal.server.misaka;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerEntity;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import org.academy.internal.common.network.misaka.MisakaTrackingPacket;
-import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
+import org.academy.internal.common.world.entity.misaka.protection.MisakaLifecycleGuard;
 import org.misaka.api.common.network.packet.S2CPacket;
 import org.spongepowered.asm.mixin.transformer.meta.MixinMerged;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
 import java.lang.invoke.MethodType;
+import java.util.*;
 
 public final class MisakaTrackingProtocol {
     private static final StackWalker WALKER = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
@@ -30,8 +25,8 @@ public final class MisakaTrackingProtocol {
 
     public static void clearServer(MinecraftServer server) {
         boolean owner = WALKER.walk(frames -> frames.filter(frame -> frame.getDeclaringClass() != MisakaTrackingProtocol.class)
-                .findFirst().map(frame -> frame.getDeclaringClass() == MisakaLifecycleGuard.class
-                        && frame.getMethodName().equals("serverStopped")).orElse(false));
+                .limit(1).anyMatch(frame -> frame.getDeclaringClass() == MisakaLifecycleGuard.class
+                        && frame.getMethodName().equals("serverStopped")));
         if (!owner) return;
         SESSIONS.entrySet().removeIf(entry -> entry.getKey().player.serverLevel().getServer() == server);
     }
@@ -64,16 +59,18 @@ public final class MisakaTrackingProtocol {
     private static boolean nativePairing(ServerPlayer player, String method) {
         if (!player.serverLevel().getServer().isSameThread()) return false;
         return WALKER.walk(frames -> frames.filter(frame -> frame.getDeclaringClass() != MisakaTrackingProtocol.class)
-                .findFirst().map(frame -> {
-                    if (frame.getDeclaringClass() != ServerEntity.class || !frame.getMethodName().endsWith(method)) return false;
+                .limit(1).anyMatch(frame -> {
+                    if (frame.getDeclaringClass() != ServerEntity.class || !frame.getMethodName().endsWith(method))
+                        return false;
                     for (var candidate : ServerEntity.class.getDeclaredMethods()) {
                         if (!candidate.getName().equals(frame.getMethodName()) || !MethodType.methodType(candidate.getReturnType(),
-                                candidate.getParameterTypes()).descriptorString().equals(frame.getDescriptor())) continue;
+                                candidate.getParameterTypes()).descriptorString().equals(frame.getDescriptor()))
+                            continue;
                         MixinMerged origin = candidate.getDeclaredAnnotation(MixinMerged.class);
                         return origin != null && origin.mixin().equals("org.academy.mixin.common.MixinMisakaServerPairing");
                     }
                     return false;
-                }).orElse(false));
+                }));
     }
 
     private static ClientboundBundlePacket bundle(MisakaTrackingPacket statement, Packet<?> vanilla) {
@@ -95,9 +92,9 @@ public final class MisakaTrackingProtocol {
 
     private static final class Session {
         private final UUID id = UUID.randomUUID();
+        private final Map<Integer, Lease> leases = new HashMap<>();
         private long sequence;
         private long generation;
-        private final Map<Integer, Lease> leases = new HashMap<>();
     }
 
     private record Lease(Entity entity, long generation) {

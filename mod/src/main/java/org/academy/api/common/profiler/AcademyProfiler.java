@@ -1,7 +1,6 @@
 package org.academy.api.common.profiler;
 
 import org.jspecify.annotations.Nullable;
-
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -114,6 +113,7 @@ public final class AcademyProfiler {
     }
 
     public static void unregisterThread(Thread thread) {
+        ZoneProfiler.unregisterThread(thread);
         ProfilerSampler.unregisterThread(thread.threadId());
     }
 

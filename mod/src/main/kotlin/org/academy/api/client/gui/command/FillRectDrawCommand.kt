@@ -15,4 +15,7 @@ class FillRectDrawCommand(
     alpha,
     listOf(),
     listOf()
-)
+) {
+    override fun allowsOverlapMerge() = true
+    override fun allowsReorder() = true
+}

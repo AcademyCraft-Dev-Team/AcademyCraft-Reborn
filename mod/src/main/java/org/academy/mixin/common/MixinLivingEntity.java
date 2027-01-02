@@ -30,6 +30,7 @@ import org.academy.internal.common.ability.accelerator.reflection.ActorVectorRef
 import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLedger;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WingSurvivalRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv5.BloodflowReverse;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
@@ -42,6 +43,7 @@ import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.academy.internal.common.world.damagesource.TrueDamageCompatibility;
+import org.academy.internal.common.world.effect.StatusEffects;
 import org.academy.internal.server.ability.VectorDefenseProtection;
 import org.academy.internal.server.damage.DefenseFeedbackSuppression;
 import org.academy.internal.server.entity.EntityDeathRuntime;
@@ -218,6 +220,12 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             return VitalSuppressionService.clampHealthWrite(entity, VectorHealthLedger.guardWrite(entity, health));
         }
         if (VectorHealthLedger.hasGuard(entity)) health = VectorHealthLedger.boundGuardSubmission(entity, health);
+        if (entity instanceof ServerPlayer player && health <= 0.0f
+                && WingSurvivalRuntime.tryInterceptLethal(player)) {
+            health = WingSurvivalRuntime.isBerserk(player)
+                    ? Math.max(WingSurvivalRuntime.BLACK_HEALTH_FLOOR, health)
+                    : player.getMaxHealth();
+        }
         health = SurvivalDefense.clampHealthWrite(entity, health);
         return VitalSuppressionService.clampHealthWrite(entity, EntityControlApi.clampHealthWrite(entity, health));
     }
@@ -400,6 +408,9 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             SurvivalDefense.repairNow(entity);
             ci.cancel();
         } else if (entity instanceof ServerPlayer player
+                && WingSurvivalRuntime.tryInterceptLethal(player)) {
+            ci.cancel();
+        } else if (entity instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player)) {
             VectorReflection.Server.maintainProtection(player);
             ci.cancel();
@@ -412,6 +423,9 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
         if (EntityExecutionService.isTerminal(entity) || EntityExecutionService.isDeathCommit(entity)) return;
         if (SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)) {
             SurvivalDefense.repairNow(entity);
+            ci.cancel();
+        } else if (entity instanceof ServerPlayer player
+                && WingSurvivalRuntime.tryInterceptLethal(player)) {
             ci.cancel();
         } else if (entity instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player)) {
@@ -625,11 +639,12 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
     }
 
     @Inject(method = "canBeAffected", at = @At("HEAD"), cancellable = true)
-    private void academy$protectVectorReflectionEffectApplicability(
+    private void academy$checkEffectApplicability(
             MobEffectInstance effect,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (effect != null && VectorDefenseProtection.blocksEffect(LivingEntity.class.cast(this), effect)) {
+        if (effect != null && (effect.getEffect().value() instanceof StatusEffects.AnimationSignal
+                || VectorDefenseProtection.blocksEffect(LivingEntity.class.cast(this), effect))) {
             cir.setReturnValue(false);
         }
     }
