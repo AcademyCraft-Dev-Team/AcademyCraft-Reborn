@@ -9,6 +9,10 @@ public final class TrueHealthDamageSource extends DamageSource {
         super(original.typeHolder(), original.getDirectEntity(), original.getEntity());
     }
 
+    public static SkillDamageSource of(SkillDamageSource original) {
+        return original instanceof SkillSource ? original : new SkillSource(original);
+    }
+
     public static DamageSource of(DamageSource original) {
         if (matches(original)) return original;
         return original instanceof SkillDamageSource skill

@@ -50,6 +50,7 @@
 !**/internal/common/ability/mentalout/control/**
 !**/internal/common/ability/mentalout/precision/**
 !**/internal/common/ability/mentalout/resistance/**
+!**/internal/common/ability/teleport/ChunkMapLifetimeTest.java
 !**/internal/common/ability/teleport/chunk/Chunk*Test.java
 !**/internal/common/ability/teleport/map/**
 

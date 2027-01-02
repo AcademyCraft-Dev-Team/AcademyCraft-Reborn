@@ -1,5 +1,8 @@
 package org.academy;
 
+import org.academy.api.server.wireless.WirelessManager;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.misaka.MisakaNetworkServer;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -114,6 +117,7 @@ public final class AcademyCraftRegister {
 
         AbilityCategories.ABILITY_CATEGORIES.register(modEventBus);
         PacketTypes.PACKET_TYPES.register(modEventBus);
+        PacketTypes.registerChannels(modEventBus);
         Skills.SKILLS.register(modEventBus);
         ChunkLeapTickets.TICKET_TYPES.register(modEventBus);
         NativeStructureTickets.TICKET_TYPES.register(modEventBus);
@@ -147,6 +151,12 @@ public final class AcademyCraftRegister {
 
     private static void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            var rpc = MisakaNetworkServer.FUTURE_MANAGER;
+            rpc.register(PacketTypes.GET_CURRENT_NODE, WirelessManager::onGetCurrentNode);
+            rpc.register(PacketTypes.GET_AVAILABLE_NODES, WirelessManager::onGetAvailableNodes);
+            rpc.register(PacketTypes.LEARN_SKILL, AbilitySystemServer::handleLearnSkill);
+            rpc.register(PacketTypes.START_SKILL_DEV, AbilitySystemServer::handleStartSkillDev);
+            rpc.register(PacketTypes.START_LEVEL_DEV, AbilitySystemServer::handleStartLevelDev);
             AbilityRegistrationFinalizer.resolve();
             MisakaComputeDevicesBootstrap.registerBuiltins();
             if (ModList.get().isLoaded("curios")) {

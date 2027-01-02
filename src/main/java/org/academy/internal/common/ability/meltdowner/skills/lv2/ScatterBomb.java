@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv2;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
@@ -11,7 +13,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -38,7 +39,6 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.RadiationIntensify;
 import org.academy.internal.common.ability.meltdowner.skills.lv1.SingleHighSpeedElectronBeam;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
@@ -46,11 +46,7 @@ import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -206,8 +202,8 @@ public final class ScatterBomb extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(ShootPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(ShootPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (packet.chargeTicks() < 0) {
                 start(player);
                 return;
@@ -416,8 +412,7 @@ public final class ScatterBomb extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ShootPacket extends Packet<ServerGamePacketListenerImpl, ShootPacket> {
+    public static final class ShootPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ShootPacket> CODEC = ByteBufCodecs.VAR_INT.map(
                 ShootPacket::new,
                 ShootPacket::chargeTicks
@@ -430,11 +425,6 @@ public final class ScatterBomb extends Skill {
 
         public int chargeTicks() {
             return chargeTicks;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ShootPacket> getPacketType() {
-            return PacketTypes.SCATTER_BOMB_SHOOT.get();
         }
     }
 }

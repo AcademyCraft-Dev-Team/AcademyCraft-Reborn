@@ -1,6 +1,7 @@
 package org.academy.internal.client.ability;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.SkillSettingsRegistry;
 import org.academy.api.common.ability.Skill;
@@ -10,6 +11,7 @@ import org.academy.internal.common.ability.Skills;
 import org.misaka.MisakaNetworkClient;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public final class ProficiencySkillSettingsClient {
     private static boolean initialized;
@@ -32,7 +34,27 @@ public final class ProficiencySkillSettingsClient {
                 "app.academy.skill_settings.advanced.flashing_auto_escape",
                 ProficiencySkillSettings.FLASHING_AUTO_ESCAPE
         );
+        registerEvolutionAppearance();
         registerMiningBeamHarvestMode();
+    }
+
+    private static void registerEvolutionAppearance() {
+        var skill = Skills.FORCED_EVOLUTION.get();
+        var option = ProficiencySkillSettings.FORCED_EVOLUTION_KEEP_SASH;
+        BooleanSupplier unlocked = () -> ProficiencyPolicy.client().enabled()
+                && AbilitySystemClient.getSkillProficiencyMilestone(skill) >= 3;
+        var toggle = new SkillSettingsRegistry.Toggle(
+                "keep_sash", "app.academy.skill_settings.advanced.forced_evolution.keep_sash",
+                () -> ProficiencySkillSettings.isEnabled(Minecraft.getInstance().player, option),
+                enabled -> {
+                    var player = Minecraft.getInstance().player;
+                    if (player == null || !unlocked.getAsBoolean()) return;
+                    ProficiencySkillSettings.setEnabled(player, option, enabled);
+                    MisakaNetworkClient.send(new ProficiencySkillSettings.SetPacket(option, enabled));
+                }, unlocked, () -> unlocked.getAsBoolean() ? "" : Component.translatable(
+                        "app.academy.skill_settings.advanced.forced_evolution.locked").getString()
+        );
+        SkillSettingsRegistry.INSTANCE.register(skill, new SkillSettingsRegistry.Module("proficiency", "", List.of(toggle)));
     }
 
     private static void registerMiningBeamHarvestMode() {

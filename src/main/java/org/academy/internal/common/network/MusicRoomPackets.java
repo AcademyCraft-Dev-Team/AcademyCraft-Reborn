@@ -1,21 +1,18 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.music.PlaybackTimeline;
 import org.academy.internal.common.music.QueueSnapshot;
 import org.academy.internal.common.music.SharedTrackEntry;
 import org.academy.internal.server.music.MusicRoomManager;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,8 +55,7 @@ public final class MusicRoomPackets {
         public static StreamCodec<ByteBuf, RoomAction> CODEC = MusicActionCodecs.byOrdinal(values());
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActionPacket extends Packet<ServerGamePacketListenerImpl, ActionPacket> {
+    public static final class ActionPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ActionPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     RoomAction.CODEC.encode(buf, packet.action);
@@ -175,11 +171,6 @@ public final class MusicRoomPackets {
         public SharedTrackEntry entry() {
             return entry;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActionPacket> getPacketType() {
-            return PacketTypes.MUSIC_ROOM_ACTION.get();
-        }
     }
 
     public record RoomSummary(String code, String name, String hostName, int memberCount) {
@@ -206,8 +197,7 @@ public final class MusicRoomPackets {
         );
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.BOOL.encode(buf, packet.inRoom);
@@ -313,15 +303,9 @@ public final class MusicRoomPackets {
         public long serverGameTime() {
             return serverGameTime;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.MUSIC_ROOM_SYNC.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ListPacket extends Packet<ClientPacketListener, ListPacket> {
+    public static final class ListPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ListPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.rooms.size());
@@ -348,18 +332,13 @@ public final class MusicRoomPackets {
         public List<RoomSummary> rooms() {
             return rooms;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, ListPacket> getPacketType() {
-            return PacketTypes.MUSIC_ROOM_LIST.get();
-        }
     }
 
     /**
      * 推送给接收方（房主/被邀者）的待处理申请/邀请列表，客户端在 App 音乐室内渲染同意/拒绝按钮喵。
      */
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class PendingNoticePacket extends Packet<ClientPacketListener, PendingNoticePacket> {
+
+    public static final class PendingNoticePacket implements Clientbound {
         public record PendingItem(String token, boolean apply, String roomName, String otherPlayer) {
             public PendingItem {
                 token = Objects.toString(token, "");
@@ -409,11 +388,6 @@ public final class MusicRoomPackets {
         public List<PendingItem> items() {
             return items;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, PendingNoticePacket> getPacketType() {
-            return PacketTypes.MUSIC_ROOM_PENDING.get();
-        }
     }
 
     public static final class Server {
@@ -421,8 +395,8 @@ public final class MusicRoomPackets {
         }
 
         @SubscribePacket
-        public static void onAction(ActionPacket packet) {
-            MusicRoomManager.handleAction(packet);
+        public static void onAction(ActionPacket packet, ServerReceiveContext received) {
+            MusicRoomManager.handleAction(packet, received.player());
         }
     }
 }

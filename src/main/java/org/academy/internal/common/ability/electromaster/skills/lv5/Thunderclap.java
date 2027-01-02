@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.electromaster.skills.lv5;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -9,7 +11,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -45,16 +46,11 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeProfile;
 import org.academy.internal.common.ability.electromaster.arc.VanillaLightningEffects;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 
@@ -224,8 +220,8 @@ public class Thunderclap extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(UsePacket p) {
-            var player = p.getPacketListener().getPlayer();
+        public static void handle(UsePacket p, ServerReceiveContext received) {
+            var player = received.player();
             var level = player.level();
             var skill = Skills.THUNDERCLAP.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
@@ -239,7 +235,7 @@ public class Thunderclap extends Skill {
 
         private static @Nullable Vec3 resolveTarget(ServerPlayer player, int milestone) {
             var start = player.getEyePosition();
-            var range = Skills.THUNDERCLAP.get().scaledRange(player, milestone >= 2 ? 80.0 : RANGE);
+            var range = ForcedEvolution.phase(player).range * Skills.THUNDERCLAP.get().scaledRange(player, milestone >= 2 ? 80.0 : RANGE);
             var end = start.add(player.getLookAngle().scale(range));
             var blockHit = WorldBlockTargets.clip(player, start, end, ClipContext.Block.COLLIDER);
             var blockPos = blockHit.hit() ? blockHit.position() : null;
@@ -259,15 +255,17 @@ public class Thunderclap extends Skill {
         }
 
         private static void strike(ServerPlayer player, ServerLevel level, Vec3 targetPos, int milestone, boolean ignite) {
-            ElectromasterArcEffects.spawnSkyStrike(level, targetPos, SkyStrikeProfile.THUNDERCLAP);
+            var phase = ForcedEvolution.phase(player);
+            var profile = SkyStrikeProfile.THUNDERCLAP;
+            float impactRadius = phase.range * Skills.THUNDERCLAP.get().scaledRange(player, profile.ringEndRadius());
+            ElectromasterArcEffects.spawnSkyStrike(level, targetPos, profile, impactRadius);
             VanillaLightningEffects.trigger(level, targetPos, player, ignite);
 
             var system = AbilitySystemServer.getSystem(player);
-            var damageMultiplier = system.getPlayerDamageMultiplier(player.getUUID());
-            var source = SkillDamageSource.of(player, Skills.THUNDERCLAP.get());
+            var damageMultiplier = phase.damage * system.getPlayerDamageMultiplier(player.getUUID());
+            var source = phase.source(SkillDamageSource.of(player, Skills.THUNDERCLAP.get()));
             var targets = AreaEffectTargets.inSphere(level, targetPos,
-                    Skills.THUNDERCLAP.get()
-                            .scaledRange(player, SkyStrikeProfile.THUNDERCLAP.ringEndRadius()),
+                    impactRadius,
                     entity -> entity != player);
             for (var target : targets) {
                 if (PvpSetting.shouldPrevent(player, target)) continue;
@@ -286,19 +284,13 @@ public class Thunderclap extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public static final class UsePacket implements Serverbound {
         public static final UsePacket INSTANCE = new UsePacket(true);
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.BOOL.map(UsePacket::new, p -> p.ignite);
         private final boolean ignite;
 
         private UsePacket(boolean ignite) {
             this.ignite = ignite;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return PacketTypes.THUNDERCLAP_USE.get();
         }
     }
 }

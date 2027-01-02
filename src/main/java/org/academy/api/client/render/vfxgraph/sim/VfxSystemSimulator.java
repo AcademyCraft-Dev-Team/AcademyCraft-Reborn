@@ -30,9 +30,6 @@ import java.util.*;
  * 执行器按 flow 边把上游 spawn context 的批次注入下游 init context（{@code SimContext.incomingBatches}）；
  * init 块只处理传入批次——**多 spawn 独立 init 互不干扰**，替代旧 {@code spawnStart} 单点耦合。</p>
  *
- * <p><b>阶段顺序</b>：SPAWN → INITIALIZE → UPDATE（各阶段内按 flow 拓扑序）；OUTPUT 不执行模拟
- * （仅提供 RenderSpec）。update 块处理全部存活粒子（不区分批次）。</p>
- *
  * <p><b>数据流（M25）</b>：构造时按 {@code system.dataEdges()} 构建算子求值 DAG（算子 id →
  * {@link VfxOperator}，含算子间输入连接）；每个块构建 {[blockId, portId] → VfxOperator} 端口值源，
  * 块内读取端口时求值（attr-read 逐粒子）。算子图环检测抛 {@link IllegalStateException}。</p>
@@ -40,33 +37,19 @@ import java.util.*;
 public final class VfxSystemSimulator {
     private final ParticleBuffer buffer = new ParticleBuffer();
     private final ArcBuffer arcBuffer = new ArcBuffer();
-    private final CurveStripBuffer stripBuffer = new CurveStripBuffer();
+    private final CurveStripBuffer stripBuffer = buffer.strips();
+    private final TrailSampler trails = new TrailSampler();
 
     public CurveStripBuffer stripBuffer() { return stripBuffer; }
     private final SurfaceConstraint surfaceConstraint = new SurfaceConstraint();
     private float arcDriftSpeed = 1.5f;
     private float arcNoiseStrength = 0.27f;
-    private final Map<String, List<BlockNode>> spawnBlocks = new LinkedHashMap<>();
-    private final Map<String, List<BlockNode>> initBlocks = new LinkedHashMap<>();
-    private final Map<String, List<BlockNode>> updateBlocks = new LinkedHashMap<>();
-    /**
-     * init context → 其上游（flow 直接相连的）SPAWN context id 列表。
-     */
-    private final Map<String, List<String>> initUpstreamSpawns = new LinkedHashMap<>();
-    /**
-     * init 块 id → 其块级 flow 上游 spawn 块 id 列表（M28b）。
-     */
-    private final Map<String, List<String>> initUpstreamSpawnBlocks = new LinkedHashMap<>();
-    /**
-     * 全图是否存在块级 flow：存在则进入「精确配对模式」（未配对 init 块收空批次），否则回退 context 级。
-     */
-    private boolean hasBlockFlows;
-    /**
-     * 各阶段的 context 执行顺序（flow 拓扑序，保持 DAG 内相对顺序）。
-     */
-    private final List<String> spawnOrder = new ArrayList<>();
-    private final List<String> initOrder = new ArrayList<>();
-    private final List<String> updateOrder = new ArrayList<>();
+    private final List<Spawn> spawns = new ArrayList<>();
+    private final List<Initialize> initializers = new ArrayList<>();
+    private final List<SimNode> updates = new ArrayList<>();
+    private final List<SimNode> outputs = new ArrayList<>();
+    private final List<SpawnBatch> incoming = new ArrayList<>();
+    private final Map<String, Value> defaults = new HashMap<>();
     private final Map<String, Value> liveParams = new LinkedHashMap<>();
     private final Map<String, Curve> curves = new LinkedHashMap<>();
     private final Map<String, Gradient> gradients = new LinkedHashMap<>();
@@ -90,16 +73,17 @@ public final class VfxSystemSimulator {
         surfaces.put(name, Objects.requireNonNull(surface));
     }
 
-    /**
-     * 块执行节点：保留块 id 以便按块收集批次（块级 flow，M28b）。
-     */
-    private record BlockNode(String blockId, SimNode node) {
+    private record Spawn(SimNode node, List<SpawnBatch> batches) {
+    }
+
+    private record Initialize(SimNode node, List<Spawn> sources) {
     }
 
     public VfxSystemSimulator(VfxSystem system, VfxBlockRegistry blockRegistry,
                               VfxOperatorRegistry operatorRegistry, long seed, List<GraphParameter> parameters) {
         this.random = new Random(seed);
         for (var p : parameters) {
+            defaults.put(p.id(), p.defaultValue());
             liveParams.put(p.id(), p.defaultValue());
             if (p.type() == ValueType.CURVE) {
                 curves.put(p.id(), p.defaultValue().asCurve());
@@ -124,6 +108,25 @@ public final class VfxSystemSimulator {
         liveParams.put(parameterId, value);
     }
 
+    public void resetLiveParams() {
+        liveParams.clear();
+        liveParams.putAll(defaults);
+    }
+
+    public void transferSourcesTo(VfxSystemSimulator next) {
+        next.surfaces.putAll(surfaces);
+        next.occlusionSamplers.putAll(occlusionSamplers);
+        next.samplers.putAll(samplers);
+        next.arcSources.putAll(arcSources);
+    }
+
+    public void clearSources() {
+        surfaces.clear();
+        samplers.clear();
+        occlusionSamplers.clear();
+        arcSources.clear();
+    }
+
     public void step(float dt) {
         stripBuffer.clear();
         var ctx = new SimContext(dt, time, random, curves, gradients, liveParams, arcBuffer);
@@ -133,56 +136,22 @@ public final class VfxSystemSimulator {
         ctx.setOcclusionSamplers(occlusionSamplers);
         ctx.setArcSources(arcSources);
 
-        // Phase 1: SPAWN（按块收集本帧批次 + 按 context 汇总）
-        var spawnBatchesByBlock = new HashMap<String, List<SpawnBatch>>();
-        var spawnBatchesByContext = new HashMap<String, List<SpawnBatch>>();
-        for (var contextId : spawnOrder) {
-            var ctxBatches = new ArrayList<SpawnBatch>();
-            for (var bn : spawnBlocks.getOrDefault(contextId, List.of())) {
-                bn.node().step(buffer, ctx);
-                var blockBatches = new ArrayList<>(ctx.emittedBatches());
-                ctx.clearEmittedBatches();
-                spawnBatchesByBlock.put(bn.blockId(), blockBatches);
-                ctxBatches.addAll(blockBatches);
-            }
-            spawnBatchesByContext.put(contextId, ctxBatches);
+        for (var spawn : spawns) {
+            spawn.node().step(buffer, ctx);
+            ctx.drainEmittedBatches(spawn.batches());
         }
-
-        // Phase 2: INITIALIZE（块级 flow 优先：该 init 块只处理其 blockFlow 上游 spawn 块的批次；
-        //  无块级上游则回退到 context 级上游 SPAWN context 的批次）
-        for (var contextId : initOrder) {
-            for (var bn : initBlocks.getOrDefault(contextId, List.of())) {
-                var upstreamBlocks = initUpstreamSpawnBlocks.getOrDefault(bn.blockId(), List.of());
-                var incoming = new ArrayList<SpawnBatch>();
-                if (!upstreamBlocks.isEmpty()) {
-                    for (var spawnBlockId : upstreamBlocks) {
-                        var batches = spawnBatchesByBlock.get(spawnBlockId);
-                        if (batches != null) {
-                            incoming.addAll(batches);
-                        }
-                    }
-                } else if (!hasBlockFlows) {
-                    // 无块级 flow 模式：回退 context 级（整上游 SPAWN context 批次）
-                    for (var upstream : initUpstreamSpawns.getOrDefault(contextId, List.of())) {
-                        var batches = spawnBatchesByContext.get(upstream);
-                        if (batches != null) {
-                            incoming.addAll(batches);
-                        }
-                    }
-                }
-                // 精确配对模式：无块级上游的 init 块收空批次（不误伤其它 spawn 粒子）
-                ctx.setIncomingBatches(incoming);
-                bn.node().step(buffer, ctx);
+        for (var init : initializers) {
+            incoming.clear();
+            for (var source : init.sources()) {
+                if (!source.batches().isEmpty()) incoming.addAll(source.batches());
             }
+            ctx.setIncomingBatches(incoming);
+            init.node().step(buffer, ctx);
         }
-
-        // Phase 3: UPDATE（全部存活粒子；无传入批次）
         ctx.setIncomingBatches(List.of());
-        for (var contextId : updateOrder) {
-            for (var bn : updateBlocks.getOrDefault(contextId, List.of())) {
-                bn.node().step(buffer, ctx);
-            }
-        }
+        for (var update : updates) update.step(buffer, ctx);
+        for (var output : outputs) output.step(buffer, ctx);
+        trails.step(buffer, ctx);
 
         // 电弧：复刻 Blender 每帧从基线几何求值——弧拱重采样（Set Handle Positions + Resample，
         // 随 age 成长）+ 噪声位移 + 端点表面吸附 + 火花粒子速度/重力积分，然后老化。
@@ -239,7 +208,6 @@ public final class VfxSystemSimulator {
             }
         }
         arcBuffer.advance(dt, random);
-
         time += dt;
     }
 
@@ -266,20 +234,31 @@ public final class VfxSystemSimulator {
 
     private void buildPlan(VfxSystem system, VfxBlockRegistry blockRegistry, VfxOperatorRegistry operatorRegistry) {
         var contextsById = new LinkedHashMap<String, VfxContext>();
+        var blockTypes = new HashMap<String, VfxContextType>();
         for (var ctx : system.contexts()) {
-            contextsById.put(ctx.id(), ctx);
+            if (contextsById.put(ctx.id(), ctx) != null)
+                throw new IllegalArgumentException("Duplicate context " + ctx.id());
+            for (var block : ctx.blocks()) {
+                if (blockTypes.put(block.id(), ctx.type()) != null)
+                    throw new IllegalArgumentException("Duplicate block " + block.id());
+            }
         }
 
-        // 数据边 → 算子求值 DAG
         var operators = new LinkedHashMap<String, VfxOperator>();
         var operatorInputs = new LinkedHashMap<String, Map<String, Edge.PortRef>>();
         var operatorById = new LinkedHashMap<String, VfxOperatorNode>();
         for (var node : system.operators()) {
-            operatorById.put(node.id(), node);
+            if (blockTypes.containsKey(node.id()) || operatorById.put(node.id(), node) != null) {
+                throw new IllegalArgumentException("Duplicate node " + node.id());
+            }
         }
         var blockPortInputs = new LinkedHashMap<String, Map<String, Edge.PortRef>>();
         for (var edge : system.dataEdges()) {
             var to = edge.to();
+            if (!operatorById.containsKey(edge.from().nodeId())
+                    || (!operatorById.containsKey(to.nodeId()) && !blockTypes.containsKey(to.nodeId()))) {
+                throw new IllegalArgumentException("Invalid data edge " + edge);
+            }
             if (operatorById.containsKey(to.nodeId())) {
                 operatorInputs.computeIfAbsent(to.nodeId(), _ -> new LinkedHashMap<>()).put(to.portId(), edge.from());
             } else {
@@ -287,14 +266,12 @@ public final class VfxSystemSimulator {
             }
         }
 
-        // 递归构建算子（含算子间连接），环检测
         var building = new HashSet<String>();
         for (var opId : operatorById.keySet()) {
             buildOperator(opId, operatorById, operatorInputs, operators, building, operatorRegistry);
         }
 
-        // flow 拓扑排序（Kahn）→ 每阶段内执行顺序
-        var inDegree = new HashMap<String, Integer>();
+        var inDegree = new LinkedHashMap<String, Integer>();
         var adjacency = new HashMap<String, List<String>>();
         for (var id : contextsById.keySet()) {
             inDegree.put(id, 0);
@@ -303,7 +280,9 @@ public final class VfxSystemSimulator {
         for (var edge : system.flowEdges()) {
             var from = edge.fromContextId();
             var to = edge.toContextId();
-            if (!adjacency.containsKey(from) || !adjacency.containsKey(to)) continue;
+            if (!adjacency.containsKey(from) || !adjacency.containsKey(to)) {
+                throw new IllegalArgumentException("Invalid context flow " + edge);
+            }
             adjacency.get(from).add(to);
             inDegree.merge(to, 1, Integer::sum);
         }
@@ -320,55 +299,60 @@ public final class VfxSystemSimulator {
             }
         }
 
-        // 上游 spawn 关系（init 直接上游的 SPAWN context）
-        for (var edge : system.flowEdges()) {
-            var fromCtx = contextsById.get(edge.fromContextId());
-            if (fromCtx != null && fromCtx.type() == VfxContextType.SPAWN) {
-                initUpstreamSpawns.computeIfAbsent(edge.toContextId(), _ -> new ArrayList<>()).add(edge.fromContextId());
+        if (topoOrder.size() != contextsById.size())
+            throw new IllegalArgumentException("Context cycle in " + system.id());
+        for (var edge : system.blockFlows()) {
+            if (blockTypes.get(edge.fromBlockId()) != VfxContextType.SPAWN
+                    || blockTypes.get(edge.toBlockId()) != VfxContextType.INITIALIZE) {
+                throw new IllegalArgumentException("Invalid spawn flow " + edge);
             }
         }
 
-        // 块级 flow（M28b）：init 块 → 其上游 spawn 块（精确批次配对）
-        for (var edge : system.blockFlows()) {
-            hasBlockFlows = true;
-            initUpstreamSpawnBlocks.computeIfAbsent(edge.toBlockId(), _ -> new ArrayList<>())
-                    .add(edge.fromBlockId());
-        }
-
-        // 按 context 建块（带端口值源）
+        var byBlock = new HashMap<String, Spawn>();
+        var byContext = new HashMap<String, List<Spawn>>();
         for (var contextId : topoOrder) {
             var ctx = contextsById.get(contextId);
-            if (ctx == null) continue;
-            var nodes = new ArrayList<BlockNode>();
             for (var block : ctx.blocks()) {
                 var factory = blockRegistry.find(block.type());
                 if (factory == null) {
-                    throw new IllegalStateException("no VFX block factory for: " + block.type());
+                    throw new IllegalStateException("Unknown VFX block " + block.id() + " of type " + block.type());
                 }
-                var portSource = blockPortSource(blockPortInputs.getOrDefault(block.id(), Map.of()), operators);
-                nodes.add(new BlockNode(block.id(), factory.create(block, portSource)));
-            }
-            switch (ctx.type()) {
-                case SPAWN -> {
-                    spawnBlocks.put(contextId, nodes);
-                    spawnOrder.add(contextId);
-                }
-                case INITIALIZE -> {
-                    initBlocks.put(contextId, nodes);
-                    initOrder.add(contextId);
-                }
-                case UPDATE -> {
-                    updateBlocks.put(contextId, nodes);
-                    updateOrder.add(contextId);
-                }
-                case OUTPUT -> {
-                    // 无模拟；但扫描 output_arc 块读取动画参数
-                    for (var block : ctx.blocks()) {
+                var ports = blockPortSource(blockPortInputs.getOrDefault(block.id(), Map.of()), operators);
+                var node = factory.create(block, ports);
+                switch (ctx.type()) {
+                    case SPAWN -> {
+                        var spawn = new Spawn(node, new ArrayList<>());
+                        spawns.add(spawn);
+                        byBlock.put(block.id(), spawn);
+                        byContext.computeIfAbsent(contextId, _ -> new ArrayList<>()).add(spawn);
+                    }
+                    case INITIALIZE -> initializers.add(new Initialize(node, new ArrayList<>()));
+                    case UPDATE -> updates.add(node);
+                    case OUTPUT -> {
+                        if (node instanceof TrailSampler sampler) trails.include(sampler);
+                        else outputs.add(node);
                         if ("vfx.block.output_arc".equals(block.type())) {
-                            var props = block.properties();
-                            arcDriftSpeed = floatProp(props, "drift_speed", arcDriftSpeed);
-                            arcNoiseStrength = floatProp(props, "noise_strength", arcNoiseStrength);
+                            arcDriftSpeed = floatProp(block.properties(), "drift_speed", arcDriftSpeed);
+                            arcNoiseStrength = floatProp(block.properties(), "noise_strength", arcNoiseStrength);
                         }
+                    }
+                }
+            }
+        }
+        int index = 0;
+        for (var id : topoOrder) {
+            var context = contextsById.get(id);
+            if (context.type() != VfxContextType.INITIALIZE) continue;
+            for (var block : context.blocks()) {
+                var sources = initializers.get(index++).sources();
+                if (system.blockFlows().isEmpty()) {
+                    for (var edge : system.flowEdges()) {
+                        if (edge.toContextId().equals(id))
+                            sources.addAll(byContext.getOrDefault(edge.fromContextId(), List.of()));
+                    }
+                } else {
+                    for (var edge : system.blockFlows()) {
+                        if (edge.toBlockId().equals(block.id())) sources.add(byBlock.get(edge.fromBlockId()));
                     }
                 }
             }

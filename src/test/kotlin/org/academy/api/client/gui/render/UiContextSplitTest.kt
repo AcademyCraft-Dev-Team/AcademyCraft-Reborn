@@ -7,10 +7,17 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/**
- * 验证 UI_LAYER 模糊的命令切分: 以模糊区域的 commandIndex 为界,
- * 将命令列表切分为多个段, 支持嵌套模糊面板喵.
- */
+internal fun planSegments(commands: List<SubmittedCommand>, regions: List<BlurRegion>) =
+    BatchProcessor.prepare(
+        commands,
+        regions,
+        RenderMode.NORMAL,
+        RenderViewport.UNBOUNDED,
+        BatchProcessor.PlanningOptions()
+    )
+
+internal val BatchProcessor.Segment.indices get() = batches.flatMap { batch -> batch.ops.map { it.commandIndex } }
+
 class UiContextSplitTest {
 
     private fun command(commandIndex: Int): SubmittedCommand {
@@ -28,12 +35,25 @@ class UiContextSplitTest {
         val commands = listOf(command(0), command(1), command(2), command(3), command(4))
         val regions = listOf(BlurRegion(0f, 0f, 50f, 50f, 8f, commandIndex = 3))
 
-        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+        val segments = planSegments(commands, regions)
 
         assertEquals(3, segments.size)
-        assertEquals(listOf(0, 1, 2), segments[0].first.map { it.commandIndex })
-        assertEquals(1, segments[1].second.size)
-        assertEquals(listOf(3, 4), segments[2].first.map { it.commandIndex })
+        assertEquals(listOf(0, 1, 2), segments[0].indices)
+        assertEquals(regions, segments[1].regions)
+        assertEquals(listOf(3, 4), segments[2].indices)
+    }
+
+    @Test
+    fun `skipped item draws do not move the overlay behind the blur`() {
+        val commands = listOf(command(0), command(3), command(4))
+        val regions = listOf(BlurRegion(0f, 0f, 50f, 50f, 8f, commandIndex = 3))
+
+        val segments = planSegments(commands, regions)
+
+        assertEquals(3, segments.size)
+        assertEquals(listOf(0), segments[0].indices)
+        assertEquals(regions, segments[1].regions)
+        assertEquals(listOf(3, 4), segments[2].indices)
     }
 
     @Test
@@ -41,10 +61,11 @@ class UiContextSplitTest {
         val commands = listOf(command(0), command(1), command(2))
         val regions = listOf(BlurRegion(0f, 0f, 50f, 50f, 8f, commandIndex = 0))
 
-        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+        val segments = planSegments(commands, regions)
 
-        assertTrue(segments[0].first.isEmpty())
-        assertEquals(listOf(0, 1, 2), segments.drop(1).flatMap { it.first }.map { it.commandIndex })
+        assertTrue(segments[0].batches.isEmpty())
+        assertEquals(regions, segments[0].regions)
+        assertEquals(listOf(0, 1, 2), segments.drop(1).flatMap { it.indices })
     }
 
     @Test
@@ -52,11 +73,12 @@ class UiContextSplitTest {
         val commands = listOf(command(0), command(1), command(2))
         val regions = listOf(BlurRegion(0f, 0f, 50f, 50f, 8f, commandIndex = 3))
 
-        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+        val segments = planSegments(commands, regions)
 
         assertEquals(2, segments.size)
-        assertEquals(listOf(0, 1, 2), segments[0].first.map { it.commandIndex })
-        assertTrue(segments[1].first.isEmpty())
+        assertEquals(listOf(0, 1, 2), segments[0].indices)
+        assertTrue(segments[1].batches.isEmpty())
+        assertEquals(regions, segments[1].regions)
     }
 
     @Test
@@ -67,14 +89,14 @@ class UiContextSplitTest {
             BlurRegion(0f, 0f, 20f, 20f, 12f, commandIndex = 4)
         )
 
-        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+        val segments = planSegments(commands, regions)
 
         assertEquals(5, segments.size)
-        assertEquals(listOf(0, 1), segments[0].first.map { it.commandIndex })
-        assertEquals(1, segments[1].second.size)
-        assertEquals(listOf(2, 3), segments[2].first.map { it.commandIndex })
-        assertEquals(1, segments[3].second.size)
-        assertEquals(listOf(4), segments[4].first.map { it.commandIndex })
+        assertEquals(listOf(0, 1), segments[0].indices)
+        assertEquals(regions[0], segments[1].regions.single())
+        assertEquals(listOf(2, 3), segments[2].indices)
+        assertEquals(regions[1], segments[3].regions.single())
+        assertEquals(listOf(4), segments[4].indices)
     }
 
     @Test
@@ -85,11 +107,11 @@ class UiContextSplitTest {
             BlurRegion(20f, 20f, 30f, 30f, 12f, commandIndex = 1)
         )
 
-        val segments = UiContext.splitCommandsForBlurByIndex(commands, regions)
+        val segments = planSegments(commands, regions)
 
         assertEquals(3, segments.size)
-        assertEquals(listOf(0), segments[0].first.map { it.commandIndex })
-        assertEquals(2, segments[1].second.size)
-        assertEquals(listOf(1, 2), segments[2].first.map { it.commandIndex })
+        assertEquals(listOf(0), segments[0].indices)
+        assertEquals(regions, segments[1].regions)
+        assertEquals(listOf(1, 2), segments[2].indices)
     }
 }

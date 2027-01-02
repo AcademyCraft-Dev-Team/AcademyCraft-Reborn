@@ -50,6 +50,7 @@ public final class IronSandEmitter {
             float detail = value(block, ctx, "detail", 1, 0.15f, 1);
             int count = Math.round(value(block, ctx, "count", 2600, 32, 6000) * detail);
             long seed = (long) ctx.paramFloat("seed", 42);
+            count = Math.min(count, buffer.remainingSpawns());
             for (int n = 0; n < count; n++) {
                 float u = unit(seed, n * 7), v = unit(seed, n * 7 + 1), w = unit(seed, n * 7 + 2);
                 position(form, u, v, w, t, duration, radius, band, height, speed, point);

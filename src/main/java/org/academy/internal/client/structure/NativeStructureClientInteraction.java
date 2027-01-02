@@ -1,5 +1,6 @@
 package org.academy.internal.client.structure;
 
+import org.misaka.api.client.network.ClientReceiveContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.Connection;
@@ -93,10 +94,10 @@ public final class NativeStructureClientInteraction {
         return true;
     }
 
-    public static void accept(NativeStructureUseResultPacket packet) {
+    public static void accept(NativeStructureUseResultPacket packet, ClientReceiveContext received) {
         var minecraft = Minecraft.getInstance();
         // A queued reply from a disconnected listener cannot acknowledge the new connection.
-        if (minecraft.getConnection() == null || packet.getPacketListener() != minecraft.getConnection()) return;
+        if (minecraft.getConnection() == null || received.listener() != minecraft.getConnection()) return;
         synchronizeConnection(minecraft);
         if (requests.acknowledge(packet.requestId())) {
             // Do not retain the packet listener (and its old level) in diagnostics across disconnects.

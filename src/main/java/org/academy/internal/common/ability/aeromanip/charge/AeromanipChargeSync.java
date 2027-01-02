@@ -1,20 +1,16 @@
 package org.academy.internal.common.ability.aeromanip.charge;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.common.ability.Skill;
 import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
-import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
@@ -28,8 +24,8 @@ public final class AeromanipChargeSync {
     }
 
     @SubscribePacket
-    public static void receive(Request request) {
-        REQUESTS.put(request.getPacketListener().getPlayer(), new Pending(request.skill, request.gesture));
+    public static void receive(Request request, ServerReceiveContext received) {
+        REQUESTS.put(received.player(), new Pending(request.skill, request.gesture));
     }
 
     public static long takeGesture(ServerPlayer player, Skill skill) {
@@ -63,8 +59,7 @@ public final class AeromanipChargeSync {
     private record Pending(String skill, long gesture) {
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class Request extends Packet<ServerGamePacketListenerImpl, Request> {
+    public static final class Request implements Serverbound {
         public static final StreamCodec<ByteBuf, Request> CODEC = StreamCodec.of(
                 (buf, value) -> {
                     ByteBufCodecs.STRING_UTF8.encode(buf, value.skill);
@@ -77,15 +72,9 @@ public final class AeromanipChargeSync {
             this.skill = skill;
             this.gesture = gesture;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, Request> getPacketType() {
-            return PacketTypes.AEROMANIP_CHARGE_REQUEST.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class State extends Packet<ClientPacketListener, State> {
+    public static final class State implements Clientbound {
         public static final StreamCodec<ByteBuf, State> CODEC = StreamCodec.of(
                 (buf, value) -> {
                     buf.writeLong(value.gesture).writeInt(value.tier).writeBoolean(value.released)
@@ -104,11 +93,6 @@ public final class AeromanipChargeSync {
             this.tier = tier;
             this.released = released;
             this.quote = quote;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, State> getPacketType() {
-            return PacketTypes.AEROMANIP_CHARGE_STATE.get();
         }
     }
 

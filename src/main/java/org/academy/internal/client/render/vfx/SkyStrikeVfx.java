@@ -34,7 +34,7 @@ public final class SkyStrikeVfx implements Vfx {
     private boolean alive = true;
     private boolean released;
 
-    public SkyStrikeVfx(Vec3 impact, long seed, SkyStrikeProfile profile,
+    public SkyStrikeVfx(Vec3 impact, long seed, SkyStrikeProfile profile, float radius,
                         SkyStrikeGeometry.Detail requestedDetail, float flashIntensity, float feedbackAttenuation) {
         this.profile = profile;
         this.flashIntensity = clamp01(flashIntensity);
@@ -56,7 +56,7 @@ public final class SkyStrikeVfx implements Vfx {
         }
         // Explicit time also keeps both render passes and the feedback pulse on one clock.
         graph.bind("time", () -> Value.of(ageTicks / 20f));
-        graph.bind("ground_radius", () -> Value.of(profile.ringEndRadius()));
+        graph.bind("ground_radius", () -> Value.of(radius));
         graph.bind("seed", () -> Value.of((float) ((seed ^ (seed >>> 32)) & 0xFFFFFFL)));
         graph.bind("detail", () -> Value.of(switch (detail) {
             case FULL -> 1f;

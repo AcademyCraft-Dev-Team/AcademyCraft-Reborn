@@ -56,6 +56,6 @@ public final class BlockStructureRenderer
         state.pivotX = snapshot.pivotX();
         state.pivotZ = snapshot.pivotZ();
         if (!(entity.level() instanceof ClientLevel level)) return;
-        state.updateBlocks(snapshot, level, entity.blockPosition());
+        state.updateBlocks(snapshot, level);
     }
 }

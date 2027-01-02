@@ -1,5 +1,7 @@
 package org.academy.internal.common.network;
 
+import java.util.UUID;
+import java.util.Optional;
 import io.netty.buffer.Unpooled;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
@@ -117,5 +119,33 @@ class SkillVfxPacketTest {
                 new Vec3(Double.NaN, 0, 0), Vec3.ZERO, 5, 1, 4, false)));
         assertThrows(IllegalArgumentException.class, () -> roundTrip(new SkillVfxState.Burst(
                 Vec3.ZERO, Vec3.ZERO, 5, 1, Integer.MAX_VALUE, false)));
+    }
+
+    @Test
+    void continuousBeamsRoundTripWithOrWithoutAHandAnchor() {
+        var owner = new UUID(123, 456);
+        for (var anchor : new SkillVfxState.BeamAnchor[]{
+                new SkillVfxState.BeamAnchor(owner, 0, 0, 0, 0),
+                new SkillVfxState.BeamAnchor(owner, 0.2f, 0.3f, -0.35f, 85)}) {
+            var beam = new SkillVfxState.Beam(Vec3.ZERO, 20, 40, 10, 3, 0, 1, 1, 15, 10,
+                    7, 3, new Vec3(-1, 0, 0), 1, -1, 0, 0, Optional.of(anchor));
+            assertEquals(beam, roundTrip(beam));
+        }
+        var legacy = new SkillVfxState.Beam(Vec3.ZERO, 0, 0, 8, 1, 0.35f, 1, 1, 15, 2,
+                0, 0, Vec3.ZERO, 1, -1, 0, 0);
+        assertEquals(legacy, roundTrip(legacy));
+        var orbit = new SkillVfxState.Beam(Vec3.ZERO, 0, 0, 50, 1, 0, 1, 10, 15, 20,
+                0, 0, Vec3.ZERO, 1, 12, 3, 7);
+        assertEquals(orbit, roundTrip(orbit));
+    }
+
+    @Test
+    void rejectsImpossibleHandAnchors() {
+        var invalid = new SkillVfxState.BeamAnchor(new UUID(1, 2), Float.NaN, 0, 0, 0);
+        for (int flags : new int[]{1, 2, 18}) {
+            assertThrows(IllegalArgumentException.class, () -> roundTrip(new SkillVfxState.Beam(
+                    Vec3.ZERO, 0, 0, 10, 1, 0, 1, 1, 15, flags, 0, 0, Vec3.ZERO, 1,
+                    -1, 0, 0, Optional.of(invalid))));
+        }
     }
 }

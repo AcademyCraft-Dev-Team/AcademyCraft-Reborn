@@ -1,5 +1,6 @@
 package org.academy.api.client.render.vfxgraph.nodes;
 
+import org.academy.api.client.render.vfxgraph.sim.TrailSampler;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.util.Mth;
 import org.academy.api.client.render.graph.model.PortDirection;
@@ -442,22 +443,10 @@ public final class VfxBlocks {
         blocks.register("vfx.block.output_material_surface", (n, p) -> (buf, ctx) -> { });
 
         metadata.register(type("vfx.block.output_line", "output", "Output Line / Trail", OUTPUT_PROPERTIES));
-        blocks.register("vfx.block.output_line", (n, p) -> (buf, ctx) -> {
-            byte filter = layerFilter(n);
-            for (int i = 0; i < buf.count(); i++) {
-                if (filter >= 0 && buf.layer(i) != filter) continue;
-                buf.pushTrail(i, buf.positionX(i), buf.positionY(i), buf.positionZ(i));
-            }
-        });
+        blocks.register("vfx.block.output_line", (n, p) -> new TrailSampler(layerFilter(n)));
 
         metadata.register(type("vfx.block.output_ribbon", "output", "Output Ribbon", OUTPUT_PROPERTIES));
-        blocks.register("vfx.block.output_ribbon", (n, p) -> (buf, ctx) -> {
-            byte filter = layerFilter(n);
-            for (int i = 0; i < buf.count(); i++) {
-                if (filter >= 0 && buf.layer(i) != filter) continue;
-                buf.pushTrail(i, buf.positionX(i), buf.positionY(i), buf.positionZ(i));
-            }
-        });
+        blocks.register("vfx.block.output_ribbon", (n, p) -> new TrailSampler(layerFilter(n)));
 
 
         metadata.register(type("vfx.block.arc_bolt", "spawn", "Arc Bolt",
@@ -744,7 +733,7 @@ public final class VfxBlocks {
             if (n == 0) return;
             var start = buf.count();
             var p = new float[3];
-            for (var k = 0; k < n; k++) {
+            for (var k = 0; k < n && buf.remainingSpawns() > 0; k++) {
                 shape.sample(ctx.random(), p);
                 applyPositionParam(p, positionParam, ctx);
                 int i = buf.spawn();
@@ -777,7 +766,7 @@ public final class VfxBlocks {
             fired[0] = true;
             var start = buf.count();
             var p = new float[3];
-            for (var k = 0; k < count; k++) {
+            for (var k = 0; k < count && buf.remainingSpawns() > 0; k++) {
                 shape.sample(ctx.random(), p);
                 applyPositionParam(p, positionParam, ctx);
                 int i = buf.spawn();
@@ -812,7 +801,7 @@ public final class VfxBlocks {
             acc[0] = 0f;
             var start = buf.count();
             var p = new float[3];
-            for (var k = 0; k < count; k++) {
+            for (var k = 0; k < count && buf.remainingSpawns() > 0; k++) {
                 shape.sample(ctx.random(), p);
                 applyPositionParam(p, positionParam, ctx);
                 int i = buf.spawn();
@@ -848,7 +837,7 @@ public final class VfxBlocks {
             if (n == 0) return;
             var start = buf.count();
             var p = new float[3];
-            for (var k = 0; k < n; k++) {
+            for (var k = 0; k < n && buf.remainingSpawns() > 0; k++) {
                 shape.sample(ctx.random(), p);
                 applyPositionParam(p, positionParam, ctx);
                 int i = buf.spawn();
@@ -1963,7 +1952,7 @@ public final class VfxBlocks {
             if (!fired[0]) {
                 fired[0] = true;
                 int start = buf.count();
-                for (int index = 0; index < volumeCount; index++) {
+                for (int index = 0; index < volumeCount && buf.remainingSpawns() > 0; index++) {
                     float u = ((index + 0.5f) / volumeCount + stableUnit(index, 7.47f) * 0.08f) % 1f;
                     volumeHeightState[index] = u;
                     volumeDepthState[index] = 0.68f + stableUnit(index, 4.17f) * 0.30f;
@@ -1980,7 +1969,7 @@ public final class VfxBlocks {
                     buf.setLifetime(particle, lifetime);
                     buf.setLayer(particle, volumeLayer);
                 }
-                for (int index = 0; index < dustCount; index++) {
+                for (int index = 0; index < dustCount && buf.remainingSpawns() > 0; index++) {
                     float u = ((index + 0.5f) / dustCount + stableUnit(index, 3.19f) * 0.05f) % 1f;
                     dustHeightState[index] = u;
                     dustDepthState[index] = 0.78f + stableUnit(index, 9.41f) * 0.21f;
@@ -2179,7 +2168,7 @@ public final class VfxBlocks {
             if (!fired[0]) {
                 fired[0] = true;
                 int start = buf.count();
-                for (int index = 0; index < count; index++) {
+                for (int index = 0; index < count && buf.remainingSpawns() > 0; index++) {
                     int particle = buf.spawn();
                     buf.setPosition(particle, 0f, 0f, 0f);
                     buf.setVelocity(particle, 0f, 0f, 0f);

@@ -1,5 +1,6 @@
 package org.academy.mixin.client;
 
+import org.academy.api.client.gui.screen.ScreenDispatcher;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -30,7 +31,6 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.client.gui.animation.AnimationManager;
-import org.academy.api.client.gui.frame.UiFrame;
 import org.academy.api.client.hud.HudManager;
 import org.academy.api.client.render.Render;
 import org.academy.api.client.renderer.RendererManager;
@@ -162,7 +162,6 @@ public abstract class MixinGameRenderer {
     @Inject(method = "render", at = @At("HEAD"))
     private void onFrameUpdate(CallbackInfo ignoredCi) {
         AnimationManager.INSTANCE.onFrameUpdate();
-        UiFrame.INSTANCE.onFrame();
         NeoForge.EVENT_BUS.post(new RenderLoopEvent());
     }
 
@@ -182,6 +181,8 @@ public abstract class MixinGameRenderer {
         var resourcesLoaded = minecraft.isGameLoadFinished();
         var shouldRenderLevel = resourcesLoaded && advanceGameTime && minecraft.level != null;
         if (shouldRenderLevel) HudManager.INSTANCE.render();
+        HudManager.INSTANCE.submitAfterHotbar();
+        ScreenDispatcher.beforeGuiRender();
     }
 
     @Inject(
@@ -190,6 +191,7 @@ public abstract class MixinGameRenderer {
     )
     private void afterGuiRender(DeltaTracker ignoredDeltaTracker, boolean ignoredAdvanceGameTime, CallbackInfo ignoredCi) {
         NeoForge.EVENT_BUS.post(new WorldCompositeEvent());
+        if (minecraft.isGameLoadFinished() && ignoredAdvanceGameTime && minecraft.level != null) HudManager.INSTANCE.renderTerminal();
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/resource/CrossFrameResourcePool;endFrame()V"))

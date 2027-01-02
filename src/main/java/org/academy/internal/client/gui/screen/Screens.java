@@ -1,5 +1,6 @@
 package org.academy.internal.client.gui.screen;
 
+import org.misaka.api.client.network.ClientReceiveContext;
 import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -65,13 +66,8 @@ public final class Screens {
                     if (Minecraft.getInstance().player != null) {
                         var inventory = Minecraft.getInstance().player.getInventory();
                         var menu = MenuTypes.OMNI_CRAFTING_TABLE.get().create(containerId, inventory);
-                        var screen = OmniCraftingTableScreen.Companion.create(
-                                menu, inventory, Component.literal(title), pos
-                        );
-                        if (screen != null) {
-                            Minecraft.getInstance().player.containerMenu = screen.getMenu();
-                        }
-                        Minecraft.getInstance().gui.setScreen(screen);
+                        Minecraft.getInstance().player.containerMenu = menu;
+                        Minecraft.getInstance().gui.setScreen(new OmniCraftingTableScreen(menu, inventory, Component.literal(title), pos));
                     }
                 });
         SCREEN_HANDLERS.put(SolarGenBlock.SOLAR_GEN_SCREEN,
@@ -149,11 +145,11 @@ public final class Screens {
     }
 
     @SubscribePacket
-    public static void handle(OpenScreenPacket packet) {
+    public static void handle(OpenScreenPacket packet, ClientReceiveContext received) {
         var handler = SCREEN_HANDLERS.get(packet.getScreenName());
         if (handler != null) {
             var buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(packet.getDataPayload()));
-            handler.accept(packet.getPacketListener(), buffer);
+            handler.accept(received.listener(), buffer);
         }
     }
 }

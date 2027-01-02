@@ -1,20 +1,12 @@
 package org.academy.internal.common.ability.teleport.map;
 
-import net.minecraft.util.Util;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.structure.StructureRef;
-import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
-import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
-import org.academy.internal.common.ability.teleport.chunk.ChunkSwapService;
-import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
-
-
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
@@ -29,95 +21,46 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.academy.AcademyCraft;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.structure.StructureRef;
+import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
+import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
+import org.academy.internal.common.ability.teleport.chunk.ChunkSwapService;
+import org.academy.internal.common.ability.teleport.chunk.ChunkTicketLeaseManager;
 import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
-/**
- * Streams the 区块跃迁 map to clients: keeps the viewed rectangle loaded, rasterises
- * {@link MapTileBuilder#DETAIL}×{@link MapTileBuilder#DETAIL} tiles per chunk on a per-tick budget, and
- * pushes entity markers at a throttled cadence.
- *
- * <p>Chunks loaded for the map are held by a non-persistent, non-simulating ticket, so exploring the map
- * neither ticks entities at range nor records the world as visited. Because those chunks sit outside the
- * player's chunk-tracking view, {@code ChunkMap} does not ship real terrain for them — the raster below
- * is the only thing the client receives.
- *
- * <p>Two properties matter more than raw throughput:
- * <ul>
- *   <li>Chunks that are still generating are <em>retried</em>, not dropped. An earlier version consumed
- *       the queue once, so on a dimension whose chunks start unloaded (any page other than the player's
- *       own) nearly every tile was lost and the map stayed blank.</li>
- *   <li>The loaded rectangle is bounded by the player's own view distance, halved. A map page must never
- *       be able to pull a huge region of terrain into memory just because a client asked for it.</li>
- * </ul>
- */
-@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
+@EventBusSubscriber
 public final class ChunkMapViewService {
-    /** Tiles rasterized per tick, per player. Detail sampling makes each chunk substantially more work
-     * than a single texel, so the millisecond guard is what actually bounds this. */
+
     private static final int TILE_BUDGET_PER_TICK = 48;
-    /** Soft wall-clock budget per player per tick, in milliseconds. */
+
     private static final long TILE_TIME_BUDGET_MS = 4L;
-    /** Entity marker refresh cadence, in ticks, when the client does not ask for a specific rate. */
+
     private static final int ENTITY_INTERVAL_TICKS = 10;
-    /** Accepted range for a client-requested entity cadence; the server stays authoritative. */
+
     private static final int MIN_ENTITY_INTERVAL_TICKS = 5;
     private static final int MAX_ENTITY_INTERVAL_TICKS = 40;
-    /** Allow a selected source marker to survive a switch to the destination page. */
+
     private static final int ENTITY_ADVERTISEMENT_TTL_TICKS = 600;
     private static final int MAX_ENTITY_ADVERTISEMENTS = 4 * ChunkLeapPackets.EntitiesPacket.MAX_MARKERS;
-    /** Smallest map rectangle to load, in chunks per axis, regardless of a tiny view distance. */
+
     private static final int MIN_LOAD_SIDE = 16;
-    /** How many not-yet-loaded chunks are re-checked per tick, per player. */
+
     private static final int RETRY_BUDGET_PER_TICK = 64;
-    /** Give up on a chunk after this many ticks without it becoming loadable. */
+
     private static final int MAX_RETRY_TICKS = 200;
 
     private static final Map<UUID, ViewSession> SESSIONS = new HashMap<>();
-    // Separate from the view lease: switching or releasing a page must not discard a selected source.
+
     private static final Map<UUID, LinkedHashMap<EntityAdvertisement, Long>> ADVERTISED_ENTITIES = new HashMap<>();
 
     private ChunkMapViewService() {
     }
-
-    private record EntityAdvertisement(String dimensionId, UUID entityUuid) {
-    }
-
-    /** One player's current map view. */
-    private static final class ViewSession {
-        private final UUID player;
-        private @Nullable ResourceKey<Level> dimension;
-        private @Nullable ChunkLeapRegion region;
-        private int epoch;
-        private int entityIntervalTicks = ENTITY_INTERVAL_TICKS;
-        /** Chunks not sampled yet. */
-        private final ArrayDeque<ChunkPos> pending = new ArrayDeque<>();
-        /** Chunks we tried but that are still generating; retried until they load or time out. */
-        private final Map<ChunkPos, Long> awaiting = new HashMap<>();
-        private long lastEntityTick;
-        private long lastStatusTick;
-        private final Map<StructureRef, Integer> structureMarkerIds = new HashMap<>();
-        private final Map<StructureRef, UUID> advertisedStructures = new HashMap<>();
-        private int nextStructureMarker = Integer.MAX_VALUE;
-
-        private ViewSession(UUID player) {
-            this.player = player;
-        }
-    }
-
-    // ---------------------------------------------------------------- requests
 
     public static void onViewRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable ViewRequestPacket packet) {
         if (player == null || packet == null || packet.region() == null) return;
@@ -128,7 +71,7 @@ public final class ChunkMapViewService {
         if (level == null) return;
 
         var session = SESSIONS.computeIfAbsent(player.getUUID(), ViewSession::new);
-        // A client may ask for a different marker cadence; clamp it so it cannot be abused to spam.
+
         if (packet.entityRefreshTicks() > 0) {
             session.entityIntervalTicks = Math.clamp(packet.entityRefreshTicks(),
                     MIN_ENTITY_INTERVAL_TICKS, MAX_ENTITY_INTERVAL_TICKS);
@@ -138,7 +81,7 @@ public final class ChunkMapViewService {
             session.structureMarkerIds.clear();
             session.advertisedStructures.clear();
             if (session.dimension != null) {
-                // Leaving a page: drop the raster queues; ticket removal is budgeted on tick.
+
                 ChunkTicketLeaseManager.cancelViewLease(
                         ChunkTicketLeaseManager.viewOwner(player.getUUID(), session.dimension));
             }
@@ -157,18 +100,10 @@ public final class ChunkMapViewService {
                 ChunkTicketLeaseManager.viewOwner(player.getUUID(), region.dimension()), region);
     }
 
-    /**
-     * Clamps a requested view to the player's own view distance, halved.
-     *
-     * <p>The player's configured view distance is the amount of terrain the server is already willing to
-     * keep resident for them; letting a map page exceed it would let one player pin a large region in
-     * memory. Halving it keeps a map page comfortably cheaper than normal play.
-     */
     static ChunkLeapRegion boundByViewDistance(ServerPlayer player, ChunkLeapRegion requested) {
         return boundByViewDistance(Math.max(2, player.requestedViewDistance()), requested);
     }
 
-    /** Pure form of {@link #boundByViewDistance(ServerPlayer, ChunkLeapRegion)}; testable without a player. */
     static ChunkLeapRegion boundByViewDistance(int requestedDistance, ChunkLeapRegion requested) {
         var maxSide = Math.clamp(requestedDistance, MIN_LOAD_SIDE, ChunkLeapRegion.MAX_SIDE);
         if (requested.width() <= maxSide && requested.height() <= maxSide) return requested;
@@ -187,7 +122,7 @@ public final class ChunkMapViewService {
             releaseSession(session);
             return;
         }
-        // A page closed without a tracked session: release by dimension id alone.
+
         var id = Identifier.tryParse(packet.dimensionId());
         if (id != null) {
             ChunkTicketLeaseManager.cancelViewLease(ChunkTicketLeaseManager.viewOwner(player.getUUID(),
@@ -203,7 +138,6 @@ public final class ChunkMapViewService {
         }
     }
 
-    /** Keeps already-queued chunks, adds the ones that scrolled into view. */
     private static void queueMissing(ViewSession session, ChunkLeapRegion region) {
         var inView = new HashSet<ChunkPos>();
         for (var x = region.minChunkX(); x <= region.maxChunkX(); x++) {
@@ -219,12 +153,6 @@ public final class ChunkMapViewService {
         }
     }
 
-    /**
-     * Re-queues chunks whose content changed, so the map repaints without the player reopening it.
-     *
-     * <p>Called after a swap: only the chunks that actually moved are re-rasterized, and only for the
-     * sessions currently looking at that dimension.
-     */
     public static void invalidateChunks(@Nullable ServerLevel level, @Nullable ChunkLeapRegion changed) {
         if (level == null || changed == null) return;
         var dimensionId = level.dimension().identifier().toString();
@@ -252,8 +180,6 @@ public final class ChunkMapViewService {
         if (maxX < minX || maxZ < minZ) return null;
         return ChunkLeapRegion.ofChunks(a.dimension(), minX, minZ, maxX - minX + 1, maxZ - minZ + 1);
     }
-
-    // ---------------------------------------------------------------- tick
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
@@ -286,13 +212,6 @@ public final class ChunkMapViewService {
         }
     }
 
-    /**
-     * Moves chunks that have finished generating back into the queue.
-     *
-     * <p>This is what makes a page whose chunks start unloaded actually fill in. Entries that never load
-     * are abandoned after {@link #MAX_RETRY_TICKS} so a hostile or broken request cannot pin the queue
-     * open forever.
-     */
     private static void retryAwaiting(ViewSession session, ServerLevel level, long tick) {
         if (session.awaiting.isEmpty()) return;
         var checked = 0;
@@ -313,7 +232,7 @@ public final class ChunkMapViewService {
     private static void rasterise(ServerPlayer player, ViewSession session, ServerLevel level,
                                   ResourceKey<Level> dimension, long tick) {
         if (session.pending.isEmpty()) {
-            // Report status only when the whole rectangle has been resolved (loaded or abandoned).
+
             if (session.awaiting.isEmpty() && tick - session.lastStatusTick >= 10) {
                 session.lastStatusTick = tick;
                 sendViewStatus(player, session, level, dimension);
@@ -333,7 +252,7 @@ public final class ChunkMapViewService {
             if (MapTileBuilder.sampleChunk(level, pos.x(), pos.z(), texels)) {
                 tiles.add(new ChunkLeapPackets.Tile(pos.x(), pos.z(), texels.clone()));
             } else {
-                // Still generating: retry instead of dropping, or the tile is lost for good.
+
                 session.awaiting.putIfAbsent(pos, tick);
             }
             if (Util.getMillis() >= deadline) break;
@@ -385,10 +304,12 @@ public final class ChunkMapViewService {
                             new ProgramStructureReference(body.reference(), body.runtimeId())));
                 }
             }
-        } catch (IllegalStateException unavailable) { session.advertisedStructures.clear(); }
+        } catch (IllegalStateException unavailable) {
+            session.advertisedStructures.clear();
+        }
         session.structureMarkerIds.keySet().retainAll(session.advertisedStructures.keySet());
         var dimensionId = level.dimension().identifier().toString();
-        MisakaNetworkServer.send(player, new ChunkLeapPackets.EntitiesPacket(dimensionId, markers));
+        MisakaNetworkServer.send(player, new ChunkLeapPackets.EntitiesPacket(dimensionId, session.epoch, markers));
         rememberEntityAdvertisements(player.getUUID(), dimensionId, markers, tick);
     }
 
@@ -402,17 +323,12 @@ public final class ChunkMapViewService {
                 advertisements = new LinkedHashMap<>();
                 ADVERTISED_ENTITIES.put(requester, advertisements);
             }
-            // Refresh the timestamp and move the key to the end so eviction starts with the oldest proof.
+
             advertisements.putLast(new EntityAdvertisement(dimensionId, entityUuid), tick);
             if (advertisements.size() > MAX_ENTITY_ADVERTISEMENTS) advertisements.pollFirstEntry();
         }
     }
 
-    /**
-     * Server-thread admission check for a marker sent to this requester, using the exact dimension ID
-     * from the marker batch and the entity UUID. Does not consume the proof or resolve the entity;
-     * the teleport service must still verify the live entity and whether it may be moved.
-     */
     public static boolean wasEntityAdvertised(ServerPlayer player, String dimensionId, UUID entityUuid) {
         var advertisements = ADVERTISED_ENTITIES.get(player.getUUID());
         if (advertisements == null) return false;
@@ -422,9 +338,8 @@ public final class ChunkMapViewService {
                 && server.getTickCount() - advertisedAt < ENTITY_ADVERTISEMENT_TTL_TICKS;
     }
 
-    /** A marker is an observation of this player's current server-owned page, never an arbitrary UUID. */
     public static boolean advertisedStructure(ServerPlayer player,
-            ProgramStructureReference target) {
+                                              ProgramStructureReference target) {
         var session = SESSIONS.get(player.getUUID());
         return session != null && session.dimension != null
                 && session.dimension.identifier().equals(target.reference().dimension())
@@ -460,10 +375,8 @@ public final class ChunkMapViewService {
             }
         }
         MisakaNetworkServer.send(player, new ChunkLeapPackets.ViewStatusPacket(
-                dimension.identifier().toString(), loaded, total));
+                dimension.identifier().toString(), session.epoch, loaded, total));
     }
-
-    // ---------------------------------------------------------------- lifecycle
 
     private static void releaseSession(ViewSession session) {
         if (session.dimension != null) {
@@ -490,10 +403,31 @@ public final class ChunkMapViewService {
         ChunkTicketLeaseManager.releaseAll();
     }
 
-    /** Releases every lease held for a player; used when the map screen closes. */
     public static void releasePlayer(ServerPlayer player) {
         var session = SESSIONS.remove(player.getUUID());
         if (session != null) releaseSession(session);
         ChunkTicketLeaseManager.release(ChunkTicketLeaseManager.preloadOwner(player.getUUID()));
+    }
+
+    private record EntityAdvertisement(String dimensionId, UUID entityUuid) {
+    }
+
+    private static final class ViewSession {
+        private final UUID player;
+        private final ArrayDeque<ChunkPos> pending = new ArrayDeque<>();
+        private final Map<ChunkPos, Long> awaiting = new HashMap<>();
+        private final Map<StructureRef, Integer> structureMarkerIds = new HashMap<>();
+        private final Map<StructureRef, UUID> advertisedStructures = new HashMap<>();
+        private @Nullable ResourceKey<Level> dimension;
+        private @Nullable ChunkLeapRegion region;
+        private int epoch;
+        private int entityIntervalTicks = ENTITY_INTERVAL_TICKS;
+        private long lastEntityTick;
+        private long lastStatusTick;
+        private int nextStructureMarker = Integer.MAX_VALUE;
+
+        private ViewSession(UUID player) {
+            this.player = player;
+        }
     }
 }

@@ -69,6 +69,13 @@ public class LevelRenderEvent extends Event {
         );
     }
 
+    public void submitPoseGeometry(PoseStack pose, RenderType renderType,
+                                   SubmitNodeCollector.CustomGeometryRenderer renderer) {
+        var transform = new PoseStack();
+        transform.last().set(pose.last());
+        submitPoseGeometry(renderType, (ignored, buffer) -> renderer.render(transform.last(), buffer));
+    }
+
     public void submitPoseGeometry(RenderType renderType,
                                    SubmitNodeCollector.CustomGeometryRenderer renderer) {
         if (WorldLineOverlayPass.accepts(renderType)) {

@@ -12,10 +12,6 @@ import kotlin.math.hypot
 class RadarChartWidget : AbstractWidget() {
     private data class Point(val x: Float, val y: Float)
 
-    init {
-        bypassRenderCache = true
-    }
-
     override fun renderInternal(context: Canvas) {
         super.renderInternal(context)
         if (width <= 2f || height <= 2f) return

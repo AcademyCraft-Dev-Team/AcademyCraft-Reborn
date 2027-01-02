@@ -8,10 +8,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.FluidState;
 import org.jspecify.annotations.NonNull;
+import org.academy.internal.common.erosion.ErodedBlocks;
 import org.jspecify.annotations.Nullable;
 
 /** Limit arbitrary shape dependency reads without loading chunks or entering adjacent plots. */
-final class DamageShapeView implements BlockGetter {
+final class DamageShapeView implements BlockGetter, ErodedBlocks.View {
+    @Override
+    public ErodedBlocks.@Nullable Cell erosionAt(BlockPos position) {
+        return ErodedBlocks.at(chunk(position), position);
+    }
+
     private final @Nullable DamageDomain domain;
     private final ServerLevel level;
     private int reads;

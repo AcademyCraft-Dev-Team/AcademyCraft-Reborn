@@ -61,9 +61,20 @@ public final class ServerJukeboxManager {
         }
     }
 
+    public static void shutdown(MinecraftServer owner) {
+        if (server != owner) return;
+        server = null;
+        channel.clear();
+        subscribers.clear();
+        requestCooldowns.clear();
+        votes = null;
+        playingPreset = false;
+        settings = new MusicConfig.JukeboxSettings();
+    }
+
     @SubscribeEvent
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || server == null) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.level().getServer() != server) return;
         subscribers.add(player.getUUID());
         sendStateTo(player);
     }
@@ -103,8 +114,7 @@ public final class ServerJukeboxManager {
         }
     }
 
-    public static void handleAction(MusicJukeboxPackets.ActionPacket packet) {
-        var player = packet.getPacketListener().getPlayer();
+    public static void handleAction(MusicJukeboxPackets.ActionPacket packet, ServerPlayer player) {
         switch (packet.action()) {
             case REQUEST -> {
                 if (packet.entry() != null) request(player, packet.entry());

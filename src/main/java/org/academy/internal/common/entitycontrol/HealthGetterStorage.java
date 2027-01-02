@@ -2,6 +2,7 @@ package org.academy.internal.common.entitycontrol;
 
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.server.entity.VitalSuppressionService;
 import org.academy.mixin.common.LivingHealthDataAccessor;
@@ -28,6 +29,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -61,6 +63,12 @@ final class HealthGetterStorage {
 
     private static final Map<Object, CalibratedSlot> CALIBRATED_CACHE =
             Collections.synchronizedMap(new WeakHashMap<>());
+    private static final ClassValue<List<MirrorStringAccessor>> MIRROR_STRING_CACHE = new ClassValue<>() {
+        @Override
+        protected List<MirrorStringAccessor> computeValue(Class<?> type) {
+            return collectMirrorStringAccessors(type);
+        }
+    };
     private static final ClassValue<Shape> SHAPE_CACHE = new ClassValue<>() {
         @Override
         protected Shape computeValue(Class<?> type) {
@@ -99,8 +107,16 @@ final class HealthGetterStorage {
         if (entity == null || !Float.isFinite(targetHealth) || targetHealth < 0.0f) return false;
         Shape shape = resolve(entity.getClass());
         if (!shape.hasCandidates()) return false;
-        return VitalSuppressionService.rawRead(entity,
-                () -> writeCalibratedInternal(entity, shape.candidates(), entity::getHealth, targetHealth));
+        return VitalSuppressionService.rawRead(entity, () -> {
+            Float before = safeReadHealth(entity::getHealth);
+            boolean wrote = writeCalibratedInternal(entity, shape.candidates(), entity::getHealth, targetHealth);
+            if (wrote && before != null && Float.isFinite(before)) {
+                Float after = safeReadHealth(entity::getHealth);
+                float synced = after != null && Float.isFinite(after) ? after : targetHealth;
+                syncMirrorStringAccessors(entity, before, synced);
+            }
+            return wrote;
+        });
     }
 
     /** Package-private test entry point for pure-JVM unit tests without a live Minecraft server. */
@@ -142,11 +158,35 @@ final class HealthGetterStorage {
         double x0 = slot.readDouble(entity);
         if (!Double.isFinite(x0)) return null;
 
-        double step = slot.isIntegral()
-                ? Math.max(1.0, Math.rint(Math.min(4.0, Math.max(1.0, Math.abs(x0) * 0.05))))
-                : Math.max(0.25, Math.min(4.0, Math.max(0.25, Math.abs(x0) * 0.05)));
+        double ulpFloor = Math.max(Math.ulp(Math.abs(h0)), Math.ulp((float) Math.abs(x0))) * 4.0;
+        double baseStep = slot.isIntegral()
+                ? Math.max(1.0, Math.rint(Math.max(ulpFloor, Math.min(4.0, Math.abs(x0) * 0.05))))
+                : Math.max(0.25, Math.max(ulpFloor, Math.min(4.0, Math.abs(x0) * 0.05)));
 
-        // Bidirectional reversible probe: try +step first, then -step if +step hit a clamp/plateau.
+        for (double step : buildProbeSteps(slot, x0, h0, baseStep)) {
+            if (!Double.isFinite(step) || step <= 0.0) continue;
+            CalibratedSlot calibrated = tryCalibrateStep(entity, slot, healthReader, x0, h0, step);
+            if (calibrated != null) return calibrated;
+        }
+        return null;
+    }
+
+    private static double[] buildProbeSteps(CandidateSlot slot, double x0, float h0, double baseStep) {
+        double largeStep = Math.max(baseStep * 16.0, Math.abs(h0) * 1.0e-4);
+        if (slot.isIntegral()) {
+            largeStep = Math.max(baseStep + 1.0, Math.rint(largeStep));
+            return new double[]{baseStep, largeStep};
+        }
+        if (baseStep > 0.25) {
+            double smallStep = Math.max(1.0e-3, Math.min(0.25, Math.abs(x0) * 0.01));
+            return new double[]{baseStep, largeStep, smallStep};
+        }
+        return new double[]{baseStep, largeStep};
+    }
+
+    private static @Nullable CalibratedSlot tryCalibrateStep(Object entity, CandidateSlot slot,
+                                                             Supplier<Float> healthReader,
+                                                             double x0, float h0, double step) {
         Double slope = probeDirection(entity, slot, healthReader, x0, h0, step);
         double usedDelta = step;
         if (slope == null) {
@@ -157,7 +197,6 @@ final class HealthGetterStorage {
             return null;
         }
 
-        // Second-point consistency verification to reject non-health fields (e.g. maxHealth/phase/timers).
         double secondDelta = usedDelta * 2.0;
         if (!verifySecondPoint(entity, slot, healthReader, x0, h0, slope, secondDelta)) {
             double halfDelta = slot.isIntegral() ? usedDelta * 3.0 : usedDelta * 0.5;
@@ -178,7 +217,8 @@ final class HealthGetterStorage {
             if (!slot.writeDouble(entity, x0)) return null;
             Float restored = safeReadHealth(healthReader);
             if (h1 == null || restored == null || !Float.isFinite(h1) || !Float.isFinite(restored)) return null;
-            if (Math.abs(restored - h0) > EPSILON) return null;
+            double restoreTol = Math.max(EPSILON, Math.ulp(Math.abs(h0)) * 2.0);
+            if (Math.abs(restored - h0) > restoreTol) return null;
             double dh = h1 - h0;
             if (Math.abs(dh) <= 1.0e-4) return null;
             return dh / delta;
@@ -200,7 +240,8 @@ final class HealthGetterStorage {
             slot.writeDouble(entity, x0);
             if (h2 == null || !Float.isFinite(h2)) return false;
             double expectedDiff = Math.abs(h2 - predicted);
-            double tol = Math.max(0.05, Math.abs(h2 - h0) * 0.05);
+            double ulpTol = Math.ulp(Math.max(Math.abs(h0), Math.abs(h2))) * 2.0;
+            double tol = Math.max(0.05, Math.max(Math.abs(h2 - h0) * 0.05, ulpTol));
             return expectedDiff <= tol;
         } catch (Throwable ignored) {
             slot.writeDouble(entity, x0);
@@ -247,7 +288,8 @@ final class HealthGetterStorage {
     }
 
     private static boolean matchesHealth(float actual, float expected) {
-        float tol = Math.max(EPSILON, Math.abs(expected) * 0.01f);
+        float ulpTol = Math.ulp(Math.max(Math.abs(actual), Math.abs(expected))) * 2.0f;
+        float tol = Math.max(EPSILON, Math.max(Math.abs(expected) * 0.01f, ulpTol));
         return Math.abs(actual - expected) <= tol;
     }
 
@@ -779,6 +821,92 @@ final class HealthGetterStorage {
         String description() {
             return (accessor != null ? "entity_data_string:" : "field_string:")
                     + field.getDeclaringClass().getSimpleName() + "." + field.getName();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<MirrorStringAccessor> collectMirrorStringAccessors(Class<?> type) {
+        List<MirrorStringAccessor> result = new ArrayList<>();
+        for (Class<?> c = type; c != null && c != LivingEntity.class && c != Object.class; c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers())) continue;
+                if (!EntityDataAccessor.class.isAssignableFrom(field.getType())) continue;
+                if (field.getName().toLowerCase(Locale.ROOT).contains("max")) continue;
+                try {
+                    if (!field.trySetAccessible()) continue;
+                    Object val = field.get(null);
+                    if (val instanceof EntityDataAccessor<?> accessor
+                            && accessor.serializer() == EntityDataSerializers.STRING) {
+                        result.add(new MirrorStringAccessor((EntityDataAccessor<String>) accessor));
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    private static void syncMirrorStringAccessors(LivingEntity entity, float before, float after) {
+        List<MirrorStringAccessor> mirrors = MIRROR_STRING_CACHE.get(entity.getClass());
+        if (mirrors.isEmpty()) return;
+        SynchedEntityData data = entity.getEntityData();
+        for (MirrorStringAccessor mirror : mirrors) {
+            try {
+                String current = data.get(mirror.accessor);
+                if (current == null || current.isEmpty()) continue;
+                float parsed = Float.parseFloat(current);
+                if (!Float.isFinite(parsed) || !matchesHealth(parsed, before)) continue;
+                boolean hexadecimal = current.indexOf('x') >= 0 || current.indexOf('X') >= 0;
+                String encoded = hexadecimal ? Float.toHexString(after) : Float.toString(after);
+                SynchedDataBridge.writeDirect(data, mirror.accessor, encoded);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private record MirrorStringAccessor(EntityDataAccessor<String> accessor) {}
+
+    private static final class SynchedDataBridge {
+        private static final @Nullable Field ITEMS_FIELD = resolveItemsField();
+        private static final @Nullable Field DIRTY_FIELD = resolveDirtyField();
+
+        private static @Nullable Field resolveItemsField() {
+            for (Field f : SynchedEntityData.class.getDeclaredFields()) {
+                if (f.getType().isArray() && f.getType().getComponentType() == SynchedEntityData.DataItem.class) {
+                    if (f.trySetAccessible()) return f;
+                }
+            }
+            return null;
+        }
+
+        private static @Nullable Field resolveDirtyField() {
+            for (Field f : SynchedEntityData.class.getDeclaredFields()) {
+                if (f.getType() == boolean.class && !Modifier.isStatic(f.getModifiers())) {
+                    if (f.trySetAccessible()) return f;
+                }
+            }
+            return null;
+        }
+
+        @SuppressWarnings("unchecked")
+        static boolean writeDirect(SynchedEntityData data, EntityDataAccessor<String> accessor, String value) {
+            if (ITEMS_FIELD == null) return false;
+            try {
+                SynchedEntityData.DataItem<?>[] items = (SynchedEntityData.DataItem<?>[]) ITEMS_FIELD.get(data);
+                int id = accessor.id();
+                if (items == null || id < 0 || id >= items.length) return false;
+                SynchedEntityData.DataItem<String> item = (SynchedEntityData.DataItem<String>) items[id];
+                if (item == null || item.getAccessor() != accessor) return false;
+                if (value.equals(item.getValue())) return true;
+                item.setValue(value);
+                item.setDirty(true);
+                if (DIRTY_FIELD != null) {
+                    DIRTY_FIELD.setBoolean(data, true);
+                }
+                return true;
+            } catch (Throwable ignored) {
+                return false;
+            }
         }
     }
 }

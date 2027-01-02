@@ -1,10 +1,11 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -25,17 +26,12 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.EnergyChargeHelper;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 
@@ -129,8 +125,8 @@ public final class CurrentSymbiosis extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
                 var skill = Skills.CURRENT_SYMBIOSIS.get();
                 var wasEnabled = skill.isEnabled(player);
                 skill.toggle(player);
@@ -191,17 +187,11 @@ public final class CurrentSymbiosis extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.CURRENT_SYMBIOSIS_TOGGLE.get();
         }
     }
 }

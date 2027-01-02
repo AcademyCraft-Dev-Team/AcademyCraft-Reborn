@@ -1,5 +1,7 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -9,18 +11,14 @@ import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructureHit;
 import org.academy.internal.common.structure.space.NativeStructureInteraction;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Objects;
 import java.util.WeakHashMap;
 
 /** A bounded observation only. The server derives the actionable ray from its actual player. */
-@PacketTarget(ThreadType.SERVER)
-public final class NativeStructureUsePacket extends Packet<ServerGamePacketListenerImpl, NativeStructureUsePacket> {
+
+public final class NativeStructureUsePacket implements Serverbound {
     public static final StreamCodec<ByteBuf, NativeStructureUsePacket> CODEC = new StreamCodec<>() {
         @Override public NativeStructureUsePacket decode(ByteBuf input) {
             var buffer = new FriendlyByteBuf(input);
@@ -70,13 +68,9 @@ public final class NativeStructureUsePacket extends Packet<ServerGamePacketListe
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override public PacketType<ServerGamePacketListenerImpl, NativeStructureUsePacket> getPacketType() {
-        return PacketTypes.NATIVE_STRUCTURE_USE.get();
-    }
-
     public static final class Server {
-        @SubscribePacket public static void handle(NativeStructureUsePacket packet) {
-            var listener = packet.getPacketListener();
+        @SubscribePacket public static void handle(NativeStructureUsePacket packet, ServerReceiveContext received) {
+            var listener = received.listener();
             var player = listener.getPlayer();
             if (!player.level().getServer().isSameThread()) throw new IllegalStateException("Structure use requires server thread");
             boolean accepted;

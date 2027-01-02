@@ -1,5 +1,6 @@
 package org.academy.api.client.gui.widget
 
+import com.mojang.blaze3d.platform.InputConstants
 import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.util.ClientUtil
@@ -26,7 +27,7 @@ open class ButtonWidget() : FrameLayoutWidget() {
         if (!isAbsoluteEnabled()) {
             return
         }
-        if (event.button == 0 && isMouseOver(event.x, event.y)) {
+        if (event.button == InputConstants.MOUSE_BUTTON_LEFT && isMouseOver(event.x, event.y)) {
             isPointerDown = true
             updateStateAnimator()
             invalidate()
@@ -34,8 +35,17 @@ open class ButtonWidget() : FrameLayoutWidget() {
         }
     }
 
+    internal override fun cancelPointer() {
+        if (isPointerDown) {
+            isPointerDown = false
+            updateStateAnimator()
+            invalidate()
+        }
+        super.cancelPointer()
+    }
+
     override fun onMouseReleased(event: MouseEvent) {
-        if (event.button == 0 && isPointerDown) {
+        if (event.button == InputConstants.MOUSE_BUTTON_LEFT && isPointerDown) {
             isPointerDown = false
             updateStateAnimator()
             invalidate()

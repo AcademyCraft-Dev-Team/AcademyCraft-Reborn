@@ -1,5 +1,6 @@
 package org.academy.internal.client.app.music.ui
 
+import com.mojang.blaze3d.platform.InputConstants
 import com.mojang.blaze3d.textures.FilterMode
 import com.mojang.blaze3d.textures.GpuSampler
 import com.mojang.blaze3d.textures.GpuTextureView
@@ -9,14 +10,6 @@ import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent
-import com.mojang.blaze3d.platform.InputConstants
-import org.academy.api.client.gui.event.EventType
-import org.academy.api.client.gui.event.InputEvent
-import org.academy.api.client.gui.event.KeyEvent
-import org.academy.api.client.gui.event.MouseEvent
-import org.academy.api.client.gui.event.OnClickListener
-import org.academy.api.client.resources.R.textures.gui.icon as Icons
-import org.academy.api.client.resources.R.textures.gui.app.music as MusicIcons
 import org.academy.AcademyCraft
 import org.academy.api.client.app.App
 import org.academy.api.client.gui.animation.EasingFunctions
@@ -28,6 +21,10 @@ import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.StateListDrawable
 import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.api.client.gui.event.EventType
+import org.academy.api.client.gui.event.InputEvent
+import org.academy.api.client.gui.event.KeyEvent
+import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
@@ -35,26 +32,47 @@ import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.state.UiState
 import org.academy.api.client.gui.state.bindState
 import org.academy.api.client.gui.text.model.Ellipsize
+import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.gui.widget.SeekBarWidget.OnSeekBarChangeListener
 import org.academy.api.client.hud.terminal.TerminalHud
+import org.academy.api.client.resources.R
 import org.academy.api.common.util.L10n
-import org.academy.internal.client.app.music.backend.AccountAvatarCache
-import org.academy.internal.client.app.music.backend.AlbumArtworkCache
-import org.academy.internal.client.app.music.backend.MusicPlayerBackend
-import org.academy.internal.client.app.music.backend.OnlineMusicManager
-import org.academy.internal.client.app.music.common.PlaybackMode
+import org.academy.internal.client.app.music.backend.*
 import org.academy.internal.client.app.music.common.PlaybackController
-import org.academy.internal.common.music.PlaybackTimeline
+import org.academy.internal.client.app.music.common.PlaybackMode
 import org.academy.internal.client.app.music.data.MusicInfo
 import org.academy.internal.client.app.music.session.JukeboxSessionController
 import org.academy.internal.client.app.music.session.MusicPlaybackSession
 import org.academy.internal.client.app.music.session.RoomSessionController
 import org.academy.internal.client.app.music.session.SharedAccountClient
+import org.academy.internal.common.music.PlaybackTimeline
 import org.academy.internal.common.music.SharedTrackEntry
 import org.academy.internal.common.network.MusicJukeboxPackets
 import kotlin.math.min
 import kotlin.math.roundToInt
+import org.academy.api.client.resources.R.textures.gui.app.music as MusicIcons
+import org.academy.api.client.resources.R.textures.gui.icon as Icons
+
+internal class AvatarWidget(
+    private val provider: OnlineMusicManager.Provider,
+    revision: UiState<Int> = OnlineMusicManager.revisionState,
+    private val cache: AvatarCache = AccountAvatarCache.cache,
+    private val url: () -> String? = { OnlineMusicManager.accountAvatarUrl(provider) }
+) : CircleImageWidget(R.textures.gui.app.music.icon) {
+    override val stableImage = true
+    private val avatar = AvatarSelection(R.textures.gui.app.music.icon) { setTexture(it) }
+
+    init {
+        setSampler(FilterMode.LINEAR, false)
+        bindState(revision) { refreshAvatar() }
+        bindState(cache.textureState) { refreshAvatar() }
+    }
+
+    private fun refreshAvatar() {
+        avatar.refresh(url()) { cache.textureFor(provider, it) }
+    }
+}
 
 @EventBusSubscriber(Dist.CLIENT)
 object MusicApp : App {
@@ -128,11 +146,14 @@ object MusicApp : App {
         ) = add(name, controls.icon(texture, hint, width, action))
 
         private fun WidgetContainer.line(
-            value: String, width: Float = 0f, size: Float = 7f, name: String = nextChildName("text")
+            value: String, lineWidth: Float = 0f, size: Float = 7f, name: String = nextChildName("text")
         ) =
             text(value, name) {
-                lp { size(width, 20f) }
-                if (width == 0f) weight(1f)
+                lp {
+                    size(lineWidth, 20f)
+                    if (lineWidth == 0f) weight(1f)
+                }
+
                 gravity = Gravity.CENTER_LEFT
                 textSize = size
                 ellipsize = Ellipsize.MARQUEE
@@ -149,7 +170,7 @@ object MusicApp : App {
                 },
                 360f
             )
-            .setDuration(5000L)
+            .setDuration(R.ui.music_player.vinyl_rotation_ms)
             .setInterpolator(EasingFunctions.LINEAR)
             .apply {
                 repeatMode = ValueAnimator.RESTART
@@ -171,106 +192,153 @@ object MusicApp : App {
                         }
                     }
                     if (event is KeyEvent && event.type == EventType.KEY_PRESSED &&
-                        event.keyCode == InputConstants.KEY_ESCAPE && menu.isVisible()) {
+                        event.keyCode == InputConstants.KEY_ESCAPE && menu.isVisible()
+                    ) {
                         hideMenu()
                         event.consume()
                         return
                     }
                     super.dispatchEvent(event)
                     if (event is KeyEvent && !event.isConsumed && event.type == EventType.KEY_PRESSED &&
-                        event.keyCode == InputConstants.KEY_ESCAPE && (managing || confirmation != null || inviting || leaving)) {
+                        event.keyCode == InputConstants.KEY_ESCAPE && (managing || confirmation != null || inviting || leaving)
+                    ) {
                         resetActions()
                         refresh(true)
                         event.consume()
                     }
                 }
             }
-            root.lp { sizeMode(SizeMode.MATCH_PARENT) }
-            lateinit var choices: LinearLayoutWidget
-            root.column("root") {
-                lp { sizeMode(SizeMode.MATCH_PARENT); paddingHorizontal(2f) }
-                top = frame { lp { widthMode(SizeMode.MATCH_PARENT); height(20f) } }
-                fill(TerminalHud.PRIMARY_COLOR, "line_split") {
-                    lp { widthMode(SizeMode.MATCH_PARENT); height(1f); margin(0f, 1f, 0f, 2f) }
-                }
-                pages = add("pages", object : FrameLayoutWidget() {
-                    override fun renderChildren(context: Canvas) {
-                        if (!menu.isVisible()) {
-                            super.renderChildren(context)
-                            return
-                        }
-                        val left = choices.getAbsoluteX() - getAbsoluteX()
-                        val bottom = choices.getAbsoluteY() + choices.height - getAbsoluteY()
-                        context.clipRect(0f, 0f, left, bottom)
-                        super.renderChildren(context)
-                        context.disableScissor()
-                        context.clipRect(0f, bottom, width, height)
-                        super.renderChildren(context)
-                        context.disableScissor()
+            return root.apply {
+                lp { matchParent() }
+
+                lateinit var choices: LinearLayoutWidget
+
+                column("root") {
+                    lp {
+                        matchParent()
+                        paddingHorizontal(2f)
                     }
-                }) {
-                    lp { widthMode(SizeMode.MATCH_PARENT); height(0f) }
-                    weight(1f)
-                    player = add("personal", createNormalView())
+
+                    top = frame {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            height(20f)
+                        }
+                    }
+
+                    fill(R.ui.terminal_hud.primary_color, "line_split") {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            height(1f)
+                            margin(0f, 1f, 0f, 2f)
+                        }
+                    }
+
+                    pages = add("pages", object : FrameLayoutWidget() {
+                        override fun renderChildren(context: Canvas) {
+                            if (!menu.isVisible()) {
+                                super.renderChildren(context)
+                                return
+                            }
+                            val left = choices.getAbsoluteX() - getAbsoluteX()
+                            val bottom = choices.getAbsoluteY() + choices.height - getAbsoluteY()
+                            context.clipRect(0f, 0f, left, bottom)
+                            super.renderChildren(context)
+                            context.disableScissor()
+                            context.clipRect(0f, bottom, width, height)
+                            super.renderChildren(context)
+                            context.disableScissor()
+                        }
+                    }) {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            height(0f)
+                            weight(1f)
+                        }
+
+                        player = add("personal", createNormalView())
+                    }
                 }
-            }
-            menu = root.frame("menu") {
-                lp { sizeMode(SizeMode.MATCH_PARENT) }
-                visibility = Widget.Visibility.GONE
-                add("outside", controls.button { hideMenu() }) {
-                    lp { sizeMode(SizeMode.MATCH_PARENT) }
-                    background = null
-                }
-                choices = column("choices", spacing = 2f) {
-                    lp { size(78f, 68f); gravity(Gravity.TOP_RIGHT); margin(0f, 23f, 2f, 0f); padding(2f, 2f) }
-                    background = ColorDrawable(0x5F1F1F1F)
-                    for ((mode, title) in listOf(ViewMode.ROOM to "room.title", ViewMode.JUKEBOX to "jukebox.title", ViewMode.SETTINGS to "settings.title")) {
-                        add(mode.name, controls.button { navigate(mode) }) {
-                            lp { size(74f, 20f) }
-                            text(label(title)) {
-                                lp { sizeMode(SizeMode.MATCH_PARENT) }
-                                gravity = Gravity.CENTER
-                                textSize = 7f
+
+                menu = frame("menu") {
+                    lp { matchParent() }
+
+                    visibility = Widget.Visibility.GONE
+                    add("outside", controls.button { hideMenu() }) {
+                        lp { matchParent() }
+
+                        background = null
+                    }
+
+                    choices = column("choices", spacing = 2f) {
+                        lp {
+                            size(78f, 68f)
+                            gravity(Gravity.TOP_RIGHT)
+                            margin(0f, 23f, 2f, 0f)
+                            padding(2f, 2f)
+                        }
+
+                        background = ColorDrawable(0x5F1F1F1F)
+                        for ((mode, title) in listOf(
+                            ViewMode.ROOM to "room.title",
+                            ViewMode.JUKEBOX to "jukebox.title",
+                            ViewMode.SETTINGS to "settings.title"
+                        )) {
+                            add(mode.name, controls.button { navigate(mode) }) {
+                                lp { size(74f, 20f) }
+
+                                text(label(title)) {
+                                    lp { matchParent() }
+
+                                    gravity = Gravity.CENTER
+                                    textSize = 7f
+                                }
                             }
                         }
                     }
                 }
-            }
-            controls.install(root)
-            buildBar()
-            root.bindState(RoomSessionController.roomStateUi) {
-                if (roomCode != room?.roomCode) {
-                    roomCode = room?.roomCode
-                    sources.remove(ViewMode.ROOM)
-                    offsets.keys.removeIf { it.first == ViewMode.ROOM }
-                    if (viewMode == ViewMode.ROOM) {
-                        feedback.value = ""
-                        resetActions()
-                        buildBar()
-                        refresh(true)
+
+                controls.install(this)
+
+                buildBar()
+
+                bindState(RoomSessionController.roomStateUi) {
+                    if (roomCode != room?.roomCode) {
+                        roomCode = room?.roomCode
+                        sources.remove(ViewMode.ROOM)
+                        offsets.keys.removeIf { it.first == ViewMode.ROOM }
+                        if (viewMode == ViewMode.ROOM) {
+                            feedback.value = ""
+                            resetActions()
+                            buildBar()
+                            refresh(true)
+                        }
                     }
+                    if (viewMode == ViewMode.ROOM || viewMode == ViewMode.JUKEBOX) refresh()
                 }
-                if (viewMode == ViewMode.ROOM || viewMode == ViewMode.JUKEBOX) refresh()
-            }
-            root.bindState(JukeboxSessionController.jukeboxStateUi) {
-                if (viewMode == ViewMode.JUKEBOX) refresh()
-            }
-            root.bindState(SharedAccountClient.accountUi) {
-                if (viewMode == ViewMode.JUKEBOX && source == Source.PRESETS) refresh()
-            }
-            root.bindState(OnlineMusicManager.revisionState) {
-                if (currentProvider != OnlineMusicManager.selectedProvider) {
-                    currentProvider = OnlineMusicManager.selectedProvider
-                    searches.values.forEach {
-                        it.generation++
-                        it.results = emptyList()
-                        it.message = ""
+
+                bindState(JukeboxSessionController.jukeboxStateUi) {
+                    if (viewMode == ViewMode.JUKEBOX) refresh()
+                }
+
+                bindState(SharedAccountClient.accountUi) {
+                    if (viewMode == ViewMode.JUKEBOX && source == Source.PRESETS) refresh()
+                }
+
+                bindState(OnlineMusicManager.revisionState) {
+                    if (currentProvider != OnlineMusicManager.selectedProvider) {
+                        currentProvider = OnlineMusicManager.selectedProvider
+                        searches.values.forEach {
+                            it.generation++
+                            it.results = emptyList()
+                            it.message = ""
+                        }
                     }
+                    refresh()
                 }
-                refresh()
+
+                bindState(backend.uiState) { if (source == Source.MINE) refresh() }
             }
-            root.bindState(backend.uiState) { if (source == Source.MINE) refresh() }
-            return root
         }
 
         private fun hideMenu() {
@@ -310,7 +378,8 @@ object MusicApp : App {
             val lobby = page == ViewMode.ROOM && room == null
             input = null
             top.replace("bar", standaloneRow(2f) {
-                lp { sizeMode(SizeMode.MATCH_PARENT) }
+                lp { matchParent() }
+
                 tool("back", Icons.arrow_back, label("settings.back"), 20f) {
                     when (page) {
                         ViewMode.NORMAL -> TerminalHud.INSTANCE.closeApp()
@@ -334,9 +403,14 @@ object MusicApp : App {
                             select(Source.SEARCH, true)
                         }
                     }
+
                     input = textBox(64, "query") {
-                        lp { size(0f, 20f); padding(3f, 0f) }
-                        weight(1f)
+                        lp {
+                            size(0f, 20f)
+                            padding(3f, 0f)
+                            weight(1f)
+                        }
+
                         gravity = Gravity.CENTER_VERTICAL
                         hintTextColor = 0xBCFFFFFF.toInt()
                         hint = label(if (lobby) "room_name" else "search_hint")
@@ -347,8 +421,10 @@ object MusicApp : App {
                         enter { submit(it) }
                         clearOnEnter(false)
                     }
-                    tool("submit", if (lobby) Icons.add else Icons.search,
-                        label(if (lobby) "room.create" else "search"), 32f) { submit(input?.text.orEmpty()) }
+                    tool(
+                        "submit", if (lobby) Icons.add else Icons.search,
+                        label(if (lobby) "room.create" else "search"), 32f
+                    ) { submit(input?.text.orEmpty()) }
                 }
                 tool("more", Icons.more, label("more"), 20f) {
                     controls.cancel()
@@ -372,25 +448,33 @@ object MusicApp : App {
             }
 
             library = frame {
-                lp { width(128f); heightMode(SizeMode.MATCH_PARENT) }
+                lp {
+                    width(128f)
+                    heightMode(SizeMode.MATCH_PARENT)
+                }
             }
+
             frame {
                 lp {
                     heightMode(SizeMode.MATCH_PARENT)
+                    weight(1f)
                 }
 
-                weight(1f)
-
                 text("", "feedback") {
-                    lp { widthMode(SizeMode.MATCH_PARENT); height(16f) }
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(16f)
+                    }
+
                     gravity = Gravity.CENTER
                     textSize = 6f
                     ellipsize = Ellipsize.MARQUEE
                     bindState(feedback) { text = it }
                 }
+
                 add("vinyl", vinyl) {
                     lp {
-                        size(88f, 88f)
+                        size(R.ui.music_player.vinyl_size, R.ui.music_player.vinyl_size)
                         margin(0f, 0f, 0f, 32f)
                         gravity(Gravity.CENTER)
                     }
@@ -403,7 +487,7 @@ object MusicApp : App {
 
                 column("area_info") {
                     lp {
-                        size(228f, 60f)
+                        size(R.ui.music_player.info_area_width, 60f)
                         margin(0f, 0f, 0f, 4f)
                         gravity(Gravity.CENTER_BOTTOM)
                     }
@@ -464,9 +548,9 @@ object MusicApp : App {
                             lp {
                                 width(0f)
                                 gravity(Gravity.CENTER)
+                                weight(1f)
                             }
 
-                            weight(1f)
                             gravity = Gravity.CENTER
                         }
 
@@ -481,18 +565,26 @@ object MusicApp : App {
                             lp {
                                 width(0f)
                                 gravity(Gravity.CENTER)
+                                weight(1f)
                             }
 
-                            weight(1f)
                             gravity = Gravity.CENTER
                         }
                     }
 
                     row("area_control", spacing = 4f) {
-                        lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            height(20f)
+                        }
+
                         frame {
-                            lp { width(0f); heightMode(SizeMode.MATCH_PARENT) }
-                            weight(1f)
+                            lp {
+                                width(0f)
+                                heightMode(SizeMode.MATCH_PARENT)
+                                weight(1f)
+                            }
+
                             val mode = tool("mode", getPlaybackModeIcon(), label("mode"), 20f) {
                                 backend.cyclePlaybackMode()
                             }
@@ -505,8 +597,10 @@ object MusicApp : App {
                         val play = tool("play_pause", MusicIcons.play, label("action.play"), 20f, ::togglePlayback)
                         val updatePlay: Widget.(Int) -> Unit = {
                             val playing = isPlaying
-                            play.changeIcon(if (playing) MusicIcons.pause else MusicIcons.play,
-                                label(if (playing) "pause" else "action.play"))
+                            play.changeIcon(
+                                if (playing) MusicIcons.pause else MusicIcons.play,
+                                label(if (playing) "pause" else "action.play")
+                            )
                         }
                         play.bindState(backend.uiState, updatePlay)
                         play.bindState(RoomSessionController.roomStateUi, updatePlay)
@@ -519,9 +613,8 @@ object MusicApp : App {
                             lp {
                                 width(0f)
                                 heightMode(SizeMode.MATCH_PARENT)
+                                weight(1f)
                             }
-
-                            weight(1f)
 
                             add("area_volume", createVolumeArea())
                         }
@@ -566,10 +659,15 @@ object MusicApp : App {
                     spacing = 2f
 
                     val qq = add("qq", createProviderSegment(OnlineMusicManager.Provider.QQ)) {
-                        weight(1f)
+                        lp {
+                            weight(1f)
+                        }
                     }
+
                     val netease = add("netease", createProviderSegment(OnlineMusicManager.Provider.NETEASE)) {
-                        weight(1f)
+                        lp {
+                            weight(1f)
+                        }
                     }
 
                     selectButton(
@@ -580,30 +678,30 @@ object MusicApp : App {
             }
         }
 
-        private fun createProviderSegment(provider: OnlineMusicManager.Provider): RadioButtonWidget {
-            val radio = RadioButtonWidget()
-            radio.lp {
-                height(14f)
+        private fun createProviderSegment(provider: OnlineMusicManager.Provider) = RadioButtonWidget().apply {
+            lp {
+                height(R.ui.music_player.row_height)
             }
-            radio.onClickListener = OnClickListener {
-                OnlineMusicManager.selectProvider(provider)
+
+            background = StateListDrawable().apply {
+                addState(Widget.SELECTED, ColorDrawable(0x18FFFFFF))
+                addState(Widget.HOVERED, ColorDrawable(0x0CFFFFFF))
+                setDefault(ColorDrawable(0))
             }
+
+            onClick { OnlineMusicManager.selectProvider(provider) }
+
             val labelText = when (provider) {
                 OnlineMusicManager.Provider.QQ -> L10n["app.academy.music_player.provider.qq"]
                 OnlineMusicManager.Provider.NETEASE -> L10n["app.academy.music_player.provider.netease"]
             }
-            radio.add("text", TextWidget(labelText)) {
+
+            text(labelText, "text") {
                 lp {
-                    sizeMode(SizeMode.MATCH_PARENT)
+                    matchParent()
                     gravity(Gravity.CENTER)
                 }
             }
-            val bg = StateListDrawable()
-            bg.addState(Widget.SELECTED, ColorDrawable(0x18FFFFFF))
-            bg.addState(Widget.HOVERED, ColorDrawable(0x0CFFFFFF))
-            bg.setDefault(ColorDrawable(0))
-            radio.background = bg
-            return radio
         }
 
         private fun createAccountPanel(): FrameLayoutWidget {
@@ -661,9 +759,8 @@ object MusicApp : App {
                 column("text") {
                     lp {
                         heightMode(SizeMode.MATCH_PARENT)
+                        weight(1f)
                     }
-
-                    weight(1f)
 
                     text(L10n["app.academy.music_player.account.not_logged_in"], "title") {
                         lp {
@@ -756,12 +853,12 @@ object MusicApp : App {
                                 L10n["app.academy.music_player.account.refresh_qr"], 58f, 14f
                             ) {
                                 OnlineMusicManager.refreshLogin()
-                            }) {
+                            }
+                        ) {
                             lp {
                                 width(0f)
+                                weight(1f)
                             }
-
-                            weight(1f)
                         }
                     }
 
@@ -770,12 +867,12 @@ object MusicApp : App {
                             L10n["app.academy.music_player.account.cancel_login"], 44f, 14f
                         ) {
                             OnlineMusicManager.cancelLogin()
-                        }) {
+                        }
+                    ) {
                         lp {
                             width(0f)
+                            weight(1f)
                         }
-
-                        weight(1f)
                     }
                 }
             }
@@ -800,9 +897,8 @@ object MusicApp : App {
                 column("text") {
                     lp {
                         heightMode(SizeMode.MATCH_PARENT)
+                        weight(1f)
                     }
-
-                    weight(1f)
 
                     text(name, "name") {
                         lp {
@@ -883,19 +979,20 @@ object MusicApp : App {
             textScale: Float = 0.62f,
             tooltip: String? = null,
             action: () -> Unit
-        ): ButtonWidget {
-            val b = controls.button(tooltip, action)
-            b.lp {
+        ): ButtonWidget = controls.button(tooltip, action).apply {
+            lp {
                 size(width, height)
             }
-            val bg = StateListDrawable()
-            bg.addState(Widget.PRESSED, ColorDrawable(0x18FFFFFF))
-            bg.addState(Widget.HOVERED, ColorDrawable(0x0CFFFFFF))
-            bg.setDefault(ColorDrawable(0))
-            b.background = bg
-            b.add("text", TextWidget(text)) {
+
+            background = StateListDrawable().apply {
+                addState(Widget.PRESSED, ColorDrawable(0x18FFFFFF))
+                addState(Widget.HOVERED, ColorDrawable(0x0CFFFFFF))
+                setDefault(ColorDrawable(0))
+            }
+
+            text(text, "text") {
                 lp {
-                    sizeMode(SizeMode.MATCH_PARENT)
+                    matchParent()
                     gravity(Gravity.CENTER)
                 }
 
@@ -903,7 +1000,6 @@ object MusicApp : App {
                 scaleY = textScale
                 gravity = Gravity.CENTER
             }
-            return b
         }
 
         private fun createTrackBackground(isCurrent: Boolean): StateListDrawable {
@@ -916,61 +1012,7 @@ object MusicApp : App {
             return bg
         }
 
-        private class AvatarWidget(private val provider: OnlineMusicManager.Provider) :
-            ImageWidget(MusicIcons.icon) {
-            private var lastUrl: String? = null
-            private var lastTexture: Identifier? = null
-
-            init {
-                setSampler(FilterMode.LINEAR, false)
-                bindState(OnlineMusicManager.revisionState) { refreshAvatar() }
-                bindState(AccountAvatarCache.textureState) { refreshAvatar() }
-            }
-
-            private fun refreshAvatar() {
-                val url = OnlineMusicManager.accountAvatarUrl(provider)
-                if (url == lastUrl) return
-                lastUrl = url
-                if (url == null) {
-                    lastTexture = null
-                    setTexture(MusicIcons.icon)
-                    return
-                }
-                val texture = AccountAvatarCache.textureFor(provider, url)
-                if (texture != null && texture != lastTexture) {
-                    lastTexture = texture
-                    setTexture(texture)
-                }
-            }
-
-            override fun generateDrawCommand(
-                texture: GpuTextureView,
-                sampler: GpuSampler,
-                width: Float,
-                height: Float,
-                u0: Float,
-                v0: Float,
-                u1: Float,
-                v1: Float,
-                u2: Float,
-                v2: Float,
-                u3: Float,
-                v3: Float,
-                red: Float,
-                green: Float,
-                blue: Float,
-                alpha: Float
-            ): DrawCommand {
-                return ImageCircleDrawCommand(
-                    texture, sampler,
-                    width, height,
-                    u0, v0, u1, v1, u2, v2, u3, v3,
-                    red, green, blue, alpha
-                )
-            }
-        }
-
-        private class LoginQrWidget : ImageWidget(MusicIcons.icon) {
+        private class LoginQrWidget : ImageWidget(IdentifierTextureSource(MusicIcons.icon)) {
             private var uploadedBytes: ByteArray? = null
 
             init {
@@ -1014,7 +1056,7 @@ object MusicApp : App {
         }
 
         fun createVinyl(): ImageWidget {
-            return object : ImageWidget(MusicIcons.now_playing) {
+            return object : ImageWidget(IdentifierTextureSource(MusicIcons.now_playing)) {
                 override fun generateDrawCommand(
                     texture: GpuTextureView,
                     sampler: GpuSampler,
@@ -1055,6 +1097,13 @@ object MusicApp : App {
         fun createPlayProgressBar(): SeekBarWidget {
             val progressBar: SeekBarWidget = object : SeekBarWidget() {
                 init {
+                    lp {
+                        size(R.ui.music_player.progress_width, R.ui.music_player.progress_height)
+                        gravity(Gravity.CENTER)
+                    }
+
+                    setBarColors(R.ui.terminal_hud.background_color, R.ui.terminal_hud.primary_color)
+
                     setFrameUpdate {
                         if (!isDragging) {
                             val duration = playbackDuration()
@@ -1065,9 +1114,6 @@ object MusicApp : App {
                     }
                 }
             }
-            progressBar.size(128f, 6f)
-            progressBar.gravity(Gravity.CENTER)
-            progressBar.setBarColors(TerminalHud.BACKGROUND_COLOR, TerminalHud.PRIMARY_COLOR)
             progressBar.seekListener(object : OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBarWidget, progress: Float, fromUser: Boolean) {}
 
@@ -1079,8 +1125,10 @@ object MusicApp : App {
                     when {
                         RoomSessionController.roomState != null ->
                             RoomSessionController.seekTo(fraction * playbackDuration())
+
                         isJukeboxPlayback() ->
                             OnlineMusicManager.notifyStatus(L10n["app.academy.music_player.transport.shared_hint"])
+
                         else -> runLocalControl { MusicPlayerBackend.getInstance().seek(fraction) }
                     }
                 }
@@ -1095,7 +1143,7 @@ object MusicApp : App {
 
             val iconImg = image(MusicIcons.volume, "icon") {
                 lp {
-                    size(16f, 16f)
+                    size(R.ui.music_player.button_size, R.ui.music_player.button_size)
                     gravity(Gravity.CENTER)
                 }
 
@@ -1106,11 +1154,10 @@ object MusicApp : App {
                 lp {
                     width(0f)
                     heightMode(SizeMode.MATCH_PARENT)
+                    weight(1f)
                 }
 
-                weight(1f)
-
-                val volume = { min(MusicPlayerBackend.getInstance().volume / 0.35f, 1f) }
+                val volume = { min(MusicPlayerBackend.getInstance().volume / R.ui.music_player.volume_scale, 1f) }
                 val textLabel = text("${(volume() * 100).roundToInt()}%", "text") {
                     lp {
                         marginTop(8f)
@@ -1128,18 +1175,18 @@ object MusicApp : App {
 
                 seekBar("bar") {
                     lp {
-                        size(48f, 4f)
+                        size(R.ui.music_player.volume_bar_width, R.ui.music_player.volume_bar_height)
                         marginBottom(2f)
                         gravity(Gravity.CENTER)
                     }
 
-                    setBarColors(TerminalHud.BACKGROUND_COLOR, TerminalHud.PRIMARY_COLOR)
+                    setBarColors(R.ui.terminal_hud.background_color, R.ui.terminal_hud.primary_color)
                     setProgress(volume() * max)
                     seekListener(object : OnSeekBarChangeListener {
                         override fun onProgressChanged(seekBar: SeekBarWidget, progress: Float, fromUser: Boolean) {
                             val musicPlayerBackend = MusicPlayerBackend.getInstance()
                             val p = progress / seekBar.max
-                            musicPlayerBackend.volume = p * 0.35f
+                            musicPlayerBackend.volume = p * R.ui.music_player.volume_scale
                             setText(p)
                         }
 
@@ -1212,18 +1259,44 @@ object MusicApp : App {
                 lastListKey = null
                 if (viewMode == ViewMode.NORMAL) {
                     library.clearChildren()
-                    header = library.frame { lp { widthMode(SizeMode.MATCH_PARENT); height(20f) } }
-                    listHost = library.frame { lp { sizeMode(SizeMode.MATCH_PARENT); margin(0f, 20f, 0f, 0f) } }
+                    header = library.frame {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            height(20f)
+                        }
+                    }
+
+                    listHost = library.frame {
+                        lp {
+                            matchParent()
+                            margin(0f, 20f, 0f, 0f)
+                        }
+                    }
                 } else {
                     pages.replace("secondary", standaloneColumn(2f) {
-                        lp { sizeMode(SizeMode.MATCH_PARENT) }
-                        header = frame { lp { widthMode(SizeMode.MATCH_PARENT); height(if (server || inside) 64f else 20f) } }
+                        lp { matchParent() }
+
+                        header = frame {
+                            lp {
+                                widthMode(SizeMode.MATCH_PARENT)
+                                height(if (server || inside) 64f else 20f)
+                            }
+                        }
+
                         row {
-                            lp { widthMode(SizeMode.MATCH_PARENT); height(0f) }
-                            weight(1f)
+                            lp {
+                                widthMode(SizeMode.MATCH_PARENT)
+                                height(0f)
+                                weight(1f)
+                            }
+
                             if (inside) {
                                 scrollPanel(name = "members", content = standaloneColumn members@{
-                                    lp { widthMode(SizeMode.MATCH_PARENT); heightMode(SizeMode.WRAP_CONTENT) }
+                                    lp {
+                                        widthMode(SizeMode.MATCH_PARENT)
+                                        heightMode(SizeMode.WRAP_CONTENT)
+                                    }
+
                                     var key: Any? = null
                                     bindState(RoomSessionController.roomStateUi) {
                                         val state = room
@@ -1236,9 +1309,22 @@ object MusicApp : App {
                                             }
                                         }
                                     }
-                                }) { lp { size(76f, 0f); heightMode(SizeMode.MATCH_PARENT); margin(0f, 0f, 4f, 0f) } }
+                                }) {
+                                    lp {
+                                        size(76f, 0f)
+                                        heightMode(SizeMode.MATCH_PARENT)
+                                        margin(0f, 0f, 4f, 0f)
+                                    }
+                                }
                             }
-                            listHost = frame { lp { width(0f); heightMode(SizeMode.MATCH_PARENT) }; weight(1f) }
+
+                            listHost = frame {
+                                lp {
+                                    width(0f)
+                                    heightMode(SizeMode.MATCH_PARENT)
+                                    weight(1f)
+                                }
+                            }
                         }
                     })
                 }
@@ -1247,11 +1333,17 @@ object MusicApp : App {
             val jb = broadcast
             val h = when (viewMode) {
                 ViewMode.NORMAL -> listOf(source, searches.getValue(viewMode).results.size, managing)
-                ViewMode.ROOM -> listOf(state?.roomName, state?.hostName, state?.members?.size, state?.isHost,
+                ViewMode.ROOM -> listOf(
+                    state?.roomName, state?.hostName, state?.members?.size, state?.isHost,
                     state?.queue?.entries()?.size, state?.timeline?.entry(), RoomSessionController.expectedPlaying(),
-                    RoomSessionController.pendingNotices.size, RoomSessionController.roomList.size, inviting, leaving)
-                ViewMode.JUKEBOX -> listOf(jb?.mode, jb?.voteCount, jb?.voteThreshold, jb?.voteActive,
-                    jb?.timeline?.entry(), jb?.queue?.entries()?.size, JukeboxSessionController.subscribed, roomCode)
+                    RoomSessionController.pendingNotices.size, RoomSessionController.roomList.size, inviting, leaving
+                )
+
+                ViewMode.JUKEBOX -> listOf(
+                    jb?.mode, jb?.voteCount, jb?.voteThreshold, jb?.voteActive,
+                    jb?.timeline?.entry(), jb?.queue?.entries()?.size, JukeboxSessionController.subscribed, roomCode
+                )
+
                 else -> emptyList()
             }
             if (lastHeaderKey != h) {
@@ -1278,21 +1370,29 @@ object MusicApp : App {
         private fun WidgetContainer.tab(name: String, title: String, target: Source, width: Float = 52f) {
             add(name, controls.button { select(target) }) {
                 lp { size(width, 20f) }
+
                 text(title) {
-                    lp { sizeMode(SizeMode.MATCH_PARENT) }
+                    lp { matchParent() }
+
                     textSize = 6.5f
                     gravity = Gravity.CENTER
                     alpha = if (source == target) 1f else 0.72f
                 }
                 if (source == target) fill(-1) {
-                    lp { widthMode(SizeMode.MATCH_PARENT); height(1f); gravity(Gravity.CENTER_BOTTOM) }
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(1f)
+                        gravity(Gravity.CENTER_BOTTOM)
+                    }
                 }
             }
         }
 
         private fun WidgetContainer.manage() {
-            tool("manage", if (managing) Icons.close else Icons.menu,
-                label(if (managing) "done" else "manage"), 28f) {
+            tool(
+                "manage", if (managing) Icons.close else Icons.menu,
+                label(if (managing) "done" else "manage"), 28f
+            ) {
                 managing = !managing
                 confirmation = null
                 refresh(true)
@@ -1300,16 +1400,24 @@ object MusicApp : App {
         }
 
         private fun buildHeader() = standaloneColumn(2f) {
-            lp { sizeMode(SizeMode.MATCH_PARENT) }
+            lp { matchParent() }
+
             val state = room
             val jb = broadcast
             val server = viewMode == ViewMode.JUKEBOX
             if (viewMode == ViewMode.NORMAL) {
                 row(spacing = 2f) {
-                    lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(20f)
+                    }
+
                     if (source == Source.SEARCH) {
                         tool("return", Icons.arrow_back, label("back_to_list")) { select(Source.MINE) }
-                        line(label("search_results") + " (${searches.getValue(viewMode).results.size})", name = "search_count")
+                        line(
+                            label("search_results") + " (${searches.getValue(viewMode).results.size})",
+                            name = "search_count"
+                        )
                     } else {
                         line(label("track_list"), size = 8f)
                         manage()
@@ -1319,9 +1427,21 @@ object MusicApp : App {
             }
             if (!server && state == null) {
                 row(spacing = 2f) {
-                    lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
-                    tab("rooms", label("room.list.title") + " (" + RoomSessionController.roomList.size + ")", Source.QUEUE, 70f)
-                    tab("invites", label("invites") + " (" + RoomSessionController.pendingNotices.count { !it.apply() } + ")", Source.INVITES)
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(20f)
+                    }
+
+                    tab(
+                        "rooms",
+                        label("room.list.title") + " (" + RoomSessionController.roomList.size + ")",
+                        Source.QUEUE,
+                        70f
+                    )
+                    tab(
+                        "invites",
+                        label("invites") + " (" + RoomSessionController.pendingNotices.count { !it.apply() } + ")",
+                        Source.INVITES)
                     line("", size = 6f).apply { bindState(feedback) { text = it } }
                     tool("refresh", Icons.refresh, label("room.refresh"), 32f, RoomSessionController::requestRoomList)
                 }
@@ -1329,14 +1449,23 @@ object MusicApp : App {
             }
             if (server && jb?.enabled != true) {
                 row {
-                    lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(20f)
+                    }
+
                     line(label(if (jb == null) "loading" else "jukebox.disabled"))
                     tool("refresh", Icons.refresh, label("room.refresh"), 32f, JukeboxSessionController::requestState)
                 }
                 return@standaloneColumn
             }
+
             row(spacing = 2f) {
-                lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(20f)
+                }
+
                 if (server && jb != null) {
                     val subscribed = JukeboxSessionController.subscribed
                     val mode = when (jb.mode) {
@@ -1344,24 +1473,43 @@ object MusicApp : App {
                         MusicJukeboxPackets.MODE_JUKEBOX -> "jukebox.mode_jukebox"
                         else -> "jukebox.mode_idle"
                     }
-                    line(label(mode) + " · " + label(when {
-                        !subscribed -> "muted"
-                        state != null -> "room_priority"
-                        else -> "listening"
-                    }))
-                    tool("listen", MusicIcons.volume, label(if (subscribed) "jukebox.mute" else "jukebox.listen"), 30f) {
+                    line(
+                        label(mode) + " · " + label(
+                            when {
+                                !subscribed -> "muted"
+                                state != null -> "room_priority"
+                                else -> "listening"
+                            }
+                        )
+                    )
+                    tool(
+                        "listen",
+                        MusicIcons.volume,
+                        label(if (subscribed) "jukebox.mute" else "jukebox.listen"),
+                        30f
+                    ) {
                         JukeboxSessionController.setSubscribed(!JukeboxSessionController.subscribed)
                     }.glyph?.alpha = if (subscribed) 1f else 0.45f
                     if (jb.voteActive) line("${jb.voteCount}/${jb.voteThreshold}", 34f)
                     if (subscribed && jb.timeline != null) {
-                        tool("vote", MusicIcons.next, label("jukebox.vote_skip"), 32f, JukeboxSessionController::voteSkip)
+                        tool(
+                            "vote",
+                            MusicIcons.next,
+                            label("jukebox.vote_skip"),
+                            32f,
+                            JukeboxSessionController::voteSkip
+                        )
                     }
                     tool("refresh", Icons.refresh, label("room.refresh"), 32f, JukeboxSessionController::requestState)
                 } else if (state != null) {
                     if (inviting && state.isHost) {
                         val target = textBox(32, "invitee") {
-                            lp { size(0f, 20f); padding(3f, 0f) }
-                            weight(1f)
+                            lp {
+                                size(0f, 20f)
+                                padding(3f, 0f)
+                                weight(1f)
+                            }
+
                             hintTextColor = 0xBCFFFFFF.toInt()
                             hint = label("invite_name")
                             enter { invite(it) }
@@ -1373,11 +1521,18 @@ object MusicApp : App {
                         tool("confirm", Icons.arrow_back, label("room.leave"), 34f, RoomSessionController::leaveRoom)
                         tool("cancel", Icons.close, label("cancel_action"), 34f) { leaving = false; refresh() }
                     } else {
-                        line("${state.roomName} [${state.roomCode}] · ${label("room.host_label")}: ${state.hostName}", size = 8f)
+                        line(
+                            "${state.roomName} [${state.roomCode}] · ${label("room.host_label")}: ${state.hostName}",
+                            size = 8f
+                        )
                         if (state.isHost) {
-                            tab("requests", label("requests") + " (" + RoomSessionController.pendingNotices.count { it.apply() } + ")", Source.REQUESTS)
+                            tab(
+                                "requests",
+                                label("requests") + " (" + RoomSessionController.pendingNotices.count { it.apply() } + ")",
+                                Source.REQUESTS)
                             tool("invite", Icons.add, label("room.invite"), 32f) { inviting = true; refresh() }
                         }
+
                         add("gap", EmptyWidget()) { lp { size(6f, 20f) } }
                         tool("leave", Icons.close, label("room.leave"), 32f) { leaving = true; refresh() }
                     }
@@ -1385,7 +1540,11 @@ object MusicApp : App {
             }
             add("now", nowPlaying(server))
             row(spacing = 2f) {
-                lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(20f)
+                }
+
                 if (!server) line(label("room.members") + " (${state?.members?.size})", 78f)
                 val count = if (server) jb?.queue else state?.queue
                 tab("queue", label("room.queue") + " (${count?.entries()?.size ?: 0})", Source.QUEUE)
@@ -1407,17 +1566,21 @@ object MusicApp : App {
         }
 
         private fun nowPlaying(server: Boolean) = standaloneRow(4f) {
-            lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(20f)
+            }
+
             val entry = if (server) broadcast?.timeline?.entry() else room?.timeline?.entry()
             if (!server) line("", 76f)
             if (entry == null) line(label(if (server) "jukebox.idle" else "room.idle"))
             else {
-                track(AlbumArtworkCache.textureFor(entry), entry.title(), entry.artist())
+                track({ AlbumArtworkCache.textureFor(entry) }, entry.title(), entry.artist())
                 if (!server || (JukeboxSessionController.subscribed && room == null)) {
                     line("", 24f, 6f).apply {
                         setFrameUpdate {
                             val time = if (server) JukeboxSessionController.expectedPositionSeconds()
-                                else RoomSessionController.expectedPositionSeconds()
+                            else RoomSessionController.expectedPositionSeconds()
                             val formatted = formatTime(time)
                             if (text != formatted) text = formatted
                             true
@@ -1432,8 +1595,10 @@ object MusicApp : App {
                 val session = RoomSessionController
                 tool("prev", MusicIcons.previous, label("previous"), 20f, session::previousTrack)
                 val playing = entry != null && session.expectedPlaying()
-                tool("play", if (playing) MusicIcons.pause else MusicIcons.play,
-                    label(if (playing) "pause" else "action.play"), 20f) {
+                tool(
+                    "play", if (playing) MusicIcons.pause else MusicIcons.play,
+                    label(if (playing) "pause" else "action.play"), 20f
+                ) {
                     when {
                         room?.timeline == null -> session.nextTrack()
                         session.expectedPlaying() -> session.pausePlayback()
@@ -1444,25 +1609,56 @@ object MusicApp : App {
             }
         }
 
-        private fun WidgetContainer.track(art: Identifier, title: String, author: String) {
-            image(art, "icon") {
-                lp { size(12f, 12f); gravity(Gravity.CENTER_VERTICAL) }
-                sampler(FilterMode.LINEAR, false)
+        private fun WidgetContainer.track(art: () -> Identifier, title: String, author: String) {
+            val source = object : org.academy.api.client.gui.texture.TextureSource {
+                override fun getTextureView() = UiEnvironment.get().loadTexture(art())
             }
+            add("icon", ImageWidget(source)) {
+                lp {
+                    size(12f, 12f)
+                    gravity(Gravity.CENTER_VERTICAL)
+                }
+
+                setSampler(FilterMode.LINEAR, false)
+            }
+
             column {
-                lp { width(0f); heightMode(SizeMode.MATCH_PARENT) }
-                weight(1f)
-                add("before", EmptyWidget()) { weight(1f) }
+                lp {
+                    width(0f)
+                    heightMode(SizeMode.MATCH_PARENT)
+                    weight(1f)
+                }
+
+                add("before", EmptyWidget()) {
+                    lp {
+                        weight(1f)
+                    }
+                }
+
                 add("name", createMarqueeText(title)) {
-                    lp { widthMode(SizeMode.MATCH_PARENT); height(9f) }
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(9f)
+                    }
+
                     textSize = 6.5f
                 }
+
                 add("author", createMarqueeText(author)) {
-                    lp { widthMode(SizeMode.MATCH_PARENT); height(7f) }
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(7f)
+                    }
+
                     textSize = 5f
                     alpha = 0.75f
                 }
-                add("after", EmptyWidget()) { weight(1f) }
+
+                add("after", EmptyWidget()) {
+                    lp {
+                        weight(1f)
+                    }
+                }
             }
         }
 
@@ -1472,7 +1668,11 @@ object MusicApp : App {
             val normal = viewMode == ViewMode.NORMAL
             val server = viewMode == ViewMode.JUKEBOX
             val items = standaloneColumn(if (normal && source == Source.MINE && !managing) 1f else 2f) {
-                lp { widthMode(SizeMode.MATCH_PARENT); heightMode(SizeMode.WRAP_CONTENT) }
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    heightMode(SizeMode.WRAP_CONTENT)
+                }
+
                 when {
                     normal -> personalRows()
                     server && broadcast?.enabled != true -> Unit
@@ -1495,7 +1695,7 @@ object MusicApp : App {
                     }
                 }
             }
-            panel.lp { sizeMode(SizeMode.MATCH_PARENT) }
+            panel.lp { matchParent() }
             panel.setScrollSpeed(22f)
             panel.setContent(items)
             listHost.replace("items", panel)
@@ -1503,7 +1703,11 @@ object MusicApp : App {
 
         private fun WidgetContainer.message(value: String) {
             text(value) {
-                lp { widthMode(SizeMode.MATCH_PARENT); height(20f) }
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(20f)
+                }
+
                 gravity = Gravity.CENTER
                 textSize = 6f
                 ellipsize = Ellipsize.MARQUEE
@@ -1512,8 +1716,12 @@ object MusicApp : App {
 
         private fun WidgetContainer.item(name: String, height: Float = 20f, content: LinearLayoutWidget.() -> Unit) {
             row(name, 2f) {
-                lp { widthMode(SizeMode.MATCH_PARENT); height(height) }
-                background = ColorDrawable(TerminalHud.CONTROL_BASE_COLOR)
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(height)
+                }
+
+                background = ColorDrawable(R.ui.terminal_hud.control_base_color)
                 content()
             }
         }
@@ -1544,11 +1752,19 @@ object MusicApp : App {
                         add("play", controls.button(label("play_add")) {
                             OnlineMusicManager.add(result, true)
                         }) {
-                            lp { size(0f, 20f) }
-                            weight(1f)
+                            lp {
+                                size(0f, 20f)
+                                weight(1f)
+                            }
+
                             row(spacing = 2f) {
-                                lp { sizeMode(SizeMode.MATCH_PARENT) }
-                                track(MusicIcons.play, (if (result.vip) "[VIP] " else "") + result.title, result.artist)
+                                lp { matchParent() }
+
+                                track(
+                                    { MusicIcons.play },
+                                    (if (result.vip) "[VIP] " else "") + result.title,
+                                    result.artist
+                                )
                             }
                         }
                         tool("add", Icons.add, label("action.add")) {
@@ -1567,19 +1783,31 @@ object MusicApp : App {
                     val play = if (managing) FrameLayoutWidget() else controls.button {
                         if (backend.playlist.getOrNull(index) === info) runLocalTransport { backend.play(index) }
                     }
+
                     add("body", play) {
-                        lp { size(0f, height) }
-                        weight(1f)
+                        lp {
+                            size(0f, height)
+                            weight(1f)
+                        }
+
                         isSelected = current
                         background = createTrackBackground(current)
                         row(spacing = 2f) {
-                            lp { sizeMode(SizeMode.MATCH_PARENT); padding(2f, 0f) }
-                            track(AlbumArtworkCache.textureFor(info), info.name, info.subtitle)
+                            lp {
+                                matchParent()
+                                padding(2f, 0f)
+                            }
+
+                            track({ AlbumArtworkCache.textureFor(info) }, info.name, info.subtitle)
                             if (!managing) line(formatTime(info.durationSeconds.toFloat()), 20f, 6f)
                         }
                     }
                     if (managing && info.provider != "local" && info.externalId.isNotBlank()) {
-                        confirmTools("remove:$index", Icons.remove, label("action.remove")) { OnlineMusicManager.remove(info) }
+                        confirmTools("remove:$index", Icons.remove, label("action.remove")) {
+                            OnlineMusicManager.remove(
+                                info
+                            )
+                        }
                     }
                 }
             }
@@ -1607,8 +1835,12 @@ object MusicApp : App {
             if (notices.isEmpty()) message(label("no_notices"))
             notices.forEach { notice ->
                 item(notice.token()) {
-                    line(String.format(label(if (notice.apply()) "room.apply_card" else "room.invite_card"),
-                        notice.otherPlayer(), notice.roomName()))
+                    line(
+                        String.format(
+                            label(if (notice.apply()) "room.apply_card" else "room.invite_card"),
+                            notice.otherPlayer(), notice.roomName()
+                        )
+                    )
                     tool("accept", Icons.add, L10n["ui.academy.music_room.accept"], 40f) {
                         RoomSessionController.respondToken(notice.token(), true)
                     }
@@ -1631,7 +1863,7 @@ object MusicApp : App {
             queue.entries().forEachIndexed { index, record ->
                 val entry = record.entry()
                 item("queue_$index") {
-                    track(AlbumArtworkCache.textureFor(entry), entry.title(), entry.artist())
+                    track({ AlbumArtworkCache.textureFor(entry) }, entry.title(), entry.artist())
                     line(record.requesterName().ifBlank { label("jukebox.preset_badge") }, 64f, 6f)
                     if (!server) {
                         if (managing) {
@@ -1639,7 +1871,8 @@ object MusicApp : App {
                             confirmTools("remove:$index", Icons.remove, label("remove_queue")) {
                                 val current = room?.queue
                                 if (roomCode == code && current?.revision() == queue.revision() &&
-                                    current.entries().getOrNull(index) == record) RoomSessionController.queueRemove(index)
+                                    current.entries().getOrNull(index) == record
+                                ) RoomSessionController.queueRemove(index)
                             }
                         } else playNow(entry, "now:$index")
                     }
@@ -1654,7 +1887,8 @@ object MusicApp : App {
                 Source.PRESETS -> SharedAccountClient.serverPlaylist?.tracks.orEmpty()
                 else -> backend.playlist.mapNotNull { it.toSharedTrackEntry() }
             }
-            if (tracks.isEmpty()) message(when (source) {
+            if (tracks.isEmpty()) message(
+                when (source) {
                 Source.SEARCH -> search.message.ifBlank { label("search_hint") }
                 Source.PRESETS -> label("jukebox.playlist.empty")
                 else -> label("empty")
@@ -1662,7 +1896,7 @@ object MusicApp : App {
             tracks.forEachIndexed { index, entry ->
                 item("track_$index") {
                     val title = (if (entry.vip()) "[VIP] " else "") + entry.title()
-                    track(AlbumArtworkCache.textureFor(entry), title, entry.artist())
+                    track({ AlbumArtworkCache.textureFor(entry) }, title, entry.artist())
                     line(formatTime(entry.durationSeconds().toFloat()), 26f, 6f)
                     if (server) {
                         if (source == Source.PRESETS) {
@@ -1677,8 +1911,10 @@ object MusicApp : App {
                             }
                         }
                     } else playNow(entry, "now:$index")
-                    tool("enqueue", if (server) Icons.arrow_foward else Icons.add,
-                        label(if (server) "jukebox.action.request" else "room.action.queue_add"), 44f) {
+                    tool(
+                        "enqueue", if (server) Icons.arrow_foward else Icons.add,
+                        label(if (server) "jukebox.action.request" else "room.action.queue_add"), 44f
+                    ) {
                         enqueue(entry, server)
                     }
                 }
@@ -1718,6 +1954,13 @@ object MusicApp : App {
         private fun createRoomProgressBar(durationSeconds: Float): SeekBarWidget {
             val progressBar = object : SeekBarWidget() {
                 init {
+                    lp {
+                        size(R.ui.music_player.room_progress_width, R.ui.music_player.progress_height)
+                        gravity(Gravity.CENTER)
+                    }
+
+                    setBarColors(R.ui.terminal_hud.background_color, R.ui.terminal_hud.primary_color)
+
                     setFrameUpdate {
                         if (!isDragging && durationSeconds > 0f) {
                             val progress = RoomSessionController.expectedPositionSeconds() / durationSeconds
@@ -1727,11 +1970,6 @@ object MusicApp : App {
                     }
                 }
             }
-            progressBar.lp {
-                size(96f, 6f)
-                gravity(Gravity.CENTER)
-            }
-            progressBar.setBarColors(TerminalHud.BACKGROUND_COLOR, TerminalHud.PRIMARY_COLOR)
             progressBar.seekListener(object : OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBarWidget, progress: Float, fromUser: Boolean) {}
 
@@ -1817,6 +2055,7 @@ object MusicApp : App {
                 RoomSessionController.roomState != null -> RoomSessionController.previousTrack()
                 isJukeboxPlayback() ->
                     OnlineMusicManager.notifyStatus(L10n["app.academy.music_player.transport.shared_hint"])
+
                 else -> runLocalControl { MusicPlayerBackend.getInstance().playPrevious() }
             }
         }
@@ -1828,6 +2067,7 @@ object MusicApp : App {
                     RoomSessionController.expectedPlaying() -> RoomSessionController.pausePlayback()
                     else -> RoomSessionController.resumePlayback()
                 }
+
                 isJukeboxPlayback() -> JukeboxSessionController.setSubscribed(false)
                 else -> runLocalControl { MusicPlayerBackend.getInstance().togglePlayPause() }
             }
@@ -1853,6 +2093,13 @@ object MusicApp : App {
                 override fun onMouseReleased(event: MouseEvent) {}
 
                 init {
+                    lp {
+                        size(R.ui.music_player.progress_width, R.ui.music_player.progress_height)
+                        gravity(Gravity.CENTER)
+                    }
+
+                    setBarColors(R.ui.terminal_hud.background_color, R.ui.terminal_hud.primary_color)
+
                     setFrameUpdate {
                         if (durationSeconds > 0f) {
                             val progress = JukeboxSessionController.expectedPositionSeconds() / durationSeconds
@@ -1862,11 +2109,6 @@ object MusicApp : App {
                     }
                 }
             }
-            progressBar.lp {
-                size(128f, 6f)
-                gravity(Gravity.CENTER)
-            }
-            progressBar.setBarColors(TerminalHud.BACKGROUND_COLOR, TerminalHud.PRIMARY_COLOR)
             return progressBar
         }
 
@@ -1918,9 +2160,9 @@ object MusicApp : App {
                                 width(0f)
                                 height(0f)
                                 gravity(Gravity.CENTER_LEFT)
+                                weight(1f)
                             }
 
-                            weight(1f)
                             scaleX = 0.62f
                             scaleY = 0.62f
                             gravity = Gravity.CENTER_LEFT

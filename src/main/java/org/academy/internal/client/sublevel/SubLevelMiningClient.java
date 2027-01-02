@@ -6,17 +6,17 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import org.academy.AcademyCraft;
 import org.academy.internal.common.network.SubLevelMiningProgressPacket;
-import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.internal.common.sublevel.SubLevelId;
+import org.jspecify.annotations.Nullable;
+import org.misaka.api.client.network.ClientReceiveContext;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Bounded server-authored crack stages for SubLevel projections; never predicts removal. */
-@EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(Dist.CLIENT)
 public final class SubLevelMiningClient {
     private static final int MAX_ENTRIES = 512;
     private static final long VISUAL_TTL = 100L;
@@ -32,14 +32,21 @@ public final class SubLevelMiningClient {
         if (ticks % 20 == 0) purge();
     }
 
-    public static void accept(SubLevelMiningProgressPacket packet) {
+    static void clear() {
+        ENTRIES.clear();
+    }
+
+    public static void accept(SubLevelMiningProgressPacket packet, ClientReceiveContext received) {
         var minecraft = Minecraft.getInstance();
-        if (minecraft.getConnection() == null || packet.getPacketListener() != minecraft.getConnection()) return;
-        SubLevelClientInteraction.accept(packet);
-        if (packet.id() == null) return;
+        if (minecraft.getConnection() == null || received.listener() != minecraft.getConnection()) return;
+        if (packet.id() == null) {
+            SubLevelClientInteraction.accept(packet);
+            return;
+        }
         var key = new Key(packet.actorEntityId(), packet.requestId(), packet.id(), packet.local());
         var entry = ENTRIES.get(key);
         if (entry != null && packet.sequence() <= entry.sequence) return;
+        SubLevelClientInteraction.accept(packet);
         if (entry == null) {
             if (ENTRIES.size() >= MAX_ENTRIES) return;
             entry = new Entry();
@@ -50,8 +57,7 @@ public final class SubLevelMiningClient {
         entry.updatedTick = ticks;
     }
 
-    /** Highest stage per local cell for one projection; empty when the state changed or expired. */
-    public static Map<BlockPos, Integer> cracks(SubLevelId id, NativeStructureView view) {
+    public static Map<BlockPos, Integer> cracks(@Nullable SubLevelId id, @Nullable NativeStructureView view) {
         var result = new HashMap<BlockPos, Integer>();
         if (id == null || view == null) return result;
         for (var entry : ENTRIES.entrySet()) {
@@ -61,7 +67,10 @@ public final class SubLevelMiningClient {
             if (value.stage < 0 || value.stage > 9) continue;
             if (ticks - value.updatedTick > VISUAL_TTL) continue;
             if (view.getBlockState(key.local).isAir()) continue;
-            result.merge(key.local, value.stage, Math::max);
+            var player = Minecraft.getInstance().player;
+            int stage = player != null && key.actor == player.getId()
+                    ? Math.max(value.stage, SubLevelClientInteraction.predictedStage(id, key.local)) : value.stage;
+            result.merge(key.local, stage, Math::max);
         }
         return result;
     }

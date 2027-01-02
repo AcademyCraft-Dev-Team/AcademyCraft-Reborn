@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -8,7 +10,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -37,7 +38,6 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.BioelectricSurgeData;
 import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.common.sounds.SkillSounds;
@@ -45,11 +45,7 @@ import org.academy.internal.server.world.level.storage.SkillDataSerializer;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Collections;
 import java.util.List;
@@ -155,8 +151,8 @@ public final class BioelectricOperation extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.BIOELECTRIC_OPERATION.get();
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
@@ -299,17 +295,11 @@ public final class BioelectricOperation extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.BIOELECTRIC_OPERATION_TOGGLE.get();
         }
     }
 }

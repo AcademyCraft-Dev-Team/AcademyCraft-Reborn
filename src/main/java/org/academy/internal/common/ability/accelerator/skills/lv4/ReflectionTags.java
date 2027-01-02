@@ -1,23 +1,18 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4;
 
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -146,8 +141,7 @@ public final class ReflectionTags {
         return value.length() <= MAX_TAG_BYTES && value.getBytes(StandardCharsets.UTF_8).length <= MAX_TAG_BYTES;
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActionPacket extends Packet<ServerGamePacketListenerImpl, ActionPacket> {
+    public static final class ActionPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ActionPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.LONG, p -> p.revision,
                 ByteBufCodecs.VAR_INT, p -> p.index,
@@ -166,15 +160,9 @@ public final class ReflectionTags {
         public static ActionPacket request() {
             return new ActionPacket(0, -1, false);
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActionPacket> getPacketType() {
-            return PacketTypes.REFLECTION_TAG_ACTION.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         private static final StreamCodec<ByteBuf, List<String>> TAGS =
                 ByteBufCodecs.stringUtf8(MAX_TAG_BYTES).apply(ByteBufCodecs.list(Entity.MAX_ENTITY_TAG_COUNT));
         private static final StreamCodec<ByteBuf, Snapshot> VIEW = StreamCodec.composite(
@@ -188,11 +176,6 @@ public final class ReflectionTags {
 
         SyncPacket(Snapshot view) {
             this.view = view;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.REFLECTION_TAG_SYNC.get();
         }
     }
 }

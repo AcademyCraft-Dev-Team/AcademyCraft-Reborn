@@ -1,20 +1,19 @@
 package org.academy.internal.common.ability.mentalout.skills.lv5;
 
+import org.academy.internal.common.ability.program.*;
 import com.google.gson.annotations.SerializedName;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import org.academy.AcademyCraft;
+import org.academy.internal.common.ability.program.migration.PrecisionProgramBookMigrator;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.skilldata.SkillData;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramBook;
-import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
-import org.academy.internal.common.ability.program.*;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.editor.PrecisionProgramExporter;
 import org.academy.internal.common.ability.program.migration.PrecisionProgramAliases;
-import org.academy.internal.common.ability.program.migration.PrecisionProgramBookMigrator;
-import org.academy.internal.common.skilldata.SkillData;
-import org.jspecify.annotations.NonNull;
+import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -22,9 +21,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Save-only codec for importing program books from the retired Mentalout placeholder skill.
- */
 public final class PrecisionOperation {
     private static final int SLOT_COUNT = AbilityProgramManager.SLOT_COUNT;
     private static final UUID LEGACY_OWNER = new UUID(0L, 0L);
@@ -32,40 +28,42 @@ public final class PrecisionOperation {
     private PrecisionOperation() {
     }
 
-    public static Data normalizeData(Data data) {
+    public static Data normalizeData(@Nullable Data data) {
         return normalizeData(LEGACY_OWNER, data);
     }
 
-    public static Data normalizeData(UUID ownerId, Data data) {
+    public static Data normalizeData(UUID ownerId, @Nullable Data data) {
         if (data == null) data = new Data();
-        if (data.cachedBook != null) return data;
-        if (data.encodedBook != null && !data.encodedBook.isBlank()) {
-            try {
-                var book = ProgramBookCodec.decode(Base64.getDecoder().decode(data.encodedBook)).bookIfValid();
-                if (book != null && validBook(book)) {
-                    data.installBook(book.resize(SLOT_COUNT));
-                    return data;
-                }
-            } catch (IllegalArgumentException ignored) {
-                // Fall through to the legacy slots. Corrupt program-book data never reaches the VM.
-            }
-        }
-        var migration = PrecisionProgramBookMigrator.migrate(ownerId, data);
-        data.installBook(migration.book());
+        data.programBook(ownerId);
         return data;
     }
 
-    public static Data normalizeLegacyData(Data data) {
+    private static ProgramBook loadBook(UUID ownerId, Data data) {
+        if (data.encodedBook != null && !data.encodedBook.isBlank()) {
+            try {
+                var book = ProgramBookCodec.decode(Base64.getDecoder().decode(data.encodedBook)).bookIfValid();
+                if (book != null && validBook(book)) return book;
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        return PrecisionProgramBookMigrator.migrate(ownerId, data).book();
+    }
+
+    public static Data normalizeLegacyData(@Nullable Data data) {
         if (data == null) data = new Data();
+        normalizeSlots(data);
+        return data;
+    }
+
+    private static ArrayList<PrecisionGraph> normalizeSlots(Data data) {
         var migrateFlow = data.schemaVersion == 1;
         var legacy = data.schemaVersion > 0 && data.schemaVersion < 3;
         data.revision = Math.max(0L, data.revision);
         var normalized = new ArrayList<PrecisionGraph>(4);
         var source = data.slots == null ? List.<PrecisionGraph>of() : data.slots;
         for (var slot = 0; slot < 4; slot++) {
-            var graph = slot < source.size() && source.get(slot) != null
-                    ? source.get(slot)
-                    : PrecisionGraph.EMPTY;
+            var graph = slot < source.size() ? source.get(slot) : null;
+            if (graph == null) graph = PrecisionGraph.EMPTY;
             if (migrateFlow) {
                 var migration = PrecisionGraph.migrateLegacy(graph);
                 normalized.add(migration.valid() ? migration.graph() : PrecisionGraph.EMPTY);
@@ -77,7 +75,7 @@ public final class PrecisionOperation {
         data.slots = normalized;
         if (legacy) data.revision++;
         if (data.schemaVersion < Data.SCHEMA_VERSION) data.schemaVersion = 3;
-        return data;
+        return normalized;
     }
 
     private static boolean validBook(ProgramBook book) {
@@ -102,14 +100,14 @@ public final class PrecisionOperation {
         @SerializedName("revision")
         private long revision;
         @SerializedName("slots")
-        private List<PrecisionGraph> slots = new ArrayList<>(List.of(
+        private @Nullable List<PrecisionGraph> slots = new ArrayList<>(List.of(
                 PrecisionGraph.EMPTY,
                 PrecisionGraph.EMPTY,
                 PrecisionGraph.EMPTY,
                 PrecisionGraph.EMPTY
         ));
         @SerializedName("programBook")
-        private String encodedBook = "";
+        private @Nullable String encodedBook = "";
         private transient @Nullable ProgramBook cachedBook;
 
         public long revision() {
@@ -121,23 +119,19 @@ public final class PrecisionOperation {
         }
 
         public ProgramBook programBook(UUID ownerId) {
-            normalizeData(ownerId, this);
-            return cachedBook;
+            return cachedBook != null ? cachedBook : installBook(loadBook(ownerId, this));
         }
 
         public @Nullable AbilityProgram program(UUID ownerId, int slot) {
             return programBook(ownerId).slot(Mth.clamp(slot, 0, SLOT_COUNT - 1)).program();
         }
 
-        public void replaceProgram(UUID ownerId, int slot, AbilityProgram program) {
+        public void replaceProgram(UUID ownerId, int slot, @Nullable AbilityProgram program) {
             var changed = programBook(ownerId).replaceSlot(
                     Mth.clamp(slot, 0, SLOT_COUNT - 1), program);
             installBook(changed);
         }
 
-        /**
-         * Legacy editor adapter. New runtime code should consume {@link #programBook(UUID)}.
-         */
         public PrecisionGraph slot(int slot) {
             var book = programBook(LEGACY_OWNER);
             var exported = PrecisionProgramExporter.export(book.slot(Mth.clamp(slot, 0, 3)).program());
@@ -145,14 +139,10 @@ public final class PrecisionOperation {
         }
 
         public PrecisionGraph legacySlot(int slot) {
-            normalizeLegacyData(this);
-            return slots.get(Mth.clamp(slot, 0, 3));
+            return normalizeSlots(this).get(Mth.clamp(slot, 0, 3));
         }
 
-        /**
-         * Legacy editor adapter. The next owner-aware read migrates all four slots as one book.
-         */
-        public void replaceSlot(int slot, PrecisionGraph graph) {
+        public void replaceSlot(int slot, @Nullable PrecisionGraph graph) {
             var validation = graph == null ? PrecisionGraph.EMPTY.validate() : graph.validate();
             if (!validation.valid()) throw new IllegalArgumentException(validation.diagnostic().name());
             var legacy = legacySnapshot();
@@ -177,21 +167,22 @@ public final class PrecisionOperation {
             return copy;
         }
 
-        private void installBook(ProgramBook book) {
+        private ProgramBook installBook(ProgramBook book) {
             book = PrecisionProgramAliases.canonicalize(book.resize(SLOT_COUNT));
             cachedBook = book;
             encodedBook = Base64.getEncoder().encodeToString(ProgramBookCodec.encode(book));
             revision = book.revision();
             schemaVersion = SCHEMA_VERSION;
             slots = null;
+            return book;
         }
 
         private ArrayList<PrecisionGraph> legacySnapshot() {
             if (cachedBook != null || encodedBook != null && !encodedBook.isBlank()) {
-                normalizeData(this);
+                var book = programBook(LEGACY_OWNER);
                 var legacy = new ArrayList<PrecisionGraph>(4);
                 for (var slot = 0; slot < 4; slot++) {
-                    var exported = PrecisionProgramExporter.export(cachedBook.slot(slot).program());
+                    var exported = PrecisionProgramExporter.export(book.slot(slot).program());
                     if (!exported.valid()) {
                         throw new IllegalStateException("Program cannot be represented by the legacy editor");
                     }
@@ -199,14 +190,12 @@ public final class PrecisionOperation {
                 }
                 return legacy;
             }
-            normalizeLegacyData(this);
-            return new ArrayList<>(slots);
+            return new ArrayList<>(normalizeSlots(this));
         }
 
         @Override
-        public @NonNull Identifier getType() {
+        public Identifier getType() {
             return ID;
         }
     }
-
 }

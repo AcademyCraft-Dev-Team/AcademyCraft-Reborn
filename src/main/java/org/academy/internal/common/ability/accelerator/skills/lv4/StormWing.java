@@ -1,11 +1,12 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import io.netty.buffer.ByteBuf;
 import org.academy.api.common.ability.WingControlIntent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
@@ -45,16 +46,11 @@ import org.academy.internal.common.ability.accelerator.skills.lv5.wing.BlackWing
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 
@@ -172,8 +168,8 @@ public final class StormWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.STORM_WING.get();
             if (!skill.isEnabled(player)) {
                 if (!skill.enableReplacingMaintenance(player, List.of(
@@ -199,8 +195,8 @@ public final class StormWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleControl(ControlPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleControl(ControlPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (isActive(player)) WingFlightRuntime.accept(player, Skills.STORM_WING.get(), packet.input);
         }
 
@@ -322,8 +318,7 @@ public final class StormWing extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ControlPacket extends Packet<ServerGamePacketListenerImpl, ControlPacket> {
+    public static final class ControlPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ControlPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> WingControlIntent.CODEC.encode(buf, packet.input),
                 buf -> new ControlPacket(WingControlIntent.CODEC.decode(buf)));
@@ -332,23 +327,13 @@ public final class StormWing extends Skill {
         public ControlPacket(WingControlIntent input) {
             this.input = input;
         }
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ControlPacket> getPacketType() {
-            return PacketTypes.STORM_WING_CONTROL.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.STORM_WING_TOGGLE.get();
         }
     }
 }

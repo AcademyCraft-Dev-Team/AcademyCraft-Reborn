@@ -139,7 +139,7 @@ public final class EntityControlApi {
                     Boolean accepted = CombatHealthAdapters.write(adapter, entity, writeTarget);
                     if (accepted != null) {
                         float actual = CombatHealthAdapters.current(adapter, entity);
-                        return accepted && Float.isFinite(actual) && Math.abs(actual - writeTarget) <= EPSILON;
+                        return accepted && matchesHealth(actual, writeTarget);
                     }
                 }
                 var reader = HEALTH_ACCESSORS.get(entity.getClass());
@@ -150,7 +150,7 @@ public final class EntityControlApi {
                         if (!Float.isFinite(stored) || Float.compare(stored, safeVisibleHealth(entity)) != 0) return false;
                         if (!stringSlot.write(entity, writeTarget)) return false;
                         float accepted = safeVisibleHealth(entity);
-                        return Float.isFinite(accepted) && Math.abs(accepted - writeTarget) <= EPSILON;
+                        return matchesHealth(accepted, writeTarget);
                     });
                     if (stringWrote) {
                         BossBarSuppressionBridge.syncBossBars(entity);
@@ -160,10 +160,6 @@ public final class EntityControlApi {
                 if (reader.shape().hasCandidates()) {
                     boolean calibratedWrote = HealthGetterStorage.writeCalibrated(entity, writeTarget);
                     if (calibratedWrote) {
-                        try {
-                            entity.getEntityData().set(LivingHealthDataAccessor.academy$healthAccessor(), writeTarget);
-                        } catch (Throwable ignored) {
-                        }
                         BossBarSuppressionBridge.syncBossBars(entity);
                         return true;
                     }
@@ -171,7 +167,7 @@ public final class EntityControlApi {
                 var accessor = reader.numeric();
                 boolean wrote = VectorDeviation.Server.runWithHealthWriteLimitBypassed(
                         () -> accessor.write(entity, writeTarget));
-                if (!wrote || Math.abs(getAuthoritativeHealth(entity) - writeTarget) > EPSILON) {
+                if (!wrote || !matchesHealth(getAuthoritativeHealth(entity), writeTarget)) {
                     try {
                         VectorDeviation.Server.runWithHealthWriteLimitBypassed(() -> {
                             entity.setHealth(writeTarget);
@@ -183,16 +179,14 @@ public final class EntityControlApi {
                 }
                 var observed = getAuthoritativeHealth(entity);
                 if (!wrote) return false;
-                if (Float.isFinite(observed) && Math.abs(observed - writeTarget) <= EPSILON) {
+                if (matchesHealth(observed, writeTarget)) {
                     BossBarSuppressionBridge.syncBossBars(entity);
                     return true;
                 }
                 if (!accessor.description.equals("vanilla")) return false;
-                // A replaced constant getter cannot acknowledge its setter. Verify the actual
-                // vanilla data item before issuing any receipt; custom pools retain their locator.
                 var stored = entity.getEntityData().get(
                         LivingHealthDataAccessor.academy$healthAccessor());
-                boolean ok = Float.isFinite(stored) && Math.abs(stored - writeTarget) <= EPSILON;
+                boolean ok = matchesHealth(stored, writeTarget);
                 if (ok) BossBarSuppressionBridge.syncBossBars(entity);
                 return ok;
             }));
@@ -239,7 +233,7 @@ public final class EntityControlApi {
             }
         }
         if (getTrueHealth(entity) > target) forceSetTrueHealth(entity, target);
-        return wrote && Math.abs(getTrueMaxHealth(entity) - target) <= EPSILON;
+        return wrote && matchesHealth(getTrueMaxHealth(entity), target);
     }
 
     public static void lockTrueHealth(@Nullable LivingEntity entity, double value) {
@@ -412,7 +406,7 @@ public final class EntityControlApi {
         else if (state.healthCapActive && getAuthoritativeHealth(entity) > state.healthCap) {
             forceSetTrueHealth(entity, state.healthCap);
         }
-        if (state.trueMaxHealthLocked && Math.abs(getTrueMaxHealth(entity) - state.trueMaxHealthLock) > EPSILON) {
+        if (state.trueMaxHealthLocked && !matchesHealth(getTrueMaxHealth(entity), (float) state.trueMaxHealthLock)) {
             setTrueMaxHealth(entity, state.trueMaxHealthLock);
         }
         if (state.locationLocked && matchesDimension(entity, state.dimensionId)) {
@@ -422,6 +416,12 @@ public final class EntityControlApi {
             }
         }
         if (entity.isRemoved() || !hasGuards(state)) STATES.remove(entity.getUUID(), state);
+    }
+
+    private static boolean matchesHealth(float actual, float expected) {
+        if (!Float.isFinite(actual) || !Float.isFinite(expected)) return false;
+        float tol = Math.max(EPSILON, Math.ulp(Math.max(Math.abs(actual), Math.abs(expected))) * 2.0f);
+        return Math.abs(actual - expected) <= tol;
     }
 
     private static boolean matchesDimension(LivingEntity entity, @Nullable String dimensionId) {

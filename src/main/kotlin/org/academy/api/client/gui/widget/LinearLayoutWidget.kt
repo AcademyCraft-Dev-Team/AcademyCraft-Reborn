@@ -1,12 +1,24 @@
 package org.academy.api.client.gui.widget
 
+import org.academy.api.client.gui.event.ScrollEvent
+import org.academy.AcademyCraft
+import org.academy.api.client.gui.event.EventType
+import org.academy.api.client.gui.event.InputEvent
+import org.academy.api.client.gui.event.MouseEvent
+import org.academy.api.client.gui.frame.UiSampleWindow
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
+import org.academy.api.client.gui.render.Canvas
+import org.academy.api.client.gui.render.RenderMode
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 
 open class LinearLayoutWidget : AbstractWidgetContainer() {
+    internal override val supportsChildLayout get() = true
+
     var orientation: Orientation = Orientation.VERTICAL
         set(value) {
             if (field != value) {
@@ -24,6 +36,134 @@ open class LinearLayoutWidget : AbstractWidgetContainer() {
     protected var weightSum: Float = -1.0f
     protected var gravity: Int = Gravity.START or Gravity.TOP
     private var totalLength = 0f
+    var boundedRowHeight: Float = 0f
+        set(value) {
+            require(value.isFinite() && value >= 0f)
+            if (field == value) return
+            if (value == 0f) {
+                for (row in children.values) if (row is AbstractWidget) row.rowCacheOwner?.remove(row)
+            }
+            field = value
+            requestLayout()
+        }
+    var targetedMouseMove: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+    private var rowIndex: List<AbstractWidget>? = null
+
+    internal override fun onChildPlacementChanged() {
+        rowIndex = null
+    }
+
+    override fun requestLayout() {
+        super.requestLayout()
+        if (!hasPendingChildLayout) rowIndex = null
+    }
+
+    override fun onLayout() {
+        if (partialLayout != null) {
+            forEachVisibleLayoutChild { child, _ ->
+                child.layout(child.x, child.y, child.x + child.measuredWidth, child.y + child.measuredHeight)
+            }
+            return
+        }
+        if (orientation == Orientation.VERTICAL) {
+            layoutVertical()
+        } else {
+            layoutHorizontal()
+        }
+        rowIndex = buildRowIndex()
+    }
+
+    private fun buildRowIndex(): List<AbstractWidget>? {
+        if (boundedRowHeight == 0f && !targetedMouseMove) return null
+        if (orientation != Orientation.VERTICAL || parent !is ScrollPanelWidget || spacing != 0f || children.isEmpty()) {
+            return null
+        }
+        val rows = ArrayList<AbstractWidget>(children.size)
+        val first = children.values.first()
+        val step = first.height
+        if (step <= 0f || !step.isFinite() || boundedRowHeight != 0f && step != boundedRowHeight) return null
+        for (row in children.values) {
+            if (row !is AbstractWidget || !row.isVisible() || row.height != step || row.y != first.y + rows.size * step ||
+                row.translationX != 0f || row.translationY != 0f || row.scaleX != 1f || row.scaleY != 1f ||
+                row.rotation != 0f || row is WidgetContainer && !row.clipChildren
+            ) return null
+            val lp = row.layoutParams
+            if (lp.marginTop != 0f || lp.marginBottom != 0f || lp.marginLeft != 0f || lp.marginRight != 0f) return null
+            rows.add(row)
+        }
+        return rows
+    }
+
+    override fun renderChildren(context: Canvas) {
+        if (boundedRowHeight == 0f || AcademyCraft.DEBUG_UI) {
+            super.renderChildren(context)
+            return
+        }
+        val budget = rowCacheBudget
+        val rows = rowIndex
+        val clip = context.currentScissor()
+        val pose = context.pose().last().pose()
+        if (rows == null || clip == null || !clipChildren || parent !is ScrollPanelWidget ||
+            context.mode == RenderMode.REFERENCE || !pose.isFinite ||
+            pose.m01() != 0f || pose.m10() != 0f || pose.m00() == 0f || pose.m11() == 0f
+        ) {
+            for (row in children.values) {
+                renderChild(context, row)
+                if (row is AbstractWidget) {
+                    if (context.mode == RenderMode.REFERENCE) {
+                        row.rowCacheOwner?.remove(row)
+                        row.discardDrawing()
+                    } else {
+                        budget.touch(row)
+                        budget.trim()
+                    }
+                }
+            }
+            return
+        }
+        val viewport = context.viewport
+        val pixels = viewport.pixels(clip)
+        if (pixels.isEmpty) return
+        val firstY = rows.first().y
+        fun rowAt(pixel: Int) = ((viewport.logicalY(pixel) - pose.m31()) / pose.m11() - firstY) / boundedRowHeight
+        val a = rowAt(pixels.top)
+        val b = rowAt(pixels.bottom)
+        val start = floor(minOf(a, b)).toInt().coerceIn(0, rows.size)
+        val end = ceil(maxOf(a, b)).toInt().coerceIn(0, rows.size)
+        UiSampleWindow.count("rowVisits", end - start)
+        for (index in start until end) {
+            val row = rows[index]
+            renderChild(context, row)
+            budget.touch(row)
+        }
+        budget.trim()
+    }
+
+    override fun pointerCandidates(mouseX: Double, mouseY: Double): List<Widget>? {
+        if (!targetedMouseMove || !clipChildren || parent !is ScrollPanelWidget) return null
+        val rows = rowIndex ?: return null
+        val local = localPointer(mouseX, mouseY) ?: return emptyList()
+        val first = rows.first()
+        val index = floor((local.y - first.y) / first.height).toInt()
+        return listOfNotNull(rows.getOrNull(index))
+    }
+
+    override fun eventChildren(event: InputEvent): List<Widget>? {
+        if (event is ScrollEvent) return if (boundedRowHeight > 0f) pointerCandidates(event.x, event.y) else null
+        if (event !is MouseEvent) return null
+        return when (event.type) {
+            EventType.MOUSE_MOVED -> pointerCandidates(event.x, event.y)
+            EventType.MOUSE_PRESSED ->
+                if (boundedRowHeight > 0f) pointerCandidates(event.x, event.y) else null
+
+            else -> null
+        }
+    }
 
     override fun generateDefaultLayoutParams(): WidgetContainer.LayoutParams {
         if (orientation == Orientation.HORIZONTAL) {
@@ -43,12 +183,28 @@ open class LinearLayoutWidget : AbstractWidgetContainer() {
     }
 
     override fun onMeasure(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
+        val changed = partialLayout
+        if (changed != null) {
+            if (changed.all { it.canKeepAllocation(widthMeasureSpec, heightMeasureSpec) } &&
+                changed.all { it.remeasureAtFixedSize() }
+            ) return
+            requireFullLayout()
+        }
         if (orientation == Orientation.VERTICAL) {
             measureVertical(widthMeasureSpec, heightMeasureSpec)
         } else {
             measureHorizontal(widthMeasureSpec, heightMeasureSpec)
         }
     }
+
+    private fun AbstractWidget.canKeepAllocation(widthSpec: MeasureSpec, heightSpec: MeasureSpec): Boolean {
+        if (this !is AbstractWidgetContainer || !hasPendingChildLayout || !isVisible() || !measuredExactly) return false
+        val lp = layoutParams
+        return lp.widthMode.isDefinite(widthSpec) && lp.heightMode.isDefinite(heightSpec)
+    }
+
+    private fun SizeMode.isDefinite(spec: MeasureSpec) =
+        this == SizeMode.FIXED || this != SizeMode.WRAP_CONTENT && spec.mode == MeasureSpec.Mode.EXACTLY
 
     fun measureVertical(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
         measureAlongAxis(false, widthMeasureSpec, heightMeasureSpec)
@@ -67,31 +223,20 @@ open class LinearLayoutWidget : AbstractWidgetContainer() {
         var totalWeight = 0.0f
         var visibleChildCount = 0
         var hasMatchParentCross = false
+        val containerLp = layoutParams
 
         for (child in children.values) {
             if (!child.isVisible()) continue
             visibleChildCount++
             val lp = child.layoutParams as LayoutParams
             totalWeight += lp.weight
-            if (lp.crossMode(horizontal) == SizeMode.MATCH_PARENT) {
-                hasMatchParentCross = true
-            }
-        }
-
-        val containerLp = layoutParams
-        val crossMode = crossSpec.mode
-        var allFillParent = true
-
-        for (child in children.values) {
-            if (!child.isVisible()) continue
+            if (lp.crossMode(horizontal) == SizeMode.MATCH_PARENT) hasMatchParentCross = true
             measureChild(child, widthMeasureSpec, heightMeasureSpec)
-            val lp = child.layoutParams as LayoutParams
             totalLength += child.measuredMain(horizontal) + lp.mainStartMargin(horizontal) + lp.mainEndMargin(horizontal)
             maxCross = max(
                 maxCross,
                 child.measuredCross(horizontal) + lp.crossStartMargin(horizontal) + lp.crossEndMargin(horizontal)
             )
-            allFillParent = allFillParent and (lp.mainMode(horizontal) == SizeMode.MATCH_PARENT)
         }
 
         if (visibleChildCount > 0) {
@@ -105,7 +250,9 @@ open class LinearLayoutWidget : AbstractWidgetContainer() {
 
         if (remainingSpace != 0f && totalWeight > 0) {
             val actualWeightSum = if (weightSum > 0) weightSum else totalWeight
-            allFillParent = true
+            totalLength = 0f
+            maxCross = 0f
+            var finalVisibleChildCount = 0
 
             for (child in children.values) {
                 if (!child.isVisible()) continue
@@ -122,16 +269,9 @@ open class LinearLayoutWidget : AbstractWidgetContainer() {
                     )
                     child.measureWithAxis(horizontal, childMainSpec, childCrossSpec)
                 }
-                allFillParent = allFillParent and (lp.mainMode(horizontal) == SizeMode.MATCH_PARENT)
-            }
-
-            totalLength = 0f
-            maxCross = 0f
-            var finalVisibleChildCount = 0
-            for (child in children.values) {
-                if (!child.isVisible()) continue
-                val lp = child.layoutParams as LayoutParams
-                totalLength += child.measuredMain(horizontal) + lp.mainStartMargin(horizontal) + lp.mainEndMargin(horizontal)
+                totalLength += child.measuredMain(horizontal) + lp.mainStartMargin(horizontal) + lp.mainEndMargin(
+                    horizontal
+                )
                 maxCross = max(
                     maxCross,
                     child.measuredCross(horizontal) + lp.crossStartMargin(horizontal) + lp.crossEndMargin(horizontal)
@@ -147,8 +287,9 @@ open class LinearLayoutWidget : AbstractWidgetContainer() {
         }
 
         val finalCross: Float = resolveSize(maxCross, crossSpec)
-        if (hasMatchParentCross && crossMode != MeasureSpec.Mode.UNSPECIFIED) {
-            val innerCross = finalCross - containerLp.crossPaddingStart(horizontal) - containerLp.crossPaddingEnd(horizontal)
+        if (hasMatchParentCross && crossSpec.mode != MeasureSpec.Mode.UNSPECIFIED) {
+            val innerCross =
+                finalCross - containerLp.crossPaddingStart(horizontal) - containerLp.crossPaddingEnd(horizontal)
             for (child in children.values) {
                 if (!child.isVisible()) continue
                 val lp = child.layoutParams as LayoutParams
@@ -165,14 +306,6 @@ open class LinearLayoutWidget : AbstractWidgetContainer() {
             setMeasuredDimension(finalMain, finalCross)
         } else {
             setMeasuredDimension(finalCross, finalMain)
-        }
-    }
-
-    override fun onLayout() {
-        if (orientation == Orientation.VERTICAL) {
-            layoutVertical()
-        } else {
-            layoutHorizontal()
         }
     }
 
@@ -195,9 +328,7 @@ open class LinearLayoutWidget : AbstractWidgetContainer() {
         val availableWidth = width - paddingLeft - paddingRight
         var first = true
 
-        for (child in children.values) {
-            if (!child.isVisible()) continue
-
+        forEachVisibleLayoutChild { child, _ ->
             val childLp = child.layoutParams as LayoutParams
             val childWidth = child.measuredWidth
             val childHeight = child.measuredHeight
@@ -243,8 +374,7 @@ open class LinearLayoutWidget : AbstractWidgetContainer() {
         val availableHeight = height - paddingTop - paddingBottom
         var first = true
 
-        for (child in children.values) {
-            if (!child.isVisible()) continue
+        forEachVisibleLayoutChild { child, _ ->
             if (!first) currentX += spacing
 
             val childLp = child.layoutParams as LayoutParams
@@ -293,25 +423,16 @@ open class LinearLayoutWidget : AbstractWidgetContainer() {
     fun getLayoutWeightSum(): Float = weightSum
 
     class LayoutParams : WidgetContainer.LayoutParams {
-        var weight: Float = 0f
-
         constructor()
 
-        constructor(source: WidgetContainer.LayoutParams) : super(source) {
-            if (source is LayoutParams) {
-                weight = source.weight
-            }
-        }
+        constructor(source: WidgetContainer.LayoutParams) : super(source)
 
-        fun weight(weight: Float): LayoutParams {
+        override fun weight(weight: Float): LayoutParams {
             this.weight = weight
             return this
         }
     }
 }
-
-private fun WidgetContainer.LayoutParams.mainMode(horizontal: Boolean): SizeMode =
-    if (horizontal) widthMode else heightMode
 
 private fun WidgetContainer.LayoutParams.crossMode(horizontal: Boolean): SizeMode =
     if (horizontal) heightMode else widthMode

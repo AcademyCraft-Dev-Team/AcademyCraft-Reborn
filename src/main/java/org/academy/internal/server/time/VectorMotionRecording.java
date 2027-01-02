@@ -1,5 +1,6 @@
 package org.academy.internal.server.time;
 
+import org.jspecify.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -27,7 +28,7 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
     private final TemporalTimeline timeline;
     private final List<TemporalMotion> frames = new ArrayList<>();
     private VectorTimeClaims.Claim control;
-    private VectorMotionPath path;
+    private @Nullable VectorMotionPath path;
     private int cursor;
     private boolean forward;
     private int sampled;
@@ -114,7 +115,7 @@ final class VectorMotionRecording extends VectorTimeRuntime.Session implements V
                 || target.position().distanceToSqr(expected) > 1.0e-8) return false;
         if (sampled == now()) return true;
         sampled = now();
-        if (forward) return move(path.project(frames.get(++cursor))) && cursor < frames.size() - 1;
+        if (forward) return path != null && move(path.project(frames.get(++cursor))) && cursor < frames.size() - 1;
         for (int i = 0; i < 2 && cursor > 0; i++) {
             if (!move(frames.get(--cursor))) return false;
         }

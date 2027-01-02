@@ -43,6 +43,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -737,6 +738,7 @@ public final class StructureCaptureCoordinator {
             }
         }
         var transfer = new BlockStructureTransferState(false);
+        var eroded = new HashMap<BlockPos, StructureBlockData>();
         try {
             for (int index = 0; index < capture.positions.size(); index++) {
                 var position = capture.positions.get(index);
@@ -752,6 +754,8 @@ public final class StructureCaptureCoordinator {
                     }
                     throw new IllegalStateException("Source changed during removal at " + position);
                 }
+                var image = capture.data.get(index);
+                if (image.erosion().isPresent()) eroded.put(position, image);
                 transfer.writeCell(capture.host, position, Blocks.AIR.defaultBlockState(), null,
                         HOST_UPDATE_FLAGS);
             }
@@ -762,6 +766,14 @@ public final class StructureCaptureCoordinator {
                     capture.host, capture.positions);
         } catch (RuntimeException failure) {
             boolean restored = transfer.rollback(capture.host, HOST_UPDATE_FLAGS);
+            if (restored) {
+                for (var entry : eroded.entrySet()) {
+                    if (!StructureCellPayload.restoreMaterial(capture.host, entry.getKey(), entry.getValue())) {
+                        restored = false;
+                        break;
+                    }
+                }
+            }
             // Even an incomplete rollback must publish the actual surviving world state.
             StructureHostBlockUpdates.publish(
                     capture.host, capture.positions);

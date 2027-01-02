@@ -3,20 +3,14 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.common.CommonHooks;
 
 import java.util.ArrayList;
 
-/** Releases unsupported decoration when mining removes the body's final collision cell. */
 final class SubLevelDetachedContents {
-    private SubLevelDetachedContents() {}
+    private SubLevelDetachedContents() {
+    }
 
-    /**
-     * Called inside the mining output scope, so ordinary neighbor/loot callbacks and every
-     * BlockDropsEvent still publish once at the structure's host-space position.
-     * Protected leftovers remain in the plot and can be selected again.
-     */
     static void dropIfMassless(SubLevelRuntime runtime, SubLevel subLevel, ServerPlayer actor) {
         var storage = runtime.storage();
         var level = storage.level();
@@ -34,18 +28,20 @@ final class SubLevelDetachedContents {
         for (var local : remaining) {
             var position = storage.worldPosition(subLevel.plot(), local);
             var state = level.getBlockState(position);
-            if (state.isAir()) continue; // An earlier support update may already have dropped it.
+            if (state.isAir()) continue;
             if (!state.getCollisionShape(level, position).isEmpty()) return;
             var hostPosition = BlockPos.containing(subLevel.pose().localToWorldPoint(Vec3.atCenterOf(local)));
             var host = runtime.host();
             if (actor.level() != host || !actor.isAlive() || actor.isRemoved()) return;
             if (!host.mayInteract(actor, hostPosition)
-                    || !SubLevelMiningRules.canMine(actor, level, position, state, level.getBlockEntity(position))) continue;
-            var event = new BreakBlockEvent(level, position, state, actor);
-            if (NeoForge.EVENT_BUS.post(event).isCanceled()) continue;
+                    || !SubLevelMiningRules.canMine(actor, level, position, state, level.getBlockEntity(position)))
+                continue;
+            if (CommonHooks.fireBlockBreak(level, actor.gameMode.getGameModeForPlayer(), actor, position, state).isCanceled())
+                continue;
             if (actor.level() != host || !actor.isAlive() || actor.isRemoved()) return;
             if (level.getBlockState(position) != state || !host.mayInteract(actor, hostPosition)
-                    || !SubLevelMiningRules.canMine(actor, level, position, state, level.getBlockEntity(position))) continue;
+                    || !SubLevelMiningRules.canMine(actor, level, position, state, level.getBlockEntity(position)))
+                continue;
             level.destroyBlock(position, !actor.preventsBlockDrops(), actor);
         }
     }

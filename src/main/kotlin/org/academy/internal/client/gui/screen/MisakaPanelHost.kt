@@ -5,12 +5,8 @@ import org.academy.api.client.gui.widget.*
 import org.academy.internal.common.network.misaka.MisakaNetManageDataPacket
 import org.academy.internal.common.network.misaka.MisakaPanelDataPacket
 import org.academy.internal.common.world.entity.misaka.WanderStyle
-import java.util.UUID
+import java.util.*
 
-/**
- * Host surface for Misaka panel page extracts. Implemented by [MisakaNetworkPanelScreen]
- * (no global singletons).
- */
 internal interface MisakaPanelHost {
     val data: MisakaPanelDataPacket
     val screenTitle: String
@@ -24,7 +20,7 @@ internal interface MisakaPanelHost {
     var manageYourSatisfaction: Float
     var managePriorityAllocatedMsk: Float
     var manageSharedAllocatedMsk: Float
-    /** Integrated network: player UUID → percent. Empty when unintegrated (alloc tab locked). */
+
     var manageIntegrated: Boolean
     var localPlayerPercents: MutableMap<UUID, Int>
     val allocSeekBars: MutableMap<UUID, SeekBarWidget>
@@ -35,7 +31,7 @@ internal interface MisakaPanelHost {
     var allocTabContent: FrameLayoutWidget
     var allocRowsHost: LinearLayoutWidget
     var membersTabContent: FrameLayoutWidget
-    /** Current manage-page sister rows (source of truth for selection / rebuild). */
+
     var manageSisters: List<MisakaNetManageDataPacket.SisterSummary>
     var sistersRows: LinearLayoutWidget
     var selectedSisterUuid: UUID?
@@ -55,6 +51,7 @@ internal interface MisakaPanelHost {
     var membersAccessLabel: TextWidget
     var memberTargetLabel: TextWidget
     var membersPermHintLabel: TextWidget
+    var labelCyclePermission: TextWidget
     var memberCycleButton: ButtonWidget
     var memberGrantButton: ButtonWidget
     var memberRevokeButton: ButtonWidget
@@ -64,7 +61,7 @@ internal interface MisakaPanelHost {
     var manageCanEditMembers: Boolean
     var memberNameInput: TextInputWidget
     var memberPermIndex: Int
-    /** Player name currently targeted by grant/revoke (empty = no target). */
+
     var selectedMemberName: String
 
     val sistersRowsInitialized: Boolean
@@ -91,10 +88,10 @@ internal interface MisakaPanelHost {
     fun sectionLabel(text: String): TextWidget
     fun sectionRule(): FillWidget
     fun styleButton(style: WanderStyle): ButtonWidget
-    fun textActionButton(text: String, onClick: () -> Unit): ButtonWidget
+    fun textActionButton(text: String, bindLabel: (TextWidget) -> Unit = {}, onClick: () -> Unit): ButtonWidget
     fun setWanderAnchor()
     fun actionBackground(selected: Boolean): StateListDrawable
-    fun createSubmenuTopBar(titleText: String): LinearLayoutWidget
+    fun createSubmenuTopBar(titleText: String, bindTitle: (TextWidget) -> Unit = {}): LinearLayoutWidget
     fun manageMenuEntry(): ButtonWidget
     fun bindMenuEntry(): ButtonWidget
     fun wirelessStyleNodeRow(

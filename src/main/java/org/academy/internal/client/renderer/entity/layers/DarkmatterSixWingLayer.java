@@ -14,9 +14,15 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import org.academy.AcademyCraft;
+import org.academy.api.client.render.AvatarBackPose;
+import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.vfxgraph.shape.HumanoidSurfacePose;
 import org.academy.internal.client.animation.SixWingMotion;
+import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.client.animation.WingFlightAnimationTimeline;
 import org.academy.internal.client.time.TemporalPresentationClock;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.SixWingFlightState;
@@ -26,13 +32,17 @@ import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.WeakHashMap;
 
+@EventBusSubscriber(Dist.CLIENT)
 public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
     private static final Identifier MODEL = AcademyCraft.academy("entity/darkmatter_six_wings");
     private static final Identifier ATLAS = AcademyCraft.academy("textures/entity/darkmatter_six_wings.png");
-    private static final DataTicket<SixWingMotion.Frame> FRAME = DataTicket.create("academy:six_wing_frame", SixWingMotion.Frame.class);
+    private static final DataTicket<WingSample> FRAME = DataTicket.create("academy:six_wing_frame", WingSample.class);
+    private static final WingSample HIDDEN = new WingSample(null);
     private static final Map<Avatar, SixWingMotion> MOTIONS = new WeakHashMap<>();
-    private @Nullable BakedGeoModel baked;
-    private @Nullable SixWingMesh mesh;
+    private static @Nullable BakedGeoModel baked;
+    private static @Nullable SixWingMesh mesh;
+
+    private record WingSample(SixWingMotion.@Nullable Frame frame) {}
 
     public DarkmatterSixWingLayer(RenderLayerParent<AvatarRenderState, PlayerModel> renderer) {
         super(renderer);
@@ -57,7 +67,7 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
     public static void apply(Avatar actor, AvatarRenderState state, SixWingMotion.@Nullable Frame frame) {
         var client = Minecraft.getInstance();
         boolean insideActor = client.getCameraEntity() == actor && client.options.getCameraType().isFirstPerson();
-        state.addGeckolibData(FRAME, insideActor ? null : frame);
+        state.addGeckolibData(FRAME, insideActor || frame == null ? HIDDEN : new WingSample(frame));
     }
 
     private static boolean groundUnderLowerWings(Avatar actor) {
@@ -81,17 +91,46 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
 
     @Override
     public void submit(PoseStack poses, SubmitNodeCollector collector, int light, AvatarRenderState state, float yaw, float pitch) {
-        var frame = state.getGeckolibData(FRAME);
-        if (frame == null || state.isInvisible) return;
+        var sample = state.getGeckolibData(FRAME);
+        if (sample == null || sample.frame() == null || state.isInvisible) return;
         var body = HumanoidSurfacePose.get(state.id);
+        if (body == null) return;
+        AvatarBackPose.markWingsSubmitted(state.id);
+        poses.pushPose();
+        poses.mulPose(body[HumanoidSurfacePose.BODY]);
+        draw(poses, collector, light, sample.frame());
+        poses.popPose();
+    }
+
+    @SubscribeEvent
+    public static void renderMissingLayers(LevelRenderEvent event) {
+        for (var avatar : AvatarBackPose.entries()) {
+            if (avatar.wingsSubmitted()) continue;
+            var state = avatar.state();
+            var sample = state.getGeckolibData(FRAME);
+            var frame = sample == null ? sampleMissing(state, event.getPartialTick()) : sample.frame();
+            if (frame == null) continue;
+            var poses = new PoseStack();
+            poses.mulPose(avatar.torso());
+            draw(poses, event.getSubmitNodeCollector(), state.lightCoords, frame);
+            AvatarBackPose.markWingsSubmitted(state.id);
+        }
+    }
+
+    private static SixWingMotion.@Nullable Frame sampleMissing(AvatarRenderState state, float partialTick) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !(level.getEntity(state.id) instanceof Avatar actor)) return null;
+        if (!MOTIONS.containsKey(actor) && !actor.getData(AttachmentTypes.DARKMATTER_SIX_WINGS.get())) return null;
+        return sample(actor, WingFlightAnimationClient.sample(actor, partialTick));
+    }
+
+    private static void draw(PoseStack poses, SubmitNodeCollector collector, int light, SixWingMotion.Frame frame) {
         var model = GeckoLibResources.getBakedModels().cache().get(MODEL);
-        if (body == null || model == null) return;
+        if (model == null) return;
         if (baked != model || mesh == null) {
             mesh = new SixWingMesh(model);
             baked = model;
         }
-        poses.pushPose();
-        poses.mulPose(body[HumanoidSurfacePose.BODY]);
         poses.translate(0, 4f/16, 2.5f/16);
         poses.scale(-1, -1, 1);
         poses.translate(0, -6f/16, 0);
@@ -99,6 +138,5 @@ public final class DarkmatterSixWingLayer extends RenderLayer<AvatarRenderState,
         int color = Math.round(frame.opening()*255)<<24 | 0xffffff;
         collector.submitCustomGeometry(poses, RenderTypes.entityTranslucent(ATLAS), (pose, buffer) ->
                 geometry.render(frame, pose, buffer, light, color));
-        poses.popPose();
     }
 }

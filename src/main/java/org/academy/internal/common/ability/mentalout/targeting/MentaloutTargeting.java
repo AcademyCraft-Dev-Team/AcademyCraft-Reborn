@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.mentalout.targeting;
 
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.common.ability.program.ProgramReach;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -10,20 +12,17 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.entitycontrol.ControlDestination;
+import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
 import org.academy.api.server.ability.WorldBlockTargets;
 import org.academy.api.server.ability.program.ProgramSpacePolicy;
-import org.academy.internal.common.ability.program.ProgramReach;
-import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
-import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
 public final class MentaloutTargeting {
-    static final double MAX_RANGE = 16.0;
     public static final double MAX_SIGHT_RANGE = 64.0;
     public static final double PROFICIENCY_MAX_SIGHT_RANGE = 80.0;
-
+    static final double MAX_RANGE = 16.0;
     private static final double PROJECTED_SIGHT_RANGE = 4095.0;
 
     private MentaloutTargeting() {
@@ -75,7 +74,6 @@ public final class MentaloutTargeting {
         return findLookedAtLiving(player, range, PROFICIENCY_MAX_SIGHT_RANGE, false);
     }
 
-    /** Validates a target against the same extended range used by target misidentification. */
     public static boolean isValidExtendedTarget(
             ServerPlayer player,
             LivingEntity target,
@@ -84,13 +82,17 @@ public final class MentaloutTargeting {
         return isValidTarget(player, target, range, PROFICIENCY_MAX_SIGHT_RANGE);
     }
 
+    private static double sightRange(double requested, double maximum) {
+        return Math.clamp(Double.isFinite(requested) ? requested : maximum, 1.0, maximum);
+    }
+
     private static @Nullable LivingEntity findLookedAtLiving(
             ServerPlayer player,
             double range,
             double maximumRange,
             boolean skipPvpProtectedPlayers
     ) {
-        range = Math.clamp(Double.isFinite(range) ? range : maximumRange, 1.0, maximumRange);
+        range = sightRange(range, maximumRange);
         var level = player.level();
         var eye = player.getEyePosition();
         var look = player.getLookAngle();
@@ -138,7 +140,7 @@ public final class MentaloutTargeting {
         var projected = pvpActor != null && ProgramSpacePolicy.canProject(pvpActor);
         var maximum = pvpActor == null ? PROFICIENCY_MAX_SIGHT_RANGE
                 : projected ? PROJECTED_SIGHT_RANGE : ProgramReach.query(pvpActor).resolve().maximumRadius();
-        range = Math.clamp(Double.isFinite(range) ? range : maximum, 1.0, maximum);
+        range = sightRange(range, maximum);
         var level = observer.level();
         var eye = observer.getEyePosition();
         var look = observer.getLookAngle();
@@ -158,8 +160,8 @@ public final class MentaloutTargeting {
             entityRayEnd = hit.position();
             destination = hit.terrainBlock() != null && hit.normal() != null
                     && (!projected || (hasChunkAt(level, hit.terrainBlock())
-                            && level instanceof ServerLevel serverLevel
-                            && serverLevel.mayInteract(pvpActor, hit.terrainBlock())))
+                    && level instanceof ServerLevel serverLevel
+                    && serverLevel.mayInteract(pvpActor, hit.terrainBlock())))
                     ? Vec3.atBottomCenterOf(hit.terrainBlock()).add(hit.normal()) : null;
         }
         LivingEntity living = null;
@@ -230,7 +232,7 @@ public final class MentaloutTargeting {
             double range,
             double maximumRange
     ) {
-        range = Math.clamp(Double.isFinite(range) ? range : maximumRange, 1.0, maximumRange);
+        range = sightRange(range, maximumRange);
         return target != player
                 && target.isAlive()
                 && !target.isRemoved()

@@ -4,7 +4,6 @@ import com.google.gson.JsonParser
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.GpuFormat
-import com.mojang.blaze3d.systems.RenderSystem
 import net.minecraft.client.Screenshot
 import org.academy.api.client.gui.widget.FrameLayoutWidget
 import org.academy.api.client.gui.widget.WidgetContainer
@@ -57,7 +56,6 @@ private class SkyStrikeCaptureApp(private val root: Path) : EditorApp {
         VfxBlocks.registerAll(metadata, blocks)
     }
 
-    override fun onFrame(partialTick: Float) { RenderSystem.executePendingTasks() }
     override fun createRoot(): WidgetContainer = FrameLayoutWidget()
     override fun quitRequested() = index >= shots.size && !waiting
 

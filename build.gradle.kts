@@ -482,7 +482,7 @@ dependencies {
     compat(libs.jade)
     compat(libs.jei)
 
-    apiAndJarJar(libs.misaka)
+    apiAndJarJar(project(":misaka-network"))
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

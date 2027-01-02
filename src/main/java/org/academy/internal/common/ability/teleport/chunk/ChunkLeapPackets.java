@@ -1,50 +1,33 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
-import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
-import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
-import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.structure.StructureRef;
-
-
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import org.jspecify.annotations.Nullable;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.structure.StructureRef;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodViewClient;
 import org.academy.internal.client.ability.teleport.ChunkLeapTransition;
-import org.academy.internal.common.network.PacketTypes;
+import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
+import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
+import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Wire protocol for 区块跃迁.
- *
- * <p>Layout: C2S requests are view management (which chunks the client is looking at), swap
- * commits, and single-entity teleports. S2C payloads are the map raster (one texel per chunk),
- * entity markers, and operation results. All list lengths and coordinates are clamped on decode so
- * a malformed packet cannot drive the server into a degenerate operation.
- */
 public final class ChunkLeapPackets {
-    private static boolean clientInitialized;
-
-    /** Coarse entity category, used to pick a map marker icon client-side. */
     public static final byte CAT_HOSTILE = 0;
     public static final byte CAT_PASSIVE = 1;
     public static final byte CAT_NEUTRAL = 2;
@@ -53,6 +36,10 @@ public final class ChunkLeapPackets {
     public static final byte CAT_PROJECTILE = 5;
     public static final byte CAT_OTHER = 6;
     public static final byte CATEGORY_COUNT = 7;
+    private static boolean clientInitialized;
+
+    private ChunkLeapPackets() {
+    }
 
     public static void initClient() {
         if (clientInitialized) return;
@@ -64,14 +51,48 @@ public final class ChunkLeapPackets {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    private ChunkLeapPackets() {
+    private static void writeStructure(ByteBuf buf, @Nullable ProgramStructureReference structure) {
+        buf.writeBoolean(structure != null);
+        if (structure == null) return;
+        var reference = structure.reference();
+        writeUuid(buf, reference.id());
+        Identifier.STREAM_CODEC.encode(buf, reference.dimension());
+        Identifier.STREAM_CODEC.encode(buf, reference.backend());
+        buf.writeLong(reference.generation());
+        writeUuid(buf, structure.runtimeId());
     }
 
-    // ------------------------------------------------------------------ C2S
+    private static @Nullable ProgramStructureReference readStructure(ByteBuf buf) {
+        if (!buf.readBoolean()) return null;
+        var id = readUuid(buf);
+        var dimension = Identifier.STREAM_CODEC.decode(buf);
+        var backend = Identifier.STREAM_CODEC.decode(buf);
+        return new ProgramStructureReference(new StructureRef(id, dimension, backend, buf.readLong()), readUuid(buf));
+    }
 
-    /** Tells the server which chunk rectangle of which dimension the client currently has open. */
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ViewRequestPacket extends Packet<ServerGamePacketListenerImpl, ViewRequestPacket> {
+    private static void writeNullableUuid(ByteBuf buf, @Nullable UUID uuid) {
+        buf.writeBoolean(uuid != null);
+        if (uuid != null) writeUuid(buf, uuid);
+    }
+
+    private static @Nullable UUID readNullableUuid(ByteBuf buf) {
+        return buf.readBoolean() ? readUuid(buf) : null;
+    }
+
+    static void writeUuid(ByteBuf buf, UUID uuid) {
+        buf.writeLong(uuid.getMostSignificantBits());
+        buf.writeLong(uuid.getLeastSignificantBits());
+    }
+
+    static UUID readUuid(ByteBuf buf) {
+        return new UUID(buf.readLong(), buf.readLong());
+    }
+
+    static int clampCoord(int value) {
+        return Math.clamp(value, -30_000_000, 30_000_000);
+    }
+
+    public static final class ViewRequestPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ViewRequestPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ChunkLeapRegion.STREAM_CODEC.encode(buf, packet.region);
@@ -91,10 +112,6 @@ public final class ChunkLeapPackets {
             this(region, epoch, 0);
         }
 
-        /**
-         * @param entityRefreshTicks requested entity-marker cadence in ticks; {@code 0} means "server
-         *                           default". The server clamps whatever arrives.
-         */
         public ViewRequestPacket(ChunkLeapRegion region, int epoch, int entityRefreshTicks) {
             this.region = region;
             this.epoch = epoch;
@@ -112,16 +129,9 @@ public final class ChunkLeapPackets {
         public int entityRefreshTicks() {
             return entityRefreshTicks;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ViewRequestPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_VIEW_REQUEST.get();
-        }
     }
 
-    /** Drops the receiver's view lease for a dimension (page closed, or map closed). */
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ViewReleasePacket extends Packet<ServerGamePacketListenerImpl, ViewReleasePacket> {
+    public static final class ViewReleasePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ViewReleasePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> ByteBufCodecs.STRING_UTF8.encode(buf, packet.dimensionId),
                 buf -> new ViewReleasePacket(ByteBufCodecs.STRING_UTF8.decode(buf)));
@@ -135,26 +145,13 @@ public final class ChunkLeapPackets {
         public String dimensionId() {
             return dimensionId;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ViewReleasePacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_VIEW_RELEASE.get();
-        }
     }
 
-    /**
-     * Commits a swap between the source selection and the same shape re-anchored at the target.
-     *
-     * <p>Only one shape is sent. The target is defined as "these offsets, at that origin", so the two
-     * sides are equal in count and identical in layout by construction — the client cannot request an
-     * unequal or mismatched swap, and the player never has to re-draw the target by hand.
-     */
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SwapRequestPacket extends Packet<ServerGamePacketListenerImpl, SwapRequestPacket> {
+    public static final class SwapRequestPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SwapRequestPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.opId);
-                    // Source selection: dimension, origin, and the shared offset list.
+
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.source.dimension().identifier().toString());
                     ByteBufCodecs.VAR_INT.encode(buf, packet.source.originChunkX());
                     ByteBufCodecs.VAR_INT.encode(buf, packet.source.originChunkZ());
@@ -163,7 +160,7 @@ public final class ChunkLeapPackets {
                         ByteBufCodecs.VAR_INT.encode(buf, offset.dx());
                         ByteBufCodecs.VAR_INT.encode(buf, offset.dz());
                     }
-                    // Target: destination dimension and origin only.
+
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.targetDimension.identifier().toString());
                     ByteBufCodecs.VAR_INT.encode(buf, packet.targetOriginX);
                     ByteBufCodecs.VAR_INT.encode(buf, packet.targetOriginZ);
@@ -219,7 +216,6 @@ public final class ChunkLeapPackets {
             return source;
         }
 
-        /** The target selection: the source shape re-anchored at the requested origin. */
         public ChunkLeapSelection target() {
             return source.anchoredAt(targetDimension, new ChunkPos(targetOriginX, targetOriginZ));
         }
@@ -227,20 +223,9 @@ public final class ChunkLeapPackets {
         public boolean movePlayers() {
             return movePlayers;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SwapRequestPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_SWAP.get();
-        }
     }
-    /**
-     * Asks to send the requesting player to a map position of their own choosing.
-     *
-     * <p>Only the target is carried: the server resolves the column against its own blocks and picks a safe
-     * standing place, so the client cannot name a position inside terrain.
-     */
-    @PacketTarget(ThreadType.SERVER)
-    public static final class PlayerTeleportPacket extends Packet<ServerGamePacketListenerImpl, PlayerTeleportPacket> {
+
+    public static final class PlayerTeleportPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, PlayerTeleportPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.dimensionId);
@@ -273,15 +258,9 @@ public final class ChunkLeapPackets {
         public int blockZ() {
             return blockZ;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, PlayerTeleportPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_PLAYER_TELEPORT.get();
-        }
     }
-    /** Moves an advertised entity by UUID, or uses the legacy physical structure request. */
-    @PacketTarget(ThreadType.SERVER)
-    public static final class EntityTeleportPacket extends Packet<ServerGamePacketListenerImpl, EntityTeleportPacket> {
+
+    public static final class EntityTeleportPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, EntityTeleportPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     var entityUuid = packet.entityUuid;
@@ -332,20 +311,6 @@ public final class ChunkLeapPackets {
         private final @Nullable ProgramStructureReference structure;
         private final boolean alignDirection;
 
-        public static EntityTeleportPacket forEntity(UUID opId, UUID entityUuid, String sourceDimensionId,
-                                                     String targetDimensionId, int targetX, int targetZ) {
-            return new EntityTeleportPacket(Objects.requireNonNull(opId), Objects.requireNonNull(entityUuid),
-                    Objects.requireNonNull(sourceDimensionId), -1, Objects.requireNonNull(targetDimensionId),
-                    targetX, 0, targetZ, null, false);
-        }
-
-        public static EntityTeleportPacket forStructure(UUID opId, int entityId, String dimensionId,
-                                                         int targetX, int targetZ, ProgramStructureReference structure,
-                                                         boolean alignDirection) {
-            return new EntityTeleportPacket(opId, null, null, entityId, dimensionId,
-                    targetX, 0, targetZ, structure, alignDirection);
-        }
-
         public EntityTeleportPacket(int entityId, String dimensionId, int targetX, int targetY, int targetZ) {
             this(entityId, dimensionId, targetX, targetY, targetZ, null, false);
         }
@@ -370,6 +335,20 @@ public final class ChunkLeapPackets {
             this.alignDirection = alignDirection;
         }
 
+        public static EntityTeleportPacket forEntity(UUID opId, UUID entityUuid, String sourceDimensionId,
+                                                     String targetDimensionId, int targetX, int targetZ) {
+            return new EntityTeleportPacket(Objects.requireNonNull(opId), Objects.requireNonNull(entityUuid),
+                    Objects.requireNonNull(sourceDimensionId), -1, Objects.requireNonNull(targetDimensionId),
+                    targetX, 0, targetZ, null, false);
+        }
+
+        public static EntityTeleportPacket forStructure(UUID opId, int entityId, String dimensionId,
+                                                        int targetX, int targetZ, ProgramStructureReference structure,
+                                                        boolean alignDirection) {
+            return new EntityTeleportPacket(opId, null, null, entityId, dimensionId,
+                    targetX, 0, targetZ, structure, alignDirection);
+        }
+
         public @Nullable UUID opId() {
             return opId;
         }
@@ -382,15 +361,18 @@ public final class ChunkLeapPackets {
             return sourceDimensionId;
         }
 
-        public @Nullable ProgramStructureReference structure() { return structure; }
-        public boolean alignDirection() { return alignDirection; }
+        public @Nullable ProgramStructureReference structure() {
+            return structure;
+        }
 
-        /** Legacy marker ID; ordinary requests must be resolved by {@link #entityUuid()}. */
+        public boolean alignDirection() {
+            return alignDirection;
+        }
+
         public int entityId() {
             return entityId;
         }
 
-        /** Destination dimension in both request forms. */
         public String dimensionId() {
             return dimensionId;
         }
@@ -406,25 +388,12 @@ public final class ChunkLeapPackets {
         public int targetZ() {
             return targetZ;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, EntityTeleportPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_ENTITY_TELEPORT.get();
-        }
     }
 
-    // ------------------------------------------------------------------ S2C
-
-    /** One sampled chunk: absolute chunk coordinates plus its {@code detail×detail} ARGB texels. */
     public record Tile(int chunkX, int chunkZ, int[] texels) {
     }
 
-    /**
-     * One map raster batch. Only sampled (loaded) chunks are included; the client renders everything
-     * else as a placeholder, so unloaded chunks cost nothing on the wire.
-     */
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class TilesPacket extends Packet<ClientPacketListener, TilesPacket> {
+    public static final class TilesPacket implements Clientbound {
         public static final int MAX_TILES = 32;
         public static final int MAX_TEXELS_PER_TILE = ChunkLeapRegion.MAX_CHUNKS;
 
@@ -482,19 +451,8 @@ public final class ChunkLeapPackets {
         public List<Tile> tiles() {
             return tiles;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, TilesPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_TILES.get();
-        }
     }
 
-    /**
-     * One entity on the map.
-     *
-     * <p>Ordinary entities carry a UUID for teleport selection; physical structures carry a structure reference
-     * instead. The separate player ID remains available for skin lookup.
-     */
     public record Marker(int entityId, byte category, int typeId, int blockX, int blockZ,
                          @Nullable UUID playerId, @Nullable ProgramStructureReference structure,
                          @Nullable UUID entityUuid) {
@@ -535,14 +493,14 @@ public final class ChunkLeapPackets {
                     structure == null ? playerId : null);
         }
     }
-    /** Entity markers for the currently viewed area; rate-limited server-side. */
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class EntitiesPacket extends Packet<ClientPacketListener, EntitiesPacket> {
+
+    public static final class EntitiesPacket implements Clientbound {
         public static final int MAX_MARKERS = 512;
 
         public static final StreamCodec<ByteBuf, EntitiesPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.dimensionId);
+                    ByteBufCodecs.VAR_INT.encode(buf, packet.epoch);
                     ByteBufCodecs.VAR_INT.encode(buf, packet.markers.size());
                     for (var marker : packet.markers) {
                         Marker.CODEC.encode(buf, marker);
@@ -550,21 +508,28 @@ public final class ChunkLeapPackets {
                 },
                 buf -> {
                     var dimensionId = ByteBufCodecs.STRING_UTF8.decode(buf);
+                    var epoch = ByteBufCodecs.VAR_INT.decode(buf);
                     var count = ChunkLeapRegion.clamp(
                             ByteBufCodecs.VAR_INT.decode(buf), 0, MAX_MARKERS);
                     var markers = new ArrayList<Marker>(count);
                     for (var i = 0; i < count; i++) {
                         markers.add(Marker.CODEC.decode(buf));
                     }
-                    return new EntitiesPacket(dimensionId, markers);
+                    return new EntitiesPacket(dimensionId, epoch, markers);
                 });
 
+        private final int epoch;
         private final String dimensionId;
         private final List<Marker> markers;
 
-        public EntitiesPacket(String dimensionId, List<Marker> markers) {
+        public EntitiesPacket(String dimensionId, int epoch, List<Marker> markers) {
+            this.epoch = epoch;
             this.dimensionId = dimensionId;
             this.markers = List.copyOf(markers);
+        }
+
+        public int epoch() {
+            return epoch;
         }
 
         public String dimensionId() {
@@ -574,16 +539,9 @@ public final class ChunkLeapPackets {
         public List<Marker> markers() {
             return markers;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, EntitiesPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_ENTITIES.get();
-        }
     }
 
-    /** Result of a swap request; {@code affected} lists chunks whose map texels are now stale. */
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SwapResultPacket extends Packet<ClientPacketListener, SwapResultPacket> {
+    public static final class SwapResultPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SwapResultPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.opId);
@@ -633,16 +591,9 @@ public final class ChunkLeapPackets {
         public List<ChunkLeapRegion> affected() {
             return affected;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, SwapResultPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_SWAP_RESULT.get();
-        }
     }
 
-    /** Teleport result, correlated by operation ID for ordinary entity requests. */
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class TeleportResultPacket extends Packet<ClientPacketListener, TeleportResultPacket> {
+    public static final class TeleportResultPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, TeleportResultPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeNullableUuid(buf, packet.opId);
@@ -677,24 +628,14 @@ public final class ChunkLeapPackets {
         public String reasonKey() {
             return reasonKey;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, TeleportResultPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_TELEPORT_RESULT.get();
-        }
     }
 
-    /** Ordered immediately before a carrier's position or respawn, independent of the map UI. */
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class TravelPacket extends Packet<ClientPacketListener, TravelPacket> {
-        public enum Phase { BEGIN, BEGIN_SWAP, TERRAIN_SENT, CANCEL }
-
+    public static final class TravelPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, TravelPacket> CODEC = StreamCodec.composite(
                 Identifier.STREAM_CODEC, TravelPacket::destination,
                 ByteBufCodecs.idMapper(i -> Phase.values()[i], Phase::ordinal), TravelPacket::phase, TravelPacket::new);
         private final Identifier destination;
         private final Phase phase;
-
         public TravelPacket(Identifier destination, Phase phase) {
             this.destination = destination;
             this.phase = phase;
@@ -708,29 +649,30 @@ public final class ChunkLeapPackets {
             return phase;
         }
 
-        @Override
-        public PacketType<ClientPacketListener, TravelPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_TRAVEL.get();
-        }
+        public enum Phase {BEGIN, BEGIN_SWAP, TERRAIN_SENT, CANCEL}
     }
 
-    /** Load progress for the currently viewed rectangle. */
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ViewStatusPacket extends Packet<ClientPacketListener, ViewStatusPacket> {
+    public static final class ViewStatusPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ViewStatusPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, ViewStatusPacket::dimensionId,
+                ByteBufCodecs.VAR_INT, ViewStatusPacket::epoch,
                 ByteBufCodecs.VAR_INT, ViewStatusPacket::loaded,
                 ByteBufCodecs.VAR_INT, ViewStatusPacket::total,
                 ViewStatusPacket::new);
 
+        private final int epoch;
         private final String dimensionId;
         private final int loaded;
         private final int total;
-
-        public ViewStatusPacket(String dimensionId, int loaded, int total) {
+        public ViewStatusPacket(String dimensionId, int epoch, int loaded, int total) {
+            this.epoch = epoch;
             this.dimensionId = dimensionId;
             this.loaded = Math.max(0, loaded);
             this.total = Math.max(0, total);
+        }
+
+        public int epoch() {
+            return epoch;
         }
 
         public String dimensionId() {
@@ -744,22 +686,9 @@ public final class ChunkLeapPackets {
         public int total() {
             return total;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, ViewStatusPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_VIEW_STATUS.get();
-        }
     }
 
-    /**
-     * Destination preload progress for an in-flight swap.
-     *
-     * <p>Sent while both swap regions are being pulled into memory, and once more with {@code ready}
-     * set. The map screen shows this so the player can tell "still loading" from "stuck", which matters
-     * because the server only performs the swap after the load completes.
-     */
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class PreloadStatusPacket extends Packet<ClientPacketListener, PreloadStatusPacket> {
+    public static final class PreloadStatusPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, PreloadStatusPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     writeUuid(buf, packet.opId);
@@ -808,43 +737,35 @@ public final class ChunkLeapPackets {
         public int total() {
             return total;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, PreloadStatusPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_PRELOAD_STATUS.get();
-        }
     }
 
-    // ------------------------------------------------------------------ inspect
-
-    /**
-     * Asks what a chunk actually contains.
-     *
-     * <p>The map shows colors sampled from real blocks; this reports the blocks themselves, which is
-     * what a player needs in order to decide whether a target is worth swapping to. It works in any
-     * dimension, including ones the client holds no level for, because the server reads its own chunks.
-     */
-    @PacketTarget(ThreadType.SERVER)
-    public static final class InspectRequestPacket extends Packet<ServerGamePacketListenerImpl, InspectRequestPacket> {
+    public static final class InspectRequestPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, InspectRequestPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.dimensionId);
+                    ByteBufCodecs.VAR_INT.encode(buf, packet.epoch);
                     ByteBufCodecs.VAR_INT.encode(buf, packet.chunkX);
                     ByteBufCodecs.VAR_INT.encode(buf, packet.chunkZ);
                 },
                 buf -> new InspectRequestPacket(
                         ByteBufCodecs.STRING_UTF8.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf),
                         clampCoord(ByteBufCodecs.VAR_INT.decode(buf)),
                         clampCoord(ByteBufCodecs.VAR_INT.decode(buf))));
 
+        private final int epoch;
         private final String dimensionId;
         private final int chunkX;
         private final int chunkZ;
-
-        public InspectRequestPacket(String dimensionId, int chunkX, int chunkZ) {
+        public InspectRequestPacket(String dimensionId, int epoch, int chunkX, int chunkZ) {
+            this.epoch = epoch;
             this.dimensionId = dimensionId;
             this.chunkX = chunkX;
             this.chunkZ = chunkZ;
+        }
+
+        public int epoch() {
+            return epoch;
         }
 
         public String dimensionId() {
@@ -858,21 +779,15 @@ public final class ChunkLeapPackets {
         public int chunkZ() {
             return chunkZ;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, InspectRequestPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_INSPECT_REQUEST.get();
-        }
     }
 
-    /** Result of an inspect request; mirrors {@code ChunkLeapInspector.Report}. */
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class InspectResultPacket extends Packet<ClientPacketListener, InspectResultPacket> {
+    public static final class InspectResultPacket implements Clientbound {
         public static final int MAX_PALETTE = 5;
 
         public static final StreamCodec<ByteBuf, InspectResultPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.dimensionId);
+                    ByteBufCodecs.VAR_INT.encode(buf, packet.epoch);
                     ByteBufCodecs.VAR_INT.encode(buf, packet.chunkX);
                     ByteBufCodecs.VAR_INT.encode(buf, packet.chunkZ);
                     ByteBufCodecs.BOOL.encode(buf, packet.loaded);
@@ -888,6 +803,7 @@ public final class ChunkLeapPackets {
                 },
                 buf -> {
                     var dimensionId = ByteBufCodecs.STRING_UTF8.decode(buf);
+                    var epoch = ByteBufCodecs.VAR_INT.decode(buf);
                     var chunkX = clampCoord(ByteBufCodecs.VAR_INT.decode(buf));
                     var chunkZ = clampCoord(ByteBufCodecs.VAR_INT.decode(buf));
                     var loaded = ByteBufCodecs.BOOL.decode(buf);
@@ -902,10 +818,11 @@ public final class ChunkLeapPackets {
                                 ByteBufCodecs.STRING_UTF8.decode(buf),
                                 ByteBufCodecs.VAR_INT.decode(buf)));
                     }
-                    return new InspectResultPacket(dimensionId, chunkX, chunkZ, loaded, surfaceBlock,
+                    return new InspectResultPacket(dimensionId, epoch, chunkX, chunkZ, loaded, surfaceBlock,
                             surfaceY, biome, entityCount, palette);
                 });
 
+        private final int epoch;
         private final String dimensionId;
         private final int chunkX;
         private final int chunkZ;
@@ -915,10 +832,10 @@ public final class ChunkLeapPackets {
         private final String biome;
         private final int entityCount;
         private final List<ChunkLeapInspector.BlockTally> palette;
-
-        public InspectResultPacket(String dimensionId, int chunkX, int chunkZ, boolean loaded,
+        public InspectResultPacket(String dimensionId, int epoch, int chunkX, int chunkZ, boolean loaded,
                                    @Nullable String surfaceBlock, int surfaceY, @Nullable String biome, int entityCount,
                                    List<ChunkLeapInspector.BlockTally> palette) {
+            this.epoch = epoch;
             this.dimensionId = dimensionId;
             this.chunkX = chunkX;
             this.chunkZ = chunkZ;
@@ -930,10 +847,14 @@ public final class ChunkLeapPackets {
             this.palette = List.copyOf(palette);
         }
 
-        public static InspectResultPacket from(ChunkLeapInspector.Report report) {
-            return new InspectResultPacket(report.dimensionId(), report.chunkX(), report.chunkZ(),
+        public static InspectResultPacket from(int epoch, ChunkLeapInspector.Report report) {
+            return new InspectResultPacket(report.dimensionId(), epoch, report.chunkX(), report.chunkZ(),
                     report.loaded(), report.surfaceBlock(), report.surfaceY(), report.biome(),
                     report.entityCount(), report.palette());
+        }
+
+        public int epoch() {
+            return epoch;
         }
 
         public String dimensionId() {
@@ -971,23 +892,9 @@ public final class ChunkLeapPackets {
         public List<ChunkLeapInspector.BlockTally> palette() {
             return palette;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, InspectResultPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_INSPECT_RESULT.get();
-        }
     }
-    // ------------------------------------------------------------------ god view
 
-    /**
-     * Asks to see the real terrain at a location, or to stop.
-     *
-     * <p>Not a request for a picture: the server moves the client chunk-cache window to the target and
-     * streams the real chunks there, so the ordinary renderer can draw them from a detached camera. The
-     * client only needs the coordinates.
-     */
-    @PacketTarget(ThreadType.SERVER)
-    public static final class GodViewRequestPacket extends Packet<ServerGamePacketListenerImpl, GodViewRequestPacket> {
+    public static final class GodViewRequestPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, GodViewRequestPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.dimensionId);
@@ -1028,21 +935,9 @@ public final class ChunkLeapPackets {
         public boolean enter() {
             return enter;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, GodViewRequestPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_GOD_VIEW_REQUEST.get();
-        }
     }
 
-    /**
-     * Reports that the god view is ready (or has ended), and where the camera should sit.
-     *
-     * <p>The client must not move its camera until the chunks have actually been sent, or it would look at
-     * empty space for a moment.
-     */
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class GodViewStatusPacket extends Packet<ClientPacketListener, GodViewStatusPacket> {
+    public static final class GodViewStatusPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, GodViewStatusPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.dimensionId);
@@ -1085,12 +980,6 @@ public final class ChunkLeapPackets {
             return active;
         }
 
-        /**
-         * Whether the target is in the dimension the client already holds.
-         *
-         * <p>A client keeps one level at a time, so terrain can only be shown in place when this is true;
-         * otherwise the camera would be looking at another dimension from inside this one.
-         */
         public boolean sameDimension() {
             return sameDimension;
         }
@@ -1106,13 +995,7 @@ public final class ChunkLeapPackets {
         public int blockZ() {
             return blockZ;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, GodViewStatusPacket> getPacketType() {
-            return PacketTypes.CHUNK_LEAP_GOD_VIEW_STATUS.get();
-        }
     }
-    // ------------------------------------------------------------------ handlers
 
     public static final class Client {
         private Client() {
@@ -1138,7 +1021,6 @@ public final class ChunkLeapPackets {
             ChunkMapClientState.acceptViewStatus(packet);
         }
 
-
         @SubscribePacket
         public static void handlePreloadStatus(PreloadStatusPacket packet) {
             ChunkMapClientState.acceptPreloadStatus(packet);
@@ -1159,7 +1041,6 @@ public final class ChunkLeapPackets {
             ChunkMapClientState.acceptInspectResult(packet);
         }
 
-
         @SubscribePacket
         public static void handleGodViewStatus(GodViewStatusPacket packet) {
             ChunkLeapGodViewClient.onStatus(packet);
@@ -1171,25 +1052,25 @@ public final class ChunkLeapPackets {
         }
 
         @SubscribePacket
-        public static void handleViewRequest(ViewRequestPacket packet) {
-            ChunkMapViewService.onViewRequest(packet.getPacketListener().getPlayer(), packet);
+        public static void handleViewRequest(ViewRequestPacket packet, ServerReceiveContext received) {
+            ChunkMapViewService.onViewRequest(received.player(), packet);
         }
 
         @SubscribePacket
-        public static void handleViewRelease(ViewReleasePacket packet) {
-            ChunkMapViewService.onViewRelease(packet.getPacketListener().getPlayer(), packet);
+        public static void handleViewRelease(ViewReleasePacket packet, ServerReceiveContext received) {
+            ChunkMapViewService.onViewRelease(received.player(), packet);
         }
 
         @SubscribePacket
-        public static void handleSwap(SwapRequestPacket packet) {
-            ChunkSwapService.onSwapRequest(packet.getPacketListener().getPlayer(), packet);
+        public static void handleSwap(SwapRequestPacket packet, ServerReceiveContext received) {
+            ChunkSwapService.onSwapRequest(received.player(), packet);
         }
 
         @SubscribePacket
-        public static void handleEntityTeleport(EntityTeleportPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleEntityTeleport(EntityTeleportPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (packet.entityUuid() == null && packet.structure() == null) {
-                // A numeric marker ID alone is never enough to select an ordinary entity.
+
                 MisakaNetworkServer.send(player, new TeleportResultPacket(false, "chunk_leap.reason.entity_missing"));
                 return;
             }
@@ -1197,62 +1078,18 @@ public final class ChunkLeapPackets {
         }
 
         @SubscribePacket
-        public static void handlePlayerTeleport(PlayerTeleportPacket packet) {
-            ChunkSwapService.onPlayerTeleport(packet.getPacketListener().getPlayer(), packet);
+        public static void handlePlayerTeleport(PlayerTeleportPacket packet, ServerReceiveContext received) {
+            ChunkSwapService.onPlayerTeleport(received.player(), packet);
         }
 
         @SubscribePacket
-        public static void handleInspectRequest(InspectRequestPacket packet) {
-            ChunkSwapService.onInspectRequest(packet.getPacketListener().getPlayer(), packet);
+        public static void handleInspectRequest(InspectRequestPacket packet, ServerReceiveContext received) {
+            ChunkSwapService.onInspectRequest(received.player(), packet);
         }
-
 
         @SubscribePacket
-        public static void handleGodViewRequest(GodViewRequestPacket packet) {
-            ChunkSwapService.onGodViewRequest(packet.getPacketListener().getPlayer(), packet);
+        public static void handleGodViewRequest(GodViewRequestPacket packet, ServerReceiveContext received) {
+            ChunkSwapService.onGodViewRequest(received.player(), packet);
         }
-    }
-
-    // ------------------------------------------------------------------ helpers
-
-    private static void writeStructure(ByteBuf buf, @Nullable ProgramStructureReference structure) {
-        buf.writeBoolean(structure != null);
-        if (structure == null) return;
-        var reference = structure.reference();
-        writeUuid(buf, reference.id());
-        Identifier.STREAM_CODEC.encode(buf, reference.dimension());
-        Identifier.STREAM_CODEC.encode(buf, reference.backend());
-        buf.writeLong(reference.generation());
-        writeUuid(buf, structure.runtimeId());
-    }
-
-    private static @Nullable ProgramStructureReference readStructure(ByteBuf buf) {
-        if (!buf.readBoolean()) return null;
-        var id = readUuid(buf);
-        var dimension = Identifier.STREAM_CODEC.decode(buf);
-        var backend = Identifier.STREAM_CODEC.decode(buf);
-        return new ProgramStructureReference(new StructureRef(id, dimension, backend, buf.readLong()), readUuid(buf));
-    }
-
-    private static void writeNullableUuid(ByteBuf buf, @Nullable UUID uuid) {
-        buf.writeBoolean(uuid != null);
-        if (uuid != null) writeUuid(buf, uuid);
-    }
-
-    private static @Nullable UUID readNullableUuid(ByteBuf buf) {
-        return buf.readBoolean() ? readUuid(buf) : null;
-    }
-
-    static void writeUuid(ByteBuf buf, UUID uuid) {
-        buf.writeLong(uuid.getMostSignificantBits());
-        buf.writeLong(uuid.getLeastSignificantBits());
-    }
-
-    static UUID readUuid(ByteBuf buf) {
-        return new UUID(buf.readLong(), buf.readLong());
-    }
-
-    static int clampCoord(int value) {
-        return Math.clamp(value, -30_000_000, 30_000_000);
     }
 }

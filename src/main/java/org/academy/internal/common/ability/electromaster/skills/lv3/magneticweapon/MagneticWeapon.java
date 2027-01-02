@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3.magneticweapon;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -10,7 +12,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -38,8 +39,8 @@ import org.academy.internal.client.render.vfx.ElectromasterWeaponVfxClient;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
@@ -48,11 +49,7 @@ import org.academy.internal.common.world.entity.skill.MagneticWeaponBladeMotion;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Comparator;
 import java.util.Map;
@@ -172,8 +169,8 @@ public class MagneticWeapon extends Skill {
         }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (isActive(player)) {
                 forceDisable(player);
                 return;
@@ -278,7 +275,7 @@ public class MagneticWeapon extends Skill {
             if (pendingAttack == null && attackCooldown <= 0) {
                 var level = player.level();
                 var milestone = skill.getEffectiveProficiencyMilestone(player);
-                var radius = skill.scaledRange(player, milestone >= 2 ? 20.0f : RADIUS);
+                    var radius = ForcedEvolution.phase(player).range * skill.scaledRange(player, milestone >= 2 ? 20.0f : RADIUS);
                 if (milestone >= 3 && player.tickCount % 20 == 0 && interceptProjectile(level, stack)) {
                     syncData();
                     return;
@@ -446,17 +443,11 @@ public class MagneticWeapon extends Skill {
         );
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.MAGNETIC_WEAPON_TOGGLE.get();
         }
     }
 }

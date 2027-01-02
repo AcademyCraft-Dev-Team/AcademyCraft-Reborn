@@ -1,262 +1,124 @@
 package org.academy.api.client.gui.dsl
 
+import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.SizeMode
-import org.academy.api.client.gui.widget.LinearLayoutWidget
 import org.academy.api.client.gui.widget.Widget
 import org.academy.api.client.gui.widget.WidgetContainer
 
-fun Widget.lp(init: WidgetContainer.LayoutParams.() -> Unit): Widget {
-    if (layoutParams === WidgetContainer.LayoutParams.NONE) {
-        layoutParams = WidgetContainer.LayoutParams()
-    }
-    init(layoutParams)
-    return this
+typealias WidgetStyle<T> = T.() -> Unit
+
+fun <T : Widget> WidgetStyle<T>.then(next: WidgetStyle<T>): WidgetStyle<T> = {
+    this@then(this)
+    next()
 }
 
-fun Widget.size(width: Float, height: Float): Widget {
-    lp {
-        this.width = width
-        this.height = height
-        widthMode = SizeMode.FIXED
-        heightMode = SizeMode.FIXED
-    }
-    return this
+fun <T : Widget> T.lp(
+    width: Float? = null,
+    height: Float? = null,
+    gravity: Int? = null,
+    weight: Float? = null,
+    init: WidgetContainer.LayoutParams.() -> Unit = {}
+): T = lp {
+    if (width != null) this.width(width)
+    if (height != null) this.height(height)
+    if (gravity != null) this.gravity(gravity)
+    if (weight != null) this.weight(weight)
+    init()
 }
 
-fun Widget.width(width: Float): Widget {
-    lp {
-        this.width = width
-        widthMode = SizeMode.FIXED
-    }
-    return this
-}
-
-fun Widget.height(height: Float): Widget {
-    lp {
-        this.height = height
-        heightMode = SizeMode.FIXED
-    }
-    return this
-}
-
-fun Widget.widthMode(widthMode: SizeMode): Widget {
-    lp {
-        this.widthMode = widthMode
+fun <T : Widget> T.lp(init: WidgetContainer.LayoutParams.() -> Unit): T {
+    val current = layoutParams
+    if (current === WidgetContainer.LayoutParams.NONE) {
+        layoutParams = WidgetContainer.LayoutParams().apply(init)
+    } else {
+        val before = WidgetContainer.LayoutParams(current)
+        current.init()
+        if (!current.sameLayout(before)) requestLayout()
     }
     return this
 }
 
-fun Widget.heightMode(heightMode: SizeMode): Widget {
-    lp {
-        this.heightMode = heightMode
-    }
-    return this
-}
+fun WidgetContainer.LayoutParams.matchWidth() = widthMode(SizeMode.MATCH_PARENT)
 
-fun Widget.sizeMode(sizeMode: SizeMode): Widget {
-    sizeMode(sizeMode, sizeMode)
-    return this
-}
+fun WidgetContainer.LayoutParams.matchHeight() = heightMode(SizeMode.MATCH_PARENT)
 
-fun Widget.sizeMode(widthMode: SizeMode, heightMode: SizeMode): Widget {
-    lp {
-        this.widthMode = widthMode
-        this.heightMode = heightMode
-    }
-    return this
-}
+fun WidgetContainer.LayoutParams.wrapContent() = sizeMode(SizeMode.WRAP_CONTENT)
 
-fun Widget.matchWidth(): Widget {
-    lp { widthMode = SizeMode.MATCH_PARENT }
-    return this
-}
+fun WidgetContainer.LayoutParams.at(x: Int, y: Int, width: Int, height: Int) =
+    at(x.toFloat(), y.toFloat(), width.toFloat(), height.toFloat())
 
-fun Widget.matchHeight(): Widget {
-    lp { heightMode = SizeMode.MATCH_PARENT }
-    return this
-}
+fun WidgetContainer.LayoutParams.at(x: Float, y: Float, width: Float, height: Float) =
+    size(width, height).gravity(Gravity.TOP_LEFT).margin(x, y, 0f, 0f)
 
-fun Widget.matchParent(): Widget {
-    lp {
-        widthMode = SizeMode.MATCH_PARENT
-        heightMode = SizeMode.MATCH_PARENT
-    }
-    return this
-}
+fun Widget.size(width: Float, height: Float): Widget = lp { size(width, height) }
 
-fun Widget.weight(weight: Float): Widget {
-    (layoutParams as? LinearLayoutWidget.LayoutParams)?.weight = weight
-    return this
-}
+fun Widget.width(width: Float): Widget = lp { width(width) }
 
-fun Widget.gravity(gravity: Int): Widget {
-    lp { this.gravity = gravity }
-    return this
-}
+fun Widget.height(height: Float): Widget = lp { height(height) }
 
-fun Widget.margin(all: Float): Widget {
-    lp {
-        marginLeft = all
-        marginTop = all
-        marginRight = all
-        marginBottom = all
-    }
-    return this
-}
+fun Widget.widthMode(widthMode: SizeMode): Widget = lp { widthMode(widthMode) }
 
-fun Widget.margin(horizontal: Float, vertical: Float): Widget {
-    lp {
-        marginLeft = horizontal
-        marginRight = horizontal
-        marginTop = vertical
-        marginBottom = vertical
-    }
-    return this
-}
+fun Widget.heightMode(heightMode: SizeMode): Widget = lp { heightMode(heightMode) }
 
-fun Widget.margin(left: Float, top: Float, right: Float, bottom: Float): Widget {
-    lp {
-        marginLeft = left
-        marginTop = top
-        marginRight = right
-        marginBottom = bottom
-    }
-    return this
-}
+fun Widget.sizeMode(sizeMode: SizeMode): Widget = lp { sizeMode(sizeMode) }
 
-fun Widget.padding(all: Float): Widget {
-    lp {
-        paddingLeft = all
-        paddingTop = all
-        paddingRight = all
-        paddingBottom = all
-    }
-    return this
-}
+fun Widget.sizeMode(widthMode: SizeMode, heightMode: SizeMode): Widget = lp { sizeMode(widthMode, heightMode) }
 
-fun Widget.padding(horizontal: Float, vertical: Float): Widget {
-    lp {
-        paddingLeft = horizontal
-        paddingRight = horizontal
-        paddingTop = vertical
-        paddingBottom = vertical
-    }
-    return this
-}
+fun Widget.matchWidth(): Widget = lp { matchWidth() }
 
-fun Widget.padding(left: Float, top: Float, right: Float, bottom: Float): Widget {
-    lp {
-        paddingLeft = left
-        paddingTop = top
-        paddingRight = right
-        paddingBottom = bottom
-    }
-    return this
-}
+fun Widget.matchHeight(): Widget = lp { matchHeight() }
 
-fun Widget.marginLeft(left: Float): Widget {
-    lp { marginLeft = left }
-    return this
-}
+fun Widget.matchParent(): Widget = lp { matchParent() }
 
-fun Widget.marginTop(top: Float): Widget {
-    lp { marginTop = top }
-    return this
-}
+fun Widget.weight(weight: Float): Widget = lp { weight(weight) }
 
-fun Widget.marginRight(right: Float): Widget {
-    lp { marginRight = right }
-    return this
-}
+fun Widget.gravity(gravity: Int): Widget = lp { gravity(gravity) }
 
-fun Widget.marginBottom(bottom: Float): Widget {
-    lp { marginBottom = bottom }
-    return this
-}
+fun Widget.margin(all: Float): Widget = lp { margin(all) }
 
-fun Widget.marginHorizontal(horizontal: Float): Widget {
-    lp {
-        marginLeft = horizontal
-        marginRight = horizontal
-    }
-    return this
-}
+fun Widget.margin(horizontal: Float, vertical: Float): Widget = lp { margin(horizontal, vertical) }
 
-fun Widget.marginVertical(vertical: Float): Widget {
-    lp {
-        marginTop = vertical
-        marginBottom = vertical
-    }
-    return this
-}
+fun Widget.margin(left: Float, top: Float, right: Float, bottom: Float): Widget =
+    lp { margin(left, top, right, bottom) }
 
-fun Widget.paddingLeft(left: Float): Widget {
-    lp { paddingLeft = left }
-    return this
-}
+fun Widget.padding(all: Float): Widget = lp { padding(all) }
 
-fun Widget.paddingTop(top: Float): Widget {
-    lp { paddingTop = top }
-    return this
-}
+fun Widget.padding(horizontal: Float, vertical: Float): Widget = lp { padding(horizontal, vertical) }
 
-fun Widget.paddingRight(right: Float): Widget {
-    lp { paddingRight = right }
-    return this
-}
+fun Widget.padding(left: Float, top: Float, right: Float, bottom: Float): Widget =
+    lp { padding(left, top, right, bottom) }
 
-fun Widget.paddingBottom(bottom: Float): Widget {
-    lp { paddingBottom = bottom }
-    return this
-}
+fun Widget.marginLeft(left: Float): Widget = lp { marginLeft(left) }
 
-fun Widget.paddingHorizontal(horizontal: Float): Widget {
-    lp {
-        paddingLeft = horizontal
-        paddingRight = horizontal
-    }
-    return this
-}
+fun Widget.marginTop(top: Float): Widget = lp { marginTop(top) }
 
-fun Widget.paddingVertical(vertical: Float): Widget {
-    lp {
-        paddingTop = vertical
-        paddingBottom = vertical
-    }
-    return this
-}
+fun Widget.marginRight(right: Float): Widget = lp { marginRight(right) }
 
-fun Widget.anchors(h: Float, v: Float): Widget {
-    lp {
-        anchorX = h
-        anchorY = v
-    }
-    return this
-}
+fun Widget.marginBottom(bottom: Float): Widget = lp { marginBottom(bottom) }
 
-fun Widget.anchors2(h: Float, v: Float): Widget {
-    lp {
-        anchorX2 = h
-        anchorY2 = v
-    }
-    return this
-}
+fun Widget.marginHorizontal(horizontal: Float): Widget = lp { marginHorizontal(horizontal) }
 
-fun Widget.offset(x: Float, y: Float): Widget {
-    lp {
-        offsetX = x
-        offsetY = y
-    }
-    return this
-}
+fun Widget.marginVertical(vertical: Float): Widget = lp { marginVertical(vertical) }
 
-fun Widget.stretch(h: Boolean, v: Boolean): Widget {
-    lp {
-        stretchX = h
-        stretchY = v
-    }
-    return this
-}
+fun Widget.paddingLeft(left: Float): Widget = lp { paddingLeft(left) }
+
+fun Widget.paddingTop(top: Float): Widget = lp { paddingTop(top) }
+
+fun Widget.paddingRight(right: Float): Widget = lp { paddingRight(right) }
+
+fun Widget.paddingBottom(bottom: Float): Widget = lp { paddingBottom(bottom) }
+
+fun Widget.paddingHorizontal(horizontal: Float): Widget = lp { paddingHorizontal(horizontal) }
+
+fun Widget.paddingVertical(vertical: Float): Widget = lp { paddingVertical(vertical) }
+
+fun Widget.anchors(h: Float, v: Float): Widget = lp { anchors(h, v) }
+
+fun Widget.anchors2(h: Float, v: Float): Widget = lp { anchors2(h, v) }
+
+fun Widget.offset(x: Float, y: Float): Widget = lp { offset(x, y) }
+
+fun Widget.stretch(h: Boolean, v: Boolean): Widget = lp { stretch(h, v) }
 
 fun Widget.widthPercent(p: Float): Widget {
     lp {

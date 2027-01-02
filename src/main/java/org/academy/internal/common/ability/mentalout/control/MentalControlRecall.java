@@ -5,7 +5,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -18,12 +17,6 @@ public final class MentalControlRecall {
     private static int ticker;
 
     private MentalControlRecall() {
-    }
-
-    public static void suppressUntilExit(@Nullable ServerPlayer controller,
-            @Nullable Mob subject) {
-        if (controller == null || subject == null) return;
-        suppressUntilExit(controller.getUUID(), subject.getUUID());
     }
 
     static void suppressUntilExit(@Nullable UUID controllerId, @Nullable UUID subjectId) {

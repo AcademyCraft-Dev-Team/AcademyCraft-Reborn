@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.electromaster.skills.lv4;
 
+import org.academy.api.common.sync.packet.SyncDataPacket;
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -12,10 +15,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
@@ -47,22 +47,19 @@ import org.academy.api.server.entity.ShieldSuppressionService;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.academy.api.server.ability.ServerContext;
-import org.academy.api.server.sync.DataSyncManager;
-import org.academy.api.server.sync.ServerSyncManager;
 import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.client.render.vfx.RailgunVfxClient;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
 import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
 import org.academy.internal.common.ability.shared.linear.LinearReflectionResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
 import org.academy.internal.common.ability.electromaster.skills.lv2.ThunderLance;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
-import org.academy.internal.common.sync.DataTypes;
 import org.academy.internal.common.sync.SyncKeys;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -72,11 +69,7 @@ import org.academy.internal.common.world.entity.skill.RailgunRay;
 import org.academy.internal.common.world.item.Items;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.Map;
@@ -126,11 +119,7 @@ public final class Railgun extends Skill {
     @Override
     public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-        var key = SyncKeys.RAILGUN_CHARGING.get();
-        Server.chargingSyncManager = new DataSyncManager<>(
-                key, DataTypes.BOOL.get(), context.getMinecraftServer().getPlayerList()
-        );
-        ServerSyncManager.register(key, Server.chargingSyncManager);
+
     }
 
     @Override
@@ -294,14 +283,11 @@ public final class Railgun extends Skill {
     public static final class Server {
         public static final Map<Player, Context> CONTEXT_MAP = createContextMap();
         private static final Map<Player, ReleaseVisualContext> RELEASE_VISUALS = createContextMap();
-        @Nullable
-        private static DataSyncManager<Boolean> chargingSyncManager;
 
         @SubscribePacket
-        public static void onStartCharge(StartPacket packet) {
-            if (chargingSyncManager == null) return;
+        public static void onStartCharge(StartPacket packet, ServerReceiveContext received) {
 
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             if (CONTEXT_MAP.containsKey(player)) return;
             if (!Skills.RAILGUN.get().isEnabled(player)) return;
             var releaseVisual = RELEASE_VISUALS.get(player);
@@ -311,7 +297,7 @@ public final class Railgun extends Skill {
             var renderHand = previewAmmo == null
                     ? InteractionHand.MAIN_HAND
                     : previewAmmo.renderHand();
-            chargingSyncManager.set(player.getUUID(), true);
+            MisakaNetworkServer.send(player, SyncDataPacket.of(SyncKeys.RAILGUN_CHARGING.get(), true));
             var context = new Context(player, renderHand);
             CONTEXT_MAP.put(player, context);
             AbilitySystemServer.registerContext(context);
@@ -323,8 +309,8 @@ public final class Railgun extends Skill {
         }
 
         @SubscribePacket
-        public static void onEndCharge(EndPacket packet) {
-            var context = CONTEXT_MAP.get(packet.getPacketListener().getPlayer());
+        public static void onEndCharge(EndPacket packet, ServerReceiveContext received) {
+            var context = CONTEXT_MAP.get(received.player());
             if (context != null) context.release();
         }
 
@@ -424,9 +410,7 @@ public final class Railgun extends Skill {
                     }
                 AbilityCastPresentation.endChargePose(player, SkillCastPoseId.ELECTRO_COIN_CHARGE, Railgun.class);
                 player.removeData(AttachmentTypes.RAILGUN_DATA);
-                if (chargingSyncManager != null) {
-                    chargingSyncManager.set(player.getUUID(), false);
-                }
+                MisakaNetworkServer.send(player, SyncDataPacket.of(SyncKeys.RAILGUN_CHARGING.get(), false));
             }
 
             private static final int MAX_CHARGE_HOLD_TICKS = 400;
@@ -521,26 +505,23 @@ public final class Railgun extends Skill {
                 var profile = ammo.kind();
                 discharged = true;
                 SkillSounds.RAILGUN_SHOT.play(player.level(), startPos);
-                var damageRadius = profile.damageRadius();
+                var phase = ForcedEvolution.phase(player);
+                var damageRadius = profile.damageRadius() * phase.range;
                 var destructionRadius = profile.destructionRadius();
                 var coordinated = CoordinatedEmpowermentQuery.isCoordinated(player);
                 var railgunRay = new RailgunRay(EntityTypes.RAILGUN_RAY.get(), player.level());
-                var beamLength = coordinated
+                var terrainLength = coordinated
                         ? 128.0f
                         : skill.scaledRange(player,
                         profile.beamLength() * (proficiencyMilestone >= 2 ? 1.2f : 1.0f));
+                var beamLength = coordinated ? terrainLength : terrainLength * phase.range;
                 var endPos = startPos.add(lookDir.scale(beamLength));
                 railgunRay.setPos(startPos);
                 railgunRay.setYRot(player.getYRot());
                 railgunRay.setXRot(player.getXRot());
-                var originalSource = new DamageSource(
-                        railgunRay.level().damageSources().damageTypes.getOrThrow(
-                                coordinated ? org.academy.internal.common.world.damagesource.DamageTypes.RAILGUN
-                                        : DamageTypes.MOB_ATTACK),
-                        railgunRay,
-                        player
-                );
-                var baseDamageSource = SkillDamageSource.from(originalSource, skill);
+                var baseDamageSource = phase == ForcedEvolution.Phase.OFF
+                        ? SkillDamageSource.of(player, skill)
+                        : phase.source(SkillDamageSource.ofDirect(player, skill, railgunRay));
                 var damageSource = coordinated
                         ? TrueHealthDamageSource.of(baseDamageSource)
                         : baseDamageSource;
@@ -548,7 +529,7 @@ public final class Railgun extends Skill {
                 var damage = calculateDamage(
                         system.getPlayerAbilityPowerMultiplier(player.getUUID()),
                         system.getPlayerDamageMultiplier(player.getUUID())
-                ) * profile.damageMultiplier();
+                ) * profile.damageMultiplier() * phase.damage;
                 var hitIndex = new AtomicInteger();
                 var shockTriggered = new AtomicBoolean();
                 var payload = LinearAttackPayload.builder(
@@ -579,7 +560,9 @@ public final class Railgun extends Skill {
                         payload
                 );
                 if (DestroyBlocksSetting.canDestroyBlocks(player, skill)) {
-                    resolved = resolved.limitOutboundLength(destroyBlocksAlongSegment(resolved.outbound(), player, destructionRadius));
+                    var terrain = resolved.outbound().limitedTo(terrainLength);
+                    double clear = destroyBlocksAlongSegment(terrain, player, destructionRadius);
+                    if (clear < terrain.length()) resolved = resolved.limitOutboundLength(clear);
                 }
                 var outboundResult = LinearAttackExecutor.executeOutbound(
                         player.level(),
@@ -587,10 +570,15 @@ public final class Railgun extends Skill {
                         payload
                 );
                 if (resolved.isRedirected() && DestroyBlocksSetting.canDestroyBlocks(player, skill)) {
-                    resolved = resolved.limitReturnLength(destroyBlocksAlongSegment(
-                            resolved.returnSegment().orElseThrow(), resolved.reflectionCandidate().orElseThrow().terrainActor(player), destructionRadius));
+                    var terrain = resolved.returnSegment().orElseThrow();
+                    if (beamLength > terrainLength) terrain = terrain.limitedTo(terrainLength - resolved.outbound().length());
+                    if (terrain.isFinite()) {
+                        double clear = destroyBlocksAlongSegment(terrain,
+                                resolved.reflectionCandidate().orElseThrow().terrainActor(player), destructionRadius);
+                        if (clear < terrain.length()) resolved = resolved.limitReturnLength(clear);
+                    }
                 }
-                railgunRay.setBeamPath((float) resolved.original().length(), profile.beamWidthMultiplier(),
+                railgunRay.setBeamPath((float) resolved.original().length(), profile.beamWidthMultiplier() * phase.range,
                         resolved.isRedirected(), (float) resolved.outbound().length(), (float) resolved.returnVisualLength(),
                         resolved.returnSegment().map(LinearSegment::direction).orElse(Vec3.ZERO));
                 player.level().addFreshEntity(railgunRay);
@@ -610,8 +598,9 @@ public final class Railgun extends Skill {
 
             private static void triggerImpactShock(ServerPlayer owner, Vec3 center, float damage,
                                                    Entity primary) {
-                var source = SkillDamageSource.of(owner, Skills.RAILGUN.get());
-                for (var target : owner.level().getEntities(owner, new AABB(center, center).inflate(4.0),
+                var phase = ForcedEvolution.phase(owner);
+                var source = phase.source(SkillDamageSource.of(owner, Skills.RAILGUN.get()));
+                for (var target : owner.level().getEntities(owner, new AABB(center, center).inflate(4.0 * phase.range),
                         entity -> entity.isAlive() && entity != primary && !TeamRelations.areAllied(owner, entity)
                                 && !PvpSetting.shouldPrevent(owner, entity))) {
                     ShieldSuppressionService.observeDamage(target, source,
@@ -742,31 +731,19 @@ public final class Railgun extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.RAILGUN_START_CHARGE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class EndPacket extends Packet<ServerGamePacketListenerImpl, EndPacket> {
+    public static final class EndPacket implements Serverbound {
         public static final EndPacket INSTANCE = new EndPacket();
         public static final StreamCodec<ByteBuf, EndPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private EndPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, EndPacket> getPacketType() {
-            return PacketTypes.RAILGUN_END_CHARGE.get();
         }
     }
 }

@@ -1,24 +1,21 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.api.common.structure.StructureHit;
 import org.academy.internal.common.structure.space.NativeStructureMiningSessions;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Objects;
 
 /** Input intent only; no client duration, progress or replacement block is accepted. */
-@PacketTarget(ThreadType.SERVER)
-public final class NativeStructureMinePacket extends Packet<ServerGamePacketListenerImpl, NativeStructureMinePacket> {
+
+public final class NativeStructureMinePacket implements Serverbound {
     public enum Action { START, HOLD, STOP, ABORT }
 
     public static final StreamCodec<ByteBuf, NativeStructureMinePacket> CODEC = new StreamCodec<>() {
@@ -65,13 +62,9 @@ public final class NativeStructureMinePacket extends Packet<ServerGamePacketList
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override public PacketType<ServerGamePacketListenerImpl, NativeStructureMinePacket> getPacketType() {
-        return PacketTypes.NATIVE_STRUCTURE_MINE.get();
-    }
-
     public static final class Server {
-        @SubscribePacket public static void handle(NativeStructureMinePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        @SubscribePacket public static void handle(NativeStructureMinePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             switch (packet.action) {
                 case START -> NativeStructureMiningSessions.start(player, packet.requestId, Objects.requireNonNull(packet.observation));
                 case HOLD -> NativeStructureMiningSessions.hold(player, packet.requestId, Objects.requireNonNull(packet.observation));

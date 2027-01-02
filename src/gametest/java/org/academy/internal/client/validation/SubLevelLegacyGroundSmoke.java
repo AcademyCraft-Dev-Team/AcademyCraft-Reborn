@@ -1,5 +1,6 @@
 package org.academy.internal.client.validation;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
@@ -101,8 +102,7 @@ final class SubLevelLegacyGroundSmoke {
             AcademyCraft.LOGGER.info("CLIENT_LEGACY_GROUND_START reference={} original_pose={} boxes={} eye={}",
                     reference, originalPose, projection.worldCollisionBoxes().size(), player.getEyePosition());
             var press = KineticThrow.PressPacket.INSTANCE;
-            press.setPacketListener(player.connection);
-            KineticThrow.Server.handlePress(press);
+            KineticThrow.Server.handlePress(press, new ServerReceiveContext(player.connection));
             var diagnostic = VectorStructureService.diagnostic(player).orElseThrow(
                     () -> new IllegalStateException("Original-pose legacy H was rejected"));
             require(reference.equals(diagnostic.reference()), "Original legacy H replaced target identity");

@@ -1,99 +1,43 @@
 package org.academy.internal.common.ability.teleport.map;
 
-import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
-import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
-
-
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
+import org.academy.internal.common.ability.teleport.chunk.ChunkLeapRegion;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
-/**
- * Client-side cache for the 区块跃迁 map.
- *
- * <p>The server streams per-chunk tiles of {@code detail×detail} texels; the client stores them in a
- * sparse per-dimension map and hands received patches to listeners. Tile application is incremental —
- * a full resync happens only when the texture re-anchors, never per packet, which is what keeps the
- * screen responsive while tiles stream in.
- *
- * <p>A rolling epoch guard drops patches from a view the user has already navigated away from.
- */
 public final class ChunkMapClientState {
-    /** Written by the screen when a new view request is sent, so stale patches can be ignored. */
-    private static volatile int activeEpoch;
-
-    private static final Map<String, DimensionMap> MAPS = new HashMap<>();
+    private static final Map<String, DimensionMap> MAPS = bounded(3);
     private static final List<Listener> LISTENERS = new ArrayList<>();
     private static final List<SwapResult> PENDING_SWAPS = new ArrayList<>();
     private static final List<TeleportResult> PENDING_TELEPORTS = new ArrayList<>();
     private static final Map<UUID, PreloadProgress> PRELOAD_PROGRESS = new HashMap<>();
     private static final List<ChunkLeapPackets.TilesPacket> TILE_PATCHES = new ArrayList<>();
+    private static final Map<String, ChunkLeapPackets.InspectResultPacket> INSPECTIONS = bounded(128);
+    private static volatile int activeEpoch;
+    private static volatile String activeDimension = "";
+    private static @Nullable UUID swap;
+    private static @Nullable UUID teleport;
+    private static boolean resync;
 
     private ChunkMapClientState() {
     }
 
-    /** Per-dimension tile store plus load counters for the progress bar. */
-    public static final class DimensionMap {
-        private final Map<Long, int[]> tiles = new HashMap<>();
-        private final Map<Integer, List<ChunkLeapPackets.Marker>> markersByEpoch = new HashMap<>();
-        private int loaded;
-        private int total;
-
-        /** Tile of {@code texelCount} ARGB values for a chunk, or null when it has not arrived. */
-        public synchronized int @Nullable [] tile(int chunkX, int chunkZ) {
-            return tiles.get(ChunkPos.pack(chunkX, chunkZ));
-        }
-
-        public synchronized boolean hasTile(int chunkX, int chunkZ) {
-            return tiles.containsKey(ChunkPos.pack(chunkX, chunkZ));
-        }
-
-        public synchronized int loaded() {
-            return loaded;
-        }
-
-        public synchronized int total() {
-            return total;
-        }
-
-        public synchronized List<ChunkLeapPackets.Marker> markers() {
-            var result = new ArrayList<ChunkLeapPackets.Marker>();
-            for (var markers : markersByEpoch.values()) {
-                result.addAll(markers);
+    private static <K, V> Map<K, V> bounded(int capacity) {
+        return new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {
+                return size() > capacity;
             }
-            return result;
-        }
-
-        public synchronized void clear() {
-            tiles.clear();
-            markersByEpoch.clear();
-            loaded = 0;
-            total = 0;
-        }
-    }
-
-    /** Observers (the screen) get woken when data arrives. */
-    public interface Listener {
-        void onMapDataChanged();
-    }
-
-    public record SwapResult(UUID opId, boolean success, String reasonKey,
-                             List<ChunkLeapRegion> affected) {
-    }
-
-    public record TeleportResult(@Nullable UUID opId, boolean success, String reasonKey) {
+        };
     }
 
     public static void addListener(Listener listener) {
         synchronized (LISTENERS) {
-            LISTENERS.add(listener);
+            if (!LISTENERS.contains(listener)) LISTENERS.add(listener);
         }
     }
 
@@ -103,8 +47,39 @@ public final class ChunkMapClientState {
         }
     }
 
+    public static void openView(ResourceKey<Level> dimension, int epoch, Listener listener) {
+        clear();
+        beginView(dimension, epoch);
+        addListener(listener);
+    }
+
     public static void beginView(ResourceKey<Level> dimension, int epoch) {
+        activeDimension = dimension.identifier().toString();
         activeEpoch = epoch;
+        map(activeDimension).resetView();
+        synchronized (TILE_PATCHES) {
+            TILE_PATCHES.clear();
+            resync = true;
+        }
+        synchronized (INSPECTIONS) {
+            INSPECTIONS.clear();
+        }
+    }
+
+    public static boolean isActive(String dimension, int epoch) {
+        return activeEpoch == epoch && !activeDimension.isEmpty() && activeDimension.equals(dimension);
+    }
+
+    public static void endView(int epoch) {
+        if (epoch == activeEpoch) clear();
+    }
+
+    public static boolean takeResync() {
+        synchronized (TILE_PATCHES) {
+            var needed = resync;
+            resync = false;
+            return needed;
+        }
     }
 
     public static DimensionMap map(String dimensionId) {
@@ -114,22 +89,21 @@ public final class ChunkMapClientState {
     }
 
     public static void acceptTiles(ChunkLeapPackets.TilesPacket packet) {
+        if (!isActive(packet.dimensionId(), packet.epoch())) return;
         var map = map(packet.dimensionId());
         synchronized (map) {
             for (var tile : packet.tiles()) {
                 map.tiles.put(ChunkPos.pack(tile.chunkX(), tile.chunkZ()), tile.texels());
             }
         }
-        // Patches are queued, not applied: the renderer drains them into its texture incrementally.
         synchronized (TILE_PATCHES) {
             if (TILE_PATCHES.size() < 64) {
                 TILE_PATCHES.add(packet);
-            }
+            } else resync = true;
         }
         notifyListeners();
     }
 
-    /** Drains queued tile patches for incremental application, oldest first. */
     public static List<ChunkLeapPackets.TilesPacket> drainTilePatches() {
         synchronized (TILE_PATCHES) {
             if (TILE_PATCHES.isEmpty()) return List.of();
@@ -140,14 +114,16 @@ public final class ChunkMapClientState {
     }
 
     public static void acceptEntities(ChunkLeapPackets.EntitiesPacket packet) {
+        if (!isActive(packet.dimensionId(), packet.epoch())) return;
         var map = map(packet.dimensionId());
         synchronized (map) {
-            map.markersByEpoch.put(activeEpoch, List.copyOf(packet.markers()));
+            map.markers = List.copyOf(packet.markers());
         }
         notifyListeners();
     }
 
     public static void acceptViewStatus(ChunkLeapPackets.ViewStatusPacket packet) {
+        if (!isActive(packet.dimensionId(), packet.epoch())) return;
         var map = map(packet.dimensionId());
         synchronized (map) {
             map.loaded = packet.loaded();
@@ -156,16 +132,35 @@ public final class ChunkMapClientState {
         notifyListeners();
     }
 
-    /** Records destination preload progress for an in-flight operation, keyed by operation id. */
+    public static void startSwap(UUID id) {
+        if (swap != null) finish(swap);
+        PENDING_SWAPS.clear();
+        swap = id;
+    }
+
+    public static void startTeleport(UUID id) {
+        if (teleport != null) finish(teleport);
+        PENDING_TELEPORTS.clear();
+        teleport = id;
+    }
+
+    public static void finish(UUID id) {
+        PRELOAD_PROGRESS.remove(id);
+        if (id.equals(swap)) swap = null;
+        if (id.equals(teleport)) teleport = null;
+        PENDING_SWAPS.removeIf(result -> id.equals(result.opId()));
+        PENDING_TELEPORTS.removeIf(result -> id.equals(result.opId()));
+    }
+
     public static void acceptPreloadStatus(ChunkLeapPackets.PreloadStatusPacket packet) {
         synchronized (PRELOAD_PROGRESS) {
+            if (!packet.opId().equals(swap) && !packet.opId().equals(teleport)) return;
             PRELOAD_PROGRESS.put(packet.opId(), new PreloadProgress(
                     packet.opId(), packet.dimensionId(), packet.ready(), packet.loaded(), packet.total()));
         }
         notifyListeners();
     }
 
-    /** Latest preload progress for {@code opId}, or null when none has arrived yet. */
     public static @Nullable PreloadProgress preloadProgress(@Nullable UUID opId) {
         if (opId == null) return null;
         synchronized (PRELOAD_PROGRESS) {
@@ -173,23 +168,14 @@ public final class ChunkMapClientState {
         }
     }
 
-    /** Progress of loading a swap's destination regions. */
-    public record PreloadProgress(UUID opId, String dimensionId, boolean ready,
-                                  int loaded, int total) {
-        public float fraction() {
-            return total <= 0 ? (ready ? 1f : 0f) : Math.min(1f, loaded / (float) total);
-        }
-    }
-
-    /** Stores the most recent inspection result, keyed by "dimension:chunkX:chunkZ". */
     public static void acceptInspectResult(ChunkLeapPackets.InspectResultPacket packet) {
+        if (!isActive(packet.dimensionId(), packet.epoch())) return;
         synchronized (INSPECTIONS) {
             INSPECTIONS.put(inspectKey(packet.dimensionId(), packet.chunkX(), packet.chunkZ()), packet);
         }
         notifyListeners();
     }
 
-    /** Last inspection for a chunk, or null when it has not been requested yet. */
     public static ChunkLeapPackets.@Nullable InspectResultPacket inspection(String dimensionId, int chunkX, int chunkZ) {
         synchronized (INSPECTIONS) {
             return INSPECTIONS.get(inspectKey(dimensionId, chunkX, chunkZ));
@@ -200,12 +186,21 @@ public final class ChunkMapClientState {
         return dimensionId + ":" + chunkX + ":" + chunkZ;
     }
 
-    private static final Map<String, ChunkLeapPackets.InspectResultPacket> INSPECTIONS = new HashMap<>();
     public static void handleSwapResult(ChunkLeapPackets.SwapResultPacket packet) {
+        if (!packet.opId().equals(swap)) return;
+        finish(packet.opId());
         if (packet.success()) {
-            // Drop stale tiles so the next view request repaints the swapped areas.
+            INSPECTIONS.clear();
+            synchronized (TILE_PATCHES) {
+                TILE_PATCHES.clear();
+                resync = true;
+            }
             for (var region : packet.affected()) {
-                var affectedMap = map(region.dimension().identifier().toString());
+                DimensionMap affectedMap;
+                synchronized (MAPS) {
+                    affectedMap = MAPS.get(region.dimension().identifier().toString());
+                }
+                if (affectedMap == null) continue;
                 synchronized (affectedMap) {
                     for (var x = region.minChunkX(); x <= region.maxChunkX(); x++) {
                         for (var z = region.minChunkZ(); z <= region.maxChunkZ(); z++) {
@@ -223,13 +218,17 @@ public final class ChunkMapClientState {
     }
 
     public static void handleTeleportResult(ChunkLeapPackets.TeleportResultPacket packet) {
+        if (packet.opId() != null) {
+            if (!packet.opId().equals(teleport)) return;
+            finish(packet.opId());
+        } else if (activeDimension.isEmpty()) return;
         synchronized (PENDING_TELEPORTS) {
+            if (PENDING_TELEPORTS.size() >= 2) PENDING_TELEPORTS.removeFirst();
             PENDING_TELEPORTS.add(new TeleportResult(packet.opId(), packet.success(), packet.reasonKey()));
         }
         notifyListeners();
     }
 
-    /** Drains queued swap results (the screen shows the failure reason and refreshes). */
     public static List<SwapResult> drainSwapResults() {
         synchronized (PENDING_SWAPS) {
             var copy = List.copyOf(PENDING_SWAPS);
@@ -246,12 +245,6 @@ public final class ChunkMapClientState {
         }
     }
 
-    /**
-     * Drops cached terrain for one dimension, so the next view request refetches it.
-     *
-     * <p>Used by the manual refresh: the cache is keyed by dimension and chunk, and a chunk that changed
-     * while it was not being watched would otherwise keep its stale tile indefinitely.
-     */
     public static void invalidateDimension(String dimensionId) {
         var map = map(dimensionId);
         synchronized (map) {
@@ -259,9 +252,11 @@ public final class ChunkMapClientState {
         }
         synchronized (TILE_PATCHES) {
             TILE_PATCHES.clear();
+            resync = true;
         }
         notifyListeners();
     }
+
     public static void clear() {
         synchronized (MAPS) {
             MAPS.clear();
@@ -278,10 +273,17 @@ public final class ChunkMapClientState {
         synchronized (INSPECTIONS) {
             INSPECTIONS.clear();
         }
+        synchronized (LISTENERS) {
+            LISTENERS.clear();
+        }
+        PRELOAD_PROGRESS.clear();
+        swap = null;
+        teleport = null;
+        activeDimension = "";
         activeEpoch = 0;
+        resync = false;
     }
 
-    /** Chunks in {@code region} whose tiles have not arrived; drives the loading gate. */
     public static int missingTileCount(ResourceKey<Level> dimension, ChunkLeapRegion region) {
         var map = map(dimension.identifier().toString());
         var missing = 0;
@@ -302,6 +304,61 @@ public final class ChunkMapClientState {
         }
         for (var listener : snapshot) {
             listener.onMapDataChanged();
+        }
+    }
+
+    public interface Listener {
+        void onMapDataChanged();
+    }
+
+    public static final class DimensionMap {
+        private final Map<Long, int[]> tiles = bounded(4096);
+        private List<ChunkLeapPackets.Marker> markers = List.of();
+        private int loaded;
+        private int total;
+
+        public synchronized int @Nullable [] tile(int chunkX, int chunkZ) {
+            return tiles.get(ChunkPos.pack(chunkX, chunkZ));
+        }
+
+        public synchronized boolean hasTile(int chunkX, int chunkZ) {
+            return tiles.containsKey(ChunkPos.pack(chunkX, chunkZ));
+        }
+
+        public synchronized int loaded() {
+            return loaded;
+        }
+
+        public synchronized int total() {
+            return total;
+        }
+
+        public synchronized List<ChunkLeapPackets.Marker> markers() {
+            return markers;
+        }
+
+        private synchronized void resetView() {
+            markers = List.of();
+            loaded = total = 0;
+        }
+
+        public synchronized void clear() {
+            tiles.clear();
+            resetView();
+        }
+    }
+
+    public record SwapResult(UUID opId, boolean success, String reasonKey,
+                             List<ChunkLeapRegion> affected) {
+    }
+
+    public record TeleportResult(@Nullable UUID opId, boolean success, String reasonKey) {
+    }
+
+    public record PreloadProgress(UUID opId, String dimensionId, boolean ready,
+                                  int loaded, int total) {
+        public float fraction() {
+            return total <= 0 ? (ready ? 1f : 0f) : Math.min(1f, loaded / (float) total);
         }
     }
 }

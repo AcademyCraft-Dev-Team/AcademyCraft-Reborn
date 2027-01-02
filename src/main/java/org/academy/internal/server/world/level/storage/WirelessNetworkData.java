@@ -10,25 +10,22 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import org.academy.AcademyCraft;
-import org.academy.api.server.wireless.WirelessManager;
 import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.misaka.MisakaComputeIndex;
+import org.academy.api.server.wireless.WirelessManager;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static org.academy.AcademyCraft.academy;
 
 public final class WirelessNetworkData extends SavedData {
+    public static final String DEFAULT_PASSWORD = "";
+    public static final int DEFAULT_RADIUS = 32;
+    public static final int DEFAULT_MAX_CONNECTIONS = 8;
     private static final Codec<BlockPos> BLOCKPOS_AS_STRING_CODEC = Codec.STRING.flatXmap(
             s -> {
                 try {
@@ -59,16 +56,14 @@ public final class WirelessNetworkData extends SavedData {
             CODEC
     );
     private static final Logger LOGGER = AcademyCraft.getLogger();
-
-    public static final String DEFAULT_PASSWORD = "";
-    public static final int DEFAULT_RADIUS = 32;
-    public static final int DEFAULT_MAX_CONNECTIONS = 8;
     private static final int MAX_AUTO_NAME_SUFFIX = 1_000;
 
     private final DualKeyMap<BlockPos, String, NodeConfig> nodes =
             new DualKeyMap<>(nodeConfig -> nodeConfig.name);
-    private @Nullable transient MinecraftServer owningServer;
-    private @Nullable transient Map<BlockPos, List<BlockPos>> upstreamNodes;
+    private @Nullable
+    transient MinecraftServer owningServer;
+    private @Nullable
+    transient Map<BlockPos, List<BlockPos>> upstreamNodes;
 
     public WirelessNetworkData() {
     }
@@ -83,34 +78,6 @@ public final class WirelessNetworkData extends SavedData {
         return data;
     }
 
-    private void markTopologyDirty() {
-        upstreamNodes = null;
-        if (owningServer != null) {
-            MisakaComputeIndex.get(owningServer).markTopologyDirty();
-        }
-    }
-
-    /** Wireless power links are stored on the supplier only. Misaka membership is bidirectional. */
-    List<BlockPos> upstreamNodes(BlockPos node) {
-        if (upstreamNodes == null) {
-            upstreamNodes = new HashMap<>();
-            nodes.getPrimaryMap().forEach((supplier, config) -> {
-                for (var user : config.connectedUsers.keySet()) {
-                    if (nodes.containsPrimary(user)) {
-                        upstreamNodes.computeIfAbsent(user, ignored -> new ArrayList<>()).add(supplier.immutable());
-                    }
-                }
-            });
-        }
-        return upstreamNodes.getOrDefault(node, List.of());
-    }
-
-    /**
-     * Display name for a wireless node.
-     *
-     * @param fallbackOverworld when the node is missing in {@code level}, also try the server overworld
-     *                          (Misaka topology is overworld-authoritative).
-     */
     public static String displayName(@Nullable ServerLevel level, @Nullable BlockPos pos, boolean fallbackOverworld) {
         if (level == null || pos == null) {
             return "";
@@ -128,6 +95,32 @@ public final class WirelessNetworkData extends SavedData {
         return config != null ? config.name : "";
     }
 
+    public static String defaultNodeName(BlockPos pos) {
+        return "Node_" + pos.getX() + "_" + pos.getY() + "_" + pos.getZ();
+    }
+
+    private void markTopologyDirty() {
+        upstreamNodes = null;
+        if (owningServer != null) {
+            MisakaComputeIndex.get(owningServer).markTopologyDirty();
+        }
+    }
+
+    List<BlockPos> upstreamNodes(BlockPos node) {
+        if (upstreamNodes == null) {
+            var index = new HashMap<BlockPos, List<BlockPos>>();
+            nodes.getPrimaryMap().forEach((supplier, config) -> {
+                for (var user : config.connectedUsers.keySet()) {
+                    if (nodes.containsPrimary(user)) {
+                        index.computeIfAbsent(user, ignored -> new ArrayList<>()).add(supplier.immutable());
+                    }
+                }
+            });
+            upstreamNodes = index;
+        }
+        return upstreamNodes.getOrDefault(node, List.of());
+    }
+
     public boolean registerNode(BlockPos pos, String name, String password, int radius, int maxConnections) {
         if (nodes.containsPrimary(pos) || nodes.containsSecondary(name)) {
             LOGGER.warn("Register failed: Node at {} or name '{}' already exists.", pos, name);
@@ -142,11 +135,6 @@ public final class WirelessNetworkData extends SavedData {
         return true;
     }
 
-    /**
-     * Registers a missing node with default settings and a position-derived name.
-     * Existing configurations are returned untouched, and the generated name is
-     * suffixed if another node already uses it.
-     */
     @Nullable
     public NodeConfig ensureNodeRegistered(BlockPos pos) {
         var existing = nodes.getByPrimary(pos);
@@ -174,14 +162,6 @@ public final class WirelessNetworkData extends SavedData {
         return config;
     }
 
-    public static String defaultNodeName(BlockPos pos) {
-        return "Node_" + pos.getX() + "_" + pos.getY() + "_" + pos.getZ();
-    }
-
-    /**
-     * Removes a node configuration if it exists. Repeated calls are harmless so every
-     * block removal path can request cleanup without producing duplicate warnings.
-     */
     public boolean unregisterNode(BlockPos pos, ServerLevel level) {
         var config = nodes.removeByPrimary(pos);
         if (config == null) {
@@ -237,7 +217,6 @@ public final class WirelessNetworkData extends SavedData {
         return nodes.getPrimaryMap();
     }
 
-    /** Remove the complete old index first so swapped nodes can retain their names. */
     void replaceRelocatedNodes(Set<BlockPos> affected, Map<BlockPos, NodeConfig> replacements) {
         affected.forEach(nodes::removeByPrimary);
         replacements.forEach(nodes::put);

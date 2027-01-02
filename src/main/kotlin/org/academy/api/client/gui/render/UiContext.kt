@@ -1,23 +1,26 @@
 package org.academy.api.client.gui.render
 
-import com.mojang.blaze3d.buffers.GpuBuffer
-import com.mojang.blaze3d.buffers.GpuBufferSlice
-import com.mojang.blaze3d.buffers.Std140Builder
 import com.mojang.blaze3d.buffers.Std140SizeCalculator
+import com.mojang.blaze3d.buffers.Std140Builder
+import com.google.common.io.Closer
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.blaze3d.textures.FilterMode
-import net.minecraft.client.Minecraft
-import net.minecraft.client.gui.render.GuiItemAtlas
+import com.mojang.blaze3d.buffers.GpuBuffer
+import com.mojang.blaze3d.buffers.GpuBufferSlice
 import net.minecraft.client.renderer.DynamicUniformStorage
 import net.minecraft.client.renderer.DynamicUniformStorage.DynamicUniform
 import net.minecraft.client.renderer.Projection
 import net.minecraft.client.renderer.ProjectionMatrixBuffer
-import org.academy.api.client.gui.command.ItemStackDrawCommand
 import org.academy.api.client.gui.command.SubmittedCommand
 import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.api.client.gui.event.MouseEvent
+import org.academy.api.client.gui.frame.UiFrame
+import org.academy.api.client.gui.frame.UiSampleWindow
+import org.academy.api.client.gui.frame.UiSampleWindow.Companion.timed
+import org.academy.api.client.gui.frame.UiSampleWindow.Stage
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.render.BatchProcessor.UboUploader
+import org.academy.api.client.gui.text.glyph.bitmap.GlyphStrikeCache
 import org.academy.api.client.gui.widget.WidgetContainer
 import org.academy.api.client.render.UniformPayload
 import org.academy.api.client.render.post.BackdropBlurEngine
@@ -26,318 +29,437 @@ import org.academy.api.client.thread.RenderThread
 import org.academy.api.client.thread.runOnRenderThread
 import org.academy.api.common.util.UncheckedUtil
 import org.joml.Matrix4f
+import org.joml.Vector3f
 import org.joml.Vector4f
 import org.lwjgl.system.MemoryStack
+import java.io.Closeable
+import java.lang.ref.WeakReference
+import java.nio.ByteBuffer
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.math.ceil
 
-open class UiContext {
-    private val commandList = AtomicReference<MutableList<SubmittedCommand>?>()
+internal class UiRecording(
+    val commands: List<SubmittedCommand>,
+    val regions: List<BlurRegion>,
+    val viewport: RenderViewport,
+    val guiScale: Float,
+    val frameId: Long,
+    val surfaceId: String = "",
+    val rootId: String = "",
+    val rootGeneration: Long = 0L,
+    val targetGeneration: Long = 0L,
+    val resourceGeneration: Long = 0L
+) {
+    constructor(
+        canvas: Canvas,
+        guiScale: Float,
+        frameId: Long,
+        surfaceId: String = "",
+        rootId: String = "",
+        rootGeneration: Long = 0L,
+        targetGeneration: Long = 0L,
+        resourceGeneration: Long = 0L
+    ) : this(
+        canvas.commands.toList(), canvas.blurRegions.toList(), canvas.viewport, guiScale, frameId,
+        surfaceId, rootId, rootGeneration, targetGeneration, resourceGeneration
+    )
+}
+
+internal enum class UploadResult {
+    CONSUMED,
+    STALE,
+    FAILED,
+    EMPTY
+}
+
+internal class UiRecordingContract {
+    val planCache = BatchProcessor.PlanCache()
+
+    enum class TargetBinding { FIRST, SAME, REPLACED }
+
+    private var boundTarget: Any? = null
+    private var targetGeneration = 0L
+    private var resourceGeneration = 0L
+    private var activeRootGeneration = 0L
+
+    @get:Synchronized
+    val currentTargetGeneration: Long
+        get() = targetGeneration
+
+    @get:Synchronized
+    val currentResourceGeneration: Long
+        get() = resourceGeneration
+
+    @Synchronized
+    fun setActiveRootGeneration(generation: Long) {
+        if (activeRootGeneration != generation) planCache.clear()
+        activeRootGeneration = generation
+    }
+
+    @Synchronized
+    fun invalidateTarget() {
+        planCache.clear()
+        targetGeneration++
+        boundTarget = null
+    }
+
+    @Synchronized
+    fun invalidateRoot() {
+        planCache.clear()
+        activeRootGeneration = 0L
+    }
+
+    @Synchronized
+    fun invalidateResources() {
+        planCache.clear()
+        resourceGeneration++
+    }
+
+    @Synchronized
+    fun bindTarget(target: Any): TargetBinding {
+        val previous = boundTarget
+        if (previous == null) {
+            boundTarget = target
+            return TargetBinding.FIRST
+        }
+        if (previous === target) return TargetBinding.SAME
+        planCache.clear()
+        boundTarget = target
+        targetGeneration++
+        return TargetBinding.REPLACED
+    }
+
+    @Synchronized
+    fun accepts(
+        recording: UiRecording,
+        frameId: Long,
+        targetWidth: Int,
+        targetHeight: Int,
+        allowTargetGenerationChange: Boolean
+    ): Boolean {
+        if (recording.frameId != frameId || recording.rootGeneration != activeRootGeneration) return false
+        if (recording.resourceGeneration != resourceGeneration) return false
+        if (recording.targetGeneration != targetGeneration &&
+            !(allowTargetGenerationChange && recording.targetGeneration == targetGeneration - 1)
+        ) return false
+        return recording.viewport.width == targetWidth && recording.viewport.height == targetHeight
+    }
+
+    fun prepare(
+        recording: UiRecording,
+        commands: List<SubmittedCommand>,
+        effects: List<BlurRegion>,
+        mode: RenderMode,
+        options: BatchProcessor.PlanningOptions,
+        defaultRenderer: Boolean
+    ): List<BatchProcessor.Segment> {
+        val reusable = defaultRenderer && commands === recording.commands
+        if (!reusable) planCache.clear()
+        return BatchProcessor.prepare(
+            commands,
+            effects,
+            mode,
+            recording.viewport,
+            options,
+            if (reusable) planCache else null
+        )
+    }
+
+    fun submit(
+        recording: UiRecording?,
+        target: Any,
+        frameId: Long,
+        width: Int,
+        height: Int,
+        clear: Boolean,
+        clearTarget: () -> Unit,
+        draw: (UiRecording) -> Boolean
+    ): UploadResult {
+        val replaced = bindTarget(target) == TargetBinding.REPLACED
+        if (recording == null || !accepts(recording, frameId, width, height, replaced)) {
+            planCache.clear()
+            if (clear) clearTarget()
+            return if (recording == null) UploadResult.EMPTY else UploadResult.STALE
+        }
+        val drawn = try {
+            draw(recording)
+        } catch (failure: Throwable) {
+            planCache.clear()
+            if (clear) runCatching { clearTarget() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
+        if (drawn && accepts(recording, frameId, width, height, replaced)) return UploadResult.CONSUMED
+        planCache.clear()
+        if (clear) clearTarget()
+        return if (drawn) UploadResult.STALE else UploadResult.FAILED
+    }
+}
+
+open class UiContext internal constructor(private val commandExecutor: CommandExecutor) {
+    constructor() : this(CommandExecutor())
+
+    internal var planningOptions = BatchProcessor.PlanningOptions()
+    internal var compositionOptions = UiCompositor.Options()
+    internal var cacheEmptyGlyphs = true
+    var renderMode = RenderMode.NORMAL
+        set(value) {
+            if (field == value) return
+            invalidateResources()
+            field = value
+        }
+
+    private val pending = AtomicReference<UiRecording?>()
 
     @Volatile
-    private var lastBlurRegions: List<BlurRegion> = emptyList()
+    internal var onInvalidated: (() -> Unit)? = null
 
     private var performedRoot: WidgetContainer? = null
+    private var performedRootGeneration = 0L
+    private val recordingContract = UiRecordingContract()
+    private val drawingCache = DrawingCache()
 
     private val closed = AtomicBoolean(false)
     private val closing = AtomicBoolean(false)
 
     private val dynamicUniformStorages: MutableMap<Class<out DynamicUniform>, DynamicUniformStorage<*>> =
         HashMap()
-    private val commandExecutor = CommandExecutor()
-    private var itemAtlas: GuiItemAtlas? = null
-    private var itemAtlasSlotSize = 0
+    private val uploader = object : UboUploader {
+        override fun <T : DynamicUniform> upload(payload: UniformPayload<T>): GpuBufferSlice = uploadPayload(payload)
+    }
+    private val cancelRetiredResourcePolling = commandExecutor.pollAfterUpdate()
+    private val items = ItemCommandResolver()
+    private var resourceFrameId = -1L
 
     private var projectionMatrixBuffer: ProjectionMatrixBuffer? = null
     private val projection = Projection()
     private var dynamicTransformsUbo: GpuBuffer? = null
 
     init {
+        instances.add(WeakReference(this))
         runOnRenderThread { initOnRenderThread() }
     }
 
     @MainThread
     fun perform(rootWidget: WidgetContainer, mouseX: Double, mouseY: Double, partialTick: Float) {
         val env = UiEnvironment.get()
-        perform(rootWidget, mouseX, mouseY, partialTick, env.guiScaledWidth.toFloat(), env.guiScaledHeight.toFloat())
+        pending.set(
+            record(
+                rootWidget, mouseX, mouseY, partialTick,
+                env.guiScaledWidth.toFloat(), env.guiScaledHeight.toFloat(), env.guiScale,
+                env.physicalWidth, env.physicalHeight
+            )
+        )
     }
 
     @MainThread
-    fun perform(
+    internal fun record(
         rootWidget: WidgetContainer,
         mouseX: Double,
         mouseY: Double,
         partialTick: Float,
         width: Float,
-        height: Float
-    ) {
-        if (closed.get() || closing.get()) return
+        height: Float,
+        guiScale: Float,
+        physicalWidth: Int,
+        physicalHeight: Int,
+        frameId: Long = UiFrame.currentFrameId,
+        surfaceId: String = "",
+        rootId: String = "",
+        rootGeneration: Long = 0L,
+        refreshPointer: Boolean = false,
+        overlay: ((Canvas) -> Unit)? = null
+    ): UiRecording? {
+        if (closed.get() || closing.get()) return null
+        if (physicalWidth <= 0 || physicalHeight <= 0 || width <= 0f || height <= 0f) return null
 
         if (performedRoot !== rootWidget) {
-            commandList.set(null)
-            lastBlurRegions = emptyList()
+            recordingContract.planCache.clear()
             performedRoot = rootWidget
+            performedRootGeneration++
+            rootWidget.requestLayout()
         }
 
-        val widthSpec = MeasureSpec(MeasureSpec.Mode.EXACTLY, width)
-        val heightSpec = MeasureSpec(MeasureSpec.Mode.EXACTLY, height)
-
-        if (rootWidget.isLayoutDirty) {
-            rootWidget.measure(widthSpec, heightSpec)
-            rootWidget.layout(0f, 0f, width, height)
+        if (rootWidget.isLayoutDirty || rootWidget.width != width || rootWidget.height != height) {
+            timed(Stage.LAYOUT) {
+                val widthSpec = MeasureSpec(MeasureSpec.Mode.EXACTLY, width)
+                val heightSpec = MeasureSpec(MeasureSpec.Mode.EXACTLY, height)
+                timed(UiSampleWindow.Detail.MEASURE) { rootWidget.measure(widthSpec, heightSpec) }
+                rootWidget.layout(0f, 0f, width, height)
+            }
         }
 
-        val context = Canvas()
-        generateCommands(context, rootWidget, mouseX, mouseY, partialTick)
-        commandList.set(context.commands)
-        lastBlurRegions = context.blurRegions
-    }
-
-    fun blurRegions(): List<BlurRegion> = lastBlurRegions
-
-    @RenderThread
-    fun splitSegments(
-        blurRegions: List<BlurRegion>
-    ): Pair<List<SubmittedCommand>, List<Pair<List<SubmittedCommand>, List<BlurRegion>>>>? {
-        val env = UiEnvironment.get()
-        val commands = commandList.getAndSet(null) ?: return null
-        if (commands.isEmpty()) return null
-        val preparedCommands = prepareItemCommands(commands, env.guiScale)
-        for (ubo in dynamicUniformStorages.values) ubo.endFrame()
-        val segments = splitCommandsForBlurByIndex(preparedCommands, blurRegions)
-        return preparedCommands to segments
-    }
-
-    @RenderThread
-    fun drawCommands(
-        target: RenderTarget,
-        commands: List<SubmittedCommand>,
-        clear: Boolean,
-        guiScaledW: Float,
-        guiScaledH: Float
-    ) {
-        val env = UiEnvironment.get()
-        val effectiveScale = env.guiScale
-        drawPrepared(target, commands.toMutableList(), clear, guiScaledW, guiScaledH, effectiveScale)
+        if (refreshPointer) timed(Stage.INPUT) {
+            rootWidget.dispatchEvent(MouseEvent.createMoveEvent(mouseX, mouseY))
+        }
+        val viewport = RenderViewport(physicalWidth, physicalHeight, width, height)
+        val effectiveRootGeneration =
+            if (rootGeneration == 0L) performedRootGeneration else rootGeneration
+        recordingContract.setActiveRootGeneration(effectiveRootGeneration)
+        val drawing = timed(Stage.RECORD) {
+            drawingCache.record(
+                rootWidget,
+                effectiveRootGeneration,
+                viewport,
+                guiScale,
+                renderMode,
+                javaClass == UiContext::class.java,
+                overlay
+            ) { generateCommands(it, rootWidget, mouseX, mouseY, partialTick) }
+        }
+        UiSampleWindow.count("commands", drawing.commands.size)
+        return UiRecording(
+            drawing.commands, drawing.regions, viewport, guiScale, frameId,
+            surfaceId, if (rootId.isEmpty()) rootWidget.name else rootId,
+            effectiveRootGeneration,
+            recordingContract.currentTargetGeneration, recordingContract.currentResourceGeneration
+        )
     }
 
     @RenderThread
     fun upload(target: RenderTarget, clear: Boolean) {
-        val env = UiEnvironment.get()
-        upload(target, clear, env.physicalWidth / env.guiScale, env.physicalHeight / env.guiScale)
+        submit(target, clear, pending.getAndSet(null))
     }
 
     @RenderThread
-    fun upload(target: RenderTarget, clear: Boolean, guiScaledW: Float, guiScaledH: Float) {
-        uploadSplit(target, clear, guiScaledW, guiScaledH, aboveTarget = null, blurRegions = emptyList())
-    }
-
-    @RenderThread
-    fun uploadSplit(
+    internal fun submit(
         target: RenderTarget,
         clear: Boolean,
-        guiScaledW: Float,
-        guiScaledH: Float,
-        aboveTarget: RenderTarget?,
-        blurRegions: List<BlurRegion>,
-        backdropBlur: BackdropBlurEngine? = null
-    ) {
-        for (ubo in dynamicUniformStorages.values) ubo.endFrame()
-
-        val environment = UiEnvironment.get()
-        val effectiveScale = environment.guiScale
-
-        val commands = commandList.getAndSet(null)
-        if (commands.isNullOrEmpty()) {
-            if (clear) drawPrepared(target, mutableListOf(), true, guiScaledW, guiScaledH, effectiveScale)
-            return
-        }
-
-        val preparedCommands = prepareItemCommands(commands, effectiveScale)
-
-        if (blurRegions.isEmpty() || aboveTarget == null) {
-            drawPrepared(target, preparedCommands, clear, guiScaledW, guiScaledH, effectiveScale)
-        } else {
-            val segments = splitCommandsForBlurByIndex(preparedCommands, blurRegions)
-            if (backdropBlur != null) {
-                drawSegments(target, aboveTarget, segments, clear, guiScaledW, guiScaledH, effectiveScale, backdropBlur)
-            } else {
-                drawPrepared(target, preparedCommands, clear, guiScaledW, guiScaledH, effectiveScale)
-            }
+        packet: UiRecording?,
+        backdropBlur: BackdropBlurEngine? = null,
+        acquireAbove: (() -> RenderTarget)? = null
+    ): UploadResult {
+        return recordingContract.submit(
+            packet, target, UiFrame.currentFrameId,
+            target.width, target.height, clear, { clearTarget(target) }
+        ) { recording ->
+            drawPrepared(target, recording, clear, acquireAbove, backdropBlur)
         }
     }
 
-    @RenderThread
-    private fun drawSegments(
-        target: RenderTarget,
-        aboveTarget: RenderTarget,
-        segments: List<Pair<MutableList<SubmittedCommand>, List<BlurRegion>>>,
-        clear: Boolean,
-        guiScaledW: Float,
-        guiScaledH: Float,
-        effectiveScale: Float,
-        backdropBlur: BackdropBlurEngine
-    ) {
-        if (segments.isEmpty()) return
+    internal fun invalidateTarget() {
+        recordingContract.invalidateTarget()
+        drawingCache.clear()
+        clearPendingAsInvalidated()
+    }
 
-        val targetView = target.getColorTextureView() ?: return
-        val aboveView = aboveTarget.getColorTextureView() ?: return
-        var isFirst = true
+    internal fun invalidateRoot() {
+        recordingContract.invalidateRoot()
+        performedRoot = null
+        drawingCache.clear()
+        clearPendingAsInvalidated()
+    }
 
-        for ((segmentCommands, segmentRegions) in segments) {
-            if (segmentCommands.isEmpty() && segmentRegions.isEmpty()) continue
+    internal fun invalidateResources() {
+        recordingContract.invalidateResources()
+        drawingCache.clear()
+        clearPendingAsInvalidated()
+    }
 
-            if (segmentCommands.isNotEmpty()) {
-                if (isFirst) {
-                    drawPrepared(target, segmentCommands, clear, guiScaledW, guiScaledH, effectiveScale)
-                    isFirst = false
-                } else {
-                    drawPrepared(aboveTarget, segmentCommands, true, guiScaledW, guiScaledH, effectiveScale)
-                    UiCompositor.blitSource(targetView, aboveView)
-                }
-            }
-
-            if (segmentRegions.isNotEmpty()) {
-                backdropBlur.capture(targetView, segmentRegions.maxOf { it.radius })
-                for ((x, y, width, height, radius) in segmentRegions) {
-                    backdropBlur.fillRegion(
-                        targetView,
-                        x, y, width, height,
-                        radius,
-                        UiCompositor.NEUTRAL_TINT
-                    )
-                }
-            }
-        }
+    private fun clearPendingAsInvalidated() {
+        pending.set(null)
+        onInvalidated?.invoke()
     }
 
     @RenderThread
     private fun drawPrepared(
         target: RenderTarget,
-        commands: MutableList<SubmittedCommand>,
+        recording: UiRecording,
         clear: Boolean,
-        guiScaledW: Float,
-        guiScaledH: Float,
-        effectiveScale: Float
-    ) {
-        val commandEncoder = RenderSystem.getDevice().createCommandEncoder()
-        val colorTexture = target.getColorTexture()
-        val colorTextureView = target.getColorTextureView()
-
-        if (colorTexture == null || colorTextureView == null) return
-
-        if (clear) commandEncoder.clearColorTexture(colorTexture, Vector4f(0f))
-
-        if (commands.isEmpty()) return
-
-        val projectionMatrixBuffer = projectionMatrixBuffer
-        val dynamicTransformsUbo = dynamicTransformsUbo
-        if (projectionMatrixBuffer == null || dynamicTransformsUbo == null) return
-
-        val meshesToDraw = BatchProcessor.process(
-            commands,
-            object : UboUploader {
-                override fun <T : DynamicUniform> upload(payload: UniformPayload<T>): GpuBufferSlice {
-                    return uploadPayload(payload)
-                }
-            })
-
-        projection.setupOrtho(0f, 1f, guiScaledW, guiScaledH, true)
-        val projectionBufferSlice = projectionMatrixBuffer.getBuffer(projection)
-        commandExecutor.execute(
-            meshesToDraw, colorTextureView,
-            projectionBufferSlice, dynamicTransformsUbo, effectiveScale
-        )
-    }
-
-    companion object {
-        /**
-         * 按模糊区域的 [BlurRegion.commandIndex] 将命令列表切分为多个段喵.
-         * 返回 List<Pair<该段的命令, 该段需要模糊的区域>>.
-         * 相邻同一 commandIndex 的区域归入同一段.
-         */
-        fun splitCommandsForBlurByIndex(
-            commands: List<SubmittedCommand>,
-            regions: List<BlurRegion>
-        ): List<Pair<MutableList<SubmittedCommand>, List<BlurRegion>>> {
-            if (regions.isEmpty()) return listOf(commands.toMutableList() to emptyList())
-
-            val sortedRegions = regions.sortedBy { it.commandIndex }
-            val result = mutableListOf<Pair<MutableList<SubmittedCommand>, List<BlurRegion>>>()
-            var prevIndex = 0
-            var i = 0
-
-            while (i < sortedRegions.size) {
-                val region = sortedRegions[i]
-                val idx = region.commandIndex
-
-                if (idx > prevIndex) {
-                    result.add(commands.subList(prevIndex, idx).toMutableList() to emptyList())
-                }
-
-                val sameIndex = mutableListOf<BlurRegion>()
-                while (i < sortedRegions.size && sortedRegions[i].commandIndex == idx) {
-                    sameIndex.add(sortedRegions[i])
-                    i++
-                }
-                result.add(mutableListOf<SubmittedCommand>() to sameIndex)
-                prevIndex = idx
-            }
-
-            if (prevIndex < commands.size) {
-                result.add(commands.subList(prevIndex, commands.size).toMutableList() to emptyList())
-            }
-
-            return result
+        acquireAbove: (() -> RenderTarget)?,
+        backdropBlur: BackdropBlurEngine?
+    ): Boolean {
+        val targetView = target.colorTextureView ?: return false
+        if (target.colorTexture == null) return false
+        if (resourceFrameId != recording.frameId) {
+            for (ubo in dynamicUniformStorages.values) ubo.endFrame()
+            resourceFrameId = recording.frameId
         }
+        val commands = timed(Stage.RESOLVE) { items.prepare(recording) }
+        val effects = if (backdropBlur != null) recording.regions else emptyList()
+        val viewport = recording.viewport
+        val segments = GlyphStrikeCache.withEmptyCache(cacheEmptyGlyphs && renderMode == RenderMode.NORMAL) {
+            recordingContract.prepare(
+                recording,
+                commands,
+                effects,
+                renderMode,
+                planningOptions,
+                javaClass == UiContext::class.java
+            )
+        }
+        val options = if (renderMode == RenderMode.REFERENCE) UiCompositor.Options.REFERENCE else compositionOptions
+        commandExecutor.beginFrame(renderMode)
+        return UiCompositor.execute(segments, clear, { batches, above ->
+            val color = if (above) {
+                val overlay = acquireAbove?.invoke() ?: return@execute false
+                if (overlay.colorTexture === target.colorTexture) return@execute false
+                clearTarget(overlay)
+                overlay.colorTextureView ?: return@execute false
+            } else targetView
+            val matrices = projectionMatrixBuffer ?: return@execute false
+            val transforms = dynamicTransformsUbo ?: return@execute false
+            projection.setupOrtho(0f, 1f, viewport.logicalWidth, viewport.logicalHeight, true)
+            val slice = matrices.getBuffer(projection)
+            commandExecutor.executePlan(batches, uploader, color, slice, transforms, viewport)
+            if (above) UiCompositor.blitSource(targetView, color)
+            true
+        }, { group ->
+            UiCompositor.applyBlurRegions(
+                targetView,
+                group,
+                checkNotNull(backdropBlur),
+                viewport,
+                recording.guiScale,
+                options
+            )
+        }, viewport, options.directForeground) { clearTarget(target) }
     }
 
     @RenderThread
-    private fun prepareItemCommands(
-        commands: MutableList<SubmittedCommand>,
-        effectiveScale: Float
-    ): MutableList<SubmittedCommand> {
-        val itemCommands = commands.mapNotNull { it.command as? ItemStackDrawCommand }
-        if (itemCommands.isEmpty()) {
-            itemAtlas?.endFrame()
-            return commands
+    internal fun clearTarget(target: RenderTarget) {
+        val colorTexture = target.getColorTexture() ?: return
+        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(colorTexture, Vector4f(0f))
+    }
+
+    companion object {
+        private val instances = CopyOnWriteArrayList<WeakReference<UiContext>>()
+
+        internal fun identityTransforms(stack: MemoryStack): ByteBuffer {
+            val size = Std140SizeCalculator().putMat4f().putVec4().putVec3().putMat4f().get()
+            val builder = Std140Builder.onStack(stack, size)
+            val identityMatrix = Matrix4f()
+            builder.putMat4f(identityMatrix)
+            builder.putVec4(1.0f, 1.0f, 1.0f, 1.0f)
+            builder.putVec3(0.0f, 0.0f, 0.0f)
+            builder.putMat4f(identityMatrix)
+            return builder.get()
         }
 
-        val slotSize = ceil(16f * effectiveScale).toInt().coerceAtLeast(16)
-        val identities = itemCommands.mapTo(mutableSetOf()) { it.itemState.modelIdentity }
-        val textureSize = GuiItemAtlas.computeTextureSizeFor(slotSize, identities.size)
+        fun retire(resource: AutoCloseable) = UiRetirementQueue.shared.retire(resource)
 
-        var atlas = itemAtlas
-        val canReuse = atlas != null &&
-                itemAtlasSlotSize == slotSize &&
-                atlas.textureSize() == textureSize &&
-                atlas.tryPrepareFor(identities)
-        if (!canReuse) {
-            atlas?.close()
-            atlas = GuiItemAtlas(
-                Minecraft.getInstance().gameRenderer.featureRenderDispatcher(),
-                textureSize,
-                slotSize
-            )
-            itemAtlas = atlas
-            itemAtlasSlotSize = slotSize
+        @JvmStatic
+        @RenderThread
+        fun shutdown() {
+            Closer.create().use { resources ->
+                resources.register(Closeable(UiRetirementQueue.shared::shutdown))
+                resources.register(Closeable(UiEnvironment.get().dynamicTextures::close))
+                for (reference in instances.asReversed()) {
+                    val context = reference.get() ?: continue
+                    resources.register(Closeable(context::closeOnRenderThread))
+                }
+            }
         }
 
-        val sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST)
-        val prepared = commands.mapNotNullTo(mutableListOf()) { submitted ->
-            val itemCommand = submitted.command as? ItemStackDrawCommand ?: return@mapNotNullTo submitted
-            val slot = atlas.getOrUpdate(itemCommand.itemState) ?: return@mapNotNullTo null
-            SubmittedCommand(
-                itemCommand.resolve(slot, sampler),
-                submitted.pose,
-                submitted.scissorRect,
-                submitted.commandIndex,
-                submitted.alphaMul
-            )
+        internal fun invalidateAllResources() {
+            val failures = org.academy.internal.client.gui.UiFailures()
+            instances.removeIf { it.get() == null }
+            for (reference in instances) {
+                val context = reference.get() ?: continue
+                failures.attempt { context.invalidateResources() }
+            }
+            failures.throwIfAny()
         }
-        atlas.endFrame()
-        return prepared
     }
 
     open fun generateCommands(
@@ -347,7 +469,7 @@ open class UiContext {
         run {
             context.pose().translate(rootWidget.x, rootWidget.y)
             context.pose().translate(rootWidget.translationX, rootWidget.translationY)
-            rootWidget.render(context)
+            context.drawWidget(rootWidget)
         }
         context.pose().popPose()
     }
@@ -358,7 +480,7 @@ open class UiContext {
         return getOrCreateUbo(payload.type, payload.size).writeUniform(payload.data)
     }
 
-    @MainThread
+    @RenderThread
     private fun <T : DynamicUniform> getOrCreateUbo(
         uboClass: Class<T>, size: Int
     ): DynamicUniformStorage<T> {
@@ -367,7 +489,8 @@ open class UiContext {
                 uboClass
             ) { _ ->
                 DynamicUniformStorage<DynamicUniform>(
-                    uboClass.getSimpleName() + "_UBO", size, 2
+                    uboClass.getSimpleName() + "_UBO", size,
+                    2
                 )
             })
     }
@@ -379,40 +502,31 @@ open class UiContext {
         val uboUsage = GpuBuffer.USAGE_UNIFORM or GpuBuffer.USAGE_COPY_DST
 
         MemoryStack.stackPush().use { memoryStack ->
-            val size = Std140SizeCalculator().putMat4f().putVec4().putVec3().putMat4f().putFloat().get()
-            val builder = Std140Builder.onStack(memoryStack, size)
-            val identityMatrix = Matrix4f()
-            builder.putMat4f(identityMatrix)
-            builder.putVec4(1.0f, 1.0f, 1.0f, 1.0f)
-            builder.putVec3(0.0f, 0.0f, 0.0f)
-            builder.putMat4f(identityMatrix)
-            builder.putFloat(1.0f)
-            val byteBuffer = builder.get()
             dynamicTransformsUbo = device.createBuffer(
-                { "UI DynamicTransforms UBO" }, uboUsage, byteBuffer
+                { "UI DynamicTransforms UBO" }, uboUsage, identityTransforms(memoryStack)
             )
         }
     }
 
     fun close() {
-        if (closing.get() || closed.get()) return
-        closing.set(true)
-        runOnRenderThread { this.closeOnRenderThread() }
+        if (closed.get() || !closing.compareAndSet(false, true)) return
+        runOnRenderThread { closeOnRenderThread() }
     }
 
     fun closeOnRenderThread() {
-        if (projectionMatrixBuffer != null) projectionMatrixBuffer!!.close()
-        if (dynamicTransformsUbo != null) dynamicTransformsUbo!!.close()
-
-        commandExecutor.close()
-        itemAtlas?.close()
-        itemAtlas = null
-        itemAtlasSlotSize = 0
-        for (ubo in dynamicUniformStorages.values) ubo.close()
+        if (!closed.compareAndSet(false, true)) return
+        cancelRetiredResourcePolling()
+        projectionMatrixBuffer?.let(::retire)
+        dynamicTransformsUbo?.let(::retire)
+        retire(commandExecutor)
+        dynamicUniformStorages.values.forEach(::retire)
         dynamicUniformStorages.clear()
-        lastBlurRegions = emptyList()
         performedRoot = null
-        closed.set(true)
+        drawingCache.clear()
+        recordingContract.planCache.clear()
+        instances.removeIf { it.get() == null || it.get() === this }
         closing.set(false)
+        items.use { clearPendingAsInvalidated() }
     }
+
 }

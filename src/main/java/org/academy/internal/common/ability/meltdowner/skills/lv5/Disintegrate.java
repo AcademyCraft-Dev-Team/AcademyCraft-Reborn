@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv5;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -10,7 +12,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -37,7 +38,6 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.meltdowner.beam.ContinuousBeam;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
 import org.academy.internal.common.world.entity.EntityTypes;
@@ -45,11 +45,7 @@ import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Comparator;
 import java.util.HashMap;
@@ -135,8 +131,8 @@ public class Disintegrate extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(UsePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(UsePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             Skills.DISINTEGRATE.get().executeActive(
                     player,
                     context -> Math.max(
@@ -304,17 +300,11 @@ public class Disintegrate extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public static final class UsePacket implements Serverbound {
         public static final UsePacket INSTANCE = new UsePacket();
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private UsePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return PacketTypes.DISINTEGRATE_USE.get();
         }
     }
 }

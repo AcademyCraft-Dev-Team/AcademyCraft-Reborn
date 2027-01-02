@@ -188,7 +188,7 @@ public final class PlayerControlClientState {
         if (role == PlayerControlSessionManager.Role.CONTROLLER) {
             captureController(minecraft.options, player, activeSession, gameTick);
         } else {
-            captureStruggleAndInject(minecraft.options, activeSession, gameTick);
+            captureStruggle(minecraft.options, activeSession, gameTick);
         }
     }
 
@@ -350,7 +350,7 @@ public final class PlayerControlClientState {
         var frame = new PlayerControlFrame(
                 forward, strafe, virtualYaw, virtualPitch,
                 jump || pendingJump, sneak || pendingSneak, sprint, pendingAttack, pendingUse,
-                movementMode(player)
+                PlayerControlSessionManager.movementMode(player)
         );
         if (gameTick == lastSentGameTick) return;
         lastSentGameTick = gameTick;
@@ -397,7 +397,7 @@ public final class PlayerControlClientState {
         previousOffhandAction = offhandDown;
     }
 
-    private static void captureStruggleAndInject(Options options, UUID activeSession, long gameTick) {
+    private static void captureStruggle(Options options, UUID activeSession, long gameTick) {
         var directionMask = directionMask(options);
         var jump = raw(options.keyJump);
         var sneak = raw(options.keyShift);
@@ -430,19 +430,10 @@ public final class PlayerControlClientState {
         previousUse = use;
     }
 
-    private static PlayerMovementMode movementMode(LocalPlayer player) {
-        if (player.isPassenger()) return PlayerMovementMode.MOUNT;
-        if (player.isFallFlying()) return PlayerMovementMode.GLIDE;
-        if (player.getAbilities().flying) return PlayerMovementMode.FLY;
-        if (player.isInWater()) return PlayerMovementMode.SWIM;
-        if (player.onClimbable()) return PlayerMovementMode.CLIMB;
-        return PlayerMovementMode.WALK;
-    }
-
     private static PlayerControlFrame neutralFrame(LocalPlayer player) {
         return new PlayerControlFrame(
                 0.0f, 0.0f, player.getYRot(), player.getXRot(),
-                false, false, false, false, false, movementMode(player)
+                false, false, false, false, false, PlayerControlSessionManager.movementMode(player)
         );
     }
 

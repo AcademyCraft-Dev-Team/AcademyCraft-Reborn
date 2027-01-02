@@ -1,22 +1,15 @@
 package org.academy.internal.common.network.misaka;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.misaka.MisakaOrbitalChargeHud;
-import org.academy.internal.common.network.PacketTypes;
-import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class MisakaOrbitalChargePacket extends Packet<ClientPacketListener, MisakaOrbitalChargePacket> {
+public final class MisakaOrbitalChargePacket implements Clientbound {
     public static final StreamCodec<ByteBuf, MisakaOrbitalChargePacket> CODEC = StreamCodec.of(
             MisakaOrbitalChargePacket::encode,
             MisakaOrbitalChargePacket::decode
@@ -86,11 +79,6 @@ public final class MisakaOrbitalChargePacket extends Packet<ClientPacketListener
 
     public String statusKey() {
         return statusKey;
-    }
-
-    @Override
-    public @NonNull PacketType<ClientPacketListener, MisakaOrbitalChargePacket> getPacketType() {
-        return PacketTypes.MISAKA_ORBITAL_CHARGE.get();
     }
 
     public static final class Client {

@@ -1,27 +1,22 @@
 package org.academy.internal.common.network.misaka;
 
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaNetManageSupport;
-import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.UUID;
 
 /**
  * Eject a sister from the network opened through {@code misakaUuid}'s manage console.
  */
-@PacketTarget(ThreadType.SERVER)
+
 public final class DisconnectMisakaFromNetworkPacket
-        extends Packet<ServerGamePacketListenerImpl, DisconnectMisakaFromNetworkPacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, DisconnectMisakaFromNetworkPacket> CODEC = StreamCodec.composite(
             MisakaPacketCodecs.UUID_STREAM_CODEC,
             DisconnectMisakaFromNetworkPacket::misakaUuid,
@@ -63,18 +58,13 @@ public final class DisconnectMisakaFromNetworkPacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public @NonNull PacketType<ServerGamePacketListenerImpl, DisconnectMisakaFromNetworkPacket> getPacketType() {
-        return PacketTypes.DISCONNECT_MISAKA_FROM_NETWORK.get();
-    }
-
     public static final class Server {
         private Server() {
         }
 
         @SubscribePacket
-        public static void handle(DisconnectMisakaFromNetworkPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(DisconnectMisakaFromNetworkPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (MisakaNetManageSupport.disconnectSister(
                     player,
                     packet.misakaUuid(),

@@ -1,18 +1,12 @@
 package org.academy.api.common.ability;
 
+import org.misaka.api.common.network.packet.Serverbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
-import org.academy.internal.common.network.PacketTypes;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
-@PacketTarget(ThreadType.SERVER)
-public class StopDevPacket extends Packet<ServerGamePacketListenerImpl, StopDevPacket> {
+public class StopDevPacket implements Serverbound {
     public static final StreamCodec<ByteBuf, StopDevPacket> CODEC = StreamCodec.composite(
             DevelopmentSource.CODEC,
             StopDevPacket::getSource,
@@ -39,10 +33,5 @@ public class StopDevPacket extends Packet<ServerGamePacketListenerImpl, StopDevP
 
     public DevelopmentSource getSource() {
         return source;
-    }
-
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, StopDevPacket> getPacketType() {
-        return PacketTypes.STOP_DEV.get();
     }
 }

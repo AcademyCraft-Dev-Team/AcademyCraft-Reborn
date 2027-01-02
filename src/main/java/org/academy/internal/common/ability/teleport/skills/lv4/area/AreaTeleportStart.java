@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.teleport.skills.lv4.area;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -11,7 +13,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -39,17 +40,12 @@ import org.academy.api.common.structure.StructurePose;
 import org.academy.api.common.structure.StructureTeleports;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.level.block.MultiBlock;
 import org.academy.mixin.common.LevelTicksAccessor;
 import org.joml.Quaterniond;
 import org.jspecify.annotations.Nullable;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -71,8 +67,8 @@ public final class AreaTeleportStart {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(RunPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(RunPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var source = AreaTeleportState.selected(player.getUUID());
             var destination = AreaTeleportState.destination(player.getUUID());
             var policy = ProficiencyPolicy.server(player);
@@ -737,17 +733,11 @@ public final class AreaTeleportStart {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RunPacket extends Packet<ServerGamePacketListenerImpl, RunPacket> {
+    public static final class RunPacket implements Serverbound {
         public static final RunPacket INSTANCE = new RunPacket();
         public static final StreamCodec<ByteBuf, RunPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private RunPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RunPacket> getPacketType() {
-            return PacketTypes.AREA_TELEPORT_START_RUN.get();
         }
     }
 }

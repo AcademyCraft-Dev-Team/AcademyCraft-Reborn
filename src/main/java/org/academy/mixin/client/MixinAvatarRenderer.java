@@ -1,8 +1,11 @@
 package org.academy.mixin.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
@@ -11,6 +14,7 @@ import org.academy.internal.client.animation.SkillCastAnimationClient;
 import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.client.render.vfx.WingAvatarRegistry;
 import org.academy.internal.client.time.TemporalAnimationHistory;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -39,6 +43,16 @@ public abstract class MixinAvatarRenderer {
         matrix.scale(0.9375f);
         matrix.translate(0.0f, -1.501f, 0.0f);
         WingAvatarRegistry.capture(state.id, matrix);
+    }
+
+    @Inject(method = "renderHand", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModelPart(Lnet/minecraft/client/model/geom/ModelPart;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IILnet/minecraft/client/renderer/texture/TextureAtlasSprite;)V"),
+            cancellable = true)
+    private void academy$maskHand(PoseStack stack, SubmitNodeCollector collector, int light, Identifier skin,
+                                  ModelPart arm, boolean sleeve, CallbackInfo ci) {
+        if (ForcedEvolution.Client.hand(stack, collector, arm, arm == ((AvatarRenderer<?>) (Object) this).getModel().rightArm)) {
+            ci.cancel();
+        }
     }
 
     @Inject(

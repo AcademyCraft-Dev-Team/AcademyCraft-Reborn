@@ -95,15 +95,17 @@ public final class MineDetectRenderer implements AutoCloseable {
                 .sorted(Comparator.comparingLong(cell -> cell.pos.distanceSquared(scan.x(), scan.y(), scan.z()))).toList();
         long deadline = System.nanoTime() + 1_000_000;
         for (var cell : candidates) {
+            var mesh = cell.mesh;
+            if (mesh == null) continue;
             var old = buffers.remove(cell);
             if (old != null) old.close();
-            if (cell.mesh.vertexCount() > 0) {
-                var bytes = MemoryUtil.memAlloc(cell.mesh.vertices().length);
+            if (mesh.vertexCount() > 0) {
+                var bytes = MemoryUtil.memAlloc(mesh.vertices().length);
                 try {
-                    bytes.put(cell.mesh.vertices()).flip();
+                    bytes.put(mesh.vertices()).flip();
                     var gpu = RenderSystem.getDevice().createBuffer(() -> "Mine detect cell", GpuBuffer.USAGE_VERTEX, bytes);
-                    buffers.put(cell, new MeshBuffer(gpu, cell.mesh.vertexCount() / 4 * 6,
-                            cell.mesh.surfaceVertexCount() / 4 * 6, cell.meshRevision));
+                    buffers.put(cell, new MeshBuffer(gpu, mesh.vertexCount() / 4 * 6,
+                            mesh.surfaceVertexCount() / 4 * 6, cell.meshRevision));
                 } finally { MemoryUtil.memFree(bytes); }
             }
             // An empty mesh needs no GPU object and must not be uploaded on every frame.

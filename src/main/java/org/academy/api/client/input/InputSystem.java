@@ -15,6 +15,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.config.KeyBindingConfig;
+import org.academy.api.client.hud.terminal.TerminalHud;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.gson.TypeHandler;
 import org.jspecify.annotations.Nullable;
@@ -192,6 +193,14 @@ public final class InputSystem {
 
     public static @Nullable KeyCombination getDefaultKeyBinding(String keyName) {
         return DEFAULT_BINDINGS.get(keyName);
+    }
+
+    public static boolean matchesUiKeyBinding(
+            String keyName, InputType eventType, int input, int action, int modifiers
+    ) {
+        var binding = KEY_BINDINGS.get(keyName);
+        return binding != null && binding.enabled
+                && matches(binding.combo, eventType, input, action, modifiers, false);
     }
 
     public static boolean matchesKeyBinding(
@@ -644,9 +653,14 @@ public final class InputSystem {
         if (handleRebindInput(InputType.KEYBOARD, key, action, event.modifiers(), ci)) return;
 
         var inputEvent = new KeyInputEvent(key, event.scancode(), action, event.modifiers());
-        NeoForge.EVENT_BUS.post(inputEvent);
+        var terminal = TerminalHud.Companion.isActive();
+        if (terminal) {
+            TerminalHud.Companion.getINSTANCE().onKey(inputEvent);
+        } else {
+            NeoForge.EVENT_BUS.post(inputEvent);
+        }
 
-        if (inputEvent.isCanceled()) {
+        if (terminal || inputEvent.isCanceled()) {
             if (action == InputConstants.RELEASE) KeyMapping.set(InputConstants.getKey(event), false);
             ci.cancel();
             return;

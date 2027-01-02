@@ -1,23 +1,18 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.entity.EntityExecutionContext;
 import org.academy.internal.client.ability.EntityExecutionClient;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.UUID;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class EntityExecutionStatePacket extends Packet<ClientPacketListener, EntityExecutionStatePacket> {
+public final class EntityExecutionStatePacket implements Clientbound {
     public static final int PREPARING = 0;
     public static final int REMOVED = 1;
     public static final int CANCELLED = 2;
@@ -88,11 +83,6 @@ public final class EntityExecutionStatePacket extends Packet<ClientPacketListene
 
     static UUID readUuid(ByteBuf buffer) {
         return new UUID(buffer.readLong(), buffer.readLong());
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, EntityExecutionStatePacket> getPacketType() {
-        return PacketTypes.ENTITY_EXECUTION_STATE.get();
     }
 
     public static void initClient() {

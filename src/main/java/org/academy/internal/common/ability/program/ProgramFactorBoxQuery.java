@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -33,9 +32,12 @@ final class ProgramFactorBoxQuery {
     private record Selection(UUID program, int slot, List<String> path, int node, int branch, Identifier dimension,
                              AABB bounds, double radius, String kind, boolean includeAir) {}
 
+    private record PageStart<K>(@Nullable K cursor) {
+    }
+
     static final class Pages {
-        private final Cache<Selection, Optional<BlockPos>> blocks = CacheBuilder.newBuilder().maximumSize(256).build();
-        private final Cache<Selection, Optional<String>> identities = CacheBuilder.newBuilder().maximumSize(256).build();
+        private final Cache<Selection, PageStart<BlockPos>> blocks = CacheBuilder.newBuilder().maximumSize(256).build();
+        private final Cache<Selection, PageStart<String>> identities = CacheBuilder.newBuilder().maximumSize(256).build();
     }
 
     private ProgramFactorBoxQuery() {
@@ -170,9 +172,9 @@ final class ProgramFactorBoxQuery {
 
     private static final class Pager<K> {
         private final Cache<ServerPlayer, Cache<Selection, K>> players = CacheBuilder.newBuilder().weakKeys().build();
-        private final Function<Pages, Cache<Selection, Optional<K>>> startsFor;
+        private final Function<Pages, Cache<Selection, PageStart<K>>> startsFor;
 
-        Pager(Function<Pages, Cache<Selection, Optional<K>>> startsFor) {
+        Pager(Function<Pages, Cache<Selection, PageStart<K>>> startsFor) {
             this.startsFor = startsFor;
         }
 
@@ -191,7 +193,7 @@ final class ProgramFactorBoxQuery {
             var starts = startsFor.apply(invocation.boxPages());
             var saved = starts.getIfPresent(key);
             if (saved != null) {
-                scan.read(saved.orElse(null), result);
+                scan.read(saved.cursor(), result);
                 return result;
             }
             var next = players.asMap().computeIfAbsent(player, ignored -> CacheBuilder.newBuilder().maximumSize(256).build());
@@ -201,7 +203,7 @@ final class ProgramFactorBoxQuery {
                 start = null;
                 following = scan.read(null, result);
             }
-            starts.put(key, Optional.ofNullable(start));
+            starts.put(key, new PageStart<>(start));
             if (following == null) next.invalidate(key);
             else next.put(key, following);
             return result;
@@ -214,7 +216,7 @@ final class ProgramFactorBoxQuery {
         int remaining = NearbyBlockQuery.SCAN_LIMIT;
         var air = new ArrayList<ProgramFactor>();
         var minimumY = Math.max(minimum.getY(), level.getMinY());
-        var maximumY = Math.min(maximum.getY(), level.getMaxY() - 1);
+        var maximumY = Math.min(maximum.getY(), level.getMaxY());
         int firstChunkX = (start == null ? minimum : start).getX() >> 4;
         for (int chunkX = firstChunkX; chunkX <= maximum.getX() >> 4; chunkX++) {
             int firstChunkZ = (start != null && chunkX == firstChunkX ? start : minimum).getZ() >> 4;

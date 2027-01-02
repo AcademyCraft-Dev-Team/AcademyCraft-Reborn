@@ -180,6 +180,7 @@ public final class BlockTransferTransactions {
                     StructureCellPayload.decode(level, tag.getCompound("before").orElseThrow()),
                     StructureCellPayload.decode(level, tag.getCompound("after").orElseThrow())));
         }
+        if (destination == null) throw new IllegalStateException("Spatial block journal has no destination cells");
         return new Recovery(source, destination, cells);
     }
 

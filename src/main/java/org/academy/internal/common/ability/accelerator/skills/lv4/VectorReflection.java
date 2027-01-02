@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.accelerator.skills.lv4;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import net.minecraft.world.effect.MobEffects;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -7,7 +9,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.player.Player;
@@ -51,9 +52,9 @@ import org.academy.internal.common.ability.accelerator.reflection.VectorHealthLe
 import org.academy.internal.common.ability.accelerator.reflection.ActorVectorReflection;
 import org.academy.internal.common.ability.accelerator.reflection.compat.*;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
+import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WingSurvivalRuntime;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
 import org.academy.internal.common.entitycontrol.EntityControlApi;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.damagesource.ReflectedSkillDamageSource;
@@ -61,11 +62,7 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import org.academy.internal.common.authority.CallerAuthority;
 import java.util.*;
@@ -192,8 +189,8 @@ public class VectorReflection extends Skill {
         }
 
         @SubscribePacket
-        public static void toggleReflection(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void toggleReflection(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.VECTOR_REFLECTION.get();
             var runtimeData = skill.getRuntimeData(player).orElse(null);
             if (runtimeData != null && runtimeData.isEnabled()) {
@@ -631,6 +628,7 @@ public class VectorReflection extends Skill {
 
         public static void imaginebreaker(@Nullable ServerPlayer player, float amount) {
             if (player == null || !Float.isFinite(amount) || !(amount > 0.0f)) return;
+            if (WingSurvivalRuntime.interceptImagineBreaker(player, amount)) return;
             if (!isVectorDefenseActive(player)) return;
 
             VectorHealthLedger.arm(player);
@@ -899,17 +897,11 @@ public class VectorReflection extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.VECTOR_REFLECTION_TOGGLE.get();
         }
     }
 }

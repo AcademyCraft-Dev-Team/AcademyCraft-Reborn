@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -7,7 +9,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
@@ -40,7 +41,6 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
@@ -49,11 +49,7 @@ import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.Plasma;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.HashMap;
 import java.util.List;
@@ -181,8 +177,8 @@ public class PlasmaGeneration extends Skill {
         }
 
         @SubscribePacket
-        public static void handleStart(StartPacket packet) {
-            startCharge(packet.getPacketListener().getPlayer());
+        public static void handleStart(StartPacket packet, ServerReceiveContext received) {
+            startCharge(received.player());
         }
 
         public static boolean startCharge(ServerPlayer player) {
@@ -208,8 +204,8 @@ public class PlasmaGeneration extends Skill {
         }
 
         @SubscribePacket
-        public static void handleRelease(ReleasePacket packet) {
-            releaseCharge(packet.getPacketListener().getPlayer());
+        public static void handleRelease(ReleasePacket packet, ServerReceiveContext received) {
+            releaseCharge(received.player());
         }
 
         public static void releaseCharge(ServerPlayer player) {
@@ -417,31 +413,19 @@ public class PlasmaGeneration extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.PLASMA_GENERATION_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ReleasePacket extends Packet<ServerGamePacketListenerImpl, ReleasePacket> {
+    public static final class ReleasePacket implements Serverbound {
         public static final ReleasePacket INSTANCE = new ReleasePacket();
         public static final StreamCodec<ByteBuf, ReleasePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ReleasePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ReleasePacket> getPacketType() {
-            return PacketTypes.PLASMA_GENERATION_RELEASE.get();
         }
     }
 }

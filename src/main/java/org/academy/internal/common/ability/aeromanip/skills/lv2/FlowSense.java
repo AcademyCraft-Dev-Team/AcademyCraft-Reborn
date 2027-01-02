@@ -1,11 +1,12 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv2;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -32,16 +33,11 @@ import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.FlowSenseRuntime;
 import org.academy.internal.common.ability.aeromanip.network.FlowSensePacket;
 import org.academy.internal.common.ability.aeromanip.skills.lv1.AirflowJet;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 
@@ -149,8 +145,8 @@ public final class FlowSense extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.FLOW_SENSE.get();
             var wasEnabled = skill.isEnabled(player);
             skill.toggle(player);
@@ -182,17 +178,12 @@ public final class FlowSense extends Skill {
                             ProficiencyPolicy.server(player).maxBonusEntitiesPerTick()));
         }
     }
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
-        }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.FLOW_SENSE_TOGGLE.get();
         }
     }
 }

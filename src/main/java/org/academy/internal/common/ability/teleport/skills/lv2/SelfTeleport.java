@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.teleport.skills.lv2;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
@@ -11,7 +13,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Pose;
@@ -41,16 +42,11 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.ability.teleport.skills.lv1.ThreateningTeleport;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.Map;
@@ -106,8 +102,8 @@ public final class SelfTeleport extends Skill {
         private static final Map<UUID, ReturnAnchor> RETURN_ANCHORS = new WeakHashMap<>();
 
         @SubscribePacket
-        public static void handleTeleport(SelfTeleportPacket packet) {
-            var serverPlayer = packet.getPacketListener().getPlayer();
+        public static void handleTeleport(SelfTeleportPacket packet, ServerReceiveContext received) {
+            var serverPlayer = received.player();
             var skill = Skills.SELF_TELEPORT.get();
             var now = serverPlayer.level().getGameTime();
             var anchor = skill.hasProficiencyMilestone(serverPlayer, 3)
@@ -268,8 +264,7 @@ public final class SelfTeleport extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SelfTeleportPacket extends Packet<ServerGamePacketListenerImpl, SelfTeleportPacket> {
+    public static final class SelfTeleportPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SelfTeleportPacket> CODEC = ByteBufCodecs.DOUBLE
                 .map(SelfTeleportPacket::new, SelfTeleportPacket::getDistance);
 
@@ -281,11 +276,6 @@ public final class SelfTeleport extends Skill {
 
         public double getDistance() {
             return distance;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SelfTeleportPacket> getPacketType() {
-            return PacketTypes.SELF_TELEPORT.get();
         }
     }
 }

@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import io.netty.buffer.Unpooled;
@@ -369,8 +370,7 @@ public final class WingMaintenanceExchangeGameTests {
             system.setPlayerAvailableCP(player.getUUID(), 1000);
             system.setPlayerStatus(player.getUUID(), AbilityData.Status.NORMAL);
             var toggle = WhiteWing.TogglePacket.INSTANCE;
-            toggle.setPacketListener(player.connection);
-            WhiteWing.Server.handleToggle(toggle);
+            WhiteWing.Server.handleToggle(toggle, new ServerReceiveContext(player.connection));
             helper.assertTrue(WhiteWing.Server.isActive(player) && player.isNoGravity(), "Real player fixture failed to activate");
         }
 
@@ -431,8 +431,7 @@ public final class WingMaintenanceExchangeGameTests {
             drain(channel);
 
             var toggle = WhiteWing.TogglePacket.INSTANCE;
-            toggle.setPacketListener(player.connection);
-            WhiteWing.Server.handleToggle(toggle);
+            WhiteWing.Server.handleToggle(toggle, new ServerReceiveContext(player.connection));
             system.getSyncManager().tick(player);
             var sync = drain(channel);
 
@@ -501,8 +500,7 @@ public final class WingMaintenanceExchangeGameTests {
         helper.assertTrue(!system.getPlayerData(uuid).getSkillDataMap().containsKey(Skills.PLATINUM_WING.get().getKeyString()),
                 "Platinum rejection fixture unexpectedly learned the hidden skill");
         var platinumToggle = PlatinumWing.TogglePacket.INSTANCE;
-        platinumToggle.setPacketListener(player.connection);
-        PlatinumWing.Server.handleToggle(platinumToggle);
+        PlatinumWing.Server.handleToggle(platinumToggle, new ServerReceiveContext(player.connection));
         helper.assertTrue(WhiteWing.Server.isActive(player) && WhiteWingActionsRuntime.epoch(player) == epoch
                 && WhiteWingActionsRuntime.isGuarding(player) && HealthLossGuards.hasProtection(player),
                 "Rejected hidden/unlearned form discarded the white-wing session or guard");
@@ -515,8 +513,7 @@ public final class WingMaintenanceExchangeGameTests {
         float blackCost = black.getMaintenanceCost(player) * SkillTuning.costMultiplier(player, black)
                 * system.getPlayerCalculationIntensity(uuid);
         var blackToggle = BlackWing.TogglePacket.INSTANCE;
-        blackToggle.setPacketListener(player.connection);
-        BlackWing.Server.handleToggle(blackToggle);
+        BlackWing.Server.handleToggle(blackToggle, new ServerReceiveContext(player.connection));
         helper.assertTrue(BlackWing.Server.isActive(player) && !white.isEnabled(player)
                 && !player.getData(AttachmentTypes.ACTIVATED_WHITE_WING.get()), "Successful black-wing switch kept white enabled");
         helper.assertTrue(WhiteWingActionsRuntime.epoch(player) == -1 && !WhiteWingActionsRuntime.isGuarding(player)
@@ -547,8 +544,8 @@ public final class WingMaintenanceExchangeGameTests {
                 try {
                     envelope.write(bytes);
                     int type = VarInt.read(bytes);
-                    if (type == PacketTypes.SYNC_ABILITY_DATA.get().getPacketId()) cp = SyncAbilityDataPacket.CODEC.decode(bytes);
-                    if (type == PacketTypes.SYNC_SKILL_DATA.get().getPacketId()) skills = SyncSkillDataPacket.CODEC.decode(bytes);
+                    if (type == PacketTypes.SYNC_ABILITY_DATA.getPacketId()) cp = SyncAbilityDataPacket.CODEC.decode(bytes);
+                    if (type == PacketTypes.SYNC_SKILL_DATA.getPacketId()) skills = SyncSkillDataPacket.CODEC.decode(bytes);
                 } finally { bytes.release(); }
             } finally { ReferenceCountUtil.release(message); }
         }

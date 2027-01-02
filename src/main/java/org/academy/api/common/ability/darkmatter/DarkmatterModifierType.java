@@ -1,10 +1,9 @@
 package org.academy.api.common.ability.darkmatter;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Set;
 
-/**
- * Public metadata for one configurable dark-matter shaping modifier.
- */
 public record DarkmatterModifierType(
         String id,
         int maxLevel,
@@ -21,16 +20,7 @@ public record DarkmatterModifierType(
         conflicts = Set.copyOf(conflicts);
     }
 
-    /**
-     * Source-compatible constructor for extensions whose modifiers are available from level 1.
-     */
-    public DarkmatterModifierType(String id, int maxLevel, int pointCost,
-                                  Set<DarkmatterShape> compatibleShapes,
-                                  Set<String> conflicts) {
-        this(id, maxLevel, pointCost, 1, compatibleShapes, conflicts);
-    }
-
-    public boolean supports(DarkmatterShape shape) {
+    public boolean supports(@Nullable DarkmatterShape shape) {
         return compatibleShapes.contains(shape);
     }
 

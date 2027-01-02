@@ -17,4 +17,7 @@ void main() {
     vec4 circleColor = texture(Sampler0, texCoord0);
     float visible = Progress > threshold ? 1.0 : 0.0;
     fragColor = circleColor * vertexColor * visible;
+#ifdef WRITE_COVERAGE
+    if (fragColor.a <= 0.0) discard;
+#endif
 }

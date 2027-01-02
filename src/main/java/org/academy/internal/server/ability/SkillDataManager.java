@@ -1,5 +1,8 @@
 package org.academy.internal.server.ability;
 
+import org.academy.internal.common.skilldata.UnknownSkillData;
+import java.util.HashMap;
+import org.academy.api.common.ability.pakcet.SkillDataUpdate;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,6 +27,7 @@ public class SkillDataManager implements AbilitySubsystem {
     private static final StackWalker STATE_STACK_WALKER = StackWalker.getInstance(
             StackWalker.Option.RETAIN_CLASS_REFERENCE
     );
+    private final Map<UUID, SkillSyncState> skillSync = new HashMap<>();
     private final SyncManager syncManager;
     private final PlayerDataManager playerDataManager;
     private final Map<UUID, Map<String, SkillActivity>> pendingActivities = new ConcurrentHashMap<>();
@@ -78,6 +82,7 @@ public class SkillDataManager implements AbilitySubsystem {
 
     @Override
     public void onPlayerLogin(ServerPlayer player) {
+        skillSync.remove(player.getUUID());
         var playerData = playerDataManager.getData(player.getUUID());
         if (playerData != null) maintainSkillActivationStates(playerData);
         syncManager.schedulePlayerSync(player.getUUID(), SyncTypes.SKILL_DATA);
@@ -85,6 +90,7 @@ public class SkillDataManager implements AbilitySubsystem {
 
     @Override
     public void onPlayerLogout(ServerPlayer player) {
+        skillSync.remove(player.getUUID());
         pendingActivities.remove(player.getUUID());
     }
 
@@ -134,7 +140,17 @@ public class SkillDataManager implements AbilitySubsystem {
     public void processSync(ServerPlayer player) {
         var playerData = playerDataManager.getData(player.getUUID());
         if (playerData == null) return;
-        MisakaNetworkServer.send(player, new SyncSkillDataPacket(playerData.getSkillDataMap()));
+        var visible = new HashMap<String, SkillData>();
+        playerData.getSkillDataMap().forEach((key, data) -> {
+            if (!(data instanceof UnknownSkillData) && resolveSkillScope(key) != null) visible.put(key, data);
+        });
+        if (!SkillDataUpdate.CHANNEL.supportedBy(player)) {
+            skillSync.remove(player.getUUID());
+            MisakaNetworkServer.send(player, new SyncSkillDataPacket(visible));
+            return;
+        }
+        skillSync.computeIfAbsent(player.getUUID(), _ -> new SkillSyncState())
+                .sync(visible, player.level().getServer().getTickCount(), update -> SkillDataUpdate.CHANNEL.send(player, update));
     }
 
     public <T extends SkillData> boolean mutate(
@@ -371,7 +387,10 @@ public class SkillDataManager implements AbilitySubsystem {
         }
         if (!allowed) return;
 
-        mutate(uuid, skillId, SkillData.class, SkillData::toggleEnabled);
+        if (mutate(uuid, skillId, SkillData.class, SkillData::toggleEnabled)) {
+            var state = skillSync.get(uuid);
+            if (state != null) state.requestToggleReply();
+        }
     }
 
     private boolean maintainSkillActivationStates(

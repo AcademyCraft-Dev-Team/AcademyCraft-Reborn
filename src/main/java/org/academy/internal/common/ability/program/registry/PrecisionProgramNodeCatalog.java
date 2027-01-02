@@ -209,14 +209,15 @@ public final class PrecisionProgramNodeCatalog implements ProgramNodeLookup {
             return ProgramNodeScope.category(MENTALOUT);
         }
 
-        private static ProgramValueType valueType(PrecisionGraph.PortType type) {
-            return switch (type) {
-                case ENTITY -> ProgramValueTypes.ENTITY_REFERENCE;
-                case ENTITY_SET -> ProgramValueTypes.ENTITY_SET;
-                case DESTINATION -> ProgramValueTypes.CONTROL_DESTINATION;
-                case FLOW -> ProgramValueTypes.FLOW;
-                case DIRECTION -> ProgramValueTypes.DIRECTION;
-            };
-        }
+    }
+
+    public static ProgramValueType valueType(PrecisionGraph.PortType type) {
+        return switch (type) {
+            case ENTITY -> ProgramValueTypes.ENTITY_REFERENCE;
+            case ENTITY_SET -> ProgramValueTypes.ENTITY_SET;
+            case DESTINATION -> ProgramValueTypes.CONTROL_DESTINATION;
+            case FLOW -> ProgramValueTypes.FLOW;
+            case DIRECTION -> ProgramValueTypes.DIRECTION;
+        };
     }
 }

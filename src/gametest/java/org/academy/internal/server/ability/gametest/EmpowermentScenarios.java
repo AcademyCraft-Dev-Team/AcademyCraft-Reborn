@@ -13,6 +13,8 @@ import org.academy.api.common.ability.program.ProgramGraph;
 import org.academy.api.common.data.AbilityData;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.program.ProgramFactor;
 import org.academy.api.common.ability.program.ProgramValue;
@@ -51,6 +53,7 @@ final class EmpowermentScenarios {
             }
             switch (scenario) {
                 case "empower_graph" -> graph(helper, owner, target);
+                case "empower_sponsorship" -> sponsorship(helper, owner, other);
                 case "empower_invalid" -> invalid(helper, owner, target, second);
                 case "empower_rollback" -> rollback(helper, owner, other, target, second);
                 default -> throw new IllegalArgumentException(scenario);
@@ -62,6 +65,28 @@ final class EmpowermentScenarios {
             target.discard();
             second.discard();
         }
+    }
+
+    private static void sponsorship(GameTestHelper helper, ServerPlayer owner, ServerPlayer target) {
+        var system = AbilitySystemServer.getSystem(owner);
+        var skill = Skills.WIDE_AREA_INTERFERENCE.get();
+        var marker = AttachmentTypes.COORDINATED_TARGET.get();
+        var targetId = target.getUUID();
+        var before = system.getPlayerAvailableCP(owner.getUUID());
+        system.setPlayerAvailableCP(targetId, 5);
+        check(helper, startCoordinated(owner, target)
+                        && owner.getExistingData(marker).orElse(-1) == target.getId(),
+                "Coordinated player must have a visible marker");
+        check(helper, !system.castCpIfActionSucceeds(target, skill, 28, () -> false)
+                        && system.getPlayerAvailableCP(owner.getUUID()) == before
+                        && system.getPlayerAvailableCP(targetId) == 5,
+                "A cancelled cast must not consume either player's CP");
+        check(helper, system.tryTimedOccupation(targetId, 28, skill, 20)
+                        && system.getPlayerAvailableCP(owner.getUUID()) == before - 23
+                        && system.getPlayerAvailableCP(targetId) == 0,
+                "Only the missing CP must be occupied on the coordinator");
+        stop(owner);
+        check(helper, !owner.hasData(marker), "Stopping coordination must remove the marker");
     }
 
     private static ProgramGraph.Node node(int index, Identifier id) {

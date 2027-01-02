@@ -54,6 +54,9 @@ public final class DirectionalFieldRenderer {
 
     private record Targets(TextureTarget surface, TextureTarget volume, GpuBuffer uniforms) { }
     private record ScreenRect(int x, int y, int width, int height) { }
+    private record Bindings(GpuTextureView sceneDepth, GpuTextureView transparentDepth,
+                            GpuTextureView transparentMask, GpuTextureView entityMask,
+                            GpuTextureView selectedMask, GpuTextureView surface, GpuTextureView volume) { }
     public record Field(DirectionalArea area, DirectionalFieldStyle style, long sampleTick) {
         private static final long LIVE = Long.MIN_VALUE;
 
@@ -117,17 +120,23 @@ public final class DirectionalFieldRenderer {
         float sun = level.environmentAttributes().getValue(EnvironmentAttributes.SUN_ANGLE, camera, null)
                 * (float) (Math.PI / 180);
         float sunX = (float) Math.sin(sun), sunY = (float) Math.cos(sun);
+        var surfaceTexture = current.surface.getColorTexture();
+        var volumeTexture = current.volume.getColorTexture();
+        var output = GlowEffect.getInstance().getInput().getColorTextureView();
+        if (surfaceTexture == null || volumeTexture == null || output == null) return;
+        var bindings = bindings(current);
+        if (bindings == null) return;
         var encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.clearColorTexture(current.surface.getColorTexture(), CLEAR_COLOR);
-        encoder.clearColorTexture(current.volume.getColorTexture(), CLEAR_COLOR);
+        encoder.clearColorTexture(surfaceTexture, CLEAR_COLOR);
+        encoder.clearColorTexture(volumeTexture, CLEAR_COLOR);
         for (int start = 0; start < fields.size();) {
             int end = Field.batchEnd(fields, start);
             writeUniforms(current.uniforms, level, camera, inverse, fields, start, end, sunX, sunY);
-            draw(current, current.surface.getColorTextureView(), SURFACE, null);
-            draw(current, current.volume.getColorTextureView(), VOLUME, volumeBounds(current.volume, camera, viewProjection, fields, start, end));
+            draw(current, bindings, bindings.surface(), SURFACE, null);
+            draw(current, bindings, bindings.volume(), VOLUME, volumeBounds(current.volume, camera, viewProjection, fields, start, end));
             start = end;
         }
-        draw(current, GlowEffect.getInstance().getInput().getColorTextureView(), COMPOSITE, null);
+        draw(current, bindings, output, COMPOSITE, null);
         renderedFrames++;
     }
 
@@ -217,24 +226,42 @@ public final class DirectionalFieldRenderer {
         return new ScreenRect(x, y, Math.max(0, x1 - x), Math.max(0, y1 - y));
     }
 
-    private static void draw(Targets current, GpuTextureView output, RenderPipeline pipeline, @Nullable ScreenRect bounds) {
+    private static @Nullable Bindings bindings(Targets current) {
+        var opaque = WorldSurfaceMasks.opaque();
+        var transparent = WorldSurfaceMasks.transparent();
+        var entities = WorldSurfaceMasks.entities();
+        var selected = WorldSurfaceMasks.selected();
+        if (opaque == null || transparent == null || entities == null || selected == null) return null;
+        var sceneDepth = opaque.getDepthTextureView();
+        var depth = transparent.getDepthTextureView();
+        var transparentMask = transparent.getColorTextureView();
+        var entityMask = entities.getColorTextureView();
+        var selectedMask = selected.getColorTextureView();
+        var surface = current.surface.getColorTextureView();
+        var volume = current.volume.getColorTextureView();
+        if (sceneDepth == null || depth == null || transparentMask == null || entityMask == null
+                || selectedMask == null || surface == null || volume == null) return null;
+        return new Bindings(sceneDepth, depth, transparentMask, entityMask, selectedMask, surface, volume);
+    }
+
+    private static void draw(Targets current, Bindings bindings, GpuTextureView output,
+                             RenderPipeline pipeline, @Nullable ScreenRect bounds) {
         if (bounds != null && (bounds.width == 0 || bounds.height == 0)) return;
         var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 () -> "Directional field " + pipeline.getLocation(), output, Optional.empty())) {
             pass.setPipeline(pipeline);
             if (bounds != null) pass.enableScissor(bounds.x, bounds.y, bounds.width, bounds.height);
-            pass.bindTexture("SceneDepth", Objects.requireNonNull(WorldSurfaceMasks.opaque()).getDepthTextureView(), nearest);
+            pass.bindTexture("SceneDepth", bindings.sceneDepth(), nearest);
             if (pipeline == COMPOSITE) {
-                pass.bindTexture("SurfaceMask", current.surface.getColorTextureView(), nearest);
-                pass.bindTexture("VolumeMask", current.volume.getColorTextureView(), nearest);
+                pass.bindTexture("SurfaceMask", bindings.surface(), nearest);
+                pass.bindTexture("VolumeMask", bindings.volume(), nearest);
             } else {
-                var transparent = Objects.requireNonNull(WorldSurfaceMasks.transparent());
-                pass.bindTexture("TransparentDepth", transparent.getDepthTextureView(), nearest);
-                pass.bindTexture("TransparentMask", transparent.getColorTextureView(), nearest);
+                pass.bindTexture("TransparentDepth", bindings.transparentDepth(), nearest);
+                pass.bindTexture("TransparentMask", bindings.transparentMask(), nearest);
                 if (pipeline == SURFACE) {
-                    pass.bindTexture("EntityMask", Objects.requireNonNull(WorldSurfaceMasks.entities()).getColorTextureView(), nearest);
-                    pass.bindTexture("SelectedMask", Objects.requireNonNull(WorldSurfaceMasks.selected()).getColorTextureView(), nearest);
+                    pass.bindTexture("EntityMask", bindings.entityMask(), nearest);
+                    pass.bindTexture("SelectedMask", bindings.selectedMask(), nearest);
                 }
             }
             pass.setUniform("DirectionalField", current.uniforms.slice());

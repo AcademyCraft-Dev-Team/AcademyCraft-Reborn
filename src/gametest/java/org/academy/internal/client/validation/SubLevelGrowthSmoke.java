@@ -1,5 +1,7 @@
 package org.academy.internal.client.validation;
 
+import org.academy.internal.common.sublevel.SubLevelQueries;
+import net.minecraft.world.level.ClipContext;
 import com.google.gson.GsonBuilder;
 import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
@@ -142,13 +144,20 @@ public final class SubLevelGrowthSmoke {
     private static SubLevelStructureHandle handle(SubLevel body) {
         return new SubLevelStructureHandle(body,runtime.storage(),player.level().dimension().identifier());
     }
+    private static boolean useChest(Vec3 center) {
+        var hit = SubLevelQueries.raycast(player.level(), player.getEyePosition(), center, ClipContext.Block.OUTLINE).orElseThrow();
+        var interactions = SubLevelEnhancementBootstrap.INTERACTIONS;
+        var request = new StructureInteractionController.ActionRequest(interactions.nextRequestId(), hit, InteractionHand.MAIN_HAND);
+        return interactions.use(player, request).status() == StructureInteractionController.ActionStatus.APPLIED;
+    }
+
     private static void expand(SubLevel body) {
         var before = body.pose(); var oldPlot = body.plot(); var world = handle(body).world();
         var chest = StructureCellPayload.normalize(world.read(BlockPos.ZERO));
         if (!PlotLayout.spacious(oldPlot)) {
             var center = body.pose().localToWorldPoint(Vec3.atCenterOf(BlockPos.ZERO));
             player.connection.teleport(center.x,center.y+2,center.z,0,90);
-            check(SubLevelInteractionService.useBlock(player.level().getServer(),body.id(),BlockPos.ZERO,Direction.UP,center,player,InteractionHand.MAIN_HAND).consumesAction(),"legacy chest menu did not open");
+            check(useChest(center),"legacy chest menu did not open");
             check(!runtime.prepareEdit(body.id(),new BlockPos(-1,0,0),0,1),"legacy menu did not defer migration");
             check(body.plot().equals(oldPlot),"open menu migrated its backing inventory");
             player.closeContainer(); CHECKS.add("legacy_menu_defers_storage_migration");
@@ -176,9 +185,7 @@ public final class SubLevelGrowthSmoke {
         check(runtime.collisionIndex().entry(body.id()).orElseThrow().localBoxes().stream().noneMatch(box -> box.contains(Vec3.atCenterOf(outer))),"ghost collider after shrink");
         place(body,new BlockPos(1,0,0),Direction.UP,Items.OAK_DOOR,false);
         check(!world.read(new BlockPos(1,2,0)).state().isAir(),"door upper half outside bounds");
-        player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.STONE,5));
-        check(SubLevelInteractionService.placeBlock(player.level().getServer(),body.id(),new BlockPos(34,0,0),Direction.EAST,
-                body.pose().localToWorldPoint(new Vec3(35,.5,.5)),player,InteractionHand.MAIN_HAND).consumesAction(),"legacy placement route refused expansion");
+        place(body,new BlockPos(34,0,0),Direction.EAST,Items.STONE,false);
         check(world.read(new BlockPos(35,0,0)).state().is(Blocks.STONE),"legacy placement outside refreshed content");
         check(!runtime.prepareEdit(body.id(),new BlockPos(400,0,0),0,1),"oversized edit accepted");
         check(runtime.storage().lease(body.plot()).orElseThrow().chunks().size() < 32,"entire virtual plot loaded");

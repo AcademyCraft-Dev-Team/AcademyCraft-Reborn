@@ -51,7 +51,7 @@ public final class EntityMotionGuard {
                             || frame.getMethodName().equals("setDeltaMovement"))
                             || frame.getDeclaringClass() == LivingEntity.class && (frame.getMethodName().contains("academy$guardItemUse")
                             || frame.getMethodName().equals("stopUsingItem")))
-                    .findFirst().map(frame -> !ControlSovereignty.trusted(CallerAuthority.sourceName(frame))).orElse(false));
+                    .limit(1).anyMatch(frame -> !ControlSovereignty.trusted(CallerAuthority.sourceName(frame))));
         } catch (RuntimeException | LinkageError failure) {
             ControlSovereignty.warn("motion caller", failure);
             return false;

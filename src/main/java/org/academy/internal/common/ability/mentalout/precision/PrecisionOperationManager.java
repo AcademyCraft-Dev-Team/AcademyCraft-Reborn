@@ -1,14 +1,15 @@
 package org.academy.internal.common.ability.mentalout.precision;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.client.ability.mentalout.PrecisionOperationClient;
@@ -20,15 +21,10 @@ import org.academy.internal.common.ability.program.compile.PrecisionProgramCompi
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.CommonProgramNodeCatalog;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.SkillData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -218,15 +214,15 @@ public final class PrecisionOperationManager {
         }
 
         @SubscribePacket
-        public static void request(RequestPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void request(RequestPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!unlocked(player)) return;
             sync(player, getOrCreateData(player));
         }
 
         @SubscribePacket
-        public static void save(SavePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void save(SavePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!unlocked(player)) {
                 result(player, packet.slot, FeedbackType.ERROR, 0L,
                         PrecisionGraph.Diagnostic.SKILL_UNAVAILABLE, -1, -1, 0);
@@ -291,13 +287,13 @@ public final class PrecisionOperationManager {
         }
 
         @SubscribePacket
-        public static void execute(ExecutePacket packet) {
+        public static void execute(ExecutePacket packet, ServerReceiveContext received) {
             if (!MentaloutRequestGuard.acceptSkillUse(
-                    packet.getPacketListener(),
+                    received.listener(),
                     MentaloutRequestGuard.SkillUse.PRECISION_OPERATION,
                     packet.sequence
             )) return;
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             if (!unlocked(player)) return;
             if (packet.slot < 0 || packet.slot >= SLOT_COUNT) return;
             var compiled = compiled(player, packet.slot);
@@ -383,22 +379,15 @@ public final class PrecisionOperationManager {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RequestPacket extends Packet<ServerGamePacketListenerImpl, RequestPacket> {
+    public static final class RequestPacket implements Serverbound {
         public static final RequestPacket INSTANCE = new RequestPacket();
         public static final StreamCodec<ByteBuf, RequestPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private RequestPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RequestPacket> getPacketType() {
-            return PacketTypes.PRECISION_OPERATION_REQUEST.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SavePacket extends Packet<ServerGamePacketListenerImpl, SavePacket> {
+    public static final class SavePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SavePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.slot);
@@ -432,15 +421,9 @@ public final class PrecisionOperationManager {
         byte[] program() {
             return program.clone();
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SavePacket> getPacketType() {
-            return PacketTypes.PRECISION_OPERATION_SAVE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ExecutePacket extends Packet<ServerGamePacketListenerImpl, ExecutePacket> {
+    public static final class ExecutePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ExecutePacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.slot);
@@ -455,15 +438,9 @@ public final class PrecisionOperationManager {
             this.slot = slot;
             this.sequence = sequence;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ExecutePacket> getPacketType() {
-            return PacketTypes.PRECISION_OPERATION_EXECUTE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> writeBytes(buf, packet.book, ProgramBookCodec.MAX_BOOK_ENCODED_BYTES),
                 buf -> new SyncPacket(readBytes(buf, ProgramBookCodec.MAX_BOOK_ENCODED_BYTES))
@@ -477,15 +454,9 @@ public final class PrecisionOperationManager {
         byte[] book() {
             return book.clone();
         }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.PRECISION_OPERATION_SYNC.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ResultPacket extends Packet<ClientPacketListener, ResultPacket> {
+    public static final class ResultPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ResultPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.slot);
@@ -558,11 +529,6 @@ public final class PrecisionOperationManager {
 
         int affectedCount() {
             return affectedCount;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, ResultPacket> getPacketType() {
-            return PacketTypes.PRECISION_OPERATION_RESULT.get();
         }
     }
 

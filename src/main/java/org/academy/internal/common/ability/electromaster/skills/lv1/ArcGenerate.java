@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.electromaster.skills.lv1;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -9,7 +11,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -31,21 +32,17 @@ import org.academy.api.server.vanilla.MinecraftServerContext;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcActions;
 import org.academy.api.server.ability.ElectromasterGraphEffects;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -135,8 +132,8 @@ public final class ArcGenerate extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(GeneratePacket packet) {
-            tryAutomatedAttack(packet.getPacketListener().getPlayer());
+        public static void handle(GeneratePacket packet, ServerReceiveContext received) {
+            tryAutomatedAttack(received.player());
         }
 
         public static boolean tryAutomatedAttack(ServerPlayer player) {
@@ -156,8 +153,9 @@ public final class ArcGenerate extends Skill {
                         .add(new Vec3(up).scale(-0.8))
                         .add(new Vec3(look).scale(0.35));
 
+                var phase = ForcedEvolution.phase(player);
                 var length = LevelUtil.getValidViewDistance(player,
-                        Skills.ARC_GENERATE.get().scaledRange(player, rangeForMilestone(context.milestone())));
+                        phase.range * Skills.ARC_GENERATE.get().scaledRange(player, rangeForMilestone(context.milestone())));
                 var targetPos = eyePos.add(player.getLookAngle().scale(length));
 
                 var radius = context.milestone() >= 2 ? 0.15f : 0.125f;
@@ -188,7 +186,7 @@ public final class ArcGenerate extends Skill {
             var origin = hit.stream().filter(LivingEntity.class::isInstance)
                     .map(LivingEntity.class::cast).findFirst().orElse(null);
             if (origin == null) return;
-            var chainRadius = Skills.ARC_GENERATE.get().scaledRange(player, 4.0f);
+            var chainRadius = ForcedEvolution.phase(player).range * Skills.ARC_GENERATE.get().scaledRange(player, 4.0f);
             var candidates = level.getEntitiesOfClass(LivingEntity.class,
                     origin.getBoundingBox().inflate(chainRadius),
                     target -> target != player && target.isAlive() && !hit.contains(target)
@@ -206,17 +204,11 @@ public final class ArcGenerate extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class GeneratePacket extends Packet<ServerGamePacketListenerImpl, GeneratePacket> {
+    public static final class GeneratePacket implements Serverbound {
         public static final GeneratePacket INSTANCE = new GeneratePacket();
         public static final StreamCodec<ByteBuf, GeneratePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private GeneratePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, GeneratePacket> getPacketType() {
-            return PacketTypes.ARC_GENERATE_GENERATE.get();
         }
     }
 }

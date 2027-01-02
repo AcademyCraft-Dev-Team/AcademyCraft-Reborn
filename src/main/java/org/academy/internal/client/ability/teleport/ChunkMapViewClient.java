@@ -17,6 +17,7 @@ import org.misaka.MisakaNetworkClient;
 public final class ChunkMapViewClient {
     /** Minimum gap between view requests, in milliseconds. */
     private static final long REQUEST_DEBOUNCE_MS = 150L;
+    private static int nextEpoch;
     /** Hardest rectangle side the client will ask for, regardless of zoom. */
     public static final int MAX_REQUEST_SIDE = 40;
     /** Hardest chunk count the client will ask for in one view. */
@@ -39,7 +40,7 @@ public final class ChunkMapViewClient {
 
     /** Starts a fresh epoch, so patches from the previous page are ignored by the client cache. */
     public void newEpoch() {
-        epoch++;
+        epoch = ++nextEpoch;
         lastRequested = null;
         viewDirty = true;
     }
@@ -58,7 +59,6 @@ public final class ChunkMapViewClient {
         if (dimension == null) return;
         if (lastDimension != null && !lastDimension.equals(dimension)) {
             release(lastDimension);
-            newEpoch();
         }
         lastDimension = dimension;
         if (!autoLoad) return;

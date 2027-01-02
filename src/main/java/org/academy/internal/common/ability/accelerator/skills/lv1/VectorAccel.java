@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.accelerator.skills.lv1;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.netty.buffer.ByteBuf;
@@ -12,7 +14,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -57,7 +58,6 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -67,11 +67,7 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -469,8 +465,8 @@ public final class VectorAccel extends Skill {
         }
 
         @SubscribePacket
-        public static void handleStart(StartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleStart(StartPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!Skills.VECTOR_ACCEL.get().isEnabled(player)) return;
             CHARGES.put(player, new Charge(player.level()));
             AbilityCastPresentation.beginChargePose(player, SkillCastPoseId.VECTOR_CHARGE_BRACE, VectorAccel.class, 0.0f);
@@ -478,8 +474,8 @@ public final class VectorAccel extends Skill {
         }
 
         @SubscribePacket
-        public static void handleDash(DashPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleDash(DashPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var charge = CHARGES.remove(player);
             if (charge == null) return;
             if (charge.level != player.level() || !player.isAlive() || player.hasDisconnected()) {
@@ -613,31 +609,19 @@ public final class VectorAccel extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.VECTOR_ACCEL_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class DashPacket extends Packet<ServerGamePacketListenerImpl, DashPacket> {
+    public static final class DashPacket implements Serverbound {
         public static final DashPacket INSTANCE = new DashPacket();
         public static final StreamCodec<ByteBuf, DashPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private DashPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, DashPacket> getPacketType() {
-            return PacketTypes.VECTOR_ACCEL_DASH.get();
         }
     }
 }

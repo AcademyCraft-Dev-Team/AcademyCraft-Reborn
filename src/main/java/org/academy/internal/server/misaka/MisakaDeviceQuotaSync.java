@@ -5,24 +5,41 @@ import net.minecraft.server.level.ServerPlayer;
 import org.academy.api.common.misaka.MisakaComputeDevices;
 import org.academy.internal.common.network.misaka.MisakaDeviceQuotaSyncPacket;
 import org.academy.internal.common.util.ServerHost;
+import org.academy.internal.server.util.PlayerSnapshotSync;
 import org.academy.internal.server.world.level.storage.MisakaPlayerDeviceAllocations;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.UUID;
 
-/** Pushes device quota rows to clients for tooltip + App. */
 public final class MisakaDeviceQuotaSync {
+    private static final PlayerSnapshotSync<MisakaDeviceQuotaSyncPacket> SNAPSHOTS =
+            new PlayerSnapshotSync<>(MisakaDeviceQuotaSync::sameQuota);
+
     private MisakaDeviceQuotaSync() {
     }
 
-    public static void syncAll(MinecraftServer server) {
+    static boolean sameQuota(MisakaDeviceQuotaSyncPacket last, MisakaDeviceQuotaSyncPacket next) {
+        return Float.compare(last.playerBudgetMskPerSec(), next.playerBudgetMskPerSec()) == 0
+                && last.remainingPercentSlots() == next.remainingPercentSlots() && last.rows().equals(next.rows());
+    }
+
+    static void clear(UUID player) {
+        SNAPSHOTS.remove(player);
+    }
+
+    static void clearRuntime() {
+        SNAPSHOTS.clear();
+    }
+
+    public static void syncAll(@Nullable MinecraftServer server) {
         if (server == null) {
             return;
         }
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            sync(player);
+            sync(player, false);
         }
     }
 
@@ -30,6 +47,10 @@ public final class MisakaDeviceQuotaSync {
         if (player == null || ServerHost.server(player.level()) == null) {
             return;
         }
+        sync(player, true);
+    }
+
+    private static void sync(ServerPlayer player, boolean force) {
         var access = ServerMisakaComputeAccess.INSTANCE;
         var stored = MisakaPlayerDeviceAllocations.get(player.level().getServer());
         var effective = access.effectiveSnapshot(player);
@@ -47,10 +68,12 @@ public final class MisakaDeviceQuotaSync {
                     present
             ));
         }
-        MisakaNetworkServer.send(player, new MisakaDeviceQuotaSyncPacket(
+        var packet = new MisakaDeviceQuotaSyncPacket(
                 access.playerBudgetMskPerSecond(player),
                 access.remainingPercentSlots(player),
                 rows
-        ));
+        );
+        SNAPSHOTS.sync(player.getUUID(), player.level().getServer().getTickCount(), packet, force,
+                update -> MisakaNetworkServer.send(player, update));
     }
 }

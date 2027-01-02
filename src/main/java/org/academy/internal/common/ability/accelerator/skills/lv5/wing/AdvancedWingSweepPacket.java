@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -9,16 +9,10 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.internal.client.render.vfx.WingVfx;
-import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class AdvancedWingSweepPacket extends Packet<ClientPacketListener, AdvancedWingSweepPacket> {
+public final class AdvancedWingSweepPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, AdvancedWingSweepPacket> CODEC = StreamCodec.of(
             (buf, packet) -> {
                 ByteBufCodecs.VAR_INT.encode(buf, packet.kind.ordinal());
@@ -56,11 +50,6 @@ public final class AdvancedWingSweepPacket extends Packet<ClientPacketListener, 
         clientInitialized = true;
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
         NeoForge.EVENT_BUS.register(Client.class);
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, AdvancedWingSweepPacket> getPacketType() {
-        return PacketTypes.ADVANCED_WING_SWEEP.get();
     }
 
     public enum WingKind {

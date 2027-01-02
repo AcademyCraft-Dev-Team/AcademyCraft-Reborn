@@ -3,6 +3,7 @@ package org.academy.internal.client.gui.screen
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
+import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
@@ -11,14 +12,6 @@ import org.academy.api.client.gui.widget.*
 import org.academy.internal.common.network.misaka.TransferDeviceOwnerPacket
 import org.misaka.MisakaNetworkClient
 
-/**
- * Shared owner-only asset pane for physical Misaka devices (design §15.2).
- *
- * Candidates come from the client's own player list, so no device needs to sync one. The
- * transfer packet carries the chosen name rather than a row index, which keeps the confirmed
- * target exact even if players join or leave between picking and confirming. Transfer is
- * irreversible for the giver, so picking only arms the action and a second row confirms it.
- */
 internal class DeviceAssetUi(
     private val devicePos: BlockPos,
     private val isOwner: () -> Boolean,
@@ -32,123 +25,146 @@ internal class DeviceAssetUi(
 
     fun build(): FrameLayoutWidget {
         val pane = FrameLayoutWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+            lp {
+                matchParent()
+            }
         }
-        pane.addChild("back", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+
+        pane.blendQuad("back") {
+            lp {
+                matchParent()
+            }
+
             alpha = 0.5f
-        })
+        }
 
         val column = LinearLayoutWidget().apply {
+            lp {
+                matchParent()
+                gravity(Gravity.TOP)
+                margin(6f)
+            }
+
             orientation = Orientation.VERTICAL
             spacing = 2f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .gravity(Gravity.TOP)
-                .margin(6f, 6f, 6f, 6f)
         }
 
         val topBar = LinearLayoutWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(BAR_HEIGHT)
+            }
+
             orientation = Orientation.HORIZONTAL
             spacing = 4f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(BAR_HEIGHT)
         }
-        topBar.addChild("back_btn", MisakaMachineUi.localActionButton(
+        topBar.add(
+            "back_btn", MisakaMachineUi.localActionButton(
             "gui.academy.device_asset.back"
         ) { onClose() }.apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(44f)
-                .height(BAR_HEIGHT)
+            lp {
+                width(44f)
+                height(BAR_HEIGHT)
+            }
         })
-        topBar.addChild("title", TextWidget(
-            Component.translatable("gui.academy.device_asset.title").string
-        ).apply {
+
+        topBar.text(Component.translatable("gui.academy.device_asset.title").string, "title") {
+            lp {
+                weight(1f)
+                height(12f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             textSize = 8f * (0.8f)
             alpha = 0.95f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(12f)
-                .gravity(Gravity.CENTER_VERTICAL)
-        })
-        column.addChild("top_bar", topBar)
+        }
+        column.add("top_bar", topBar)
 
-        column.addChild("warning", TextWidget(
-            Component.translatable("gui.academy.device_asset.warning").string
-        ).apply {
+        column.text(Component.translatable("gui.academy.device_asset.warning").string, "warning") {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(20f)
+            }
+
             textSize = 8f * (0.7f)
             alpha = 0.78f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(20f)
-        })
+        }
 
-        column.addChild("rule", FillWidget(0xFFFFFFFF.toInt()).apply {
+        column.fill(0xFFFFFFFF.toInt(), "rule") {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(1f)
+            }
+
             alpha = 0.35f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(1f)
-        })
+        }
 
         val listHost = FrameLayoutWidget().apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(0f)
+            lp {
+                weight(1f)
+                widthMode(SizeMode.MATCH_PARENT)
+                height(0f)
+            }
         }
         val scroll = ScrollPanelWidget(Orientation.VERTICAL).apply {
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .margin(0f, 1f, 0f, 1f)
+            lp {
+                matchParent()
+                margin(0f, 1f, 0f, 1f)
+            }
         }
         val rows = LinearLayoutWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                heightMode(SizeMode.WRAP_CONTENT)
+            }
+
             orientation = Orientation.VERTICAL
             spacing = 1f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .heightMode(SizeMode.WRAP_CONTENT)
         }
         candidateColumn = rows
         scroll.setContent(rows)
-        listHost.addChild("scroll", scroll)
-        column.addChild("candidates", listHost)
+        listHost.add("scroll", scroll)
+        column.add("candidates", listHost)
 
         val confirmRow = LinearLayoutWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(BAR_HEIGHT)
+            }
+
             orientation = Orientation.HORIZONTAL
             spacing = 4f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(BAR_HEIGHT)
         }
         val armed = TextWidget(armedText()).apply {
+            lp {
+                weight(1f)
+                height(10f)
+                gravity(Gravity.CENTER_VERTICAL)
+            }
+
             gravity = Gravity.CENTER_VERTICAL
             textSize = 8f * (0.7f)
             alpha = 0.82f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .height(10f)
-                .gravity(Gravity.CENTER_VERTICAL)
         }
         confirmLabel = armed
-        confirmRow.addChild("armed", armed)
+        confirmRow.add("armed", armed)
         val confirm = MisakaMachineUi.localActionButton(
             "gui.academy.device_asset.confirm"
         ) { sendTransfer() }.apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(52f)
-                .height(BAR_HEIGHT)
+            lp {
+                width(52f)
+                height(BAR_HEIGHT)
+            }
         }
         confirmButton = confirm
-        confirmRow.addChild("confirm", confirm)
-        column.addChild("confirm_row", confirmRow)
+        confirmRow.add("confirm", confirm)
+        column.add("confirm_row", confirmRow)
 
-        pane.addChild("column", column)
+        pane.add("column", column)
         refresh(force = true)
         return pane
     }
 
-    /** Rebuilds the candidate rows when the online roster or the armed target changed. */
     fun refresh(force: Boolean = false) {
         val column = candidateColumn ?: return
         val candidates = onlineCandidates()
@@ -162,18 +178,18 @@ internal class DeviceAssetUi(
         lastCandidates = candidates
         column.clearChildren()
         if (candidates.isEmpty()) {
-            column.addChild("empty", TextWidget(
-                Component.translatable("gui.academy.device_asset.no_targets").string
-            ).apply {
+            column.text(Component.translatable("gui.academy.device_asset.no_targets").string, "empty") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(16f)
+                }
+
                 textSize = 8f * (0.75f)
                 alpha = 0.85f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(16f)
-            })
+            }
         } else {
             candidates.forEachIndexed { index, name ->
-                column.addChild("candidate_$index", candidateRow(name))
+                column.add("candidate_$index", candidateRow(name))
             }
         }
         refreshConfirmRow()
@@ -182,24 +198,28 @@ internal class DeviceAssetUi(
     private fun candidateRow(name: String): ButtonWidget {
         val selected = name == armedName
         val button = ButtonWidget()
-        button.layoutParams = LinearLayoutWidget.LayoutParams()
-            .widthMode(SizeMode.MATCH_PARENT)
-            .height(ROW_HEIGHT)
+        button.lp {
+            widthMode(SizeMode.MATCH_PARENT)
+            height(ROW_HEIGHT)
+        }
+
         button.onClickListener = OnClickListener {
             armedName = if (selected) null else name
             refresh(force = true)
         }
         button.isSelected = selected
         button.background = MisakaNetworkPanelScreen.actionBackground(selected)
-        button.addChild("label", TextWidget(name).apply {
+        button.text(name, "label") {
+            lp {
+                matchParent()
+                gravity(Gravity.CENTER_LEFT)
+                margin(4f, 0f, 4f, 0f)
+            }
+
             gravity = Gravity.CENTER_LEFT
             textSize = 8f * (0.75f)
             alpha = if (selected) 1f else 0.85f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .gravity(Gravity.CENTER_LEFT)
-                .margin(4f, 0f, 4f, 0f)
-        })
+        }
         return button
     }
 
@@ -229,7 +249,6 @@ internal class DeviceAssetUi(
         onClose()
     }
 
-    /** Every other online player, by real profile name so the server can resolve it. */
     private fun onlineCandidates(): List<String> {
         val connection = Minecraft.getInstance().connection ?: return emptyList()
         val self = Minecraft.getInstance().player?.gameProfile?.name

@@ -2,20 +2,13 @@ package org.academy.internal.client.gui.chrome
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.util.ARGB
+import org.academy.internal.client.ability.mentalout.ProgramUiGraphics
 import org.academy.api.client.gui.command.FillRectDrawCommand
 import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.gui.widget.AbstractWidget
-import org.academy.internal.client.ability.mentalout.ProgramUiGraphics
 import kotlin.math.round
 
-/**
- * Pixel-exact, zero-overlap drawing primitives shared across all ACR skill GUIs.
- *
- * Every border and frame primitive guarantees that each edge/corner pixel is rasterized
- * at most once — eliminating both the 1px missing-corner gap bug and the double-blended
- * semi-transparent corner bright-spot artifact.
- */
 object SkillChromeDraw {
 
     @JvmStatic
@@ -31,11 +24,6 @@ object SkillChromeDraw {
         1f
     }
 
-    /**
-     * Core zero-overlap integer closed border:
-     * - Top & bottom own the four corner pixels `[x, x + w)`
-     * - Left & right strictly retract to `[y + t, y + h - t)`
-     */
     @JvmStatic
     @JvmOverloads
     fun strokeRectExact(
@@ -89,12 +77,6 @@ object SkillChromeDraw {
         thickness: Int = 1
     ) = strokeRectExact(graphics::fill, x, y, width, height, color, thickness)
 
-    /**
-     * Draws the unified ACR Terminal-Glass outer panel shell:
-     * 1. Translucent dark glass fill strictly inside `[x+1, x+w-1) × [y+1, y+h-1)` (no bleed under border)
-     * 2. Mid-edge border segments excluding the four corner arm spans (zero overlap with brackets)
-     * 3. Four welded L-shaped corner brackets (`cornerColor`), each corner pixel drawn exactly once
-     */
     @JvmStatic
     @JvmOverloads
     fun drawTerminalFrame(
@@ -118,10 +100,8 @@ object SkillChromeDraw {
         val y1 = y + height
         val arm = bracketLen.coerceIn(1, minOf(width, height) / 2)
 
-        // 1. Interior glass background strictly inset by 1px so outer frame alpha never compounds
         fill(x + 1, y + 1, x1 - 1, y1 - 1, bgColor)
 
-        // 2. Non-overlapping mid-edge segments between corner brackets
         if (x + arm < x1 - arm) {
             fill(x + arm, y, x1 - arm, y + 1, topHighlightColor)
             fill(x + arm, y1 - 1, x1 - arm, y1, edgeColor)
@@ -131,17 +111,15 @@ object SkillChromeDraw {
             fill(x1 - 1, y + arm, x1, y1 - arm, edgeColor)
         }
 
-        // 3. Four welded L-brackets (horizontal arms own corners; vertical arms retract by 1px)
-        // Top-left
         fill(x, y, x + arm, y + 1, cornerColor)
         if (arm > 1) fill(x, y + 1, x + 1, y + arm, cornerColor)
-        // Top-right
+
         fill(x1 - arm, y, x1, y + 1, cornerColor)
         if (arm > 1) fill(x1 - 1, y + 1, x1, y + arm, cornerColor)
-        // Bottom-left
+
         fill(x, y1 - 1, x + arm, y1, cornerColor)
         if (arm > 1) fill(x, y1 - arm, x + 1, y1 - 1, cornerColor)
-        // Bottom-right
+
         fill(x1 - arm, y1 - 1, x1, y1, cornerColor)
         if (arm > 1) fill(x1 - 1, y1 - arm, x1, y1 - 1, cornerColor)
     }
@@ -182,9 +160,6 @@ object SkillChromeDraw {
         bgColor, edgeColor, topHighlightColor, cornerColor, bracketLen
     )
 
-    /**
-     * Draws a restrained 2px category accent tick aligned vertically with the title bar.
-     */
     @JvmStatic
     fun drawTitleAccentTick(
         fill: (Int, Int, Int, Int, Int) -> Unit,
@@ -215,11 +190,6 @@ object SkillChromeDraw {
         accentColor: Int = SkillGuiTokens.ACCENT_NEUTRAL
     ) = drawTitleAccentTick(graphics::fill, x, y, height, accentColor)
 
-    /**
-     * Draws a monochrome plane-ladder button surface (consistent with ControlTerminalScreen & TerminalHud).
-     * Ordinary controls use fill planes without nested wireframe boxes; primary CTAs add a crisp closed border;
-     * selected tabs/buttons display a 2px left indicator bar.
-     */
     @JvmStatic
     @JvmOverloads
     fun drawPlaneControl(
@@ -291,9 +261,6 @@ object SkillChromeDraw {
         accentColor: Int = SkillGuiTokens.ACCENT_NEUTRAL
     ) = drawPlaneControl(graphics::fill, x, y, width, height, enabled, selected, hovered, primary, accentColor)
 
-    /**
-     * Draws an underline-style input field (matching Data Terminal & Control Terminal input visual grammar).
-     */
     @JvmStatic
     @JvmOverloads
     fun drawUnderlineInput(
@@ -348,9 +315,6 @@ object SkillChromeDraw {
         accentColor: Int = SkillGuiTokens.INPUT_RULE_FOCUS
     ) = drawUnderlineInput(graphics::fill, x, y, width, height, focused, invalid, accentColor)
 
-    /**
-     * Draws a monochrome toggle switch identical to Academy's [org.academy.api.client.gui.widget.ToggleButtonWidget].
-     */
     @JvmStatic
     @JvmOverloads
     fun drawToggleSwitch(
@@ -409,9 +373,6 @@ object SkillChromeDraw {
         enabled: Boolean = true
     ) = drawToggleSwitch(graphics::fill, x, y, width, height, checked, hovered, enabled)
 
-    /**
-     * Draws a slim vertical scrollbar consistent with `ControlTerminalScreen` and `ScrollBarWidget`.
-     */
     @JvmStatic
     fun drawScrollBar(
         fill: (Int, Int, Int, Int, Int) -> Unit,
@@ -445,9 +406,6 @@ object SkillChromeDraw {
         visibleFraction: Float = 0.25f
     ) = drawScrollBar(graphics::fill, x, y, width, height, scroll, maxScroll, visibleFraction)
 
-    /**
-     * Submits a filled rectangle directly to an Academy [Canvas].
-     */
     @JvmStatic
     fun submitCanvasFill(context: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, color: Int) {
         val w = x1 - x0
@@ -469,10 +427,6 @@ object SkillChromeDraw {
     }
 }
 
-/**
- * Academy UI Widget that draws the zero-overlap Terminal-Glass panel frame (`drawTerminalFrame`)
- * directly in the `UiContext` / `Canvas` pipeline for Widget-tree-based screens.
- */
 class TerminalFrameWidget @JvmOverloads constructor(
     var bgColor: Int = SkillGuiTokens.SURFACE_PANEL,
     var edgeColor: Int = SkillGuiTokens.BORDER_OUTER,
@@ -481,8 +435,7 @@ class TerminalFrameWidget @JvmOverloads constructor(
     var bracketLen: Int = SkillGuiTokens.CORNER_BRACKET_LEN
 ) : AbstractWidget() {
 
-    override fun render(context: Canvas) {
-        if (!isVisible()) return
+    override fun renderInternal(context: Canvas) {
         val w = width.toInt()
         val h = height.toInt()
         if (w <= 0 || h <= 0) return

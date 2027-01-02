@@ -1,10 +1,16 @@
 package org.academy.api.client.gui.widget
 
+import org.academy.api.client.gui.event.ScrollEvent
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.util.ARGB
 import net.minecraft.util.Mth
 import org.academy.api.client.gui.command.FillRectDrawCommand
-import org.academy.api.client.gui.event.*
+import org.academy.api.client.gui.event.EventType
+import org.academy.api.client.gui.event.InputEvent
+import org.academy.api.client.gui.event.KeyEvent
+import org.academy.api.client.gui.event.MouseEvent
+import org.academy.api.client.gui.frame.UiClock
+import org.academy.api.client.gui.frame.UiFrame
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.render.Canvas
@@ -136,6 +142,7 @@ open class WheelPickerWidget : AbstractWidgetContainer() {
     private var dragMoved = false
     private var lastDragY = 0.0
     private var lastDragTime = 0L
+    private var wheelFrameCancel: (() -> Unit)? = null
 
     private var velocityY = 0.0
 
@@ -216,24 +223,33 @@ open class WheelPickerWidget : AbstractWidgetContainer() {
         applyPosition(0)
     }
 
-    override fun render(context: Canvas) {
-        if (visibility != Widget.Visibility.VISIBLE) return
+    override fun onAttached() {
+        super.onAttached()
+        if (targetPosition != 0 || scrollOffset != 0f) startWheelFrames()
+    }
 
-        chaseScrollTarget()
+    override fun onDetached() {
+        stopWheelFrames()
+        super.onDetached()
+    }
 
-        context.pose().pushPose()
-        run {
-            applyTransform(context)
-            context.alpha().push(alpha)
-            run {
-                renderInternal(context)
-                renderWheel(context)
+    private fun startWheelFrames() {
+        if (!isAttached() || wheelFrameCancel != null) return
+        wheelFrameCancel = UiFrame.post {
+            if (!isAttached()) {
+                stopWheelFrames()
+                return@post
             }
-            context.alpha().pop()
+            chaseScrollTarget()
+            if (itemCount == 0 || (targetPosition == 0 && scrollOffset == 0f)) {
+                stopWheelFrames()
+            }
         }
-        context.pose().popPose()
-        isRenderDirty = false
-        dirtyChildrenSet.clear()
+    }
+
+    private fun stopWheelFrames() {
+        wheelFrameCancel?.invoke()
+        wheelFrameCancel = null
     }
 
     private fun chaseScrollTarget() {
@@ -251,20 +267,21 @@ open class WheelPickerWidget : AbstractWidgetContainer() {
         }
     }
 
-    private fun renderWheel(context: Canvas) {
+    override fun renderChildren(context: Canvas) {
         val lp = layoutParams
         val contentTop = lp.paddingTop
         val contentBottom = height - lp.paddingBottom
         if (contentBottom <= contentTop) return
         val centerY = (contentTop + contentBottom) / 2f
 
-        context.clipRect(0f, 0f, width, height)
-        run {
+        if (!clipChildren) context.clipRect(0f, 0f, width, height)
+        try {
             renderItems(context, centerY, contentTop, contentBottom)
             if (isCurtain) renderCurtain(context, centerY)
             if (isIndicator) renderIndicator(context, centerY)
+        } finally {
+            if (!clipChildren) context.disableScissor()
         }
-        context.disableScissor()
     }
 
     private fun renderItems(context: Canvas, centerY: Float, contentTop: Float, contentBottom: Float) {
@@ -293,25 +310,19 @@ open class WheelPickerWidget : AbstractWidgetContainer() {
         val pivotX = computeItemPivotX()
 
         context.pose().pushPose()
-        run {
+        context.alpha().push(alpha)
+        try {
             context.pose().translate(alignX, centerY - childHeight / 2f)
             if (scale != 1f) {
                 context.pose().translate(pivotX, childHeight / 2f)
                 context.pose().scale(scale, scale)
                 context.pose().translate(-pivotX, -childHeight / 2f)
             }
-            context.alpha().push(alpha)
-            run {
-                child.bypassRenderCache = true
-                try {
-                    child.render(context)
-                } finally {
-                    child.bypassRenderCache = false
-                }
-            }
+            context.drawWidget(child)
+        } finally {
             context.alpha().pop()
+            context.pose().popPose()
         }
-        context.pose().popPose()
     }
 
     protected open fun resolveItemAlign(child: Widget): ItemAlign {
@@ -396,13 +407,13 @@ open class WheelPickerWidget : AbstractWidgetContainer() {
     }
 
     override fun onMousePressed(event: MouseEvent) {
-        if (event.button == 0 && isMouseOver(event.x, event.y)) {
+        if (event.button == InputConstants.MOUSE_BUTTON_LEFT && isMouseOver(event.x, event.y)) {
             targetPosition = 0
             isFlinging = false
             isDragging = true
             dragMoved = false
             lastDragY = event.y
-            lastDragTime = System.currentTimeMillis()
+            lastDragTime = UiClock.millis()
             velocityY = 0.0
             setScrollState(SCROLL_STATE_DRAGGING)
             event.consume()
@@ -411,9 +422,9 @@ open class WheelPickerWidget : AbstractWidgetContainer() {
     }
 
     override fun onMouseDragged(event: MouseEvent) {
-        if (!isDragging || event.button != 0) return
+        if (!isDragging || event.button != InputConstants.MOUSE_BUTTON_LEFT) return
         val dy = event.y - lastDragY
-        val now = System.currentTimeMillis()
+        val now = UiClock.millis()
         val dtMs = now - lastDragTime
         lastDragTime = now
         if (dtMs > 0) {
@@ -439,8 +450,25 @@ open class WheelPickerWidget : AbstractWidgetContainer() {
         event.consume()
     }
 
+    internal override fun cancelPointer() {
+        if (isDragging) {
+            stopWheelFrames()
+            isDragging = false
+            dragMoved = false
+            velocityY = 0.0
+            targetPosition = 0
+            _currentPosition = _selectedPosition
+            val moved = scrollOffset != 0f
+            scrollOffset = 0f
+            invalidate()
+            setScrollState(SCROLL_STATE_IDLE)
+            if (moved) onWheelScrollListener?.onWheelScrolled(0f)
+        }
+        super.cancelPointer()
+    }
+
     override fun onMouseReleased(event: MouseEvent) {
-        if (!isDragging || event.button != 0) return
+        if (!isDragging || event.button != InputConstants.MOUSE_BUTTON_LEFT) return
         isDragging = false
         if (!dragMoved) {
             handleClick(event)
@@ -523,6 +551,7 @@ open class WheelPickerWidget : AbstractWidgetContainer() {
 
     private fun startChase() {
         setScrollState(SCROLL_STATE_SCROLLING)
+        startWheelFrames()
         invalidate()
     }
 

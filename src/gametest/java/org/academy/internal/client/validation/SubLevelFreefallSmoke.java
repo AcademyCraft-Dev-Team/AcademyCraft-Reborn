@@ -1,5 +1,6 @@
 package org.academy.internal.client.validation;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
@@ -86,15 +87,13 @@ public final class SubLevelFreefallSmoke {
                             5, 2, 5, 5, BlockStructureCaptureOptions.CapturePolicy.MOVABLE);
                     require(probe.succeeded(), "capture selection is unavailable before charge: " + probe);
                     var packet = KineticThrow.PressPacket.INSTANCE;
-                    packet.setPacketListener(player.connection);
-                    KineticThrow.Server.handlePress(packet);
+                    KineticThrow.Server.handlePress(packet, new ServerReceiveContext(player.connection));
                     next();
                 }
                 case 2 -> {
                     if (age < 4) return;
                     var packet = KineticThrow.ReleasePacket.INSTANCE;
-                    packet.setPacketListener(player.connection);
-                    KineticThrow.Server.handleRelease(packet);
+                    KineticThrow.Server.handleRelease(packet, new ServerReceiveContext(player.connection));
                     next();
                 }
                 case 3 -> {

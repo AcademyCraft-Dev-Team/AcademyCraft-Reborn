@@ -1,18 +1,12 @@
 package org.academy.api.common.ability;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import org.academy.internal.common.network.PacketTypes;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class SkillSoundPacket extends Packet<ClientPacketListener, SkillSoundPacket> {
+public final class SkillSoundPacket implements Clientbound {
     public enum Action {
         START, LOOP, STOP
     }
@@ -35,10 +29,5 @@ public final class SkillSoundPacket extends Packet<ClientPacketListener, SkillSo
         this.entityId = entityId;
         this.sound = sound;
         this.action = action;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, SkillSoundPacket> getPacketType() {
-        return PacketTypes.SKILL_SOUND.get();
     }
 }

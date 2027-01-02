@@ -3,6 +3,7 @@ package org.academy.api.client.gui.widget
 import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.render.BlurRegion
 import org.academy.api.client.gui.render.Canvas
+import org.academy.api.client.gui.render.ScissorRect
 
 /**
  * 磨砂玻璃面板喵.
@@ -39,15 +40,13 @@ open class BlurPanelWidget(initialRadius: Float = 8f) : AbstractWidget() {
         super.onMousePressed(event)
     }
 
-    override fun render(context: Canvas) {
-        if (!isVisible()) return
-        val x = getAbsoluteX() + getAbsoluteTranslationX()
-        val y = getAbsoluteY() + getAbsoluteTranslationY()
-        if (width > 0f && height > 0f) {
+    override fun renderInternal(context: Canvas) {
+        if (blurRadius > 0f && context.accumulatedAlpha > 0f) {
+            val bounds = ScissorRect.fromLocal(0f, 0f, width, height, context.pose().last().pose())
             context.registerBlurRegion(
-                BlurRegion(x, y, width, height, blurRadius, context.commandCounter)
+                BlurRegion(bounds.left, bounds.top, bounds.width, bounds.height, blurRadius, context.commandCounter)
             )
         }
-        renderInternal(context)
+        super.renderInternal(context)
     }
 }

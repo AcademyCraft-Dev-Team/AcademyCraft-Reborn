@@ -346,9 +346,10 @@ public final class VectorHealthLedger {
 
     private static boolean isSkillWriter() {
         var caller = CallerAuthority.after(VectorHealthLedger.class, "writeAuthorized");
-        return caller.isAcademy() && !caller.merged()
+        var type = caller.declaringClass();
+        return type != null && caller.isAcademy() && !caller.merged()
                 && (caller.isOriginalClass(VectorReflection.Server.class)
-                || caller.declaringClass().getName().equals("org.academy.internal.client.ability.VectorReflectionClientRuntime"));
+                || type.getName().equals("org.academy.internal.client.ability.VectorReflectionClientRuntime"));
     }
 
     public interface Access {

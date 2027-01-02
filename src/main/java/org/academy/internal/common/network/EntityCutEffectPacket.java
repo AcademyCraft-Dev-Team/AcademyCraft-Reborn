@@ -1,23 +1,19 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.common.effect.EntityCutEffectRequest;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Objects;
 import java.util.UUID;
 
 /** Client handlers register separately; loading this packet does not initialize a renderer. */
-@PacketTarget(ThreadType.CLIENT)
-public final class EntityCutEffectPacket extends Packet<ClientPacketListener, EntityCutEffectPacket> {
+
+public final class EntityCutEffectPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, EntityCutEffectPacket> CODEC = StreamCodec.of(
             EntityCutEffectPacket::write, EntityCutEffectPacket::read);
     private final EntityCutEffectRequest request;
@@ -52,11 +48,6 @@ public final class EntityCutEffectPacket extends Packet<ClientPacketListener, En
         var plane = new CutPlane(Vec3.STREAM_CODEC.decode(buffer), Vec3.STREAM_CODEC.decode(buffer));
         return new EntityCutEffectPacket(new EntityCutEffectRequest(session, target, dimension,
                 entityId, phases[phase], plane, buffer.readLong()));
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, EntityCutEffectPacket> getPacketType() {
-        return PacketTypes.ENTITY_CUT_EFFECT.get();
     }
 
     private static void writeUuid(ByteBuf buffer, UUID id) {

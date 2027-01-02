@@ -35,6 +35,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv3.VectorDeviation;
 import org.academy.internal.common.ability.accelerator.skills.lv4.VectorReflection;
+import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WingSurvivalRuntime;
 import org.academy.internal.common.ability.accelerator.skills.lv5.*;
 import org.academy.internal.common.ability.aeromanip.skills.lv3.AtmosphereShield;
 import org.academy.internal.common.ability.level0.skills.OutputControl;
@@ -229,6 +230,12 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             return VitalSuppressionService.clampHealthWrite(entity, health);
         }
         if (VectorHealthLedger.hasGuard(entity)) health = VectorHealthLedger.boundGuardSubmission(entity, health);
+        if (entity instanceof ServerPlayer player && health <= 0.0f
+                && WingSurvivalRuntime.tryInterceptLethal(player)) {
+            health = WingSurvivalRuntime.isBerserk(player)
+                    ? Math.max(WingSurvivalRuntime.BLACK_HEALTH_FLOOR, health)
+                    : player.getMaxHealth();
+        }
         health = SurvivalDefense.clampHealthWrite(entity, health);
         return VitalSuppressionService.clampHealthWrite(entity, EntityControlApi.clampHealthWrite(entity, health));
     }
@@ -407,6 +414,9 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
             SurvivalDefense.repairNow(entity);
             ci.cancel();
         } else if (entity instanceof ServerPlayer player
+                && WingSurvivalRuntime.tryInterceptLethal(player)) {
+            ci.cancel();
+        } else if (entity instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player)) {
             VectorReflection.Server.maintainProtection(player);
             ci.cancel();
@@ -419,6 +429,9 @@ public abstract class MixinLivingEntity implements VectorHealthLedger.Access {
         if (EntityExecutionService.isTerminal(entity) || EntityExecutionService.isDeathCommit(entity)) return;
         if (SurvivalDefense.protects(entity, SurvivalDefenseAspect.DEATH_STATE)) {
             SurvivalDefense.repairNow(entity);
+            ci.cancel();
+        } else if (entity instanceof ServerPlayer player
+                && WingSurvivalRuntime.tryInterceptLethal(player)) {
             ci.cancel();
         } else if (entity instanceof ServerPlayer player
                 && VectorReflection.Server.usesFullInstanceProtection(player)) {

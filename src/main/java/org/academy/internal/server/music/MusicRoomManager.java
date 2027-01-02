@@ -75,6 +75,20 @@ public final class MusicRoomManager {
         restoreRooms();
     }
 
+    public static void shutdown(MinecraftServer owner, boolean save) {
+        if (server != owner) return;
+        try {
+            if (save && !shuttingDown) saveState();
+        } finally {
+            shuttingDown = true;
+            server = null;
+            ROOMS.clear();
+            PLAYER_ROOMS.clear();
+            PENDING_ACTIONS.clear();
+            ResolveService.shutdown();
+        }
+    }
+
     /**
      * 服务端关服前落盘（由 ServerStoppingEvent 调用）喵。
      */
@@ -148,8 +162,7 @@ public final class MusicRoomManager {
         }
     }
 
-    public static void handleAction(MusicRoomPackets.ActionPacket packet) {
-        var player = packet.getPacketListener().getPlayer();
+    public static void handleAction(MusicRoomPackets.ActionPacket packet, ServerPlayer player) {
         var action = packet.action();
         switch (action) {
             case CREATE -> create(player, packet.text());

@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.teleport.skills.lv2;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
@@ -11,7 +13,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.Vec3;
@@ -39,16 +40,11 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 
@@ -226,8 +222,8 @@ public final class PiercingTeleportation extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(TeleportPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(TeleportPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var distance = packet.getDistance();
             var skill = Skills.PIERCING_TELEPORTATION.get();
             double maxDistance = CoordinatedEmpowermentQuery.isCoordinated(player)
@@ -264,8 +260,7 @@ public final class PiercingTeleportation extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TeleportPacket extends Packet<ServerGamePacketListenerImpl, TeleportPacket> {
+    public static final class TeleportPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, TeleportPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE,
                 TeleportPacket::getDistance,
@@ -287,11 +282,6 @@ public final class PiercingTeleportation extends Skill {
 
         public boolean useDefaultTarget() {
             return useDefaultTarget;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TeleportPacket> getPacketType() {
-            return PacketTypes.PIERCING_TELEPORTATION_TELEPORT.get();
         }
     }
 }

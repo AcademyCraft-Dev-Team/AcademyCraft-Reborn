@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.mentalout.control;
 
+import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
+import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
+import org.academy.api.server.team.TeamRelations;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -13,15 +16,15 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import org.academy.internal.common.ability.mentalout.control.StandardMobControlBindings.ResolvedDestination;
 import org.academy.api.common.entitycontrol.*;
-import org.academy.api.server.team.TeamRelations;
-import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
-import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+
 
 public final class EnderDragonMentalControlAdapter implements MentalControlAdapter {
     private static void strafeTarget(EnderDragon dragon, LivingEntity target) {
@@ -52,8 +55,9 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
     private static void steerFlight(EnderDragon dragon, Vec3 target) {
         var delta = target.subtract(dragon.position());
         if (delta.x * delta.x + delta.z * delta.z <= 1.0E-6) return;
-        dragon.setYRot(Mth.wrapDegrees(
-                180.0F - (float) (Mth.atan2(delta.x, delta.z)) * Mth.RAD_TO_DEG));
+        var east = delta.x;
+        var south = delta.z;
+        dragon.setYRot(Mth.wrapDegrees(180.0F - (float) Mth.atan2(east, south) * Mth.RAD_TO_DEG));
         dragon.yBodyRot = dragon.getYRot();
     }
 
@@ -62,22 +66,6 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
         var distance = delta.length();
         if (distance <= 1.0E-6) return;
         dragon.move(MoverType.SELF, delta.scale(Math.min(distance, maximumStep) / distance));
-    }
-
-    private static @Nullable ResolvedDestination resolve(EnderDragon dragon, ControlDestination destination) {
-        return switch (destination) {
-            case ControlDestination.Entity entity -> {
-                var target = MentalControlRuntime.findLivingEntity(dragon.level().getServer(), entity.uuid());
-                yield target == null || target.level() != dragon.level()
-                        || !target.isAlive() || target.isRemoved()
-                        ? null
-                        : new ResolvedDestination(target.position(), target);
-            }
-            case ControlDestination.Position position ->
-                    dragon.level().dimension().identifier().equals(position.dimension())
-                            ? new ResolvedDestination(position.value(), null)
-                            : null;
-        };
     }
 
     @Override
@@ -240,7 +228,7 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
         @Override
         public void tick() {
             if (complete || !dragon.isAlive() || dragon.isRemoved()) return;
-            var resolved = resolve(dragon, destination);
+            var resolved = StandardMobControlBindings.resolve(dragon, destination);
             if (resolved == null) {
                 failureReason = ControlFailureReason.TARGET_UNAVAILABLE;
                 complete = true;
@@ -299,7 +287,8 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
 
         private void applyLook() {
             if (complete) return;
-            var target = MentalControlRuntime.findLivingEntity(dragon.level().getServer(), targetId);
+            var target = MentalControlRuntime.findLivingEntity(
+                    Objects.requireNonNull(dragon.level().getServer()), targetId);
             if (target == null || target.level() != dragon.level() || !target.isAlive() || target.isRemoved()) {
                 complete = true;
                 failureReason = ControlFailureReason.TARGET_UNAVAILABLE;
@@ -358,7 +347,10 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
         @Override
         public void tick() {
             if (complete || !dragon.isAlive() || dragon.isRemoved()) return;
-            var anchor = resolve(dragon, destination);
+            guard(StandardMobControlBindings.resolve(dragon, destination));
+        }
+
+        private void guard(@Nullable ResolvedDestination anchor) {
             if (anchor == null) {
                 failureReason = ControlFailureReason.TARGET_UNAVAILABLE;
                 complete = true;
@@ -449,8 +441,5 @@ public final class EnderDragonMentalControlAdapter implements MentalControlAdapt
                 dragon.getPhaseManager().setPhase(EnderDragonPhase.HOLDING_PATTERN);
             }
         }
-    }
-
-    private record ResolvedDestination(Vec3 position, @Nullable LivingEntity entity) {
     }
 }

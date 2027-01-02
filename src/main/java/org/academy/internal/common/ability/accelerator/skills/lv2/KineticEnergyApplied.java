@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.accelerator.skills.lv2;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -11,7 +13,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -76,16 +77,11 @@ import org.academy.internal.common.structure.upgrade.damage.LiveStructureDamage;
 import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.Nullable;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.common.world.damagesource.*;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -335,8 +331,8 @@ public class KineticEnergyApplied extends Skill {
         }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
                 var skill = Skills.KINETIC_ENERGY_APPLIED.get();
                 var wasEnabled = skill.isEnabled(player);
                 skill.toggle(player);
@@ -344,31 +340,31 @@ public class KineticEnergyApplied extends Skill {
         }
 
         @SubscribePacket
-        public static void handleToggleShockwave(ToggleShockwavePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggleShockwave(ToggleShockwavePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!Skills.KINETIC_ENERGY_APPLIED.get().isEnabled(player)) return;
             player.setData(AttachmentTypes.KINETIC_BLOCK_BREAK_ENABLED.get(),
                     !player.getData(AttachmentTypes.KINETIC_BLOCK_BREAK_ENABLED.get()));
         }
 
         @SubscribePacket
-        public static void handleCycleImpactLevel(CycleImpactLevelPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleCycleImpactLevel(CycleImpactLevelPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!Skills.KINETIC_ENERGY_APPLIED.get().isEnabled(player)) return;
             player.setData(AttachmentTypes.KINETIC_IMPACT_LEVEL.get(),
                     nextImpactLevel(player.getData(AttachmentTypes.KINETIC_IMPACT_LEVEL.get())));
         }
 
         @SubscribePacket
-        public static void handleSetBlockDrops(SetBlockDropsPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleSetBlockDrops(SetBlockDropsPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             player.setData(AttachmentTypes.KINETIC_BLOCK_DROPS_ENABLED.get(), packet.enabled());
             player.syncData(AttachmentTypes.KINETIC_BLOCK_DROPS_ENABLED.get());
         }
 
         @SubscribePacket
-        public static void handleAttackWave(AttackWavePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleAttackWave(AttackWavePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (cannotCreateShockwave(player)) return;
             attackAir(player);
         }
@@ -874,50 +870,31 @@ public class KineticEnergyApplied extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.KINETIC_ENERGY_APPLIED_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ToggleShockwavePacket extends Packet<ServerGamePacketListenerImpl, ToggleShockwavePacket> {
+    public static final class ToggleShockwavePacket implements Serverbound {
         public static final ToggleShockwavePacket INSTANCE = new ToggleShockwavePacket();
         public static final StreamCodec<ByteBuf, ToggleShockwavePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ToggleShockwavePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ToggleShockwavePacket> getPacketType() {
-            return PacketTypes.KINETIC_ENERGY_APPLIED_SHOCKWAVE_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class CycleImpactLevelPacket extends Packet<ServerGamePacketListenerImpl, CycleImpactLevelPacket> {
+    public static final class CycleImpactLevelPacket implements Serverbound {
         public static final CycleImpactLevelPacket INSTANCE = new CycleImpactLevelPacket();
         public static final StreamCodec<ByteBuf, CycleImpactLevelPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private CycleImpactLevelPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, CycleImpactLevelPacket> getPacketType() {
-            return PacketTypes.KINETIC_ENERGY_APPLIED_IMPACT_LEVEL.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SetBlockDropsPacket extends Packet<ServerGamePacketListenerImpl, SetBlockDropsPacket> {
+    public static final class SetBlockDropsPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SetBlockDropsPacket> CODEC =
                 ByteBufCodecs.BOOL.map(SetBlockDropsPacket::new, SetBlockDropsPacket::enabled);
         private final boolean enabled;
@@ -929,24 +906,13 @@ public class KineticEnergyApplied extends Skill {
         public boolean enabled() {
             return enabled;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SetBlockDropsPacket> getPacketType() {
-            return PacketTypes.KINETIC_ENERGY_APPLIED_BLOCK_DROPS_SET.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class AttackWavePacket extends Packet<ServerGamePacketListenerImpl, AttackWavePacket> {
+    public static final class AttackWavePacket implements Serverbound {
         public static final AttackWavePacket INSTANCE = new AttackWavePacket();
         public static final StreamCodec<ByteBuf, AttackWavePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private AttackWavePacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, AttackWavePacket> getPacketType() {
-            return PacketTypes.KINETIC_ENERGY_APPLIED_ATTACK_WAVE.get();
         }
     }
 

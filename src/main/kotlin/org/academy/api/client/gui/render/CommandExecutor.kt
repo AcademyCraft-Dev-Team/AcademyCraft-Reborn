@@ -1,52 +1,233 @@
 package org.academy.api.client.gui.render
 
-import com.mojang.blaze3d.PrimitiveTopology
+import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.blaze3d.GpuFormat
 import com.mojang.blaze3d.buffers.GpuBuffer
 import com.mojang.blaze3d.buffers.GpuBufferSlice
 import com.mojang.blaze3d.buffers.GpuFence
-import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.systems.RenderPass
-import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.blaze3d.PrimitiveTopology
+import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.blaze3d.textures.GpuTexture
 import com.mojang.blaze3d.textures.GpuTextureView
 import org.academy.AcademyCraft
-import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.internal.client.gui.UiFailures
+import org.academy.api.client.gui.command.DrawCommand
+import org.academy.api.client.gui.command.hasStableGeometry
+import org.academy.api.client.gui.frame.UiFrame
+import org.academy.api.client.gui.frame.UiSampleWindow
+import org.academy.api.client.gui.frame.UiSampleWindow.Companion.timed
+import org.academy.api.client.gui.frame.UiSampleWindow.Stage
+import org.academy.api.client.gui.render.BatchProcessor.DrawBatch
+import org.academy.api.client.gui.render.BatchProcessor.UboUploader
 import org.academy.api.client.render.TextureBinding
 import org.academy.api.client.render.UniformBinding
+import org.academy.api.client.thread.runOnRenderThread
+import org.joml.Matrix4f
 import java.lang.AutoCloseable
 import java.util.*
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.max
 
-class CommandExecutor : AutoCloseable {
+class CommandExecutor internal constructor(
+    private val initialCapacity: Long,
+    private val createBuffer: (Long) -> GpuBuffer,
+    private val createFence: () -> GpuFence,
+    private val isolationLimit: Long = initialCapacity * 4
+) : AutoCloseable {
+    constructor() : this(
+        INITIAL_CAPACITY,
+        { size ->
+            val usage = GpuBuffer.USAGE_VERTEX or GpuBuffer.USAGE_COPY_DST or GpuBuffer.USAGE_MAP_WRITE
+            RenderSystem.getDevice().createBuffer({ "AC UI StreamingBuffer" }, usage, size)
+        },
+        { RenderSystem.getDevice().createCommandEncoder().createFence() }
+    )
+
     private var globalBuffer: GpuBuffer? = null
+    private var coverageDepth: GpuTextureView? = null
     private var writeOffset = 0L
+    private val retained = ArrayList<Resident?>()
+    private var cursor = 0
+    private var retainGeometry = false
 
     private val activeRegions = ArrayDeque<FrameRegion>()
     private val retiredBuffers = ArrayDeque<RetiredBuffer>()
+    private val isolatedBuffers = ArrayDeque<RetiredBuffer>()
+    private var isolatedBytes = 0L
+
+    internal data class Capacity(val current: Long, val inFlight: Long, val retired: Long, val isolated: Long)
+
+    internal fun capacity() = Capacity(
+        globalBuffer?.size() ?: 0L, activeRegions.sumOf { it.end - it.start },
+        retiredBuffers.sumOf { it.buffer.size() }, isolatedBytes
+    )
+
+    internal fun beginFrame(mode: RenderMode) {
+        retainGeometry = mode == RenderMode.NORMAL
+        if (!retainGeometry) retained.clear()
+        if (cursor < retained.size) retained.subList(cursor, retained.size).clear()
+        cursor = 0
+    }
+
+    internal fun executePlan(
+        batches: List<DrawBatch>,
+        uploader: UboUploader,
+        color: GpuTextureView,
+        projectionUbo: GpuBufferSlice,
+        dynamicTransformsUbo: GpuBuffer,
+        viewport: RenderViewport
+    ) = executePlan(batches, uploader) { calls ->
+        submitRenderPass(calls, color, projectionUbo, dynamicTransformsUbo, viewport)
+    }
+
+    internal fun executePlan(batches: List<DrawBatch>, uploader: UboUploader, submit: (List<DrawCall>) -> Unit) {
+        if (!retainGeometry) return execute(BatchProcessor.build(batches, uploader), submit)
+        val pending = ArrayList<PendingBatch>()
+        val hits = arrayOfNulls<Resident>(batches.size)
+        val indices = IntArray(batches.size) { -1 }
+        var firstRead = writeOffset
+        fun build(index: Int) {
+            val batch = BatchProcessor.buildBatch(batches[index], uploader) ?: return
+            indices[index] = pending.size
+            pending.add(batch)
+        }
+        try {
+            timed(Stage.BATCH) {
+                for (i in batches.indices) {
+                    val entry = retained.getOrNull(cursor + i)
+                    if (entry != null && entry.matches(batches[i])) {
+                        hits[i] = entry
+                        firstRead = minOf(firstRead, entry.offset)
+                    } else build(i)
+                }
+                if (firstRead < writeOffset && pending.isNotEmpty() && !canAppend(pending)) {
+                    for (i in hits.indices) if (hits[i] != null) {
+                        hits[i] = null
+                        build(i)
+                    }
+                    firstRead = writeOffset
+                }
+            }
+            stream(pending, firstRead) { uploaded ->
+                val calls = ArrayList<DrawCall>(batches.size)
+                var reused = 0
+                for (i in batches.indices) {
+                    val hit = hits[i]
+                    val batch = batches[i]
+                    val call = if (hit != null) {
+                        reused++
+                        hit.bind(batch, uploader)
+                    } else uploaded.getOrNull(indices[i])
+                    if (call != null) calls.add(call)
+                    val entry = hit ?: if (call != null && batch.ops.all { it.command.hasStableGeometry() }) Resident(
+                        batch,
+                        call
+                    ) else null
+                    if (cursor < retained.size) retained[cursor] = entry else retained.add(entry)
+                    cursor++
+                }
+                UiSampleWindow.count("batches", calls.size)
+                UiSampleWindow.count("residentBatches", reused)
+                if (calls.isNotEmpty()) submit(calls)
+            }
+        } catch (failure: Throwable) {
+            discardGeometry()
+            throw failure
+        } finally {
+            pending.forEach(PendingBatch::close)
+        }
+    }
+
+    private class Resident(batch: DrawBatch, call: DrawCall) {
+        private val plannedBatch = batch
+        private val inputs = batch.ops.map { Input(it.command, Matrix4f(it.pose.pose()), it.alphaMul) }
+
+        private class Input(val command: DrawCommand, val matrix: Matrix4f, val alpha: Float)
+
+        private val geometry = if (call.uniforms.isEmpty()) call else call.copy(uniforms = emptyList())
+        val offset = geometry.vertexSlices.first().offset()
+
+        fun matches(batch: DrawBatch): Boolean {
+            if (batch === plannedBatch) return true
+            return inputs.size == batch.ops.size && inputs.indices.all { i ->
+                val op = batch.ops[i]
+                val input = inputs[i]
+                input.command === op.command && input.alpha == op.alphaMul && input.matrix == op.pose.pose()
+            }
+        }
+
+        fun bind(batch: DrawBatch, uploader: UboUploader): DrawCall {
+            val first = batch.ops.first()
+            if (first.command.uniforms.isEmpty() && first.scissorRect == geometry.scissorArea) return geometry
+            return geometry.copy(scissorArea = first.scissorRect, uniforms = BatchProcessor.bindings(batch, uploader))
+        }
+    }
+
+    private fun discardGeometry() {
+        retained.clear()
+        cursor = 0
+    }
+
+    private fun canAppend(batches: List<PendingBatch>): Boolean {
+        val end = allocateMeshOffsets(batches, writeOffset, null)
+        return end <= checkNotNull(globalBuffer).size() && !isRegionConflicted(writeOffset, end)
+    }
 
     fun execute(
         batches: List<PendingBatch>,
         color: GpuTextureView,
         projectionUbo: GpuBufferSlice,
         dynamicTransformsUbo: GpuBuffer,
-        guiScale: Float
-    ) {
+        viewport: RenderViewport
+    ) = execute(batches) { drawCalls ->
+        submitRenderPass(drawCalls, color, projectionUbo, dynamicTransformsUbo, viewport)
+    }
+
+    internal fun execute(batches: List<PendingBatch>, submit: (List<DrawCall>) -> Unit) {
+        try {
+            stream(batches, writeOffset, submit)
+        } finally {
+            for (batch in batches) batch.close()
+        }
+    }
+
+    private fun stream(batches: List<PendingBatch>, firstRead: Long, submit: (List<DrawCall>) -> Unit) {
         processRetiredBuffers()
+        if (batches.isEmpty() && firstRead == writeOffset) return
+        check(isolatedBytes < isolationLimit) { "UI streaming buffer isolation limit reached" }
+        val allocation: AllocationResult
+        val drawCalls: List<DrawCall>
+        if (batches.isEmpty()) {
+            cleanupActiveRegions()
+            allocation = AllocationResult(firstRead, writeOffset, false)
+            drawCalls = emptyList()
+        } else {
+            val offsets = mutableListOf<MeshOffsetInfo>()
+            val upload = prepareBuffer(batches, offsets)
+            if (upload.start < writeOffset) discardGeometry()
+            val buffer = checkNotNull(globalBuffer)
+            drawCalls = timed(Stage.UPLOAD) { uploadAndBuildDrawCalls(batches, offsets, upload, buffer) }
+            UiSampleWindow.count("vertexUploadBytes", Math.toIntExact(upload.length))
+            allocation = if (firstRead < upload.start) upload.copy(start = firstRead) else upload
+        }
+        timed(Stage.SUBMIT) {
+            try {
+                submit(drawCalls)
+            } catch (failure: Throwable) {
+                runCatching { recordFence(allocation) }.onFailure(failure::addSuppressed)
+                throw failure
+            }
+            recordFence(allocation)
+        }
+    }
 
-        if (batches.isEmpty()) return
+    fun pollRetiredResources() {
+        processRetiredBuffers()
+        cleanupActiveRegions()
+    }
 
-        val meshAbsoluteOffsets = mutableListOf<MeshOffsetInfo>()
-        val allocation = prepareBuffer(batches, meshAbsoluteOffsets)
-
-        if (globalBuffer == null) return
-        val buffer = globalBuffer!!
-
-        val drawCalls = uploadAndBuildDrawCalls(batches, meshAbsoluteOffsets, allocation, buffer)
-
-        submitRenderPass(drawCalls, color, projectionUbo, dynamicTransformsUbo, guiScale)
-
-        recordFence(allocation)
+    internal fun pollAfterUpdate() = UiFrame.afterUpdate {
+        runOnRenderThread { pollRetiredResources() }
     }
 
     private data class MeshOffsetInfo(
@@ -60,45 +241,34 @@ class CommandExecutor : AutoCloseable {
         var allocation = tryAllocate(batches, offsets)
 
         if (globalBuffer == null) {
-            ensureCapacity(allocation.totalSize)
+            ensureCapacity(allocation.length)
             allocation = tryAllocate(batches, offsets)
-        } else if (allocation.needsRotate || allocation.totalSize > globalBuffer!!.size()) {
-            val requiredSize = allocation.totalSize
+        } else if (allocation.needsRotate) {
             retireCurrentBuffer()
-            ensureCapacity(max(requiredSize, INITIAL_CAPACITY))
+            ensureCapacity(allocation.length)
             allocation = tryAllocate(batches, offsets)
+            UiSampleWindow.count("bufferRotations", 1)
         }
         return allocation
     }
 
     private fun tryAllocate(batches: List<PendingBatch>, outOffsets: MutableList<MeshOffsetInfo>): AllocationResult {
         outOffsets.clear()
-        var currentPtr = allocateMeshOffsets(batches, writeOffset, outOffsets)
-
-        var endPtr = currentPtr
         var startPtr = writeOffset
-        var requiredLength = endPtr - startPtr
-        var needsRotate = false
-
-        if (globalBuffer != null && endPtr > globalBuffer!!.size()) {
+        var endPtr = allocateMeshOffsets(batches, startPtr, outOffsets)
+        val capacity = globalBuffer?.size() ?: Long.MAX_VALUE
+        if (endPtr > capacity) {
             outOffsets.clear()
-            currentPtr = allocateMeshOffsets(batches, 0, outOffsets)
             startPtr = 0
-            endPtr = currentPtr
-            requiredLength = endPtr
-
-            if (globalBuffer != null && endPtr <= globalBuffer!!.size()) {
-                if (isRegionConflicted(startPtr, endPtr)) needsRotate = true
-            } else needsRotate = true
-        } else if (isRegionConflicted(startPtr, endPtr)) needsRotate = true
-
-        return AllocationResult(startPtr, endPtr, requiredLength, requiredLength, needsRotate)
+            endPtr = allocateMeshOffsets(batches, startPtr, outOffsets)
+        }
+        return AllocationResult(startPtr, endPtr, endPtr > capacity || isRegionConflicted(startPtr, endPtr))
     }
 
     private fun allocateMeshOffsets(
         batches: List<PendingBatch>,
         startPtr: Long,
-        outOffsets: MutableList<MeshOffsetInfo>
+        outOffsets: MutableList<MeshOffsetInfo>?
     ): Long {
         var currentPtr = startPtr
         for (batchIdx in batches.indices) {
@@ -107,8 +277,9 @@ class CommandExecutor : AutoCloseable {
                 val mesh = batch.meshDataList[meshIdx]
                 val stride = mesh.drawState().format().vertexSize
                 currentPtr = align(currentPtr, stride)
-                outOffsets.add(MeshOffsetInfo(batchIdx, meshIdx, currentPtr, mesh.vertexBuffer().remaining().toLong()))
-                currentPtr += mesh.vertexBuffer().remaining().toLong()
+                val length = mesh.vertexBufferSlice().size().toLong()
+                outOffsets?.add(MeshOffsetInfo(batchIdx, meshIdx, currentPtr, length))
+                currentPtr += length
             }
         }
         return currentPtr
@@ -156,11 +327,34 @@ class CommandExecutor : AutoCloseable {
                     batch.instanceCount
                 )
             )
-            for (mesh in batch.meshDataList) {
-                mesh.close()
-            }
         }
         return drawCalls
+    }
+
+    private fun coverageDepth(viewport: RenderViewport): GpuTextureView {
+        val current = coverageDepth
+        if (current != null && current.getWidth(0) == viewport.width && current.getHeight(0) == viewport.height) {
+            return current
+        }
+        val device = RenderSystem.getDevice()
+        val texture = device.createTexture(
+            "UI coverage depth", GpuTexture.USAGE_RENDER_ATTACHMENT, GpuFormat.D32_FLOAT,
+            viewport.width, viewport.height, 1, 1
+        )
+        val replacement = try {
+            device.createTextureView(texture)
+        } catch (failure: Throwable) {
+            texture.close()
+            throw failure
+        }
+        coverageDepth = replacement
+        if (current != null) UiContext.retire { closeDepth(current) }
+        return replacement
+    }
+
+    private fun closeDepth(view: GpuTextureView) {
+        val texture = view.texture()
+        texture.use { view.close() }
     }
 
     private fun submitRenderPass(
@@ -168,16 +362,22 @@ class CommandExecutor : AutoCloseable {
         color: GpuTextureView,
         projectionUbo: GpuBufferSlice,
         dynamicTransformsUbo: GpuBuffer,
-        guiScale: Float
+        viewport: RenderViewport
     ) {
         val sequentialIndexBuffer = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS)
         val indexBuffer = sequentialIndexBuffer.getBuffer(drawCalls.maxOf { it.indexCount })
         val indexType = sequentialIndexBuffer.type()
 
         val commandEncoder = RenderSystem.getDevice().createCommandEncoder()
-        commandEncoder.createRenderPass(
-            { "UIRender" }, color, Optional.empty()
-        ).use { renderPass ->
+        val pass = if (drawCalls.any { it.pipeline.depthStencilState != null }) {
+            commandEncoder.createRenderPass(
+                { "UIRender with coverage" }, color, Optional.empty(), coverageDepth(viewport), OptionalDouble.of(0.0)
+            )
+        } else {
+            commandEncoder.createRenderPass({ "UIRender" }, color, Optional.empty())
+        }
+        val onDraw = if (UiSampleWindow.active.isBound) UiSampleWindow.active.get().onDraw else null
+        pass.use { renderPass ->
             renderPass.setIndexBuffer(indexBuffer, indexType)
             for (drawCall in drawCalls) {
                 if (configureDrawCall(
@@ -185,7 +385,7 @@ class CommandExecutor : AutoCloseable {
                         drawCall,
                         projectionUbo,
                         dynamicTransformsUbo,
-                        guiScale
+                        viewport
                     )
                 ) {
                     renderPass.drawIndexed(
@@ -195,9 +395,11 @@ class CommandExecutor : AutoCloseable {
                         0,
                         0
                     )
+                    onDraw?.invoke(drawCall)
                 }
             }
         }
+        UiSampleWindow.count("uiPasses", 1)
     }
 
     private fun configureDrawCall(
@@ -205,7 +407,7 @@ class CommandExecutor : AutoCloseable {
         drawCall: DrawCall,
         projectionUbo: GpuBufferSlice,
         dynamicTransformsUbo: GpuBuffer,
-        guiScale: Float
+        viewport: RenderViewport
     ): Boolean {
         renderPass.setPipeline(drawCall.pipeline)
 
@@ -223,22 +425,9 @@ class CommandExecutor : AutoCloseable {
 
         val scissor = drawCall.scissorArea
         if (scissor != null) {
-            val physicalWidth = UiEnvironment.get().physicalWidth
-            val physicalHeight = UiEnvironment.get().physicalHeight
-            val pos = scissor.position
-            val eps = 1e-4f
-            val left = floor(pos.x * guiScale + eps).toInt()
-            val right = ceil((pos.x + scissor.width) * guiScale - eps).toInt()
-            val glBottom = floor(physicalHeight - (pos.y + scissor.height) * guiScale + eps).toInt()
-            val glTop = ceil(physicalHeight - pos.y * guiScale - eps).toInt()
-            val clampedX = left.coerceIn(0, physicalWidth)
-            val clampedY = glBottom.coerceIn(0, physicalHeight)
-            val clampedRight = right.coerceIn(0, physicalWidth)
-            val clampedBottom = glTop.coerceIn(0, physicalHeight)
-            val clampedWidth = (clampedRight - clampedX).coerceAtLeast(0)
-            val clampedHeight = (clampedBottom - clampedY).coerceAtLeast(0)
-            if (clampedWidth <= 0 || clampedHeight <= 0) return false
-            renderPass.enableScissor(clampedX, clampedY, clampedWidth, clampedHeight)
+            val box = viewport.pixels(scissor)
+            if (box.isEmpty) return false
+            renderPass.enableScissor(box.left, viewport.height - box.bottom, box.width, box.height)
         } else {
             renderPass.disableScissor()
         }
@@ -270,19 +459,38 @@ class CommandExecutor : AutoCloseable {
     }
 
     private fun recordFence(allocation: AllocationResult) {
-        val fence = RenderSystem.getDevice().createCommandEncoder().createFence()
+        val fence = try {
+            createFence()
+        } catch (failure: Throwable) {
+            val buffer = checkNotNull(globalBuffer)
+            isolatedBuffers.add(RetiredBuffer(buffer, ArrayDeque(activeRegions)))
+            isolatedBytes += buffer.size()
+            discardGeometry()
+            globalBuffer = null
+            activeRegions.clear()
+            writeOffset = 0L
+            UiSampleWindow.count("bufferIsolations", 1)
+            throw failure
+        }
         activeRegions.addLast(FrameRegion(allocation.start, allocation.end, fence))
         writeOffset = allocation.end
     }
 
     private fun processRetiredBuffers() {
-        while (!retiredBuffers.isEmpty()) {
-            val retired = retiredBuffers.peekFirst()
-            if (retired.isReady) {
-                retired.free()
-                retiredBuffers.pollFirst()
-            } else break
+        fun poll(buffers: Deque<RetiredBuffer>, isolated: Boolean) {
+            val iterator = buffers.iterator()
+            while (iterator.hasNext()) {
+                val retired = iterator.next()
+                if (isolated && !retired.recoverFence(createFence)) continue
+                retired.pollCompleted()
+                if (!retired.isReady) continue
+                iterator.remove()
+                if (isolated) isolatedBytes -= retired.buffer.size()
+                retired.buffer.close()
+            }
         }
+        poll(retiredBuffers, false)
+        poll(isolatedBuffers, true)
     }
 
     private fun isRegionConflicted(start: Long, end: Long): Boolean {
@@ -295,13 +503,13 @@ class CommandExecutor : AutoCloseable {
         while (!activeRegions.isEmpty()) {
             val region = activeRegions.peekFirst()
             if (region.fence.awaitCompletion(0)) {
-                region.fence.close()
-                activeRegions.pollFirst()
+                activeRegions.removeFirst().fence.close()
             } else break
         }
     }
 
     private fun retireCurrentBuffer() {
+        discardGeometry()
         if (globalBuffer != null) {
             retiredBuffers.add(RetiredBuffer(globalBuffer!!, ArrayDeque(activeRegions)))
             globalBuffer = null
@@ -311,27 +519,27 @@ class CommandExecutor : AutoCloseable {
     }
 
     private fun ensureCapacity(requiredBytes: Long) {
-        var newSize = max(INITIAL_CAPACITY, requiredBytes)
+        var newSize = max(initialCapacity, requiredBytes)
         if (!retiredBuffers.isEmpty()) {
             newSize = max(retiredBuffers.last.buffer.size(), newSize)
         }
-        val usage = GpuBuffer.USAGE_VERTEX or GpuBuffer.USAGE_COPY_DST or GpuBuffer.USAGE_MAP_WRITE
-        globalBuffer = RenderSystem.getDevice().createBuffer(
-            { "AC UI StreamingBuffer" }, usage, newSize
-        )
+        globalBuffer = createBuffer(newSize)
         writeOffset = 0L
     }
 
     override fun close() {
-        if (globalBuffer != null) {
-            globalBuffer!!.close()
-            globalBuffer = null
-        }
-        for ((_, _, fence) in activeRegions) fence.close()
-        activeRegions.clear()
-        for (retired in retiredBuffers) retired.free()
-        retiredBuffers.clear()
+        discardGeometry()
+        val failures = UiFailures()
+        coverageDepth?.let { view -> failures.attempt { closeDepth(view) } }
+        coverageDepth = null
+        globalBuffer?.let { failures.attempt(it::close) }
+        globalBuffer = null
+        while (activeRegions.isNotEmpty()) failures.attempt(activeRegions.removeFirst().fence::close)
+        while (retiredBuffers.isNotEmpty()) retiredBuffers.removeFirst().free(failures)
+        while (isolatedBuffers.isNotEmpty()) isolatedBuffers.removeFirst().free(failures)
+        isolatedBytes = 0L
         writeOffset = 0L
+        failures.throwIfAny()
     }
 
     private data class FrameRegion(val start: Long, val end: Long, val fence: GpuFence) {
@@ -341,27 +549,46 @@ class CommandExecutor : AutoCloseable {
     }
 
     private data class RetiredBuffer(val buffer: GpuBuffer, val regions: Deque<FrameRegion>) {
-        val isReady: Boolean
-            get() {
-                return regions.isEmpty() || regions.last.fence.awaitCompletion(0)
-            }
+        private var recovered = false
 
-        fun free() {
-            for ((_, _, fence) in regions) fence.close()
-            regions.clear()
-            buffer.close()
+        fun recoverFence(create: () -> GpuFence): Boolean {
+            if (recovered) return true
+            val fence = try {
+                create()
+            } catch (_: Exception) {
+                return false
+            }
+            regions.addLast(FrameRegion(0L, buffer.size(), fence))
+            recovered = true
+            return true
+        }
+
+        val isReady: Boolean
+            get() = regions.isEmpty()
+
+        fun pollCompleted() {
+            while (regions.isNotEmpty()) {
+                val region = regions.peekFirst()
+                if (!region.fence.awaitCompletion(0)) break
+                regions.removeFirst().fence.close()
+            }
+        }
+
+        fun free(failures: UiFailures) {
+            while (regions.isNotEmpty()) failures.attempt(regions.removeFirst().fence::close)
+            failures.attempt(buffer::close)
         }
     }
 
     private data class AllocationResult(
         val start: Long,
         val end: Long,
-        val length: Long,
-        val totalSize: Long,
         val needsRotate: Boolean
-    )
+    ) {
+        val length get() = end - start
+    }
 
-    private data class DrawCall(
+    internal data class DrawCall(
         val pipeline: RenderPipeline,
         val scissorArea: ScissorRect?,
         val textures: List<TextureBinding>,

@@ -3,8 +3,8 @@ package org.academy.internal.client.time;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -12,29 +12,29 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
-import org.academy.AcademyCraft;
 import org.academy.api.server.time.TemporalAccumulator;
+import org.academy.internal.common.network.TemporalClockState;
 import org.academy.internal.common.network.TemporalEntityState;
 import org.academy.internal.common.network.TemporalEntityState.Look;
 import org.academy.internal.common.network.TemporalEntityState.Sample;
-import org.academy.internal.common.network.TemporalClockState;
 import org.academy.internal.common.network.TemporalReplayState;
 import org.academy.internal.common.network.TemporalVisualFields;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.jspecify.annotations.Nullable;
+import org.misaka.MisakaNetworkClient;
 
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
-@EventBusSubscriber(modid = AcademyCraft.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(Dist.CLIENT)
 public final class TemporalEntityPresentation {
     private static final Map<Entity, TemporalEntityState.Anchor> FROZEN = new IdentityHashMap<>();
     private static final Map<Entity, RateState> SCALED = new IdentityHashMap<>();
@@ -42,22 +42,18 @@ public final class TemporalEntityPresentation {
     private static final int DEATH_TICKS = 20;
     private static final int MAX_DEATH_TAIL_CLIENT_TICKS = 2_000;
 
-    private TemporalEntityPresentation() {}
+    private TemporalEntityPresentation() {
+    }
 
-    @SubscribeEvent
-    public static void register(RegisterClientPayloadHandlersEvent event) {
-        event.register(TemporalReplayState.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) TemporalReplayClient.receive(level, packet);
-        });
-        event.register(TemporalEntityState.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) receive(level, packet);
-        });
-        event.register(TemporalVisualFields.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) TemporalSpatialPresentation.receive(level, packet);
-        });
-        event.register(TemporalClockState.TYPE, (packet, context) -> {
-            if (context.player().level() instanceof ClientLevel level) TemporalClientClocks.receive(level, packet);
-        });
+    public static void register(IEventBus bus) {
+        MisakaNetworkClient.receive(bus, TemporalReplayState.CHANNEL,
+                (packet, listener) -> TemporalReplayClient.receive(listener.getLevel(), packet));
+        MisakaNetworkClient.receive(bus, TemporalEntityState.CHANNEL,
+                (packet, listener) -> receive(listener.getLevel(), packet));
+        MisakaNetworkClient.receive(bus, TemporalVisualFields.CHANNEL,
+                (packet, listener) -> TemporalSpatialPresentation.receive(listener.getLevel(), packet));
+        MisakaNetworkClient.receive(bus, TemporalClockState.CHANNEL,
+                (packet, listener) -> TemporalClientClocks.receive(listener.getLevel(), packet));
     }
 
     static void receive(ClientLevel level, TemporalEntityState packet) {
@@ -105,7 +101,7 @@ public final class TemporalEntityPresentation {
         if (!(old instanceof LivingEntity living) || old.getType() != replacement.getType()) return;
         var tail = DEATH_TAILS.get(living);
         if (tail == null || !tail.removeRequested) return;
-        // A deferred death can outlive its server removal. UUID lookup rejects the new actor until it leaves.
+
         DEATH_TAILS.remove(living);
         level.removeEntity(old.getId(), Entity.RemovalReason.DISCARDED);
     }
@@ -172,7 +168,7 @@ public final class TemporalEntityPresentation {
                     SCALED.remove(entity);
                 }
             } else {
-                // Bring the sampled age back to the vanilla clock without rewinding on a rate change.
+
                 state.ageSpan = Math.clamp(vanillaAge + 1 - state.ageBase, 0.5D, 1.5D);
             }
             state.renderStart = null;
@@ -208,7 +204,6 @@ public final class TemporalEntityPresentation {
         return (float) Math.clamp(state.phase + frame * state.scale, 0.0D, 1.0D);
     }
 
-    /** Position sampled with the same keyframes as the entity renderer. */
     public static Vec3 samplePosition(Entity entity, float frame) {
         return samplePosition(entity, frame, samplePhase(entity, frame));
     }
@@ -242,7 +237,6 @@ public final class TemporalEntityPresentation {
         return TemporalReplayClient.active() ? TemporalAnimationHistory.sampleAge(entity, frame, age) : age;
     }
 
-    /** Effective visual time rate for non-player entities (0 when frozen, 1 when unscaled). */
     public static double visualScale(Entity entity) {
         if (hold(entity)) return 0.0D;
         var state = rate(entity);
@@ -295,7 +289,6 @@ public final class TemporalEntityPresentation {
         }
     }
 
-    /** Vanilla event 60 precedes the removal packet for a completed death animation. */
     public static boolean deferDeathEffect(LivingEntity entity) {
         var state = rate(entity);
         if (entity instanceof Player || state == null) return false;
@@ -307,7 +300,7 @@ public final class TemporalEntityPresentation {
         return true;
     }
 
-    public static boolean deferDeathRemoval(Entity entity) {
+    public static boolean deferDeathRemoval(@Nullable Entity entity) {
         if (!(entity instanceof LivingEntity living)) return false;
         var tail = DEATH_TAILS.get(living);
         if (tail == null) return false;
@@ -315,7 +308,6 @@ public final class TemporalEntityPresentation {
         return true;
     }
 
-    /** A replacement using the same numeric ID must be able to displace the old entity immediately. */
     public static void replaceEntity(@Nullable Entity entity) {
         if (entity instanceof LivingEntity living) DEATH_TAILS.remove(living);
     }
@@ -345,7 +337,6 @@ public final class TemporalEntityPresentation {
         return SCALED.isEmpty() ? null : SCALED.get(entity);
     }
 
-    /** Reconcile vanilla interpolation without replacing the packet decoder's position base. */
     public static boolean hold(Entity entity) {
         if (FROZEN.isEmpty()) return false;
         var anchor = FROZEN.get(entity);
@@ -362,8 +353,8 @@ public final class TemporalEntityPresentation {
                 || entity.zOld != anchor.position().z || entity.getYRot() != anchor.yaw()
                 || entity.getXRot() != anchor.pitch()
                 || entity instanceof LivingEntity living
-                    && (living.yBodyRot != anchor.bodyYaw() || living.yBodyRotO != anchor.bodyYaw()
-                        || living.yHeadRot != anchor.headYaw() || living.yHeadRotO != anchor.headYaw())
+                && (living.yBodyRot != anchor.bodyYaw() || living.yBodyRotO != anchor.bodyYaw()
+                || living.yHeadRot != anchor.headYaw() || living.yHeadRotO != anchor.headYaw())
                 || interpolation != null && interpolation.hasActiveInterpolation()) {
             align(entity, anchor);
         }
@@ -420,7 +411,7 @@ public final class TemporalEntityPresentation {
         }
 
         void catchUp(int serverAge) {
-            // Consume late snapshots without replacing the start of a visible segment.
+
             span = Math.clamp(serverAge - age, span, 2 * span);
         }
 
@@ -446,7 +437,7 @@ public final class TemporalEntityPresentation {
                 phase = 0.0F;
             }
             if (!target.equals(position)) {
-                // Continue from the last segment, not the locally predicted vanilla position.
+
                 from = target.distanceToSqr(position) > 4096.0D ? position : from.lerp(target, phase);
                 target = position;
                 phase = 0.0F;
@@ -490,7 +481,7 @@ public final class TemporalEntityPresentation {
             } else {
                 current.progress = Math.min(1.0F, current.progress + current.rate);
                 if (current.target != null && !current.target.equals(sample)) {
-                    // Retarget from the previous frame's endpoint so packet timing cannot rewind the pose.
+
                     current.from = blend(current.from, current.target, current.progress);
                     current.target = sample;
                     current.progress = 0.0F;
@@ -508,6 +499,12 @@ public final class TemporalEntityPresentation {
             return current;
         }
 
+        private static Look blend(Look from, Look to, float phase) {
+            return new Look(Mth.rotLerp(phase, from.bodyYaw(), to.bodyYaw()),
+                    Mth.rotLerp(phase, from.headYaw(), to.headYaw()),
+                    Mth.lerp(phase, from.pitch(), to.pitch()));
+        }
+
         void apply(LivingEntityRenderState state, float frame) {
             float sign = state.isUpsideDown ? -1.0F : 1.0F;
             var to = target;
@@ -518,12 +515,6 @@ public final class TemporalEntityPresentation {
             state.bodyRot = Mth.rotLerp(phase, from.bodyYaw(), body);
             state.yRot = sign * Mth.wrapDegrees(Mth.rotLerp(phase, from.headYaw(), head) - state.bodyRot);
             state.xRot = sign * Mth.lerp(phase, from.pitch(), pitch);
-        }
-
-        private static Look blend(Look from, Look to, float phase) {
-            return new Look(Mth.rotLerp(phase, from.bodyYaw(), to.bodyYaw()),
-                    Mth.rotLerp(phase, from.headYaw(), to.headYaw()),
-                    Mth.lerp(phase, from.pitch(), to.pitch()));
         }
     }
 

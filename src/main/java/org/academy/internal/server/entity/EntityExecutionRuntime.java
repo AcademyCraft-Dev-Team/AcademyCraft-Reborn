@@ -522,16 +522,15 @@ public final class EntityExecutionRuntime {
 
         private void broadcast(int phase, int delayTicks) {
             var packet = EntityExecutionStatePacket.of(context, phase, delayTicks);
-            for (var observer : level.players()) {
-                if (!ServerPlayerUtil.isOnline(observer)) continue;
+            MisakaNetworkServer.broadcast(level.players(), observer -> {
+                if (!ServerPlayerUtil.isOnline(observer)) return false;
                 if (phase == EntityExecutionStatePacket.REMOVED && removalBroadcastStarted) {
-                    if (!waitingClients.contains(observer.getUUID())) continue;
-                } else {
-                    if (observer.distanceToSqr(context.target()) > 256.0 * 256.0) continue;
-                    if (phase == EntityExecutionStatePacket.REMOVED) waitingClients.add(observer.getUUID());
+                    return waitingClients.contains(observer.getUUID());
                 }
-                MisakaNetworkServer.send(observer, packet);
-            }
+                if (observer.distanceToSqr(context.target()) > 256.0 * 256.0) return false;
+                if (phase == EntityExecutionStatePacket.REMOVED) waitingClients.add(observer.getUUID());
+                return true;
+            }, packet);
             if (phase == EntityExecutionStatePacket.REMOVED) removalBroadcastStarted = true;
         }
 

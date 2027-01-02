@@ -980,8 +980,8 @@ public final class NativeStructurePhysics implements AutoCloseable {
                 for (var entry : geometry.entrySet()) {
                     var member = entry.getKey();
                     if (entry.getValue().boxes().isEmpty()) continue;
-                    var handle = member.requireHandle();
-                    var bodyPose = pose(handle.pose());
+                    var memberPose = member.requireHandle().pose();
+                    var bodyPose = pose(memberPose);
                     var bodies = new ArrayList<NativePhysicsBody>();
                     for (var batch : entry.getValue().batches()) {
                         bodies.add(candidate.createBody(BodyType.DYNAMIC, bodyPose, batch, 1, 0.6, 0, true));
@@ -1000,7 +1000,7 @@ public final class NativeStructurePhysics implements AutoCloseable {
                         var angular = restored != null ? restored.angularVelocity() : previous.angularVelocity();
                         for (var body : bodies) {
                             // Preserve the old rigid velocity field at each batch's actual COM.
-                            var offset = handle.pose().localToWorldDirection(
+                            var offset = memberPose.localToWorldDirection(
                                     vec(body.localCenterOfMass()).subtract(oldCenter));
                             var velocity = oldLinear.add(angular.cross(offset));
                             body.setVelocity(vector(velocity), vector(angular));

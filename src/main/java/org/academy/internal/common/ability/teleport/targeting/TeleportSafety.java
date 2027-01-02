@@ -7,8 +7,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
-
 public final class TeleportSafety {
     private static final int[] HORIZONTAL_X = {0, 1, -1, 0, 0, 2, -2, 1, -1};
     private static final int[] HORIZONTAL_Z = {0, 0, 0, 1, -1, 0, 0, 2, -2};
@@ -37,8 +35,7 @@ public final class TeleportSafety {
             for (var i = 0; i < HORIZONTAL_X.length; i++) {
                 var candidate = desired.add(HORIZONTAL_X[i], yOffset, HORIZONTAL_Z[i]);
                 var blockPos = BlockPos.containing(candidate);
-                if (blockPos.getY() < level.getMinY() || blockPos.getY() >= level.getMaxY()) continue;
-                if (!hasChunkAt(level, blockPos)) continue;
+                if (!level.isLoaded(blockPos)) continue;
 
                 var moved = origin.move(candidate.subtract(position));
                 if (!level.getWorldBorder().isWithinBounds(moved)) continue;

@@ -1,17 +1,18 @@
 package org.academy.api.client.sync;
 
+import org.academy.api.common.sync.SyncField;
 import org.academy.api.common.sync.SyncKey;
 import org.academy.api.common.sync.packet.SyncDataPacket;
-import org.academy.api.common.util.UncheckedUtil;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.api.common.network.annotation.SubscribePacket;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 public final class ClientSyncManager {
-    public static final Map<SyncKey, Consumer<?>> SYNC_MAP = new ConcurrentHashMap<>();
+    private static final Map<SyncKey, Binding<?>> BINDINGS = new ConcurrentHashMap<>();
 
     private ClientSyncManager() {
     }
@@ -21,14 +22,24 @@ public final class ClientSyncManager {
     }
 
     @SubscribePacket
-    public static <V> void onSync(SyncDataPacket<V> packet) {
-        var key = packet.getSyncKey();
-        if (SYNC_MAP.containsKey(key)) {
-            UncheckedUtil.<Consumer<V>>uncheckedCast(SYNC_MAP.get(key)).accept(packet.getValue());
+    public static void onSync(SyncDataPacket packet) {
+        var value = packet.value();
+        var binding = BINDINGS.get(value.field().key());
+        if (binding != null) binding.apply(value);
+    }
+
+    public static <V> void register(SyncField<V> field, Consumer<V> setter) {
+        var binding = new Binding<>(field, Objects.requireNonNull(setter));
+        if (BINDINGS.putIfAbsent(field.key(), binding) != null) {
+            throw new IllegalStateException("Duplicate sync binding " + field.key().id());
         }
     }
 
-    public static <V> void register(SyncKey syncKey, Consumer<V> setter) {
-        SYNC_MAP.put(syncKey, setter);
+    private record Binding<V>(SyncField<V> field, Consumer<V> setter) {
+        void apply(SyncDataPacket.Value<?> value) {
+            if (value.field().type() == field.type()) {
+                setter.accept(field.type().valueClass().cast(value.data()));
+            }
+        }
     }
 }

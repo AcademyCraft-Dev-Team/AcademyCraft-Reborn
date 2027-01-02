@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.spatial;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
@@ -172,8 +173,7 @@ public final class ZeroDimensionPlayerGameTests {
         var command = new ZeroDimensionTransferPackets.Command(ZeroDimensionTransferPackets.Action.CONSENT,
                 null, caster.getGameProfile().name(), -1, null, null);
         var packet = new ZeroDimensionTransferPackets.Request(command);
-        packet.setPacketListener(subject.connection);
-        ZeroDimensionTransferServer.handle(packet);
+        ZeroDimensionTransferServer.handle(packet, new ServerReceiveContext(subject.connection));
     }
 
     private static ServerPlayer player(ServerLevel level, String name) {

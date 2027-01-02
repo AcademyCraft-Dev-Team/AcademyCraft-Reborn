@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.client.resources.sounds.SkillSoundClient;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
@@ -10,7 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -53,7 +54,6 @@ import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
 import org.academy.internal.common.ability.teleport.skills.lv4.QuickLocationTeleport;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.structure.upgrade.control.OrientationBackendAccess;
 import org.academy.internal.common.structure.upgrade.lifecycle.LiveStructureProvenance;
@@ -61,11 +61,7 @@ import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 
@@ -271,8 +267,8 @@ public final class DefensiveTeleport extends Skill {
         }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var center = packet.center;
             if (!finite(center) || center.distanceToSqr(player.getEyePosition())
                     > MAX_SELECTION_OFFSET_SQR) return;
@@ -387,19 +383,13 @@ public final class DefensiveTeleport extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = Vec3.STREAM_CODEC
                 .map(TogglePacket::new, packet -> packet.center);
         private final Vec3 center;
 
         public TogglePacket(Vec3 center) {
             this.center = center;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.DEFENSIVE_TELEPORT_TOGGLE.get();
         }
     }
 }

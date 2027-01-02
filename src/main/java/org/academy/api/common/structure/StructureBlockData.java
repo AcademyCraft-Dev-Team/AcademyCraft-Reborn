@@ -8,28 +8,33 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * A detached local cell value. Block-entity data includes its type and full saved contents;
- * any coordinate metadata uses the local grid, never the backend's storage address.
- * The backend validates whether the data is compatible with the block before writing it.
- */
-public record StructureBlockData(BlockState state, @Nullable CompoundTag blockEntityData) {
-    public interface MovableBlock {
-        Optional<BlockState> structureModel(BlockState state, CompoundTag data, Optional<UUID> observer);
-    }
-
+public record StructureBlockData(BlockState state, @Nullable CompoundTag blockEntityData,
+                                 Optional<CompoundTag> erosion) {
     public StructureBlockData {
         Objects.requireNonNull(state, "state");
         blockEntityData = blockEntityData == null ? null : blockEntityData.copy();
+        erosion = erosion.map(CompoundTag::copy);
+    }
+
+    public StructureBlockData(BlockState state, @Nullable CompoundTag blockEntityData) {
+        this(state, blockEntityData, Optional.empty());
     }
 
     public StructureBlockData(BlockState state) {
         this(state, null);
     }
 
-    /** Returns a deep copy, so callers cannot mutate an active block entity through a read. */
+    @Override
+    public Optional<CompoundTag> erosion() {
+        return erosion.map(CompoundTag::copy);
+    }
+
     @Override
     public @Nullable CompoundTag blockEntityData() {
         return blockEntityData == null ? null : blockEntityData.copy();
+    }
+
+    public interface MovableBlock {
+        Optional<BlockState> structureModel(BlockState state, CompoundTag data, Optional<UUID> observer);
     }
 }

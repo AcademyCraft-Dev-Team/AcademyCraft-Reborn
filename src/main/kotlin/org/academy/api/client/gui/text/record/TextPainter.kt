@@ -7,6 +7,10 @@ import org.academy.api.client.gui.text.model.TextShapingOptions
 class TextPainter {
     private var blobCommand: TextBlobRecord? = null
 
+    internal fun clear() {
+        blobCommand = null
+    }
+
     fun draw(
         context: Canvas,
         text: CharSequence,

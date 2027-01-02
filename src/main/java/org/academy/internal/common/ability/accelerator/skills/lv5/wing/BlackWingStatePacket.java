@@ -1,21 +1,16 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.render.vfx.WingVfx;
-import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 /** Activation/cancellation and tracking baseline; no periodic animation progress traffic. */
-@PacketTarget(ThreadType.CLIENT)
-public final class BlackWingStatePacket extends Packet<ClientPacketListener, BlackWingStatePacket> {
+
+public final class BlackWingStatePacket implements Clientbound {
     public static final StreamCodec<ByteBuf, BlackWingStatePacket> CODEC = StreamCodec.of((buf, packet) -> {
         ByteBufCodecs.VAR_INT.encode(buf, packet.entityId);
         buf.writeLong(packet.epoch);
@@ -39,9 +34,6 @@ public final class BlackWingStatePacket extends Packet<ClientPacketListener, Bla
         initialized = true;
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
-
-    @Override
-    public PacketType<ClientPacketListener, BlackWingStatePacket> getPacketType() { return PacketTypes.BLACK_WING_STATE.get(); }
 
     public static final class Client {
         private Client() { }

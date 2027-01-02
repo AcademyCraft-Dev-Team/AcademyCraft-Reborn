@@ -56,7 +56,12 @@ public final class ResolveService {
         limiter = new SlidingWindowRateLimiter(
                 Math.max(1, config.sharedAccount.resolveRateLimitPerMinute), 60_000L);
         ttlSeconds = Math.max(1, config.sharedAccount.resolveCacheTtlSeconds);
+        shutdown();
+    }
+
+    static void shutdown() {
         CACHE.clear();
+        for (var future : List.copyOf(IN_FLIGHT.values())) future.cancel(false);
         IN_FLIGHT.clear();
     }
 
@@ -85,9 +90,9 @@ public final class ResolveService {
         if (existing != null) return existing;
 
         var future = CompletableFuture.supplyAsync(() -> doResolve(providerApi, trackId, credential),
-                        AcademyCraft.executorService)
-                .whenComplete((_, _) -> IN_FLIGHT.remove(key));
+                        AcademyCraft.executorService);
         IN_FLIGHT.put(key, future);
+        future.whenComplete((_, _) -> IN_FLIGHT.remove(key, future));
         return future;
     }
 
@@ -135,7 +140,7 @@ public final class ResolveService {
         var server = player.level().getServer();
         resolve(packet.provider(), packet.trackId())
                 .thenAccept(result -> server.execute(() -> {
-                    if (player.hasDisconnected()) return;
+                    if (!server.isRunning() || player.hasDisconnected() || player.level().getServer() != server) return;
                     MisakaNetworkServer.send(player,
                             new MusicAccountPackets.ResolveResponsePacket(
                                     packet.provider(), packet.trackId(), result.error(), result.urls()));

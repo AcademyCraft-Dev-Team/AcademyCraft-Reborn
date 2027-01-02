@@ -106,7 +106,15 @@ public final class SimContext {
     }
 
     public void emitBatch(int start, int end) {
-        emittedBatches.add(new SpawnBatch(start, end));
+        if (start != end) emittedBatches.add(new SpawnBatch(start, end));
+    }
+
+    void drainEmittedBatches(List<SpawnBatch> batches) {
+        batches.clear();
+        if (!emittedBatches.isEmpty()) {
+            batches.addAll(emittedBatches);
+            emittedBatches.clear();
+        }
     }
 
     public List<SpawnBatch> emittedBatches() {

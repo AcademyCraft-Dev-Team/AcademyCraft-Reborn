@@ -1,46 +1,44 @@
 package org.academy.internal.common.ability.darkmatter.skills.lv1;
 
+import org.academy.internal.common.ability.SkillNames;
+import org.academy.internal.common.sounds.SkillSounds;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.client.resources.R;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.internal.common.ability.darkmatter.Darkmatter;
+import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
-import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.server.ability.AbilitySystemServer;
-import org.academy.internal.common.sounds.SkillSounds;
-import org.academy.api.server.ability.DarkmatterGraphEffects;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.SkillNames;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
-import org.academy.internal.common.network.PacketTypes;
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.List;
 import java.util.Map;
@@ -61,28 +59,6 @@ public final class DarkmatterGeneration extends Skill {
                 .maxStacks(NO_STACK_LIMIT)
                 .devCondition(new DevCondition.LevelCondition(AbilityLevel.LEVEL1))
         );
-    }
-
-    @Override
-    public void initClient() {
-        var key = getKey();
-        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
-        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        register(
-                Client.KEY_CREATE,
-                Client.LEGACY_KEY_CREATE_PRESS,
-                Client.LEGACY_KEY_CREATE_RELEASE,
-                Mode.CREATE,
-                0
-        );
-        register(
-                Client.KEY_ERASE,
-                Client.LEGACY_KEY_ERASE_PRESS,
-                Client.LEGACY_KEY_ERASE_RELEASE,
-                Mode.ERASE,
-                InputConstants.MOD_ALT
-        );
-        AcademyCraftClient.Config.INSTANCE.save();
     }
 
     private static void register(
@@ -107,11 +83,6 @@ public final class DarkmatterGeneration extends Skill {
                 _ -> Client.heartbeat(mode),
                 () -> AbilitySystemClient.canUseSkill(Skills.DARKMATTER_GENERATION.get())
         );
-    }
-
-    @Override
-    public void initServer(@NonNull MinecraftServerContext context) {
-        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
     public static float unitsForDuration(float baseCapacity, long heldTicks, float phasePower,
@@ -156,6 +127,33 @@ public final class DarkmatterGeneration extends Skill {
         return Math.max(1.0f, base - gammaCoefficient * gamma);
     }
 
+    @Override
+    public void initClient() {
+        var key = getKey();
+        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
+        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
+        register(
+                Client.KEY_CREATE,
+                Client.LEGACY_KEY_CREATE_PRESS,
+                Client.LEGACY_KEY_CREATE_RELEASE,
+                Mode.CREATE,
+                0
+        );
+        register(
+                Client.KEY_ERASE,
+                Client.LEGACY_KEY_ERASE_PRESS,
+                Client.LEGACY_KEY_ERASE_RELEASE,
+                Mode.ERASE,
+                InputConstants.MOD_ALT
+        );
+        AcademyCraftClient.Config.INSTANCE.save();
+    }
+
+    @Override
+    public void initServer(MinecraftServerContext context) {
+        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+    }
+
     public enum Mode {
         CREATE,
         ERASE
@@ -179,8 +177,9 @@ public final class DarkmatterGeneration extends Skill {
         private static final String LEGACY_KEY_ERASE_PRESS = SkillNames.DARKMATTER_GENERATION + "_erase_press";
         private static final String LEGACY_KEY_ERASE_RELEASE = SkillNames.DARKMATTER_GENERATION + "_erase_release";
         public static Config CONFIG = new Config();
-        private static Mode activeMode;
+        private static @Nullable Mode activeMode;
 
+        @SuppressWarnings("unused")
         private Client() {
         }
 
@@ -201,19 +200,16 @@ public final class DarkmatterGeneration extends Skill {
         }
 
         public static class Config extends KeyBindingConfig {
-            public static final class Action implements TypeHandler<Config> {
-                public static final TypeHandler<Config> INSTANCE = new Action();
-
-                private Action() {
-                }
+            public enum Action implements TypeHandler<Config> {
+                INSTANCE;
 
                 @Override
-                public @NonNull Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public @NonNull Class<Config> getTypeClass() {
+                public Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -223,24 +219,25 @@ public final class DarkmatterGeneration extends Skill {
     public static final class Server {
         private static final Map<UUID, HoldState> HOLDING = new ConcurrentHashMap<>();
 
+        @SuppressWarnings("unused")
         private Server() {
         }
 
         @SubscribePacket
-        public static void control(ControlPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void control(ControlPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (packet.pressed()) {
                 beginGeneration(player, packet.mode());
             } else endGeneration(player, packet.mode());
         }
 
-        /** Shared maintained operation entry for input, precision programs and client smoke validation. */
-        public static boolean beginGeneration(ServerPlayer player, Mode mode) {
-            if (player == null || mode == null || !Skills.DARKMATTER_GENERATION.get().isEnabled(player)) return false;
+        public static boolean beginGeneration(@Nullable ServerPlayer player, @Nullable Mode mode) {
+            if (player == null || mode == null || !Skills.DARKMATTER_GENERATION.get().isEnabled(player))
+                return false;
             HOLDING.compute(player.getUUID(), (_, existing) -> {
                 var now = player.level().getGameTime();
-                if (existing != null && existing.mode == mode && existing.level == player.level()) {
-                    existing.leaseExpiresAt = now + HoldState.LEASE_TICKS;
+                if (existing != null && existing.mode == mode
+                        && existing.channel.renewIn(player.level(), now)) {
                     return existing;
                 }
                 if (existing != null) DarkmatterGraphEffects.stopGeneration(player, existing.mode == Mode.ERASE);
@@ -266,26 +263,15 @@ public final class DarkmatterGeneration extends Skill {
 
         private static void stopSound(ServerPlayer player, HoldState state) {
             if (state.visualActive) SkillSounds.DARKMATTER_GENERATION_CLOSE.play(player);
-            }
+        }
 
         static void tick(ServerPlayer player) {
             var state = HOLDING.get(player.getUUID());
             if (state == null) return;
             var skill = Skills.DARKMATTER_GENERATION.get();
-            if (!player.isAlive() || player.hasDisconnected() || state.level != player.level()
-                    || !skill.isEnabled(player)) {
-                clear(player);
-                return;
-            }
-
             var now = player.level().getGameTime();
-            if (now > state.leaseExpiresAt) {
-                clear(player);
-                return;
-            }
-            var elapsedTicks = now - state.lastProcessedAt;
+            var elapsedTicks = state.channel.advance(player, skill, now, Server::clear);
             if (elapsedTicks <= 0) return;
-            state.lastProcessedAt = now;
             var resource = AbilitySystemServer.getSystem(player).getDarkmatterResourceManager();
             var snapshot = resource.getPhaseSnapshot(player);
             var milestone = skill.getEffectiveProficiencyMilestone(player);
@@ -335,24 +321,21 @@ public final class DarkmatterGeneration extends Skill {
         private static final class HoldState {
             private static final long LEASE_TICKS = 60;
             private final Mode mode;
-            private final Object level;
-            private long lastProcessedAt;
-            private long leaseExpiresAt;
+            private final Darkmatter.Channel channel;
             private boolean triggered;
             private boolean visualActive;
             private long lastVisualTick;
 
-            private HoldState(Mode mode, long lastProcessedAt, Object level) {
+            private HoldState(Mode mode, long now, ServerLevel level) {
                 this.mode = mode;
-                this.lastProcessedAt = lastProcessedAt;
-                this.level = level;
-                leaseExpiresAt = lastProcessedAt + LEASE_TICKS;
+                channel = new Darkmatter.Channel(level, now, LEASE_TICKS);
             }
         }
     }
 
     @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
     public static final class Events {
+        @SuppressWarnings("unused")
         private Events() {
         }
 
@@ -372,8 +355,7 @@ public final class DarkmatterGeneration extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ControlPacket extends Packet<ServerGamePacketListenerImpl, ControlPacket> {
+    public record ControlPacket(Mode mode, boolean pressed) implements Serverbound {
         public static final StreamCodec<ByteBuf, ControlPacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_INT.map(
                         value -> Mode.values()[Math.clamp(value, 0, Mode.values().length - 1)],
@@ -382,25 +364,5 @@ public final class DarkmatterGeneration extends Skill {
                 ByteBufCodecs.BOOL, ControlPacket::pressed,
                 ControlPacket::new
         );
-        private final Mode mode;
-        private final boolean pressed;
-
-        public ControlPacket(Mode mode, boolean pressed) {
-            this.mode = mode;
-            this.pressed = pressed;
-        }
-
-        public Mode mode() {
-            return mode;
-        }
-
-        public boolean pressed() {
-            return pressed;
-        }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, ControlPacket> getPacketType() {
-            return PacketTypes.DARKMATTER_GENERATION_CONTROL.get();
-        }
     }
 }

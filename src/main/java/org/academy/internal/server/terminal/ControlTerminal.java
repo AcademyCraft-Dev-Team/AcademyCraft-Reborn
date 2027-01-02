@@ -25,7 +25,6 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.ImagineBreakerHealthAccess;
 import org.academy.api.common.entitycontrol.ControlApplyException;
@@ -488,7 +487,7 @@ public final class ControlTerminal {
         var server = player.level().getServer();
         var dimensions = server.levelKeys().stream().map(ResourceKey::identifier).sorted().toList();
         var dimension = player.level().dimension().identifier();
-        PacketDistributor.sendToPlayer(player, new State(setting.mode, setting.ai, setting.dimensionStep,
+        State.CHANNEL.send(player, new State(setting.mode, setting.ai, setting.dimensionStep,
                 setting.entityStep, setting.drops, setting.group, setting.bypassProtection, setting.faction, state.data.factions(),
                 dimensions, dimension, scale(state.data.rate(dimension)), player.getX(), player.getY(), player.getZ(), open));
         if (setting.mode == Mode.REWIND) setting.rewind.sync(player);

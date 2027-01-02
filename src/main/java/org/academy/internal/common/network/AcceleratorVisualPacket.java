@@ -1,21 +1,16 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Objects;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, AcceleratorVisualPacket> {
+public final class AcceleratorVisualPacket implements Clientbound {
     public enum Kind { VECTOR_ACCEL_BURST, KINETIC_THROW_LIFT, ABYSS_SEPARATE_LOCK, ABYSS_SEPARATE_FINISH }
 
     private static final Kind[] KINDS = Kind.values();
@@ -72,10 +67,5 @@ public final class AcceleratorVisualPacket extends Packet<ClientPacketListener, 
 
     private static boolean finite(@Nullable Vec3 vector) {
         return vector != null && Double.isFinite(vector.x) && Double.isFinite(vector.y) && Double.isFinite(vector.z);
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, AcceleratorVisualPacket> getPacketType() {
-        return PacketTypes.ACCELERATOR_VISUAL.get();
     }
 }

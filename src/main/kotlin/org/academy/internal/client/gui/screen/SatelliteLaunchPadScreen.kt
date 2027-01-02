@@ -1,16 +1,17 @@
 package org.academy.internal.client.gui.screen
+
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.ContainerLevelAccess
+import org.academy.api.client.gui.dsl.*
 import org.academy.api.client.gui.layout.Gravity
-import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.ContainerUiScreen
+import org.academy.api.client.gui.util.WirelessPanelUtil
 import org.academy.api.client.gui.util.infoArea
 import org.academy.api.client.gui.util.infoRow
-import org.academy.api.client.gui.util.WirelessPanelUtil
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
 import org.academy.api.client.util.AnimationUtil
@@ -18,6 +19,7 @@ import org.academy.internal.common.world.inventory.SatelliteLaunchPadMenu
 import org.academy.internal.common.world.item.NetworkRelaySatelliteItem
 import org.academy.internal.common.world.level.block.entity.SatelliteLaunchPadBlockEntity
 import org.academy.internal.server.misaka.MisakaNetworkLasers.LaserRow
+
 class SatelliteLaunchPadScreen private constructor(
     menu: SatelliteLaunchPadMenu,
     playerInventory: Inventory,
@@ -25,11 +27,10 @@ class SatelliteLaunchPadScreen private constructor(
     private val blockEntity: SatelliteLaunchPadBlockEntity
 ) : ContainerUiScreen<SatelliteLaunchPadMenu>(menu, playerInventory, title) {
     private val mainPos: BlockPos = blockEntity.blockPos
-    private var dimLabelSetter: (String) -> Unit = {}
-    private var waterLabelSetter: (String) -> Unit = {}
-    private var waterWarnSetter: (String) -> Unit = {}
-    private var waterWarnAlphaSetter: (Float) -> Unit = {}
-    private var launchFeedbackSetter: (String) -> Unit = {}
+    private lateinit var labelDimension: TextWidget
+    private lateinit var labelWater: TextWidget
+    private lateinit var labelWarning: TextWidget
+    private lateinit var labelFeedback: TextWidget
     private lateinit var energyValueLabel: TextWidget
     private var laserListColumn: LinearLayoutWidget? = null
     private var lastLaserList: List<LaserRow>? = null
@@ -37,114 +38,125 @@ class SatelliteLaunchPadScreen private constructor(
     private var forceConfirmOverlay: FrameLayoutWidget? = null
     private var forceConfirmOpen: Boolean = false
     override fun onInit(
-        pageButtons: RadioGroupWidget,
-        invButton: RadioButtonWidget,
+        buttonGroupPage: RadioGroupWidget,
+        buttonInv: RadioButtonWidget,
         content: FrameLayoutWidget,
-        invPage: FrameLayoutWidget
+        pageInv: FrameLayoutWidget
     ) {
         val duration = 600L
         val childDuration = duration - 100
-        val hint = TextWidget(Component.translatable("gui.academy.satellite_launch_pad.hint").string).apply {
-            gravity = Gravity.TOP
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(28f)
-                .gravity(Gravity.TOP)
-                .margin(8f, 2f, 8f, 0f)
-            textSize = 8f * (0.7f)
+        lateinit var pageLaunch: FrameLayoutWidget
+        lateinit var pageWireless: FrameLayoutWidget
+
+        pageInv.apply {
+            val hint = text(Component.translatable("gui.academy.satellite_launch_pad.hint").string, "hint") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(28f)
+                    gravity(Gravity.TOP)
+                    margin(8f, 2f, 8f, 0f)
+                }
+
+                gravity = Gravity.TOP
+                textSize = 8f * 0.7f
+            }
+
+            MisakaMachineUi.playOpenReveal(hint, 1f, duration, childDuration)
+
+            addPadSlotGuides()
         }
-        invPage.addChild("hint", hint)
-        MisakaMachineUi.playOpenReveal(hint, 1f, duration, childDuration)
-        // Temporary: no machine face art yet — draw slot wells so pad slots are visible.
-        addPadSlotGuides(invPage)
-        val launchPage = createLaunchPage()
-        launchPage.visibility = Widget.Visibility.GONE
-        launchPage.isEnabled = false
-        content.addChild("page_launch", launchPage)
-        val wirelessPage = WirelessPanelUtil.create(mainPos, true)
-        wirelessPage.visibility = Widget.Visibility.GONE
-        wirelessPage.isEnabled = false
-        content.addChild("page_wireless", wirelessPage)
-        val launchButton = createButton(R.textures.gui.icon.icon_teleporter)
-        MisakaMachineUi.sizeRailButton(launchButton)
-        pageButtons.addChild("launch", launchButton)
-        val wirelessButton = createButton(R.textures.gui.icon.icon_wireless)
-        MisakaMachineUi.sizeRailButton(wirelessButton)
-        pageButtons.addChild("wireless", wirelessButton)
+
+        content.apply {
+            pageLaunch = add("page_launch", createLaunchPage()) {
+                visibility = Widget.Visibility.GONE
+                isEnabled = false
+            }
+
+            pageWireless = add("page_wireless", WirelessPanelUtil.create(mainPos, true)) {
+                visibility = Widget.Visibility.GONE
+                isEnabled = false
+            }
+        }
+
+        buttonGroupPage.apply {
+            add("launch", createButtonPage(R.textures.gui.icon.icon_teleporter)) {
+                MisakaMachineUi.sizeRailButton(this)
+            }
+
+            add("wireless", createButtonPage(R.textures.gui.icon.icon_wireless)) {
+                MisakaMachineUi.sizeRailButton(this)
+            }
+        }
+
         val asset = DeviceAssetPage.attach(
-            pageButtons = pageButtons,
-            invButton = invButton,
+            pageButtons = buttonGroupPage,
+            invButton = buttonInv,
             content = content,
             devicePos = mainPos,
             isOwner = { viewerOwnsPad() },
-            createRailButton = { createButton(R.textures.gui.icon.icon_settings) }
+            createRailButton = { createButtonPage(R.textures.gui.icon.icon_settings) }
         )
         assetPage = asset
-        pageButtons.onSelectionChanged = {
+        buttonGroupPage.onSelectionChanged = {
             when (it.name) {
                 "inv" -> {
                     closeForceConfirm()
-                    AnimationUtil.hide(launchPage)
-                    AnimationUtil.hide(wirelessPage)
+                    AnimationUtil.hide(pageLaunch)
+                    AnimationUtil.hide(pageWireless)
                     asset.hide()
-                    // Prefer direct restore over AnimationUtil.show: show() cancelAnimations()
-                    // would kill ContainerUiScreen's open height anim on a re-select path.
-                    invPage.cancelAnimations()
-                    invPage.visibility = Widget.Visibility.VISIBLE
-                    invPage.isEnabled = true
-                    invPage.alpha = 1f
-                    invPage.translationY = 0f
+
+                    pageInv.cancelAnimations()
+                    pageInv.visibility = Widget.Visibility.VISIBLE
+                    pageInv.isEnabled = true
+                    pageInv.alpha = 1f
+                    pageInv.translationY = 0f
                     isHandleContainer = true
                     isRenderInventory = true
                 }
+
                 "launch" -> {
-                    AnimationUtil.hide(invPage)
-                    AnimationUtil.hide(wirelessPage)
+                    AnimationUtil.hide(pageInv)
+                    AnimationUtil.hide(pageWireless)
                     asset.hide()
                     refreshLaserListUi(force = true)
-                    AnimationUtil.show(launchPage)
+                    AnimationUtil.show(pageLaunch)
                     isHandleContainer = false
                     isRenderInventory = false
                 }
+
                 "wireless" -> {
                     closeForceConfirm()
-                    AnimationUtil.hide(invPage)
-                    AnimationUtil.hide(launchPage)
+                    AnimationUtil.hide(pageInv)
+                    AnimationUtil.hide(pageLaunch)
                     asset.hide()
-                    AnimationUtil.show(wirelessPage)
+                    AnimationUtil.show(pageWireless)
                     isHandleContainer = false
                     isRenderInventory = false
                 }
+
                 "asset" -> {
                     closeForceConfirm()
-                    AnimationUtil.hide(invPage)
-                    AnimationUtil.hide(launchPage)
-                    AnimationUtil.hide(wirelessPage)
+                    AnimationUtil.hide(pageInv)
+                    AnimationUtil.hide(pageLaunch)
+                    AnimationUtil.hide(pageWireless)
                     asset.show()
                     isHandleContainer = false
                     isRenderInventory = false
                 }
             }
         }
-        pageButtons.selectButton(invButton)
-        MisakaMachineUi.playOpenReveal(pageButtons, 1f, duration, childDuration)
-        // Ensure inventory slots render on the first frame (no deferred tab restore needed).
-        invPage.translationY = 0f
-        invPage.alpha = 1f
+        buttonGroupPage.selectButton(buttonInv)
+        MisakaMachineUi.playOpenReveal(buttonGroupPage, 1f, duration, childDuration)
+
+        pageInv.translationY = 0f
+        pageInv.alpha = 1f
         isHandleContainer = true
         isRenderInventory = true
         val info = root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat())
-        run {
-            energyValueLabel = info.infoRow("ENERGY", "icon_energy", -0xda3b01, "0 AF", name = "energy_layout")
-        }
+        energyValueLabel = info.infoRow("ENERGY", "icon_energy", -0xda3b01, "0 AF", name = "energy_layout")
     }
-    /**
-     * Placeholder slot chrome until a dedicated launch-pad face texture exists.
-     *
-     * [ContainerUiScreen] places the inv page at `topPos - 22`, while vanilla slots
-     * render at `topPos + slot.y`. Guides must add that 22px so wells sit on the items.
-     */
-    private fun addPadSlotGuides(invPage: FrameLayoutWidget) {
+
+    private fun FrameLayoutWidget.addPadSlotGuides() {
         val labels = listOf(
             "gui.academy.satellite_launch_pad.slot_satellite",
             "gui.academy.satellite_launch_pad.slot_obsidian",
@@ -154,257 +166,207 @@ class SatelliteLaunchPadScreen private constructor(
             val slot = menu.getSlot(index)
             val pageX = slot.x.toFloat()
             val pageY = slot.y + INV_PAGE_SLOT_Y_OFFSET
-            val well = FrameLayoutWidget().apply {
-                layoutParams = FrameLayoutWidget.LayoutParams()
-                    .width(18f)
-                    .height(18f)
-                    .gravity(Gravity.TOP_LEFT)
-                    .margin(pageX - 1f, pageY - 1f, 0f, 0f)
-            }
-            // Light outer rim.
-            well.addChild("rim", FillWidget(0xD9FFFFFF.toInt()).apply {
-                layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-                alpha = 0.85f
-            })
-            // Dark recessed well (matches vanilla 16×16 hit box).
-            well.addChild("recess", FillWidget(0xE6000000.toInt()).apply {
-                layoutParams = FrameLayoutWidget.LayoutParams()
-                    .width(16f)
-                    .height(16f)
-                    .gravity(Gravity.CENTER)
-                alpha = 0.72f
-            })
-            invPage.addChild("pad_slot_$index", well)
-
-            invPage.addChild(
-                "pad_slot_label_$index",
-                TextWidget(Component.translatable(labels[index]).string).apply {
-                    gravity = Gravity.TOP_LEFT
-                    layoutParams = FrameLayoutWidget.LayoutParams()
-                        .width(62f)
-                        .height(16f)
-                        .gravity(Gravity.TOP_LEFT)
-                        .margin(pageX - 68f, pageY, 0f, 0f)
-                    textSize = 8f * (0.65f)
-                    alpha = 0.9f
+            frame("pad_slot_$index") {
+                lp {
+                    size(18f, 18f)
+                    gravity(Gravity.TOP_LEFT)
+                    margin(pageX - 1f, pageY - 1f, 0f, 0f)
                 }
-            )
+
+                fill(0xD9FFFFFF.toInt(), "rim") {
+                    lp {
+                        matchParent()
+                    }
+
+                    alpha = 0.85f
+                }
+
+                fill(0xE6000000.toInt(), "recess") {
+                    lp {
+                        size(16f, 16f)
+                        gravity(Gravity.CENTER)
+                    }
+
+                    alpha = 0.72f
+                }
+            }
+
+            text(Component.translatable(labels[index]).string, "pad_slot_label_$index") {
+                lp {
+                    width(62f)
+                    height(16f)
+                    gravity(Gravity.TOP_LEFT)
+                    margin(pageX - 68f, pageY, 0f, 0f)
+                }
+
+                gravity = Gravity.TOP_LEFT
+                textSize = 8f * 0.65f
+                alpha = 0.9f
+            }
         }
     }
 
-    private fun createLaunchPage(): FrameLayoutWidget {
-        val pane = FrameLayoutWidget()
-        pane.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-        pane.addChild("back", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
+    private fun createLaunchPage(): FrameLayoutWidget = standaloneFrame {
+        lp {
+            matchParent()
+        }
+
+        blendQuad("back") {
+            lp {
+                matchParent()
+            }
+
             alpha = 0.5f
-        })
-        val column = LinearLayoutWidget().apply {
-            orientation = Orientation.VERTICAL
-            spacing = 2f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .gravity(Gravity.TOP)
-                .margin(6f, 6f, 6f, 6f)
         }
-        column.addChild("title", TextWidget(
-            Component.translatable("gui.academy.satellite_launch_pad.ops_title").string
-        ).apply {
-            textSize = 8f * (0.8f)
-            alpha = 0.95f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(12f)
-        })
-        val dimLabel = TextWidget(launchDimText()).apply {
-            textSize = 8f * (MisakaMachineUi.SCALE_BODY)
-            alpha = 0.88f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(12f)
-        }
-        dimLabelSetter = { dimLabel.text = it }
-        column.addChild("dim", dimLabel)
-        val waterLabel = TextWidget(waterStatusText()).apply {
-            textSize = 8f * (MisakaMachineUi.SCALE_BODY)
-            alpha = 0.88f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(12f)
-        }
-        waterLabelSetter = { waterLabel.text = it }
-        column.addChild("water", waterLabel)
-        val waterWarn = TextWidget(waterWarnText()).apply {
-            textSize = 8f * (0.7f)
-            alpha = if (blockEntity.hasEnoughLaunchWater()) 0f else 0.95f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(18f)
-            rgb(1f, 0.45f, 0.4f)
-        }
-        waterWarnSetter = { waterWarn.text = it }
-        waterWarnAlphaSetter = { waterWarn.alpha = it }
-        column.addChild("water_warn", waterWarn)
-        val actions = LinearLayoutWidget().apply {
-            orientation = Orientation.HORIZONTAL
-            spacing = 4f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(16f)
-        }
-        actions.addChild(
-            "cycle_dim",
-            MisakaMachineUi.menuActionButton(
-                menu,
-                "gui.academy.satellite_launch_pad.cycle_dim",
-                SatelliteLaunchPadMenu.BUTTON_CYCLE_DIM
-            ).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .height(16f)
+
+        column(spacing = 2f) {
+            lp {
+                matchParent()
+                gravity(Gravity.TOP)
+                margin(6f)
             }
-        )
-        actions.addChild(
-            "launch",
-            MisakaMachineUi.localActionButton("gui.academy.satellite_launch_pad.launch") {
-                onLaunchClicked()
-            }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .height(16f)
+
+            text(Component.translatable("gui.academy.satellite_launch_pad.ops_title").string, "title") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(12f)
+                }
+
+                textSize = 8f * 0.8f
+                alpha = 0.95f
             }
-        )
-        column.addChild("actions", actions)
-        val feedback = TextWidget(launchFeedbackText()).apply {
-            textSize = 8f * (0.7f)
-            alpha = 0.78f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
+
+            labelDimension = text(launchDimText(), "dim") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(12f)
+                }
+
+                textSize = 8f * MisakaMachineUi.SCALE_BODY
+                alpha = 0.88f
+            }
+
+            labelWater = text(waterStatusText(), "water") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(12f)
+                }
+
+                textSize = 8f * MisakaMachineUi.SCALE_BODY
+                alpha = 0.88f
+            }
+
+            labelWarning = text(waterWarnText(), "water_warn") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(18f)
+                }
+
+                textSize = 8f * 0.7f
+                alpha = if (blockEntity.hasEnoughLaunchWater()) 0f else 0.95f
+                rgb(1f, 0.45f, 0.4f)
+            }
+
+            row("actions", spacing = 4f) {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(16f)
+                }
+
+                add(
+                    "cycle_dim",
+                    MisakaMachineUi.menuActionButton(
+                        menu,
+                        "gui.academy.satellite_launch_pad.cycle_dim",
+                        SatelliteLaunchPadMenu.BUTTON_CYCLE_DIM
+                    )
+                ) {
+                    lp {
+                        weight(1f)
+                        height(16f)
+                    }
+                }
+
+                add("launch", MisakaMachineUi.localActionButton("gui.academy.satellite_launch_pad.launch") {
+                    onLaunchClicked()
+                }) {
+                    lp {
+                        weight(1f)
+                        height(16f)
+                    }
+                }
+            }
+
+            labelFeedback = text(launchFeedbackText(), "feedback") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(10f)
+                }
+
+                textSize = 8f * 0.7f
+                alpha = 0.78f
+            }
+
+            text(Component.translatable("gui.academy.satellite_launch_pad.laser_pick").string, "laser_section") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(10f)
+                    marginTop(2f)
+                }
+
+                textSize = 8f * 0.7f
+                alpha = 0.7f
+            }
+
+            frame("lasers") {
+                lp {
+                    weight(1f)
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(0f)
+                }
+
+                blendQuad("frame") {
+                    lp {
+                        matchParent()
+                    }
+
+                    alpha = 0.22f
+                }
+
+                scrollPanel {
+                    lp {
+                        matchParent()
+                        margin(2f)
+                    }
+
+                    laserListColumn = column("content", spacing = 1f) {
+                        lp {
+                            widthMode(SizeMode.MATCH_PARENT)
+                            heightMode(SizeMode.WRAP_CONTENT)
+                        }
+                    }
+                }
+            }
         }
-        launchFeedbackSetter = { feedback.text = it }
-        column.addChild("feedback", feedback)
-        column.addChild("laser_section", TextWidget(
-            Component.translatable("gui.academy.satellite_launch_pad.laser_pick").string
-        ).apply {
-            textSize = 8f * (0.7f)
-            alpha = 0.7f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
-                .margin(0f, 2f, 0f, 0f)
-        })
-        val listHost = FrameLayoutWidget().apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(0f)
+
+        forceConfirmOverlay = add("force_confirm", createForceConfirmOverlay()) {
+            visibility = Widget.Visibility.GONE
+            isEnabled = false
         }
-        listHost.addChild("frame", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            alpha = 0.22f
-        })
-        val scroll = ScrollPanelWidget(Orientation.VERTICAL).apply {
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .margin(2f, 2f, 2f, 2f)
-        }
-        val rows = LinearLayoutWidget().apply {
-            orientation = Orientation.VERTICAL
-            spacing = 1f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .heightMode(SizeMode.WRAP_CONTENT)
-        }
-        laserListColumn = rows
-        scroll.setContent(rows)
-        listHost.addChild("scroll", scroll)
-        column.addChild("lasers", listHost)
-        pane.addChild("column", column)
-        val confirm = createForceConfirmOverlay()
-        confirm.visibility = Widget.Visibility.GONE
-        confirm.isEnabled = false
-        forceConfirmOverlay = confirm
-        pane.addChild("force_confirm", confirm)
+
         refreshLaserListUi(force = true)
-        return pane
     }
-    private fun createForceConfirmOverlay(): FrameLayoutWidget {
-        val overlay = FrameLayoutWidget()
-        overlay.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-        overlay.addChild("dim", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            alpha = 0.72f
-        })
-        val panel = FrameLayoutWidget()
-        panel.layoutParams = FrameLayoutWidget.LayoutParams()
-            .width(168f)
-            .height(108f)
-            .gravity(Gravity.CENTER)
-        panel.addChild("back", BlendQuadWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            alpha = 0.55f
-        })
-        val column = LinearLayoutWidget()
-        column.orientation = Orientation.VERTICAL
-        column.spacing = 4f
-        column.layoutParams = FrameLayoutWidget.LayoutParams()
-            .sizeMode(SizeMode.MATCH_PARENT)
-            .margin(10f, 10f, 10f, 10f)
-        column.addChild(
-            "title",
-            TextWidget(Component.translatable("gui.academy.satellite_launch_pad.force_confirm_title").string).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(14f)
-                textSize = 8f * (0.85f)
-            }
-        )
-        column.addChild(
-            "body",
-            TextWidget(Component.translatable("gui.academy.satellite_launch_pad.force_confirm_body").string).apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(42f)
-                textSize = 8f * (0.7f)
-                alpha = 0.92f
-            }
-        )
-        val actions = LinearLayoutWidget()
-        actions.orientation = Orientation.HORIZONTAL
-        actions.spacing = 8f
-        actions.layoutParams = LinearLayoutWidget.LayoutParams()
-            .widthMode(SizeMode.MATCH_PARENT)
-            .height(18f)
-            .margin(0f, 4f, 0f, 0f)
-        actions.addChild(
-            "dismiss",
-            MisakaMachineUi.localActionButton("gui.academy.satellite_launch_pad.force_confirm_no") {
-                closeForceConfirm()
-            }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(18f)
-            }
-        )
-        actions.addChild(
-            "confirm",
-            MisakaMachineUi.localActionButton("gui.academy.satellite_launch_pad.force_confirm_yes") {
-                closeForceConfirm()
-                sendLaunch()
-            }.apply {
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .weight(1f)
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(18f)
-            }
-        )
-        column.addChild("actions", actions)
-        panel.addChild("column", column)
-        overlay.addChild("panel", panel)
-        return overlay
+
+    private fun createForceConfirmOverlay(): FrameLayoutWidget = MisakaMachineUi.confirmationOverlay(
+        key = "gui.academy.satellite_launch_pad.force_confirm",
+        panelWidth = 168f,
+        panelHeight = 108f,
+        dismiss = { closeForceConfirm() }
+    ) {
+        closeForceConfirm()
+        sendLaunch()
     }
+
     private fun onLaunchClicked() {
         if (blockEntity.hasEnoughLaunchWater()) {
             sendLaunch()
@@ -412,12 +374,14 @@ class SatelliteLaunchPadScreen private constructor(
             openForceConfirm()
         }
     }
+
     private fun sendLaunch() {
         Minecraft.getInstance().gameMode?.handleInventoryButtonClick(
             menu.containerId,
             SatelliteLaunchPadMenu.BUTTON_LAUNCH
         )
     }
+
     private fun openForceConfirm() {
         val overlay = forceConfirmOverlay ?: return
         forceConfirmOpen = true
@@ -427,6 +391,7 @@ class SatelliteLaunchPadScreen private constructor(
         overlay.alpha = 1f
         overlay.translationY = 0f
     }
+
     private fun closeForceConfirm() {
         val overlay = forceConfirmOverlay ?: return
         forceConfirmOpen = false
@@ -436,14 +401,15 @@ class SatelliteLaunchPadScreen private constructor(
         overlay.alpha = 0f
         overlay.translationY = 0f
     }
+
     override fun containerTick() {
         super.containerTick()
         assetPage?.tick(viewerOwnsPad())
-        dimLabelSetter(launchDimText())
-        waterLabelSetter(waterStatusText())
-        waterWarnSetter(waterWarnText())
-        waterWarnAlphaSetter(if (blockEntity.hasEnoughLaunchWater()) 0f else 0.95f)
-        launchFeedbackSetter(launchFeedbackText())
+        labelDimension.text = launchDimText()
+        labelWater.text = waterStatusText()
+        labelWarning.text = waterWarnText()
+        labelWarning.alpha = if (blockEntity.hasEnoughLaunchWater()) 0f else 0.95f
+        labelFeedback.text = launchFeedbackText()
         refreshLaserListUi()
         if (::energyValueLabel.isInitialized) {
             energyValueLabel.text = "${blockEntity.energyStored} / ${blockEntity.maxEnergyStorage} AF"
@@ -469,13 +435,16 @@ class SatelliteLaunchPadScreen private constructor(
             } else {
                 "gui.academy.satellite_launch_pad.no_lasers"
             }
-            column.addChild("empty", TextWidget(Component.translatable(emptyKey).string).apply {
-                textSize = 8f * (0.75f)
+
+            column.text(Component.translatable(emptyKey).string, "empty") {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(16f)
+                }
+
+                textSize = 8f * 0.75f
                 alpha = 0.85f
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(16f)
-            })
+            }
             return
         }
         val selected = blockEntity.selectedLaserPos
@@ -491,14 +460,17 @@ class SatelliteLaunchPadScreen private constructor(
                     "gui.academy.satellite_launch_pad.laser_row_current_ready",
                     coords
                 ).string
+
                 current -> Component.translatable(
                     "gui.academy.satellite_launch_pad.laser_row_current_unready",
                     coords
                 ).string
+
                 entry.ready -> Component.translatable(
                     "gui.academy.satellite_launch_pad.laser_row_ready",
                     coords
                 ).string
+
                 else -> Component.translatable(
                     "gui.academy.satellite_launch_pad.laser_row_unready",
                     coords
@@ -512,9 +484,10 @@ class SatelliteLaunchPadScreen private constructor(
                 selected = current
             )
             button.alpha = if (current) 0.7f else if (entry.ready) 1f else 0.55f
-            column.addChild("laser_$index", button)
+            column.add("laser_$index", button)
         }
     }
+
     private fun launchDimText(): String {
         val stack = menu.getSlot(SatelliteLaunchPadMenu.SLOT_SATELLITE).item
         if (!NetworkRelaySatelliteItem.isSatellite(stack)) {
@@ -529,6 +502,7 @@ class SatelliteLaunchPadScreen private constructor(
             AerospaceCabinOpsUi.formatDimPathFull(path)
         ).string
     }
+
     private fun waterStatusText(): String {
         val buckets = blockEntity.waterMb / SatelliteLaunchPadBlockEntity.WATER_BUCKET_MB
         val capacityBuckets =
@@ -541,6 +515,7 @@ class SatelliteLaunchPadScreen private constructor(
             SatelliteLaunchPadBlockEntity.WATER_CAPACITY_MB
         ).string
     }
+
     private fun waterWarnText(): String {
         return if (blockEntity.hasEnoughLaunchWater()) {
             ""
@@ -548,14 +523,14 @@ class SatelliteLaunchPadScreen private constructor(
             Component.translatable("gui.academy.satellite_launch_pad.water_low_warn").string
         }
     }
+
     private fun launchFeedbackText(): String {
         val key = blockEntity.launchFeedbackKey
         return if (key.isBlank()) "" else Component.translatable(key).string
     }
+
     companion object {
-        /**
-         * [ContainerUiScreen] hosts inv widgets at `topPos - 22`; slots render at `topPos + y`.
-         */
+
         private const val INV_PAGE_SLOT_Y_OFFSET = 22f
 
         fun create(
@@ -569,8 +544,7 @@ class SatelliteLaunchPadScreen private constructor(
             if (entity !is SatelliteLaunchPadBlockEntity) {
                 return null
             }
-            // Factory OpenScreen menus use an empty SimpleContainer; bind the live client BE so
-            // pad slots show immediately (and stay correct if set-content raced the open packet).
+
             val boundMenu = if (menu.blockEntity === entity) {
                 menu
             } else {

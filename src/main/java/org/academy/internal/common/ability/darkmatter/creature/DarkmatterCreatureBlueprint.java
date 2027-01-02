@@ -20,8 +20,9 @@ public final class DarkmatterCreatureBlueprint {
     private final int version = VERSION;
     @SerializedName("name")
     private String name = "Blueprint";
+    public static final int MIN_INVESTMENT = 5;
     @SerializedName("investment")
-    private int investment = 5;
+    private int investment = MIN_INVESTMENT;
     @SerializedName("head")
     private String head = DarkmatterCreatureRegistries.HEAD_JAW.toString();
     @SerializedName("torso")
@@ -77,7 +78,7 @@ public final class DarkmatterCreatureBlueprint {
     public List<String> validate(int level) {
         var errors = new ArrayList<String>();
         var safeLevel = Math.clamp(level, 1, 5);
-        if (investment < 5 || investment > 25 * safeLevel || investment % 5 != 0) {
+        if (investment < MIN_INVESTMENT || investment > 25 * safeLevel || investment % 5 != 0) {
             errors.add("investment");
         }
         validatePart(errors, head, DarkmatterCreaturePartType.BodySlot.HEAD, "head");

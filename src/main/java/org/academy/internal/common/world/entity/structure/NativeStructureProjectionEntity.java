@@ -261,6 +261,7 @@ public final class NativeStructureProjectionEntity extends Entity implements Blo
     @Override
     protected @NonNull AABB makeBoundingBox(@NonNull Vec3 position) {
         if (entityData == null || view().isEmpty()) return AABB.ofSize(position, 0.01, 0.01, 0.01);
+        if (clientOnly) return NativeStructureCollisionBoxes.transformBox(view().bounds(), viewState().pose());
         // The broad-phase box is the union of the actual collision shapes, not the model bounds
         // inflated by one block. A single full block therefore occupies exactly 1x1x1, while a
         // fence or wall still exposes the parts that protrude outside their cell.

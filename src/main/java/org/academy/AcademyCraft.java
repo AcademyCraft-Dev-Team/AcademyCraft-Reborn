@@ -1,8 +1,10 @@
 package org.academy;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import org.academy.api.common.entitycontrol.MentalControlFeedbackApi;
 import org.academy.internal.client.data.AcademyCraftClientData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +28,8 @@ public final class AcademyCraft {
 
     public AcademyCraft(IEventBus modEventBus) {
         AcademyCraftRegister.register(modEventBus);
+        MentalControlFeedbackApi.registerImmuneFeedback(academy("misaka_sister"), (controller, subject) ->
+                Component.translatable("message.academy.mentalout.protected.electromagnetic_field"));
         modEventBus.addListener(AcademyCraftClientData::dataSetup);
     }
 

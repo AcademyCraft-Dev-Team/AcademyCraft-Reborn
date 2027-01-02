@@ -1,5 +1,6 @@
 package org.academy.api.client.render.vfxgraph.nodes;
 
+import org.academy.api.client.render.vfxgraph.sim.TrailSampler;
 import org.academy.api.client.render.graph.model.GraphNode;
 import org.academy.api.client.render.graph.registry.NodeRegistry;
 import org.academy.api.client.render.graph.registry.NodeType;
@@ -729,18 +730,10 @@ public final class VfxNodes {
         });
 
         metadata.register(type("vfx.output_line", "output", "Output Line / Trail", OUTPUT_PROPERTIES));
-        vfx.register("vfx.output_line", n -> (buf, ctx) -> {
-            for (var i = 0; i < buf.count(); i++) {
-                buf.pushTrail(i, buf.positionX(i), buf.positionY(i), buf.positionZ(i));
-            }
-        });
+        vfx.register("vfx.output_line", n -> new TrailSampler(layerFilter(n)));
 
         metadata.register(type("vfx.output_ribbon", "output", "Output Ribbon", OUTPUT_PROPERTIES));
-        vfx.register("vfx.output_ribbon", n -> (buf, ctx) -> {
-            for (var i = 0; i < buf.count(); i++) {
-                buf.pushTrail(i, buf.positionX(i), buf.positionY(i), buf.positionZ(i));
-            }
-        });
+        vfx.register("vfx.output_ribbon", n -> new TrailSampler(layerFilter(n)));
 
         // ==================== param（M15-04 存活参数兜底） ====================
 
@@ -856,7 +849,7 @@ public final class VfxNodes {
             ctx.spawnStart = buf.count();
             if (n == 0) return;
             var p = new float[3];
-            for (var k = 0; k < n; k++) {
+            for (var k = 0; k < n && buf.remainingSpawns() > 0; k++) {
                 shape.sample(ctx.random(), p);
                 var i = buf.spawn();
                 buf.setPosition(i, p[0], p[1], p[2]);
@@ -891,7 +884,7 @@ public final class VfxNodes {
             fired[0] = true;
             ctx.spawnStart = buf.count();
             var p = new float[3];
-            for (var k = 0; k < count; k++) {
+            for (var k = 0; k < count && buf.remainingSpawns() > 0; k++) {
                 shape.sample(ctx.random(), p);
                 var i = buf.spawn();
                 buf.setPosition(i, p[0], p[1], p[2]);
@@ -925,7 +918,7 @@ public final class VfxNodes {
             if (acc[0] < interval) return;
             acc[0] = 0f;
             var p = new float[3];
-            for (var k = 0; k < count; k++) {
+            for (var k = 0; k < count && buf.remainingSpawns() > 0; k++) {
                 shape.sample(ctx.random(), p);
                 var i = buf.spawn();
                 buf.setPosition(i, p[0], p[1], p[2]);
@@ -959,7 +952,7 @@ public final class VfxNodes {
             // 任何情况都先标记起点：n==0 时空跑 init
             ctx.spawnStart = buf.count();
             if (n == 0) return;
-            for (var k = 0; k < n; k++) {
+            for (var k = 0; k < n && buf.remainingSpawns() > 0; k++) {
                 var i = buf.spawn();
                 buf.setVelocity(i, vx, vy, vz);
                 buf.setSize(i, size);

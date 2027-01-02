@@ -1,10 +1,11 @@
 package org.academy.internal.common.world.item;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -15,17 +16,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import org.academy.AcademyCraft;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.academy.internal.common.world.entity.projectile.ThrownCoin;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 public class CoinItem extends Item {
     public static final String HEADS_TAG = "AcademyCoinHeads";
@@ -55,17 +51,11 @@ public class CoinItem extends Item {
         return InteractionResult.PASS;
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static class ThrowCoinPacket extends Packet<ServerGamePacketListenerImpl, ThrowCoinPacket> {
+    public static class ThrowCoinPacket implements Serverbound {
         public static final ThrowCoinPacket INSTANCE = new ThrowCoinPacket();
         public static final StreamCodec<ByteBuf, ThrowCoinPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ThrowCoinPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ThrowCoinPacket> getPacketType() {
-            return PacketTypes.THROW_COIN_WITH_VELOCITY.get();
         }
     }
 
@@ -74,8 +64,8 @@ public class CoinItem extends Item {
         }
 
         @SubscribePacket
-        public static void onThrowCoin(ThrowCoinPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void onThrowCoin(ThrowCoinPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var hand = findHeldCoin(player);
             if (hand == null) return;
             var stack = player.getItemInHand(hand);

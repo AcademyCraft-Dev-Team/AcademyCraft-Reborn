@@ -108,8 +108,9 @@ public final class SurfaceLaminaEmitter {
                 for (int strand = 0; strand < strands; strand++) {
                     int ordinal = patch * strands + strand;
                     int particle = slots.index(ordinal);
-                    buffer.setAlpha(particle, 0);
                     valid[ordinal] = false;
+                    if (particle < 0) continue;
+                    buffer.setAlpha(particle, 0);
                     if (patch >= activePatches || strand >= activeStrands || envelope * strength <= 0) continue;
                     long random = seed + patch * 3571L + strand * 7919L;
                     int column = repair ? strand / 2 : strand;
@@ -144,6 +145,7 @@ public final class SurfaceLaminaEmitter {
             }
             for (int fragment = 0; fragment < fragments; fragment++) {
                 int particle = slots.index(patches * strands + fragment);
+                if (particle < 0) continue;
                 buffer.setAlpha(particle, 0);
                 if (fragment >= Math.ceil(fragments * lod)) continue;
                 int sourcePatch = fragment % activePatches;

@@ -1,5 +1,20 @@
 package org.academy.internal.common.ability.mentalout.skills.lv3;
 
+import java.util.UUID;
+import java.util.Objects;
+import java.util.Map;
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Collection;
+import java.util.ArrayList;
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.common.ability.SkillNames;
+import org.academy.api.common.ability.SkillProficiencyProfile;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.DevCondition;
+import org.academy.api.common.ability.AbilityLevel;
+import org.academy.internal.common.sounds.SkillSounds;
+import org.academy.api.common.ability.SkillCastPoseId;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
@@ -7,59 +22,40 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.api.server.ability.MentaloutVisualEffects;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.sounds.SkillSounds;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
+import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
-import org.academy.api.client.ability.AbilitySystemClient;
-import org.academy.api.client.config.KeyBindingConfig;
-import org.academy.api.client.input.InputSystem;
-import org.academy.api.client.resources.R;
-import org.academy.api.client.util.ClientUtil;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.ability.SkillProficiencyProfile;
-import org.academy.api.common.entitycontrol.*;
-import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.SkillNames;
-import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.mentalout.config.MentaloutConfig;
+import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.academy.internal.common.ability.mentalout.control.MentaloutControlContext;
 import org.academy.internal.common.ability.mentalout.control.MentaloutControlCost;
 import org.academy.internal.common.ability.mentalout.control.MentaloutRequestGuard;
-import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
-import org.academy.internal.common.ability.mentalout.targeting.MentaloutTargeting;
 import org.academy.internal.common.ability.mentalout.skills.lv1.MentalIntervention;
-import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.jspecify.annotations.NonNull;
+import org.academy.internal.common.ability.mentalout.targeting.MentaloutTargeting;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.api.server.ability.MentaloutVisualEffects;
+import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.client.config.KeyBindingConfig;
+import org.academy.api.client.input.InputSystem;
+import org.academy.api.client.util.ClientUtil;
+import org.academy.api.common.ability.*;
+import org.academy.api.common.entitycontrol.*;
+import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
-/**
- * Moves every compatible roster member to the block or entity under the caster's crosshair.
- */
+
 public final class CommandPositioning extends Skill {
     public static final int CONTROL_PRIORITY = 250;
     public static final int MAX_SUBJECTS_PER_COMMAND = 12;
@@ -79,39 +75,9 @@ public final class CommandPositioning extends Skill {
         );
     }
 
-    @Override
-    public void initClient() {
-        var key = getKey();
-        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
-        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
-        InputSystem.addKeyBinding(Client.KEY_NAME_USE, Client.CONFIG.getKeyBinding(
-                Client.KEY_NAME_USE,
-                InputSystem.combo(
-                        InputSystem.InputType.KEYBOARD,
-                        InputConstants.KEY_R,
-                        InputConstants.PRESS,
-                        0
-                )
-        ), _ -> Client.use());
-    }
-
-    @Override
-    public void initServer(@NonNull MinecraftServerContext context) {
-        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
-    }
-
-    private boolean executeCommand(ServerPlayer player, float cost, Runnable action) {
-        return executeActive(player, _ -> cost, (_, _) -> action.run());
-    }
-
-    /**
-     * Applies the same permanent path-control effect used by command positioning to an
-     * explicit subject subset. Higher-level command surfaces can reuse this without
-     * reimplementing protection, capability, formation, or control-lease semantics.
-     */
     public static PositioningResult applyToSubjects(
             ServerPlayer player,
-            Collection<? extends LivingEntity> requestedSubjects,
+            Collection<? extends @Nullable LivingEntity> requestedSubjects,
             ControlDestination destination,
             Identifier source,
             int priority,
@@ -126,31 +92,8 @@ public final class CommandPositioning extends Skill {
         requestedSubjects.forEach(subject -> {
             if (subject != null) unique.putIfAbsent(subject.getUUID(), subject);
         });
-        var destinationEntity = destination instanceof ControlDestination.Entity(var uuid)
-                ? uuid : null;
-        var eligible = new ArrayList<LivingEntity>();
-        var skipped = 0;
-        LivingEntity protectedTarget = null;
-        for (var subject : unique.values()) {
-            if (MentalControlRuntime.isProtectedTarget(subject)) {
-                if (protectedTarget == null) protectedTarget = subject;
-                skipped++;
-                continue;
-            }
-            if (!subject.isAlive() || subject.isRemoved() || subject.level() != player.level()
-                    || subject.getUUID().equals(destinationEntity)
-                    || !MentalControlApi.evaluate(
-                    subject, ControlCapability.PATH_CONTROL).supported()) {
-                skipped++;
-                continue;
-            }
-            if (eligible.size() >= MAX_SUBJECTS_PER_COMMAND) {
-                skipped++;
-                continue;
-            }
-            eligible.add(subject);
-        }
-
+        var selection = selectSubjects(player, unique.values(), destination);
+        var eligible = selection.subjects();
         var handles = new LinkedHashMap<UUID, AutoCloseable>();
         var applied = 0;
         var failed = 0;
@@ -178,19 +121,40 @@ public final class CommandPositioning extends Skill {
             }
         }
         return new PositioningResult(
-                applied, skipped, failed, handles, protectedTarget);
+                applied, selection.skipped(), failed, handles, selection.protectedTarget());
     }
 
-    public record PositioningResult(
-            int applied,
-            int skipped,
-            int failed,
-            Map<UUID, AutoCloseable> handles,
-            LivingEntity protectedTarget
+    private record Selection(List<LivingEntity> subjects, int skipped, @Nullable LivingEntity protectedTarget) {
+    }
+
+    private static Selection selectSubjects(
+            ServerPlayer player, Collection<LivingEntity> candidates, ControlDestination destination
     ) {
-        public PositioningResult {
-            handles = Map.copyOf(handles);
+        var destinationEntity = destination instanceof ControlDestination.Entity(var uuid)
+                ? uuid : null;
+        var eligible = new ArrayList<LivingEntity>();
+        var skipped = 0;
+        LivingEntity protectedTarget = null;
+        for (var subject : candidates) {
+            if (MentalControlRuntime.isProtectedTarget(subject)) {
+                if (protectedTarget == null) protectedTarget = subject;
+                skipped++;
+                continue;
+            }
+            if (!subject.isAlive() || subject.isRemoved() || subject.level() != player.level()
+                    || subject.getUUID().equals(destinationEntity)
+                    || !MentalControlApi.evaluate(
+                    subject, ControlCapability.PATH_CONTROL).supported()) {
+                skipped++;
+                continue;
+            }
+            if (eligible.size() >= MAX_SUBJECTS_PER_COMMAND) {
+                skipped++;
+                continue;
+            }
+            eligible.add(subject);
         }
+        return new Selection(eligible, skipped, protectedTarget);
     }
 
     private static ControlDestination formationDestination(
@@ -216,13 +180,50 @@ public final class CommandPositioning extends Skill {
         return new ControlDestination.Position(dimension, resolved);
     }
 
+    @Override
+    public void initClient() {
+        var key = getKey();
+        AcademyCraftConfig.registerTypeHandler(key, Client.Config.Action.INSTANCE);
+        Client.CONFIG = AcademyCraftClient.Config.INSTANCE.getConfig(key);
+        InputSystem.addKeyBinding(Client.KEY_NAME_USE, Client.CONFIG.getKeyBinding(
+                Client.KEY_NAME_USE,
+                InputSystem.combo(
+                        InputSystem.InputType.KEYBOARD,
+                        InputConstants.KEY_R,
+                        InputConstants.PRESS,
+                        0
+                )
+        ), _ -> Client.use());
+    }
+
+    @Override
+    public void initServer(MinecraftServerContext context) {
+        MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
+    }
+
+    private boolean executeCommand(ServerPlayer player, float cost, Runnable action) {
+        return executeActive(player, _ -> cost, (_, _) -> action.run());
+    }
+
+    public record PositioningResult(
+            int applied,
+            int skipped,
+            int failed,
+            Map<UUID, AutoCloseable> handles,
+            @Nullable LivingEntity protectedTarget
+    ) {
+        public PositioningResult {
+            handles = Map.copyOf(handles);
+        }
+    }
+
     public static final class Client {
         public static final AbilitySystemClient.SkillInfo SKILL_INFO = AbilitySystemClient.addSkillInfo(
                 AbilityCategories.MENTALOUT.get(),
                 new AbilitySystemClient.SkillInfo(
                         Skills.COMMAND_POSITIONING.get(),
                         List.of(MentalIntervention.Client.SKILL_INFO),
-                        R.textures.ability.mentalout.skill.command_positioning.icon,
+                        AcademyCraft.academy("textures/ability/mentalout/skill/command_positioning/icon.png"),
                         28,
                         112
                 )
@@ -247,12 +248,12 @@ public final class CommandPositioning extends Skill {
                 }
 
                 @Override
-                public @NonNull Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public @NonNull Class<Config> getTypeClass() {
+                public Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -264,13 +265,13 @@ public final class CommandPositioning extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(UsePacket packet) {
+        public static void handle(UsePacket packet, ServerReceiveContext received) {
             if (!MentaloutRequestGuard.acceptSkillUse(
-                    packet.getPacketListener(),
+                    received.listener(),
                     MentaloutRequestGuard.SkillUse.COMMAND_POSITIONING,
                     packet.requestSequence
             )) return;
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             var skill = Skills.COMMAND_POSITIONING.get();
             if (!skill.isEnabled(player)) {
                 feedback(player, "message.academy.mentalout.skill_unavailable");
@@ -291,30 +292,10 @@ public final class CommandPositioning extends Skill {
                 return;
             }
 
-            var destinationEntity = destination instanceof ControlDestination.Entity(var uuid)
-                    ? uuid
-                    : null;
-            var skipped = 0;
-            LivingEntity protectedTarget = null;
-            var subjects = new ArrayList<LivingEntity>();
-            for (var subject : MentaloutControlContext.subjects(player)) {
-                if (MentalControlRuntime.isProtectedTarget(subject)) {
-                    if (protectedTarget == null) protectedTarget = subject;
-                    skipped++;
-                    continue;
-                }
-                if (!subject.isAlive() || subject.isRemoved() || subject.level() != player.level()
-                        || subject.getUUID().equals(destinationEntity)
-                        || !MentalControlApi.evaluate(subject, ControlCapability.PATH_CONTROL).supported()) {
-                    skipped++;
-                    continue;
-                }
-                if (subjects.size() >= MAX_SUBJECTS_PER_COMMAND) {
-                    skipped++;
-                    continue;
-                }
-                subjects.add(subject);
-            }
+            var selection = selectSubjects(player, MentaloutControlContext.subjects(player), destination);
+            var subjects = selection.subjects();
+            var skipped = selection.skipped();
+            var protectedTarget = selection.protectedTarget();
             if (subjects.isEmpty()) {
                 if (protectedTarget != null) {
                     MentalControlRuntime.notifyProtectionBlocked(player, protectedTarget);
@@ -379,25 +360,10 @@ public final class CommandPositioning extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public record UsePacket(long requestSequence) implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
                 UsePacket::new,
-                UsePacket::getRequestSequence
+                UsePacket::requestSequence
         );
-        private final long requestSequence;
-
-        public UsePacket(long requestSequence) {
-            this.requestSequence = requestSequence;
-        }
-
-        public long getRequestSequence() {
-            return requestSequence;
-        }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return PacketTypes.COMMAND_POSITIONING_USE.get();
-        }
     }
 }

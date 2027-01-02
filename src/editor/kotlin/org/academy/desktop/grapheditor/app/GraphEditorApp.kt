@@ -30,8 +30,8 @@ import org.academy.api.client.render.vfxgraph.operator.VfxOperatorRegistry
 import org.academy.api.client.render.vfxgraph.operator.VfxOperators
 import org.academy.api.client.render.vfxgraph.serialize.JsonVfxGraphCodec
 import org.academy.api.client.render.vfxgraph.serialize.VfxGraphSchemaVersion
-import org.academy.desktop.grapheditor.canvas.*
 import org.academy.desktop.grapheditor.bridge.VfxGraphMcpBridge
+import org.academy.desktop.grapheditor.canvas.*
 import org.academy.desktop.grapheditor.clipboard.GraphClipboard
 import org.academy.desktop.grapheditor.commandpalette.CommandPalette
 import org.academy.desktop.grapheditor.container.VfxContainerCanvas
@@ -53,10 +53,7 @@ import org.academy.desktop.grapheditor.shortcut.KeyMods
 import org.academy.desktop.grapheditor.shortcut.ShortcutRegistry
 import org.academy.desktop.grapheditor.viewport.OrbitCamera
 import org.academy.desktop.grapheditor.viewport.ViewportPanel
-import org.academy.desktop.platform.DesktopEnvironment
-import org.academy.desktop.platform.EditorApp
-import org.academy.desktop.platform.GraphHotReload
-import org.academy.desktop.platform.ShaderHotReload
+import org.academy.desktop.platform.*
 import java.nio.file.Files
 import java.nio.file.Path
 import imgui.internal.ImGui as ImGuiDock
@@ -116,6 +113,8 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
     private val metadata: EditorMetadata get() = documents.current().metadata
     private val containerModel: VfxContainerModel get() = containerRef.model
 
+    private val resources = com.google.common.io.Closer.create()
+
     init {
         try {
             Files.createDirectories(workingDir())
@@ -130,39 +129,48 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
         canvas = NodeCanvas(modelRef, camera, clipboard)
         containerCanvas = VfxContainerCanvas(containerRef, camera)
         containerCanvas.canvasPalette = ::renderContainerPalette
-        shaderPreview = ShaderPreview(modelRef, registry, glslRegistry, environment::loadTexture)
-        vfxPreview = VfxPreview(modelRef, vfxRegistry, containerRef, blockRegistry, operatorRegistry, environment::loadTexture)
-        palette = NodePalette(registry, modelRef) { canvasCenterGraph() }
-        inspector = PropertyInspector(modelRef)
-        inspector.onEditCurve = { id -> openCurveEditor(id) }
-        inspector.onEditGradient = { id -> openGradientEditor(id) }
-        viewport = ViewportPanel(environment, orbit, modelRef)
-        recentFiles = RecentFiles(workingDir().resolve("recent_graphs.json"))
-        recentFiles.load()
-        buildPaletteActions()
-        registerShortcuts()
-        documents.newDoc("graph", GraphMode.SHADER)
-        documents.onChange = { applyDocState() }
-        applyDocState()
-        shaderWatcher = ShaderHotReload(
-            environment.workingDir.resolve("src").resolve("main").resolve("resources")
-                .resolve("assets").resolve("academy").resolve("shaders"),
-        )
-        graphWatcher = GraphHotReload(
-            { listOf(packagedGraphDir(), graphDir()) },
-            ::reloadGraphFile,
-        )
-        mcpBridge = VfxGraphMcpBridge(workingDir().resolve("vfxgraph-mcp").resolve("bridge"), ::handleMcpCommand)
+        try {
+            shaderPreview = ShaderPreview(modelRef, registry, glslRegistry, environment::loadTexture)
+            resources.register(java.io.Closeable(shaderPreview::close))
+            vfxPreview =
+                VfxPreview(modelRef, vfxRegistry, containerRef, blockRegistry, operatorRegistry, environment::loadTexture)
+            resources.register(java.io.Closeable(vfxPreview::close))
+            palette = NodePalette(registry, modelRef) { canvasCenterGraph() }
+            inspector = PropertyInspector(modelRef)
+            inspector.onEditCurve = { id -> openCurveEditor(id) }
+            inspector.onEditGradient = { id -> openGradientEditor(id) }
+            viewport = ViewportPanel(environment, orbit, modelRef)
+            resources.register(java.io.Closeable(viewport::close))
+            recentFiles = RecentFiles(workingDir().resolve("recent_graphs.json"))
+            recentFiles.load()
+            buildPaletteActions()
+            registerShortcuts()
+            documents.newDoc("graph", GraphMode.SHADER)
+            documents.onChange = { applyDocState() }
+            applyDocState()
+            shaderWatcher = ShaderHotReload(
+                modResources(environment.workingDir)
+                    .resolve("assets").resolve("academy").resolve("shaders"),
+            )
+            resources.register(java.io.Closeable(shaderWatcher::close))
+            graphWatcher = GraphHotReload(
+                { listOf(packagedGraphDir(), graphDir()) },
+                ::reloadGraphFile,
+            )
+            resources.register(java.io.Closeable(graphWatcher::close))
+            mcpBridge = VfxGraphMcpBridge(workingDir().resolve("vfxgraph-mcp").resolve("bridge"), ::handleMcpCommand)
+            resources.register(java.io.Closeable(mcpBridge::close))
+        } catch (failure: Throwable) {
+            runCatching { resources.close() }.exceptionOrNull()?.let(failure::addSuppressed)
+            throw failure
+        }
     }
 
     override val usesImGui: Boolean get() = true
 
     /** 编辑器退出：释放 VFX 预览 GPU 资源 + 停止着色器热重载监听。 */
     override fun onDispose() {
-        vfxPreview.close()
-        shaderWatcher.close()
-        graphWatcher.close()
-        mcpBridge.close()
+        resources.close()
     }
 
     override fun createRoot(): WidgetContainer = FrameLayoutWidget()
@@ -1126,6 +1134,7 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
                 if (openIndex >= 0) activateDoc(openIndex) else loadGraph(target)
                 mcpEditorState()
             }
+
             "reload" -> {
                 val target = request.get("path")?.asString?.let(::resolveMcpGraphPath)
                     ?: documents.current().path
@@ -1135,31 +1144,38 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
                 else reloadGraphFile(target)
                 mcpEditorState()
             }
+
             "save" -> {
                 save()
                 mcpEditorState()
             }
+
             "play" -> {
                 vfxPreview.playing = true
                 mcpEditorState()
             }
+
             "pause" -> {
                 vfxPreview.playing = false
                 mcpEditorState()
             }
+
             "set_playback" -> {
                 request.get("playing")?.let { vfxPreview.playing = it.asBoolean }
                 request.get("loop")?.let { vfxPreview.loop = it.asBoolean }
                 mcpEditorState()
             }
+
             "reset" -> {
                 vfxPreview.reset()
                 mcpEditorState()
             }
+
             "step" -> {
                 vfxPreview.stepOnce()
                 mcpEditorState()
             }
+
             else -> error("unsupported action: ${request.get("action")}")
         }
     }
@@ -1243,7 +1259,7 @@ class GraphEditorApp(private val environment: DesktopEnvironment) : EditorApp {
     private fun graphDir(): Path = workingDir().resolve("graphs")
 
     /** 共享 main 打包资产（src/main/resources/assets/academy/vfxgraph），供观察/测试（M21）。 */
-    private fun packagedGraphDir(): Path = environment.workingDir.resolve("src").resolve("main").resolve("resources")
+    private fun packagedGraphDir(): Path = modResources(environment.workingDir)
         .resolve("assets").resolve("academy").resolve("vfxgraph")
 
     private fun detectMode(graph: Graph): GraphMode =

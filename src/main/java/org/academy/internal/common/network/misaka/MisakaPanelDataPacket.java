@@ -1,27 +1,20 @@
 package org.academy.internal.common.network.misaka;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import org.academy.api.common.ability.AbilityActorSnapshot;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.gui.screen.MisakaNetworkPanelScreen;
-import org.academy.internal.common.network.PacketTypes;
-import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class MisakaPanelDataPacket extends Packet<ClientPacketListener, MisakaPanelDataPacket> {
+public final class MisakaPanelDataPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, MisakaPanelDataPacket> CODEC = StreamCodec.of(
             MisakaPanelDataPacket::encode,
             MisakaPanelDataPacket::decode
@@ -191,11 +184,6 @@ public final class MisakaPanelDataPacket extends Packet<ClientPacketListener, Mi
 
     public boolean incapacitated() {
         return incapacitated;
-    }
-
-    @Override
-    public @NonNull PacketType<ClientPacketListener, MisakaPanelDataPacket> getPacketType() {
-        return PacketTypes.MISAKA_PANEL_DATA.get();
     }
 
     public static final class Client {

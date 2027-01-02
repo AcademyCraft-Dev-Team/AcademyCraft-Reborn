@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.electromaster.skills.lv3;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import net.minecraft.network.chat.Component;
 import org.academy.api.client.hud.ability.ToggleStatusHud;
 import org.academy.api.common.ability.SkillCastPoseId;
@@ -15,7 +17,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -66,16 +67,11 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.magnet.MagneticStructureService;
 import org.academy.internal.common.ability.electromaster.skills.lv1.ArcGenerate;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.Map;
@@ -288,8 +284,8 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribePacket
-        public static void handleMoveStart(MoveStartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleMoveStart(MoveStartPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!Skills.MAGNET_MANIPULATION.get().isEnabled(player)) {
                 return;
             }
@@ -324,8 +320,8 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribePacket
-        public static void handleMoveStop(MoveStopPacket packet) {
-            stopTargetPull(packet.getPacketListener().getPlayer());
+        public static void handleMoveStop(MoveStopPacket packet, ServerReceiveContext received) {
+            stopTargetPull(received.player());
         }
 
         /** Same server-owned entry point used by the skill packet. */
@@ -338,8 +334,8 @@ public class MagnetManipulation extends Skill {
         }
 
         @SubscribePacket
-        public static void handleMoveDistance(MoveDistancePacket packet) {
-            var context = ACTIVE_MOVEMENT.get(packet.getPacketListener().getPlayer());
+        public static void handleMoveDistance(MoveDistancePacket packet, ServerReceiveContext received) {
+            var context = ACTIVE_MOVEMENT.get(received.player());
             if (context != null) context.adjustHoldDistance(packet.getScrollOffset());
         }
 
@@ -638,8 +634,7 @@ public class MagnetManipulation extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class MoveStartPacket extends Packet<ServerGamePacketListenerImpl, MoveStartPacket> {
+    public static final class MoveStartPacket implements Serverbound {
         public static final MoveStartPacket PLAYER_TO_TARGET = new MoveStartPacket(PullMode.PLAYER_TO_TARGET);
         public static final MoveStartPacket TARGET_TO_PLAYER = new MoveStartPacket(PullMode.TARGET_TO_PLAYER);
         public static final StreamCodec<ByteBuf, MoveStartPacket> CODEC = StreamCodec.composite(
@@ -656,15 +651,9 @@ public class MagnetManipulation extends Skill {
         private PullMode getMode() {
             return mode;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, MoveStartPacket> getPacketType() {
-            return PacketTypes.MAGNET_MANIPULATION_MOVE_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class MoveDistancePacket extends Packet<ServerGamePacketListenerImpl, MoveDistancePacket> {
+    public static final class MoveDistancePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, MoveDistancePacket> CODEC = StreamCodec.composite(
                 ByteBufCodecs.DOUBLE, packet -> packet.scrollOffset, MoveDistancePacket::new);
         private final double scrollOffset;
@@ -676,24 +665,13 @@ public class MagnetManipulation extends Skill {
         public double getScrollOffset() {
             return scrollOffset;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, MoveDistancePacket> getPacketType() {
-            return PacketTypes.MAGNET_MANIPULATION_MOVE_DISTANCE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class MoveStopPacket extends Packet<ServerGamePacketListenerImpl, MoveStopPacket> {
+    public static final class MoveStopPacket implements Serverbound {
         public static final MoveStopPacket INSTANCE = new MoveStopPacket();
         public static final StreamCodec<ByteBuf, MoveStopPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private MoveStopPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, MoveStopPacket> getPacketType() {
-            return PacketTypes.MAGNET_MANIPULATION_MOVE_STOP.get();
         }
     }
 }

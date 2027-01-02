@@ -3,19 +3,32 @@ package org.academy.api.client.gui.widget
 import net.minecraft.resources.Identifier
 import net.minecraft.util.ARGB
 import net.minecraft.util.Mth
+import org.academy.api.client.gui.frame.UiClock
 import org.academy.api.client.gui.frame.UiFrame
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.render.Canvas
-import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.text.fx.MarqueeState
-import org.academy.api.client.gui.text.shape.TextMeasurer
-import org.academy.api.client.gui.text.record.TextPainter
-import org.academy.api.client.gui.text.model.TextShapingOptions
+import org.academy.api.client.gui.text.model.Ellipsize
 import org.academy.api.client.gui.text.model.FontStyle
+import org.academy.api.client.gui.text.model.TextShapingOptions
+import org.academy.api.client.gui.text.record.TextPainter
+import org.academy.api.client.gui.text.shape.ShapingCache
+import org.academy.api.client.gui.text.shape.TextMeasurer
 import kotlin.math.min
 
 open class TextWidget(text: String) : AbstractWidget(), TextHolder {
+    override val canRecordLocally get() = javaClass == TextWidget::class.java && !marqueeOverflow
+
+    override val hoverAffectsDrawing
+        get() = javaClass != TextWidget::class.java || background != null || foreground != null
+
+    internal override fun discardDrawing() {
+        super.discardDrawing()
+        painter.clear()
+        ghostPainter.clear()
+    }
+
     override var textSize: Float = TextShapingOptions.DEFAULT_SIZE
         set(value) {
             if (field != value) {
@@ -131,6 +144,7 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
             if (marqueeState.repeatLimit != value) {
                 marqueeState.repeatLimit = value
                 marqueeState.reset()
+                syncMarqueeFrames()
                 invalidate()
             }
         }
@@ -234,6 +248,7 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
 
     private var displayText: String = baseText
     private var measuredText: CharSequence? = null
+    private var measuredGeneration = -1L
     private var measuredFontSize = 0f
     private var measuredOptions: TextShapingOptions? = null
     private var measuredTextWidth = 0f
@@ -305,9 +320,10 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
 
     private fun ensureMeasured(text: CharSequence) {
         val options = shapingOptions()
-        if (text.toString() != measuredText?.toString() ||
+        if (measuredGeneration != ShapingCache.generation || text.toString() != measuredText?.toString() ||
             textSize != measuredFontSize || options != measuredOptions
         ) {
+            measuredGeneration = ShapingCache.generation
             measuredText = text
             measuredFontSize = textSize
             measuredOptions = options
@@ -396,6 +412,10 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
     override fun onMeasure(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
         val lp = layoutParams
         if (baseText.isEmpty()) {
+            marqueeOverflow = false
+            marqueeState.configure(0f, 0f)
+            marqueeState.reset()
+            stopMarqueeFrames()
             displayText = ""
             layoutScale = 1f
             setMeasuredDimension(
@@ -415,14 +435,14 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
         var baseTextHeight = getTextHeight(displayText)
 
         val marqueeEnabled = singleLine && ellipsize == Ellipsize.MARQUEE &&
-            constraintWidth > 0f && constraintWidth < Float.MAX_VALUE
+                constraintWidth > 0f && constraintWidth < Float.MAX_VALUE
         marqueeState.configure(baseTextWidth, if (marqueeEnabled) constraintWidth else 0f)
         val marquee = marqueeEnabled && marqueeState.overflow
         if (marquee != marqueeOverflow) {
             marqueeOverflow = marquee
             marqueeState.reset()
-            syncMarqueeFrames()
         }
+        syncMarqueeFrames()
 
         if (singleLine && ellipsize == Ellipsize.NONE) {
             layoutScale = calculateLayoutScale(baseTextWidth, baseTextHeight, constraintWidth, constraintHeight)
@@ -444,8 +464,8 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
 
     private fun minLinesHeight(): Float = TextMeasurer.lineHeight(textSize, shapingOptions())
 
-    override fun renderInternal(context: Canvas) {
-        super.renderInternal(context)
+    override fun drawLocal(context: Canvas) {
+        super.drawLocal(context)
         val renderText = displayText
         if (renderText.isEmpty()) return
 
@@ -458,7 +478,15 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
         val availableHeight = height - lp.paddingTop - lp.paddingBottom
 
         if (marqueeOverflow && availableWidth > 0f) {
-            renderMarquee(context, renderText, baseTextWidth, baseTextHeight, contentScale, availableWidth, availableHeight)
+            renderMarquee(
+                context,
+                renderText,
+                baseTextWidth,
+                baseTextHeight,
+                contentScale,
+                availableWidth,
+                availableHeight
+            )
             return
         }
 
@@ -473,7 +501,7 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
         painter.draw(
             context, renderText, textSize, redF, greenF, blueF,
             shapingOptions(), originX, originY, contentScale,
-            alpha * context.accumulatedAlpha, revealCodeUnits,
+            context.accumulatedAlpha, revealCodeUnits,
             fadeViewportLeft, fadeViewportWidth, fadeLength,
             fadeLeftStrength, fadeRightStrength
         )
@@ -496,7 +524,7 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
         ).second
 
         val scroll = marqueeState.scroll
-        val textAlpha = alpha * context.accumulatedAlpha
+        val textAlpha = context.accumulatedAlpha
         val fadeLen = marqueeState.fadeLength
         val leftStrength = marqueeState.leftStrength()
         val rightStrength = marqueeState.rightStrength()
@@ -521,7 +549,7 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
 
 
     override fun onAttached() {
-        if (marqueeOverflow) startMarqueeFrames()
+        syncMarqueeFrames()
     }
 
     override fun onDetached() {
@@ -540,7 +568,11 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
     }
 
     private fun syncMarqueeFrames() {
-        if (marqueeOverflow && isAttached() && isVisible()) startMarqueeFrames() else stopMarqueeFrames()
+        if (marqueeOverflow && !marqueeState.finished && isAttached() && isVisible()) {
+            startMarqueeFrames()
+        } else {
+            stopMarqueeFrames()
+        }
     }
 
     private fun tickMarquee() {
@@ -550,18 +582,26 @@ open class TextWidget(text: String) : AbstractWidget(), TextHolder {
         }
         if (!isVisible()) return
 
-        if (marqueeState.advance(System.nanoTime() / 1_000_000L)) invalidate()
+        if (marqueeState.advance(UiClock.millis())) invalidate()
         if (marqueeState.finished) stopMarqueeFrames()
     }
 
     companion object {
         @JvmOverloads
-        fun getTextWidth(text: String, textSize: Float, options: TextShapingOptions = TextShapingOptions.DEFAULT): Float {
+        fun getTextWidth(
+            text: String,
+            textSize: Float,
+            options: TextShapingOptions = TextShapingOptions.DEFAULT
+        ): Float {
             return TextMeasurer.measureWidth(text, textSize, options)
         }
 
         @JvmOverloads
-        fun getTextHeight(text: String, textSize: Float, options: TextShapingOptions = TextShapingOptions.DEFAULT): Float {
+        fun getTextHeight(
+            text: String,
+            textSize: Float,
+            options: TextShapingOptions = TextShapingOptions.DEFAULT
+        ): Float {
             return TextMeasurer.measureHeight(text, textSize, options)
         }
     }

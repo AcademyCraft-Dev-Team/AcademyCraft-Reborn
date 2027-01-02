@@ -5,67 +5,67 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.academy.AcademyCraft;
-import org.academy.api.common.misaka.MisakaComputeAccess;
-import org.academy.api.common.misaka.MisakaComputeDevice;
-import org.academy.api.common.misaka.MisakaComputeDevices;
-import org.academy.api.common.misaka.MisakaComputePresence;
-import org.academy.api.common.misaka.MisakaComputeSpendMode;
+import org.academy.api.common.misaka.*;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
 import org.academy.internal.server.world.level.storage.MisakaNetworkGovernance;
 import org.academy.internal.server.world.level.storage.MisakaPlayerDeviceAllocations;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Production Misaka compute access: player budgets, device effective %, ACTUAL pool, FORCE delivery.
- * ACTUAL {@link #consumeRate} queues per tick; multi-caller grants use weighted flush
- * ({@link MisakaComputeWindowMath}); single caller may consume the whole remaining pool.
- */
 public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     public static final ServerMisakaComputeAccess INSTANCE = new ServerMisakaComputeAccess();
 
     private static final float EPS = 1.0e-5f;
 
-    /** Last settle window budget MSk/s by player UUID. */
     private final ConcurrentHashMap<UUID, Float> budgetMskPerSec = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> budgetNetwork = new HashMap<>();
     private final Map<UUID, Long> allocationRevision = new HashMap<>();
-    private long nextRevision;
-
-    /** Runtime effective % for present devices (player → device → %). */
     private final ConcurrentHashMap<UUID, Map<Identifier, Integer>> effectiveByPlayer = new ConcurrentHashMap<>();
-
-    /** Previous present set for become-present detection. */
     private final ConcurrentHashMap<UUID, Set<Identifier>> previouslyPresent = new ConcurrentHashMap<>();
-
     private final ConcurrentHashMap<UUID, Float> actualRemaining = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Map<Identifier, Float>> forceReserved = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Set<Identifier>> touchedThisTick = new ConcurrentHashMap<>();
-    /** Pending ACTUAL wants this tick (device → want MSk). Insertion order = call order. */
     private final ConcurrentHashMap<UUID, LinkedHashMap<Identifier, Float>> pendingCalls = new ConcurrentHashMap<>();
-    /** Pool snapshot when the first pending call of the tick was recorded. */
     private final ConcurrentHashMap<UUID, Float> pendingPoolStart = new ConcurrentHashMap<>();
-    /** Absolute grants for the current tick after last flush. */
     private final ConcurrentHashMap<UUID, Map<Identifier, Float>> grantedThisTick = new ConcurrentHashMap<>();
-    /** ACTUAL pool size recorded when the current window was opened (before spends). */
     private final ConcurrentHashMap<UUID, Float> actualShareAtOpen = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Identifier, Long> lastErrorLogTick = new ConcurrentHashMap<>();
-
     private final ThreadLocal<Boolean> reentrantOnCompute = ThreadLocal.withInitial(() -> false);
-
+    private long nextRevision;
     private @Nullable MinecraftServer server;
 
     private ServerMisakaComputeAccess() {
+    }
+
+    private static Map<Identifier, Integer> equalSplit(List<MisakaComputeDevice> present) {
+        var next = new LinkedHashMap<Identifier, Integer>();
+        int n = present.size();
+        if (n == 0) {
+            return next;
+        }
+        int base = 100 / n;
+        int rem = 100 - base * n;
+        for (int i = 0; i < present.size(); i++) {
+            int value = base + (i == 0 ? rem : 0);
+            if (value > 0) {
+                next.put(present.get(i).id(), value);
+            }
+        }
+        return next;
+    }
+
+    private static int sumExcept(Map<Identifier, Integer> map, Identifier except) {
+        int sum = 0;
+        for (var entry : map.entrySet()) {
+            if (entry.getKey().equals(except)) {
+                continue;
+            }
+            sum += Math.max(0, entry.getValue());
+        }
+        return sum;
     }
 
     public void bindServer(MinecraftServer server) {
@@ -90,6 +90,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         MisakaLoadedSisterIndex.clearRuntime();
         MisakaOrbitalCharge.clearRuntime();
         MisakaEquipmentRuntime.clearRuntime();
+        MisakaDeviceQuotaSync.clearRuntime();
         MisakaComputeContribution.clearRuntime();
         MisakaComputeUsageTracker.clear();
         MisakaNetworkCoverage.invalidate();
@@ -99,7 +100,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         setPlayerBudget(playerUuid, NO_NETWORK, mskPerSec);
     }
 
-    void setPlayerBudget(UUID playerUuid, UUID networkId, float mskPerSec) {
+    void setPlayerBudget(@Nullable UUID playerUuid, UUID networkId, float mskPerSec) {
         if (playerUuid == null) {
             return;
         }
@@ -117,8 +118,8 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         allocationRevision.clear();
     }
 
-    /** Disconnect may occur between a request and tick-end settlement. Never flush or refill on logout. */
     public void clearPlayer(UUID uuid) {
+        MisakaDeviceQuotaSync.clear(uuid);
         clearRequests(uuid);
         clearWindow(uuid);
         budgetMskPerSec.remove(uuid);
@@ -141,7 +142,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         actualShareAtOpen.remove(uuid);
     }
 
-    public boolean hasDeviceConsumer(ServerPlayer player) {
+    public boolean hasDeviceConsumer(@Nullable ServerPlayer player) {
         if (player == null) {
             return false;
         }
@@ -159,11 +160,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         return stored.neverConfigured(player.getUUID()) && !MisakaDevicePresence.presentDevices(player).isEmpty();
     }
 
-    /**
-     * Scan presence, flush ACTUAL pending grants, clear per-tick touch sets.
-     * Call every server tick (after item-use ticks so pending calls are complete).
-     */
-    public void tickPlayer(ServerPlayer player) {
+    public void tickPlayer(@Nullable ServerPlayer player) {
         if (player == null) {
             return;
         }
@@ -177,7 +174,6 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         clearRequests(player.getUUID());
     }
 
-    /** Close previous window (FORCE onCompute) then open a new window from budgets. */
     public void rollWindows(MinecraftServer server) {
         closeAllWindows(server);
         openAllWindows(server);
@@ -198,7 +194,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public float consumeRate(ServerPlayer player, Identifier deviceId, float mskPerSecond) {
+    public float consumeRate(@Nullable ServerPlayer player, @Nullable Identifier deviceId, float mskPerSecond) {
         if (reentrantOnCompute.get()) {
             return 0.0f;
         }
@@ -226,7 +222,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         if (effective <= 0 && !neverConfigured) {
             return 0.0f;
         }
-        // neverConfigured + stale 0%: rebuild equal-split before opening the ACTUAL pool.
+
         if (effective <= 0) {
             refreshPresence(player);
             effective = effectivePercent(player, deviceId);
@@ -250,12 +246,6 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         return grantedThisTick.getOrDefault(uuid, Map.of()).getOrDefault(deviceId, 0.0f);
     }
 
-    /**
-     * Open the ACTUAL/FORCE window if settle already assigned a budget but no window was opened yet
-     * (e.g. first second after login, or presence appeared after the last settle).
-     * If a window was opened with a zero ACTUAL pool and ACTUAL devices later gained share,
-     * credit the missing share into the pool without waiting for the next settle.
-     */
     private void ensureActualWindow(ServerPlayer player) {
         UUID uuid = player.getUUID();
         float budget = budgetMskPerSec.getOrDefault(uuid, 0.0f);
@@ -269,11 +259,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         reconcileActualPool(player);
     }
 
-    /**
-     * Rebuild FORCE/ACTUAL pools from the current budget and effective % without delivering FORCE.
-     * Used when ActiveNetwork or device budget changes mid settle-window.
-     */
-    public void reopenWindow(ServerPlayer player) {
+    public void reopenWindow(@Nullable ServerPlayer player) {
         if (player == null) {
             return;
         }
@@ -285,8 +271,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         openWindow(player);
     }
 
-    /** Absolute ACTUAL grant for {@code deviceId} after the latest flush this tick. */
-    public float grantedThisTick(ServerPlayer player, Identifier deviceId) {
+    public float grantedThisTick(@Nullable ServerPlayer player, @Nullable Identifier deviceId) {
         if (player == null || deviceId == null) {
             return 0.0f;
         }
@@ -316,11 +301,9 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
             grantMap.put(grant.id(), grant.amount());
         }
         grantedThisTick.put(uuid, grantMap);
-        // Net ACTUAL burn for this settle window is recomputed at tick end; mid-tick flushes
-        // only update remaining/grants maps. Burn is applied once in tickPlayer after flush.
+
     }
 
-    /** Commit ACTUAL grants into the settle-window burn ledger (call once per tick after final flush). */
     void commitActualBurn(ServerPlayer player) {
         UUID uuid = player.getUUID();
         float total = 0.0f;
@@ -388,7 +371,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public float playerBudgetMskPerSecond(ServerPlayer player) {
+    public float playerBudgetMskPerSecond(@Nullable ServerPlayer player) {
         if (player == null) {
             return 0.0f;
         }
@@ -396,7 +379,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public int effectivePercent(ServerPlayer player, Identifier deviceId) {
+    public int effectivePercent(@Nullable ServerPlayer player, @Nullable Identifier deviceId) {
         if (player == null || deviceId == null) {
             return 0;
         }
@@ -408,7 +391,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public int lastPercent(ServerPlayer player, Identifier deviceId) {
+    public int lastPercent(@Nullable ServerPlayer player, @Nullable Identifier deviceId) {
         if (player == null || deviceId == null || server == null) {
             return 0;
         }
@@ -416,7 +399,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
     }
 
     @Override
-    public int remainingPercentSlots(ServerPlayer player) {
+    public int remainingPercentSlots(@Nullable ServerPlayer player) {
         if (player == null) {
             return 100;
         }
@@ -435,7 +418,7 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         return MisakaComputeContribution.cpPerMsk(server);
     }
 
-    public Map<Identifier, Integer> effectiveSnapshot(ServerPlayer player) {
+    public Map<Identifier, Integer> effectiveSnapshot(@Nullable ServerPlayer player) {
         if (player == null) {
             return Map.of();
         }
@@ -443,42 +426,33 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         return map == null ? Map.of() : Map.copyOf(map);
     }
 
-    public void setDeviceAllocations(ServerPlayer player, Map<Identifier, Integer> percents) {
+    public void setDeviceAllocations(@Nullable ServerPlayer player, Map<Identifier, Integer> percents) {
         if (player == null || server == null) {
             return;
         }
-        MisakaPlayerDeviceAllocations.get(server).setLastPercents(player.getUUID(), percents);
+        var stored = MisakaPlayerDeviceAllocations.get(server);
+        stored.setLastPercents(player.getUUID(), percents);
         var present = MisakaDevicePresence.presentDevices(player);
         var next = new LinkedHashMap<Identifier, Integer>();
         int sum = 0;
         for (var device : present) {
-            int last = MisakaPlayerDeviceAllocations.get(server).lastPercent(player.getUUID(), device.id());
-            if (last <= 0) {
-                continue;
-            }
-            int value = Math.min(last, 100 - sum);
-            if (value > 0) {
-                next.put(device.id(), value);
-                sum += value;
+            int last = stored.lastPercent(player.getUUID(), device.id());
+            int value = Math.clamp(last, 0, 100 - sum);
+            next.put(device.id(), value);
+            sum += value;
+            if (last > 0 && value == 0) {
+                player.sendOverlayMessage(Component.translatable(
+                        "message.academy.misaka_device_quota_insufficient",
+                        device.displayName(),
+                        last,
+                        100 - sum
+                ));
             }
         }
         effectiveByPlayer.put(player.getUUID(), next);
         previouslyPresent.put(player.getUUID(), new HashSet<>(next.keySet()));
-        for (var device : present) {
-            if (!next.containsKey(device.id())) {
-                int last = MisakaPlayerDeviceAllocations.get(server).lastPercent(player.getUUID(), device.id());
-                if (last > 0) {
-                    player.sendOverlayMessage(Component.translatable(
-                            "message.academy.misaka_device_quota_insufficient",
-                            device.displayName(),
-                            last,
-                            100 - sum
-                    ));
-                }
-            }
-        }
-        MisakaDeviceQuotaSync.sync(player);
         reopenWindow(player);
+        MisakaDeviceQuotaSync.sync(player);
     }
 
     private void refreshPresence(ServerPlayer player) {
@@ -544,10 +518,6 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
         }
     }
 
-    /**
-     * If ACTUAL device share grew after the window opened (new presence / equal-split),
-     * credit only the delta into {@link #actualRemaining}. Does not refill spent pool.
-     */
     private void reconcileActualPool(ServerPlayer player) {
         UUID uuid = player.getUUID();
         float budget = budgetMskPerSec.getOrDefault(uuid, 0.0f);
@@ -584,34 +554,6 @@ public final class ServerMisakaComputeAccess implements MisakaComputeAccess {
             actualRemaining.put(uuid, Math.max(0.0f, expectedActual - opened));
             actualShareAtOpen.putIfAbsent(uuid, expectedActual);
         }
-    }
-
-    private static Map<Identifier, Integer> equalSplit(List<MisakaComputeDevice> present) {
-        var next = new LinkedHashMap<Identifier, Integer>();
-        int n = present.size();
-        if (n == 0) {
-            return next;
-        }
-        int base = 100 / n;
-        int rem = 100 - base * n;
-        for (int i = 0; i < present.size(); i++) {
-            int value = base + (i == 0 ? rem : 0);
-            if (value > 0) {
-                next.put(present.get(i).id(), value);
-            }
-        }
-        return next;
-    }
-
-    private static int sumExcept(Map<Identifier, Integer> map, Identifier except) {
-        int sum = 0;
-        for (var entry : map.entrySet()) {
-            if (entry.getKey().equals(except)) {
-                continue;
-            }
-            sum += Math.max(0, entry.getValue());
-        }
-        return sum;
     }
 
     private void openWindow(ServerPlayer player) {

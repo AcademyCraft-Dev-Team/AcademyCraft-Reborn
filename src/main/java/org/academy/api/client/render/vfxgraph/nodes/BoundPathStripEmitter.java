@@ -51,16 +51,14 @@ public final class BoundPathStripEmitter {
             float b = Math.clamp(context.paramColor(colorParam, 2, color[2]), 0, 16);
             float a = context.paramColor(colorParam, 3, color[3]) * opacity;
             if (!Float.isFinite(r + g + b + a) || a <= 0) return;
-            var paths = source.sample(context.time());
+            var paths = source.sampleStrips(context.time());
             var widthCurve = context.curve(block.properties().getOrDefault("width_curve", ""));
             var pointsParameter = context.param(maximumPointsParam);
             int pointLimit = pointsParameter != null && pointsParameter.type() == ValueType.INT
                     ? Math.clamp(pointsParameter.asInt(), 2, maximumPoints) : maximumPoints;
             int accepted = 0;
-            for (var path : paths) {
+            for (var data : paths) {
                 if (accepted >= maximumPaths || context.strips().remainingPoints() < 2) break;
-                var data = path.path().generate(Math.clamp(path.resolution(), .1f, 8));
-                for (var modifier : path.modifiers()) data = modifier.apply(data, context.time());
                 var frames = data.getFrames();
                 if (frames.size() < 2 || frames.stream().anyMatch(frame -> !valid(frame))) continue;
                 var thickness = data.getProperty(PropertyType.THICKNESS);

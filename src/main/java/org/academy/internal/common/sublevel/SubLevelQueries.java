@@ -15,14 +15,14 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.academy.api.common.structure.*;
-import org.jspecify.annotations.NonNull;
+import org.academy.internal.common.erosion.ErodedBlocks;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
-/** Shared world-space queries for skills, programs, and other server-side actors. */
 public final class SubLevelQueries {
-    private SubLevelQueries() {}
+    private SubLevelQueries() {
+    }
 
     public static Optional<StructureHandle> resolve(MinecraftServer server, StructureRef reference) {
         if (!server.isSameThread()) throw new IllegalStateException("SubLevel queries require the server thread");
@@ -45,8 +45,7 @@ public final class SubLevelQueries {
         if (handle == null || runtime == null || runtime.host() != host) return Optional.empty();
         var id = new SubLevelId(reference.id());
         boolean paused = runtime.universe().isSimulationPaused(id);
-        // Saved velocities belong to terrain prediction and eventual native resumption. Public
-        // observations describe the stationary collider, so they must not advertise that inertia.
+
         return runtime.universe().motion(id).map(motion ->
                 new StructureDynamics.State(handle.pose(),
                         paused ? Vec3.ZERO : new Vec3(motion.linearVelocity().x(), motion.linearVelocity().y(), motion.linearVelocity().z()),
@@ -55,20 +54,26 @@ public final class SubLevelQueries {
                         motion.mass()));
     }
 
-    /** Caller validates the bounded ray; missing host chunks conservatively occlude it. */
     public static Optional<StructureHit> raycast(ServerLevel host, Vec3 from, Vec3 to, ClipContext.Block shape) {
+        return raycast(host, from, to, shape, CollisionContext.empty());
+    }
+
+    static Optional<StructureHit> raycast(ServerLevel host, Vec3 from, Vec3 to, ClipContext.Block shape, CollisionContext context) {
         var runtime = SubLevelServer.runtime(host).orElse(null);
         if (runtime == null || runtime.host() != host) return Optional.empty();
         var terrain = new HostBlocks(host).clip(new ClipContext(from, to, shape,
-                ClipContext.Fluid.NONE, CollisionContext.empty()));
+                ClipContext.Fluid.NONE, context));
         double nearestDistance = terrain.getType() == HitResult.Type.MISS
                 ? Double.POSITIVE_INFINITY : from.distanceToSqr(terrain.getLocation());
         StructureHit nearest = null;
         for (var subLevel : runtime.subLevels()) {
             if (inactive(subLevel)) continue;
             var pose = subLevel.pose();
-            var hit = runtime.view(subLevel.id()).clip(new ClipContext(pose.worldToLocalPoint(from),
-                    pose.worldToLocalPoint(to), shape, ClipContext.Fluid.NONE, CollisionContext.empty()));
+            var view = runtime.view(subLevel.id());
+            var start = pose.worldToLocalPoint(from);
+            var end = pose.worldToLocalPoint(to);
+            if (!view.intersectsRay(start, end)) continue;
+            var hit = view.clip(new ClipContext(start, end, shape, ClipContext.Fluid.NONE, context));
             if (hit.getType() != HitResult.Type.BLOCK) continue;
             var world = pose.localToWorldPoint(hit.getLocation());
             double distance = from.distanceToSqr(world);
@@ -87,7 +92,7 @@ public final class SubLevelQueries {
     }
 
     public static StructureHitValidation validate(ServerLevel host, Vec3 from, Vec3 to, StructureHit proposed,
-                                                   ClipContext.Block shape) {
+                                                  ClipContext.Block shape) {
         if (!host.dimension().identifier().equals(proposed.block().structure().dimension())) {
             return StructureHitValidation.failure(StructureHitValidation.Status.NOT_AVAILABLE);
         }
@@ -111,18 +116,38 @@ public final class SubLevelQueries {
         return subLevel.state() != SubLevelState.ACTIVE && subLevel.state() != SubLevelState.SLEEPING;
     }
 
-    private record HostBlocks(ServerLevel host) implements BlockGetter {
-        @Override public @NonNull BlockState getBlockState(BlockPos pos) {
+    private record HostBlocks(ServerLevel host) implements BlockGetter, ErodedBlocks.View {
+        @Override
+        public ErodedBlocks.@Nullable Cell erosionAt(BlockPos pos) {
+            return ErodedBlocks.at(host, pos);
+        }
+
+        @Override
+        public BlockState getBlockState(BlockPos pos) {
             if (pos.getY() < getMinY() || pos.getY() >= getMinY() + getHeight()) return Blocks.AIR.defaultBlockState();
             var chunk = host.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             return chunk == null ? Blocks.BARRIER.defaultBlockState() : chunk.getBlockState(pos);
         }
-        @Override public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
+
+        @Override
+        public @Nullable BlockEntity getBlockEntity(BlockPos pos) {
             var chunk = host.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
             return chunk == null ? null : chunk.getBlockEntities().get(pos);
         }
-        @Override public @NonNull FluidState getFluidState(@NonNull BlockPos pos) { return getBlockState(pos).getFluidState(); }
-        @Override public int getHeight() { return host.getHeight(); }
-        @Override public int getMinY() { return host.getMinY(); }
+
+        @Override
+        public FluidState getFluidState(BlockPos pos) {
+            return getBlockState(pos).getFluidState();
+        }
+
+        @Override
+        public int getHeight() {
+            return host.getHeight();
+        }
+
+        @Override
+        public int getMinY() {
+            return host.getMinY();
+        }
     }
 }

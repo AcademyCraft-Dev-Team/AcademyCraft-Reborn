@@ -1,18 +1,12 @@
 package org.academy.api.common.wireless;
 
+import org.misaka.api.common.network.packet.Serverbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.common.network.PacketTypes;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
-@PacketTarget(ThreadType.SERVER)
-public class SetNodePassPacket extends Packet<ServerGamePacketListenerImpl, SetNodePassPacket> {
+public class SetNodePassPacket implements Serverbound {
     public static final StreamCodec<ByteBuf, SetNodePassPacket> CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC,
             SetNodePassPacket::getNodePos,
@@ -35,10 +29,5 @@ public class SetNodePassPacket extends Packet<ServerGamePacketListenerImpl, SetN
 
     public String getNewPass() {
         return newPass;
-    }
-
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, SetNodePassPacket> getPacketType() {
-        return PacketTypes.SET_NODE_PASS.get();
     }
 }

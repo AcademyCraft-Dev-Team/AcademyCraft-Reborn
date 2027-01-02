@@ -1,7 +1,7 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -12,14 +12,10 @@ import org.academy.api.common.vfx.DirectionalArea;
 import org.academy.api.server.util.ServerPlayerUtil;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 /** Upserts bounded presentation state; camera and environmental lighting stay client-side. */
-@PacketTarget(ThreadType.CLIENT)
-public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, DarkmatterVisualPacket> {
+
+public final class DarkmatterVisualPacket implements Clientbound {
     /** Target-relative contact on a proxy surface; the normal is in world axes at the event time. */
     public record SurfaceContact(Vec3 localOffset, Vec3 normal) {
         public SurfaceContact {
@@ -194,6 +190,4 @@ public final class DarkmatterVisualPacket extends Packet<ClientPacketListener, D
                 MisakaNetworkServer.send(observer, this);
         }
     }
-
-    @Override public PacketType<ClientPacketListener, DarkmatterVisualPacket> getPacketType() { return PacketTypes.DARKMATTER_VISUAL.get(); }
 }

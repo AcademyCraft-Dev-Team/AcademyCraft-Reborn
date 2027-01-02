@@ -5,7 +5,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -13,7 +12,6 @@ import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
-import org.academy.api.client.hud.ability.ToggleStatusHud;
 import org.academy.api.client.input.InputSystem;
 import org.academy.api.client.resources.R;
 import org.academy.api.common.ability.AbilityLevel;
@@ -22,10 +20,10 @@ import org.academy.api.common.ability.Skill;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
+import org.academy.api.client.hud.ability.ToggleStatusHud;
 import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeContext;
@@ -33,29 +31,26 @@ import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.field.AeromanipFieldManager;
 import org.academy.internal.common.ability.aeromanip.field.AeromanipFieldSyncPacket;
-import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
-import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
-import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.common.ability.aeromanip.field.AirflowField;
 import org.academy.internal.common.ability.aeromanip.skills.lv2.PneumaticGrasp;
+import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
+import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
-import org.jspecify.annotations.NonNull;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
-/** Three-stage flow field: placed directional, following directional, or following radial. */
+/**
+ * Three-stage flow field: placed directional, following directional, or following radial.
+ */
 public final class TailwindField extends Skill {
     private static final double BASE_RADIUS = 8.0;
     private static final int PLACED_DURATION_TICKS = 120;
@@ -79,7 +74,7 @@ public final class TailwindField extends Skill {
         };
     }
 
-    static Vec3 flowDirection(Mode mode, Vec3 center, Vec3 facing, Vec3 target) {
+    static Vec3 flowDirection(Mode mode, @Nullable Vec3 center, @Nullable Vec3 facing, @Nullable Vec3 target) {
         if (mode == Mode.FOLLOW_RADIAL) {
             if (center == null || target == null) return Vec3.ZERO;
             var radial = target.subtract(center);
@@ -114,7 +109,7 @@ public final class TailwindField extends Skill {
                 AbilityCategories.AEROMANIP.get(),
                 new AbilitySystemClient.SkillInfo(
                         Skills.TAILWIND_FIELD.get(),
-                        List.of(PneumaticGrasp.Client.SKILL_INFO),
+                        List.of(Objects.requireNonNull(PneumaticGrasp.Client.SKILL_INFO)),
                         R.textures.tailwind_field_icon,
                         20,
                         104));
@@ -127,7 +122,7 @@ public final class TailwindField extends Skill {
     }
 
     @Override
-    public void initServer(@NonNull MinecraftServerContext context) {
+    public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -138,9 +133,11 @@ public final class TailwindField extends Skill {
     }
 
     public static final class Client {
-        /** Keep the legacy config key so existing Alt+T bindings survive the active-skill rewrite. */
+        /**
+         * Keep the legacy config key so existing Alt+T bindings survive the active-skill rewrite.
+         */
         public static final String KEY_NAME_CAST = SkillNames.TAILWIND_FIELD + "_toggle";
-        public static AbilitySystemClient.SkillInfo SKILL_INFO;
+        public static AbilitySystemClient.@Nullable SkillInfo SKILL_INFO;
         public static Config CONFIG = new Config();
 
         private Client() {
@@ -166,12 +163,12 @@ public final class TailwindField extends Skill {
                 }
 
                 @Override
-                public @NonNull Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public @NonNull Class<Config> getTypeClass() {
+                public Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -185,8 +182,8 @@ public final class TailwindField extends Skill {
         }
 
         @SubscribePacket
-        public static void handleStart(StartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleStart(StartPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.TAILWIND_FIELD.get();
             if (CHARGES.containsKey(player) || !skill.isEnabled(player)) return;
             var context = new ChargeContext(player);
@@ -195,61 +192,19 @@ public final class TailwindField extends Skill {
         }
 
         @SubscribePacket
-        public static void handleStop(StopPacket packet) {
-            var context = CHARGES.get(packet.getPacketListener().getPlayer());
+        public static void handleStop(StopPacket packet, ServerReceiveContext received) {
+            var context = CHARGES.get(received.player());
             if (context != null) context.release();
-        }
-
-        private static final class ChargeContext extends AeromanipChargeContext {
-            private ChargeContext(ServerPlayer player) {
-                super(player, Skills.TAILWIND_FIELD.get());
-                SkillSounds.TAILWIND_FIELD_CHARGE.start(player);
-            }
-
-            @Override
-            protected void onReleased(@NonNull AeromanipChargeTier tier, long chargeTicks) {
-                var skill = Skills.TAILWIND_FIELD.get();
-                var mode = modeFor(tier);
-                var cp = switch (tier) {
-                    case INSTANT -> 25.0f;
-                    case HALF -> 35.0f;
-                    case FULL -> 45.0f;
-                };
-                var air = switch (tier) {
-                    case INSTANT -> 24.0f;
-                    case HALF -> 36.0f;
-                    case FULL -> 48.0f;
-                };
-                skill.executeActiveWithResource(
-                        player,
-                        _ -> cp,
-                        _ -> air,
-                        (_, _) -> createField(player, skill, mode));
-            }
-
-            @Override
-            protected void onTierReached(@NonNull AeromanipChargeTier tier) {
-                (tier == AeromanipChargeTier.FULL ? SkillSounds.TAILWIND_FIELD_FULL : SkillSounds.TAILWIND_FIELD_HALF).play(player);
-                AeromanipVfx.ring(player.level(),
-                        player.position().add(0.0, 0.2, 0.0),
-                        tier == AeromanipChargeTier.FULL ? 1.4 : 0.8);
-            }
-
-            @Override
-            protected void onChargeEnded(boolean released) {
-                SkillSounds.TAILWIND_FIELD_CHARGE.stop(player);
-                CHARGES.remove(player, this);
-            }
         }
 
         private static void createField(ServerPlayer player, TailwindField skill, Mode mode) {
             AbilityCastPresentation.triggerPose(player, SkillCastPoseId.AERO_PALM_PUSH, 10);
             var sound = switch (mode) {
-                    case PLACED_DIRECTIONAL -> SkillSounds.TAILWIND_FIELD_LINE;
-                    case FOLLOW_DIRECTIONAL -> SkillSounds.TAILWIND_FIELD_FOLLOW;
-                    case FOLLOW_RADIAL -> SkillSounds.TAILWIND_FIELD_RADIAL;
-                };
-                sound.play(player);
+                case PLACED_DIRECTIONAL -> SkillSounds.TAILWIND_FIELD_LINE;
+                case FOLLOW_DIRECTIONAL -> SkillSounds.TAILWIND_FIELD_FOLLOW;
+                case FOLLOW_RADIAL -> SkillSounds.TAILWIND_FIELD_RADIAL;
+            };
+            sound.play(player);
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var radius = BASE_RADIUS * (milestone >= 1 ? 1.2 : 1.0)
                     * AeromanipConfig.rangeMultiplier(player, SkillNames.TAILWIND_FIELD);
@@ -327,33 +282,63 @@ public final class TailwindField extends Skill {
                         direction, radius * 1.44);
             }
         }
+
+        private static final class ChargeContext extends AeromanipChargeContext {
+            private ChargeContext(ServerPlayer player) {
+                super(player, Skills.TAILWIND_FIELD.get());
+                SkillSounds.TAILWIND_FIELD_CHARGE.start(player);
+            }
+
+            @Override
+            protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
+                var skill = Skills.TAILWIND_FIELD.get();
+                var mode = modeFor(tier);
+                var cp = switch (tier) {
+                    case INSTANT -> 25.0f;
+                    case HALF -> 35.0f;
+                    case FULL -> 45.0f;
+                };
+                var air = switch (tier) {
+                    case INSTANT -> 24.0f;
+                    case HALF -> 36.0f;
+                    case FULL -> 48.0f;
+                };
+                skill.executeActiveWithResource(
+                        player,
+                        _ -> cp,
+                        _ -> air,
+                        (_, _) -> createField(player, skill, mode));
+            }
+
+            @Override
+            protected void onTierReached(AeromanipChargeTier tier) {
+                (tier == AeromanipChargeTier.FULL ? SkillSounds.TAILWIND_FIELD_FULL : SkillSounds.TAILWIND_FIELD_HALF).play(player);
+                AeromanipVfx.ring(player.level(),
+                        player.position().add(0.0, 0.2, 0.0),
+                        tier == AeromanipChargeTier.FULL ? 1.4 : 0.8);
+            }
+
+            @Override
+            protected void onChargeEnded(boolean released) {
+                SkillSounds.TAILWIND_FIELD_CHARGE.stop(player);
+                CHARGES.remove(player, this);
+            }
+        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.TAILWIND_FIELD_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StopPacket extends Packet<ServerGamePacketListenerImpl, StopPacket> {
+    public static final class StopPacket implements Serverbound {
         public static final StopPacket INSTANCE = new StopPacket();
         public static final StreamCodec<ByteBuf, StopPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StopPacket() {
-        }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
-            return PacketTypes.TAILWIND_FIELD_STOP.get();
         }
     }
 }

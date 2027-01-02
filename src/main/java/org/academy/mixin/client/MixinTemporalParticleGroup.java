@@ -23,15 +23,15 @@ public abstract class MixinTemporalParticleGroup {
     @WrapOperation(method = "tickParticle", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/particle/Particle;tick()V"))
     private void academy$tickParticleAtScale(Particle particle, Operation<Void> original) {
-        // Pickup feedback uses the ordinary frame fraction and outlives the source entity.
+
         if (particle instanceof ItemPickupParticle) {
             original.call(particle);
             return;
         }
         boolean active = TemporalReplayClient.active();
         if (active && TemporalParticleHistory.hold(particle)) return;
-        int ticks = ((ParticleClock) particle).academy$particleTicks();
-        var source = active ? ((TemporalParticleHistory.Access) particle).academy$emitter() : null;
+        int ticks = ParticleClock.class.cast(particle).academy$particleTicks();
+        var source = active ? TemporalParticleHistory.Access.class.cast(particle).academy$emitter() : null;
         var previous = source == null ? null : TemporalParticleHistory.swapEmitter(source);
         try {
             for (int i = 0; i < ticks && particle.isAlive(); i++) original.call(particle);

@@ -1699,8 +1699,10 @@ public final class VectorStructureService {
         var previous = held.previousImpactPose == null ? motion.pose() : held.previousImpactPose;
         held.previousImpactPose = motion.pose();
         var boxes = NativeStructureCollisionBoxes.worldBoxes(local, motion.pose());
-        var impactCenter = union(boxes).minmax(union(NativeStructureCollisionBoxes.worldBoxes(local, previous)))
-                .getCenter();
+        var currentBounds = union(boxes);
+        var previousBounds = union(NativeStructureCollisionBoxes.worldBoxes(local, previous));
+        if (currentBounds == null || previousBounds == null) return;
+        var impactCenter = currentBounds.minmax(previousBounds).getCenter();
         var bounds = StructureImpactSweep.sweptBounds(local, previous, motion.pose(), motion.localCenterOfMass());
         var now = level.getGameTime();
         for (var target : level.getEntities(player, bounds.inflate(0.1))) {

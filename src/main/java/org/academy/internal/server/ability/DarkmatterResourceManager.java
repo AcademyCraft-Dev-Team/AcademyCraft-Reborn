@@ -143,12 +143,16 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
         return create(player, requestedUnits, RESOURCE.occupiedCpPerUnit());
     }
 
+    private @Nullable Player prepareMatterChange(ServerPlayer player, float units) {
+        if (units <= 0.0f || lacksMatterAccess(player)) return null;
+        reconcile(player);
+        return playerDataManager.getData(player.getUUID());
+    }
+
     public boolean create(ServerPlayer player, float requestedUnits, float cpPerUnit) {
         var units = normalizeUnits(requestedUnits);
-        if (units <= 0.0f || lacksMatterAccess(player)) return false;
         var unitCost = creationUnitCost(cpPerUnit, playerCPManager.getAbilityPowerMultiplier(player.getUUID()));
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, units);
         if (data == null) return false;
         var state = data.getDarkmatterState();
         var creatable = Math.min(units,
@@ -168,9 +172,8 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
 
     public boolean consume(ServerPlayer player, float requestedUnits, @Nullable Skill consumer, int iterationTicks) {
         var units = normalizeUnits(requestedUnits);
-        if (units <= 0.0f || consumer == null || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        if (consumer == null) return false;
+        var data = prepareMatterChange(player, units);
         if (data == null) return false;
         var state = data.getDarkmatterState();
         var plan = planConsumption(state.getNaturalMatter(), state.getCreatedMatter(),
@@ -199,9 +202,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
     @Override
     public boolean creditEarnedMatter(ServerPlayer player, float units) {
         var amount = normalizeUnits(units);
-        if (amount <= 0.0f || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, amount);
         if (data == null) return false;
         var state = data.getDarkmatterState();
         var next = state.getNaturalMatter() + amount;
@@ -213,9 +214,7 @@ public final class DarkmatterResourceManager implements AbilitySubsystem, Darkma
 
     public boolean reserve(ServerPlayer player, float units, Skill consumer, int iterationTicks) {
         var amount = normalizeUnits(units);
-        if (amount <= 0.0f || lacksMatterAccess(player)) return false;
-        reconcile(player);
-        var data = playerDataManager.getData(player.getUUID());
+        var data = prepareMatterChange(player, amount);
         if (data == null) return false;
         var state = data.getDarkmatterState();
         if (state.getReservedMatter() + amount > getBaseCapacity(player) + EPSILON) return false;

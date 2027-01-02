@@ -16,6 +16,8 @@ class LayoutCacheTest {
     }
 
     private class CountContainer : AbstractWidgetContainer() {
+        var layoutRequests = 0
+            private set
         var measureCount = 0
             private set
         var onLayoutCount = 0
@@ -26,6 +28,11 @@ class LayoutCacheTest {
             FrameLayoutWidget.LayoutParams(p)
 
         override fun checkLayoutParams(p: WidgetContainer.LayoutParams): Boolean = p is FrameLayoutWidget.LayoutParams
+
+        override fun requestLayout() {
+            layoutRequests++
+            super.requestLayout()
+        }
 
         override fun onMeasure(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
             measureCount++
@@ -94,6 +101,47 @@ class LayoutCacheTest {
 
         c.layout(0f, 0f, 100f, 50f)
         assertEquals(1, c.onLayoutCount, "frame 未变且未重测不应再 onLayout (setFrame 早退)")
+    }
+
+    @Test
+    fun `multiple sizing changes propagate once per measure pass`() {
+        val root = CountContainer()
+        val parent = CountContainer()
+        val first = FillWidget(-1)
+        val second = FillWidget(-1)
+        root.addChild("parent", parent)
+        parent.addChild("first", first)
+        parent.addChild("second", second)
+        root.measure(spec100, spec50)
+        root.layout(0f, 0f, 100f, 50f)
+        val before = root.layoutRequests
+        first.width = 20f
+        first.height = 30f
+        second.width = 33f
+        assertEquals(before + 1, root.layoutRequests)
+        root.measure(spec100, spec50)
+        root.layout(0f, 0f, 100f, 50f)
+        assertEquals(20f to 30f, first.width to first.height)
+        assertEquals(33f, second.width)
+        second.width = 42f
+        assertEquals(before + 2, root.layoutRequests)
+    }
+
+    @Test
+    fun `moving a container updates its frame without laying out its children again`() {
+        val container = CountContainer()
+        val child = FillWidget(-1)
+        container.addChild("child", child)
+        container.measure(spec100, spec50)
+        container.layout(0f, 0f, 100f, 50f)
+        var moved = 0
+        container.postLayout { moved++ }
+        container.layout(40f, 20f, 140f, 70f)
+        assertEquals(1, moved)
+        assertEquals(1, container.onLayoutCount)
+        assertEquals(40f to 20f, child.getAbsoluteX() to child.getAbsoluteY())
+        container.layout(40f, 20f, 141f, 70f)
+        assertEquals(2, container.onLayoutCount)
     }
 
     @Test

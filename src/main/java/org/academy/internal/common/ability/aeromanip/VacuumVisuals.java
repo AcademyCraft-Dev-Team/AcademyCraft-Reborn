@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.aeromanip;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -9,14 +9,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.client.ability.aeromanip.VacuumVisualClient;
-import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 import java.util.*;
 
 /** One following visual per owner; heartbeat renews the lease without replaying particle bursts. */
@@ -59,8 +54,8 @@ public final class VacuumVisuals {
             observers.clear();
         }
     }
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class Update extends Packet<ClientPacketListener, Update> {
+
+    public static final class Update implements Clientbound {
         public final Identifier dimension;
         public final int ownerId;
         public final UUID owner;
@@ -78,7 +73,6 @@ public final class VacuumVisuals {
             this.dimension = dimension; this.ownerId = ownerId; this.owner = owner;
             this.position = position; this.radius = radius; this.active = active;
         }
-        @Override public PacketType<ClientPacketListener, Update> getPacketType() { return PacketTypes.VACUUM_VISUAL.get(); }
     }
     public static final class Client {
         @SubscribePacket public static void receive(Update packet) {

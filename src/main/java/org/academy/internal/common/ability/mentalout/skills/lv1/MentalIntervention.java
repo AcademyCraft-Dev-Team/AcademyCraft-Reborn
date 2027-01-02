@@ -1,51 +1,47 @@
 package org.academy.internal.common.ability.mentalout.skills.lv1;
 
+import org.academy.internal.common.world.damagesource.PvpSetting;
+import org.academy.internal.common.ability.SkillNames;
+import org.academy.internal.common.sounds.SkillSounds;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import org.academy.api.server.ability.MentaloutVisualEffects;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.internal.common.sounds.SkillSounds;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.api.client.resources.R;
+import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
+import org.academy.internal.common.ability.mentalout.control.MentaloutControlContext;
+import org.academy.internal.common.ability.mentalout.control.MentaloutRequestGuard;
+import org.academy.internal.common.ability.mentalout.network.MentaloutRosterPackets;
+import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
+import org.academy.internal.common.ability.mentalout.targeting.MentaloutTargeting;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.api.server.ability.MentaloutVisualEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
-import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.SkillNames;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.mentalout.control.MentaloutControlContext;
-import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
-import org.academy.internal.common.ability.mentalout.resistance.MentalResistanceManager;
-import org.academy.internal.common.ability.mentalout.control.MentaloutRequestGuard;
-import org.academy.internal.common.ability.mentalout.network.MentaloutRosterPackets;
-import org.academy.internal.common.ability.mentalout.targeting.MentaloutTargeting;
-import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.world.damagesource.PvpSetting;
-import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.List;
 import java.util.stream.Collectors;
+
 
 public final class MentalIntervention extends Skill {
     public MentalIntervention() {
@@ -58,6 +54,11 @@ public final class MentalIntervention extends Skill {
                 .maxStacks(Skill.NO_STACK_LIMIT)
                 .devCondition(new DevCondition.LevelCondition(AbilityLevel.LEVEL1))
         );
+    }
+
+    public static double selectionRange(ServerPlayer player) {
+        var milestone = Skills.MENTAL_INTERVENTION.get().getEffectiveProficiencyMilestone(player);
+        return milestone >= 2 ? 24.0 : milestone == 1 ? 20.0 : 16.0;
     }
 
     @Override
@@ -79,15 +80,10 @@ public final class MentalIntervention extends Skill {
     }
 
     @Override
-    public void initServer(@NonNull MinecraftServerContext context) {
+    public void initServer(MinecraftServerContext context) {
         MentalResistanceManager.initServer();
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
         MentaloutRosterPackets.initServer();
-    }
-
-    public static double selectionRange(ServerPlayer player) {
-        var milestone = Skills.MENTAL_INTERVENTION.get().getEffectiveProficiencyMilestone(player);
-        return milestone >= 2 ? 24.0 : milestone == 1 ? 20.0 : 16.0;
     }
 
     public static final class Client {
@@ -108,7 +104,8 @@ public final class MentalIntervention extends Skill {
         }
 
         private static void use() {
-            if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(Skills.MENTAL_INTERVENTION.get())) return;
+            if (ClientUtil.hasScreen() || !AbilitySystemClient.canUseSkill(Skills.MENTAL_INTERVENTION.get()))
+                return;
             MisakaNetworkClient.send(new UsePacket(MentaloutRequestGuard.nextClientSequence()));
         }
 
@@ -120,12 +117,12 @@ public final class MentalIntervention extends Skill {
                 }
 
                 @Override
-                public @NonNull Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public @NonNull Class<Config> getTypeClass() {
+                public Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -137,13 +134,13 @@ public final class MentalIntervention extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(UsePacket packet) {
+        public static void handle(UsePacket packet, ServerReceiveContext received) {
             if (!MentaloutRequestGuard.acceptSkillUse(
-                    packet.getPacketListener(),
+                    received.listener(),
                     MentaloutRequestGuard.SkillUse.MENTAL_INTERVENTION,
                     packet.requestSequence
             )) return;
-            var player = packet.getPacketListener().getPlayer();
+            var player = received.player();
             var skill = Skills.MENTAL_INTERVENTION.get();
             if (!skill.isEnabled(player)) {
                 feedback(player, "message.academy.mentalout.skill_unavailable");
@@ -194,25 +191,10 @@ public final class MentalIntervention extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class UsePacket extends Packet<ServerGamePacketListenerImpl, UsePacket> {
+    public record UsePacket(long requestSequence) implements Serverbound {
         public static final StreamCodec<ByteBuf, UsePacket> CODEC = ByteBufCodecs.LONG.map(
                 UsePacket::new,
-                UsePacket::getRequestSequence
+                UsePacket::requestSequence
         );
-        private final long requestSequence;
-
-        public UsePacket(long requestSequence) {
-            this.requestSequence = requestSequence;
-        }
-
-        public long getRequestSequence() {
-            return requestSequence;
-        }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, UsePacket> getPacketType() {
-            return PacketTypes.MENTAL_INTERVENTION_USE.get();
-        }
     }
 }

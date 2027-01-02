@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.program;
 
+import io.netty.buffer.Unpooled;
 import com.mojang.authlib.GameProfile;
-import io.netty.buffer.ByteBuf;
 import io.netty.channel.embedded.EmbeddedChannel;
 import io.netty.util.ReferenceCountUtil;
 import net.minecraft.network.Connection;
@@ -17,14 +17,12 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.network.ConfigSync;
 import org.misaka.api.common.network.NetworkSystem;
-import org.misaka.api.common.network.packet.Packet;
 import org.misaka.api.common.network.packet.S2CPacket;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 
 /** Registered server player with a real mock Connection; this is not a logged-in game client or TCP peer. */
@@ -32,8 +30,6 @@ public final class CapturedProgramPlayer implements AutoCloseable {
     private static final Set<Class<?>> PROGRAM_PACKETS = Set.of(
             AbilityProgramManager.SyncPacket.class, AbilityProgramManager.ResultPacket.class,
             AbilityProgramManager.RunStatusPacket.class);
-    private static final Field WRAPPER_ID = wrapperField("id");
-    private static final Field WRAPPER_BODY = wrapperField("byteBuf");
     private final ServerPlayer player;
     private final EmbeddedChannel channel;
     private boolean closed;
@@ -89,7 +85,7 @@ public final class CapturedProgramPlayer implements AutoCloseable {
     public EmbeddedChannel channel() { return channel; }
 
     public record Captured(ProgramNetworkMetrics.Kind kind, int misakaId, int payloadBytes,
-                           int envelopeBytes, Packet<?, ?> packet) {}
+                           int envelopeBytes, Object packet) {}
 
     /**
      * Drains actual outbound S2CPacket objects. The sender already executed its real CODEC.
@@ -112,15 +108,16 @@ public final class CapturedProgramPlayer implements AutoCloseable {
                 try {
                     if (++messages > 32768) throw new IllegalStateException("Capture outbound queue exceeded its observation budget");
                     if (!(value instanceof S2CPacket wrapper)) continue;
-                    var body = wrapperBody(wrapper);
+                    var body = Unpooled.buffer();
                     try {
+                        wrapper.write(body);
                         var buffer = body.asReadOnly();
-                        int id = wrapperId(wrapper);
+                        int id = VarInt.read(buffer);
                         int payloadBytes = buffer.readableBytes();
                         int envelopeBytes = payloadBytes + VarInt.getByteSize(id);
                         var type = NetworkSystem.getPacketTypeById(id);
                         if (!packetTypes.contains(type.packetClass())) continue;
-                        var packet = (Packet<?, ?>) type.codec().decode(buffer);
+                        var packet = type.codec().decode(buffer);
                         if (buffer.isReadable()) throw new IllegalStateException("Program capture codec left trailing bytes");
                         bytes += payloadBytes;
                         if (result.size() >= 4096 || bytes > 16 * 1024 * 1024) {
@@ -147,23 +144,5 @@ public final class CapturedProgramPlayer implements AutoCloseable {
                 drain();
             } finally { closed = true; channel.finishAndReleaseAll(); }
         }
-    }
-
-    private static Field wrapperField(String name) {
-        try {
-            var field = S2CPacket.class.getDeclaredField(name);
-            field.setAccessible(true);
-            return field;
-        } catch (ReflectiveOperationException failure) { throw new ExceptionInInitializerError(failure); }
-    }
-
-    private static ByteBuf wrapperBody(S2CPacket packet) {
-        try { return (ByteBuf) WRAPPER_BODY.get(packet); }
-        catch (IllegalAccessException failure) { throw new IllegalStateException(failure); }
-    }
-
-    private static int wrapperId(S2CPacket packet) {
-        try { return WRAPPER_ID.getInt(packet); }
-        catch (IllegalAccessException failure) { throw new IllegalStateException(failure); }
     }
 }

@@ -291,7 +291,7 @@ public final class SubLevelClientSmoke {
         if (!controlMatrixRequested || matrixComplete()) aimAt(minecraft, projection);
         if (Boolean.getBoolean("academy.sublevel.clientBreakProbe") && !breakSeen) {
             if (!breakSent) {
-                if (!SubLevelClientInteraction.attack(minecraft)) {
+                if (!SubLevelClientInteraction.attack(minecraft, 0)) {
                     fail("client SubLevel attack raycast missed");
                     return;
                 }
@@ -314,10 +314,11 @@ public final class SubLevelClientSmoke {
                         minecraft.level, eye, eye.add(view.scale(minecraft.player.blockInteractionRange() + 0.5)));
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_PLACE_RAY eye={} view={} yaw={} pitch={} hit={}",
                         eye, view, minecraft.player.getYRot(), minecraft.player.getXRot(), hit);
-                if (!SubLevelClientInteraction.use(minecraft)) {
+                if (hit == null) {
                     fail("client SubLevel place raycast missed");
                     return;
                 }
+                minecraft.startUseItem();
                 placeSent = true;
                 AcademyCraft.LOGGER.info("CLIENT_SUBLEVEL_PLACE_SENT");
                 return;

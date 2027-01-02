@@ -3,6 +3,7 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.nativebridge.physics.PhysicsBox;
 import org.academy.nativebridge.physics.PhysicsQuaternion;
 import org.academy.nativebridge.physics.PhysicsVector;
@@ -11,17 +12,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Captures real collision geometry from a loaded plot into body-local physics boxes. */
 public final class PlotGeometry {
     public static final int MAX_BOXES = 16_384;
 
     private PlotGeometry() {
     }
 
-    /**
-     * Boxes retain the structure's stable local origin, including negative coordinates after
-     * expansion. Changing content bounds must never translate the body or its collision shapes.
-     */
     public static Capture capture(PlotStorage storage, PlotPos plot, AABB localBounds) {
         Objects.requireNonNull(storage, "storage");
         Objects.requireNonNull(plot, "plot");
@@ -48,8 +44,9 @@ public final class PlotGeometry {
                 for (int z = minZ; z < maxZ; z++) {
                     position.set(x, y, z);
                     var state = storage.blockState(plot, position);
-                    if (state.isAir() || !state.isCollisionShapeFullBlock(storageLevel,
-                            storage.worldPosition(plot, position))) {
+                    var world = storage.worldPosition(plot, position);
+                    if (state.isAir() || !state.isCollisionShapeFullBlock(storageLevel, world)
+                            || ErodedBlocks.at(storageLevel, world) != null) {
                         full = false;
                         break;
                     }
@@ -87,8 +84,7 @@ public final class PlotGeometry {
                 }
             }
         }
-        // Preserve the exact collision-shape union, while removing unnecessary
-        // partitions even for small and irregular structures.
+
         return new Capture(TerrainSectionGeometry.merge(boxes), blocks);
     }
 

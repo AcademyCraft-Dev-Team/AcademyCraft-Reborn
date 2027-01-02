@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
@@ -12,7 +14,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
@@ -55,16 +56,11 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportSync;
 import org.academy.internal.common.ability.teleport.targeting.TeleportTargeting;
 import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
 import org.academy.internal.common.attribute.PlayerAttributeRuntime;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SoundEvents;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
@@ -264,8 +260,8 @@ public final class Flashing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.FLASHING.get();
             skill.toggle(player);
             ControlSovereignty.maintain(player, skill.getKey(), skill.isEnabled(player));
@@ -277,8 +273,8 @@ public final class Flashing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleDash(DashPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleDash(DashPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.FLASHING.get();
             if (!skill.isEnabled(player)) return;
             if (skill.hasProficiencyMilestone(player, 3)) {
@@ -645,22 +641,15 @@ public final class Flashing extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.FLASHING_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class DashPacket extends Packet<ServerGamePacketListenerImpl, DashPacket> {
+    public static final class DashPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, DashPacket> CODEC = ByteBufCodecs.VAR_INT.map(
                 ordinal -> new DashPacket(Direction.values()[Mth.clamp(
                         ordinal, 0, Direction.values().length - 1)]),
@@ -670,11 +659,6 @@ public final class Flashing extends Skill {
 
         public DashPacket(Direction direction) {
             this.direction = direction;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, DashPacket> getPacketType() {
-            return PacketTypes.FLASHING_DASH.get();
         }
     }
 }

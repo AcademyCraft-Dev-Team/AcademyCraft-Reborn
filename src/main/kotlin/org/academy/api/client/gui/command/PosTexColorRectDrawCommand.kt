@@ -1,13 +1,14 @@
 package org.academy.api.client.gui.command
 
-import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.vertex.PoseStack
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import org.academy.api.client.gui.render.VertexWriter
 import org.academy.api.client.render.TextureBinding
 import org.academy.api.client.render.UniformPayload
 import org.joml.Vector3f
 
 abstract class PosTexColorRectDrawCommand : DrawCommand {
+    protected open val premultiplied = false
     protected val width: Float
     protected val height: Float
     protected val u0: Float
@@ -26,9 +27,6 @@ abstract class PosTexColorRectDrawCommand : DrawCommand {
     protected val green: Float
     protected val blue: Float
     protected val alpha: Float
-
-    /** 预乘 alpha 管线 (如物品图标): rgb 已乘 alpha, 淡出时须连 rgb 一起缩放. */
-    protected open val premultiplied: Boolean = false
 
     protected constructor(
         pipeline: RenderPipeline,
@@ -96,11 +94,12 @@ abstract class PosTexColorRectDrawCommand : DrawCommand {
 
     override fun generateVertices(writer: VertexWriter, pose: PoseStack.Pose, alphaMul: Float) {
         val matrix = pose.pose()
-        val rgbMul = if (premultiplied) alphaMul else 1.0f
-        val r = (red * rgbMul * 255.0f).toInt()
-        val g = (green * rgbMul * 255.0f).toInt()
-        val b = (blue * rgbMul * 255.0f).toInt()
-        val a = (alpha * alphaMul * 255.0f).toInt()
+        val opacity = alpha * alphaMul
+        val colorScale = if (premultiplied) opacity * 255f else 255f
+        val r = (red * colorScale).toInt()
+        val g = (green * colorScale).toInt()
+        val b = (blue * colorScale).toInt()
+        val a = (opacity * 255.0f).toInt()
         val dest = Vector3f()
 
         writer.beginVertex()

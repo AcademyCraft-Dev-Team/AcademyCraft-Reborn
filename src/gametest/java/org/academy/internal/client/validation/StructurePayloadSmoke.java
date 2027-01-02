@@ -1,5 +1,8 @@
 package org.academy.internal.client.validation;
 
+import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
+import org.academy.internal.common.sublevel.SubLevelQueries;
+import net.minecraft.world.level.ClipContext;
 import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -14,7 +17,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -40,7 +42,6 @@ import org.academy.internal.common.structure.StructureBackendRouter;
 import org.academy.internal.common.structure.transaction.*;
 import org.academy.internal.common.structure.upgrade.lifecycle.*;
 import org.academy.internal.common.sublevel.SubLevelId;
-import org.academy.internal.common.sublevel.SubLevelInteractionService;
 import org.academy.internal.common.sublevel.SubLevelServer;
 import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.world.damagesource.DestroyBlocksSetting;
@@ -124,8 +125,12 @@ public final class StructurePayloadSmoke {
 
     private static void verifyNativeMenu(BlockPos local) {
         var entity = liveEntity(local);
-        var id = new SubLevelId(reference.id());
-        var hit = StructureSpaces.resolve(player.level().getServer(), reference).orElseThrow().pose().localToWorldPoint(Vec3.atCenterOf(local));
+        var pose = StructureSpaces.resolve(player.level().getServer(), reference).orElseThrow().pose();
+        var center = Vec3.atCenterOf(local);
+        var eye = pose.localToWorldPoint(center.add(0, 2.5, 0));
+        player.connection.teleport(eye.x, eye.y - player.getEyeHeight(), eye.z, 0, 90);
+        var hit = SubLevelQueries.raycast(player.level(), eye, pose.localToWorldPoint(center), ClipContext.Block.OUTLINE).orElseThrow();
+        var interactions = SubLevelEnhancementBootstrap.INTERACTIONS;
         BlockEntity partner = null;
         if (entity.getBlockState().getBlock() instanceof ChestBlock && entity.getBlockState().getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
             partner = liveEntity(ChestBlock.getConnectedBlockPos(local, entity.getBlockState()));
@@ -133,13 +138,13 @@ public final class StructurePayloadSmoke {
         var lockOwner = UUID.randomUUID();
         if (partner != null) {
             PayloadIsolation.lock((ServerLevel) partner.getLevel(), List.of(partner.getBlockPos()), lockOwner);
-            check(SubLevelInteractionService.useBlock(player.level().getServer(), id,
-                    local, Direction.UP, hit, player, InteractionHand.MAIN_HAND) == InteractionResult.FAIL,
+            check(interactions.use(player, new StructureInteractionController.ActionRequest(
+                    interactions.nextRequestId(), hit, InteractionHand.MAIN_HAND)).status() == StructureInteractionController.ActionStatus.REJECTED,
                     "double chest opened through its locked other half");
             PayloadIsolation.release(player.level().getServer(), lockOwner);
         }
-        check(SubLevelInteractionService.useBlock(player.level().getServer(), id,
-                local, Direction.UP, hit, player, InteractionHand.MAIN_HAND).consumesAction(), "native menu did not open");
+        check(interactions.use(player, new StructureInteractionController.ActionRequest(
+                    interactions.nextRequestId(), hit, InteractionHand.MAIN_HAND)).status() == StructureInteractionController.ActionStatus.APPLIED, "native menu did not open");
         check(player.containerMenu != player.inventoryMenu && player.containerMenu.stillValid(player), "native menu is invalid");
         check(player.containerMenu.getSlot(0).getItem().getCount() == 19, "native menu lost inventory");
         var guarded = partner == null ? entity : partner;

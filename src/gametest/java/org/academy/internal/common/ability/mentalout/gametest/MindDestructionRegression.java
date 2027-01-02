@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.mentalout.gametest;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -252,8 +253,7 @@ final class MindDestructionRegression {
 
     private static void input(ServerPlayer player, long sequence, int mask) {
         var packet = new MentalResistanceManager.InputPacket(sequence, mask);
-        packet.setPacketListener(player.connection);
-        MentalResistanceManager.Server.input(packet);
+        MentalResistanceManager.Server.input(packet, new ServerReceiveContext(player.connection));
     }
 
     private static Map<?, ?> effects() { return (Map<?, ?>) Objects.requireNonNull(value(MindDestruction.class, "ACTIVE")); }

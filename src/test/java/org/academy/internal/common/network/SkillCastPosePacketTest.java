@@ -1,12 +1,11 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.junit.jupiter.api.Test;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
@@ -157,9 +156,8 @@ class SkillCastPosePacketTest {
 
     @Test
     void retainsClientRegistration() throws IOException {
-        assertEquals(ThreadType.CLIENT, SkillCastPosePacket.class.getAnnotation(PacketTarget.class).value());
+        assertTrue(Clientbound.class.isAssignableFrom(SkillCastPosePacket.class));
 
-        // Inspect the deferred registration without booting a NeoForge game instance.
         var packetTypes = new ClassNode();
         try (var bytecode = PacketTypes.class.getResourceAsStream("PacketTypes.class")) {
             assertNotNull(bytecode);
@@ -171,12 +169,14 @@ class SkillCastPosePacketTest {
             if (instruction instanceof LdcInsnNode id && "skill_cast_pose".equals(id.cst)
                     && id.getPrevious() instanceof FieldInsnNode registry && registry.getOpcode() == Opcodes.GETSTATIC
                     && registry.name.equals("PACKET_TYPES")
-                    && id.getNext() instanceof InvokeDynamicInsnNode factory
-                    && factory.getNext() instanceof MethodInsnNode register && register.name.equals("register")
+                    && id.getNext() instanceof LdcInsnNode type
+                    && org.objectweb.asm.Type.getType(SkillCastPosePacket.class).equals(type.cst)
+                    && type.getNext() instanceof InvokeDynamicInsnNode factory
+                    && factory.getNext() instanceof MethodInsnNode register && register.name.equals("clientbound")
                     && register.getNext() instanceof FieldInsnNode holder && holder.getOpcode() == Opcodes.PUTSTATIC
                     && holder.name.equals("SKILL_CAST_POSE")) return;
         }
-        fail("Missing skill_cast_pose deferred registration");
+        fail("Missing skill_cast_pose clientbound registration");
     }
 
     private static void assertRejected(int entityId, int poseOrdinal, int flags, int duration, float roll) {

@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.LightCoordsUtil;
 import org.academy.AcademyCraft;
 import org.academy.api.client.compatibility.IrisIntegration;
+import org.academy.api.client.render.AvatarBackPose;
 import org.academy.api.client.render.MatrixStack;
 import org.academy.api.client.render.Render;
 import org.joml.Matrix4fc;
@@ -50,7 +51,12 @@ public final class WorldLineOverlayPass {
     }
 
     public static void beginEntities() {
+        AvatarBackPose.clear();
         collectingEntities = !IrisIntegration.isRenderingShadowPass();
+    }
+
+    public static boolean collectingEntities() {
+        return collectingEntities;
     }
 
     public static boolean endEntities() {

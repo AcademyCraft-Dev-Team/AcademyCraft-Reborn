@@ -4,31 +4,27 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.common.network.PacketTypes;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
 
 import java.util.BitSet;
 import java.util.Locale;
 import java.util.WeakHashMap;
 
-/** A short-lived in-game keyboard snapshot, scoped to an active program user's connection. */
 public final class ProgramKeyState {
     public static final int LAST_KEY = 348;
     public static final int SNAPSHOT_BYTES = (LAST_KEY + 8) / 8;
     private static final long EXPIRY_TICKS = 50;
     private static final WeakHashMap<ServerPlayer, Snapshot> STATES = new WeakHashMap<>();
 
-    private ProgramKeyState() {}
+    private ProgramKeyState() {
+    }
 
     static void accept(ServerPlayer player, byte[] keys) {
         var tick = player.level().getGameTime();
         var old = STATES.get(player);
-        if (old != null && old.tick() == tick) return;
-        STATES.put(player, new Snapshot(BitSet.valueOf(keys), tick));
+        var down = BitSet.valueOf(keys);
+        if (old != null && old.tick() == tick && old.keys().equals(down)) return;
+        STATES.put(player, new Snapshot(down, tick));
     }
 
     public static boolean down(ServerPlayer player, String requested) {
@@ -93,8 +89,7 @@ public final class ProgramKeyState {
         };
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class InputPacket extends Packet<ServerGamePacketListenerImpl, InputPacket> {
+    public static final class InputPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, InputPacket> CODEC = ByteBufCodecs.byteArray(SNAPSHOT_BYTES)
                 .map(InputPacket::new, packet -> packet.keys);
         private final byte[] keys;
@@ -107,12 +102,8 @@ public final class ProgramKeyState {
         byte[] keys() {
             return keys;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, InputPacket> getPacketType() {
-            return PacketTypes.ABILITY_PROGRAM_KEYS.get();
-        }
     }
 
-    private record Snapshot(BitSet keys, long tick) {}
+    private record Snapshot(BitSet keys, long tick) {
+    }
 }

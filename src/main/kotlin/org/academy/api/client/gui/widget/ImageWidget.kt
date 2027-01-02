@@ -1,5 +1,6 @@
 package org.academy.api.client.gui.widget
 
+import org.academy.api.client.gui.texture.GpuTextureViewSource
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.textures.FilterMode
 import com.mojang.blaze3d.textures.GpuSampler
@@ -9,48 +10,118 @@ import net.minecraft.util.ARGB
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.ImageDrawCommand
 import org.academy.api.client.gui.render.Canvas
-import org.academy.api.client.gui.texture.GpuTextureViewSource
+import org.academy.api.client.gui.render.LocalDrawing
 import org.academy.api.client.gui.texture.IdentifierTextureSource
 import org.academy.api.client.gui.texture.TextureSource
 
 open class ImageWidget : AbstractWidget {
+    internal override fun canReuseDrawing(drawing: LocalDrawing, backgroundKey: Long, foregroundKey: Long): Boolean {
+        if (!super.canReuseDrawing(drawing, backgroundKey, foregroundKey)) return false
+        val source = textureSource as? IdentifierTextureSource ?: return false
+        val view = drawing.ops.singleOrNull()?.command?.textures?.singleOrNull()?.view ?: return false
+        return source.isCurrent(view)
+    }
+
+    protected open val stableImage get() = javaClass == ImageWidget::class.java
+
+    override val canRecordLocally
+        get() = stableImage && textureSource is IdentifierTextureSource && background == null && foreground == null
+
     var textureSource: TextureSource? = null
         set(value) {
             if (field === value) return
             field?.close()
             field = value
-            requestLayout()
+            invalidate()
         }
 
     var sampler: GpuSampler? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
     var u0: Float = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var v0: Float = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
     var u1: Float = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var v1: Float = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
     var u2: Float = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var v2: Float = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
     var u3: Float = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var v3: Float = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
     var red: Float = 1.0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var green: Float = 1.0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
     var blue: Float = 1.0f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
     constructor()
 
-    constructor(textureView: GpuTextureView?) {
-        this.textureSource = GpuTextureViewSource(textureView)
-    }
+    constructor(textureView: GpuTextureView?) : this(textureView?.let { GpuTextureViewSource(it) })
 
-    constructor(textureIdentifier: Identifier?) {
-        this.textureSource = textureIdentifier?.let { IdentifierTextureSource(it) }
-    }
+    constructor(textureIdentifier: Identifier?) : this(textureIdentifier?.let { IdentifierTextureSource(it) })
 
-    private var lastResolvedView: GpuTextureView? = null
+    constructor(textureSource: TextureSource?) {
+        this.textureSource = textureSource
+    }
 
     private fun effectiveSampler(): GpuSampler {
         sampler?.let { return it }
@@ -58,16 +129,11 @@ open class ImageWidget : AbstractWidget {
         return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
     }
 
-    override fun renderInternal(context: Canvas) {
+    override fun drawLocal(context: Canvas) {
         background?.draw(context, this)
         val source = textureSource ?: return
         val textureView = source.getTextureView()
         if (textureView == null || textureView.isClosed) return
-
-        if (textureView !== lastResolvedView) {
-            lastResolvedView = textureView
-            invalidate()
-        }
 
         val lp = layoutParams
         val paddedWidth = width - lp.paddingLeft - lp.paddingRight
@@ -75,14 +141,14 @@ open class ImageWidget : AbstractWidget {
 
         if (paddedWidth <= 0 || paddedHeight <= 0) return
 
-        val finalAlpha = alpha * context.accumulatedAlpha
+        val finalAlpha = context.accumulatedAlpha
 
         context.pose().pushPose()
         run {
             context.pose().translate(lp.paddingLeft, lp.paddingTop)
             val command = generateDrawCommand(
                 textureView, effectiveSampler(), paddedWidth, paddedHeight, u0, v0, u1, v1, u2, v2, u3, v3,
-                this.red, green, blue, finalAlpha
+                red, green, blue, finalAlpha
             )
             context.submit(command)
         }
@@ -108,13 +174,9 @@ open class ImageWidget : AbstractWidget {
     fun setSampler(sampler: GpuSampler?): ImageWidget {
         if (this.sampler != sampler) {
             this.sampler = sampler
-            invalidate()
         }
         return this
     }
-
-    /** 当前源为 Identifier 源时返回其标识, 否则 null. */
-    fun getTextureLocation(): Identifier? = (textureSource as? IdentifierTextureSource)?.getIdentifier()
 
     fun setTextureSource(source: TextureSource?): ImageWidget {
         textureSource = source
@@ -145,7 +207,6 @@ open class ImageWidget : AbstractWidget {
 
             this.u3 = u3
             this.v3 = v3
-            invalidate()
         }
         return this
     }
@@ -155,7 +216,6 @@ open class ImageWidget : AbstractWidget {
             this.red = red
             this.green = green
             this.blue = blue
-            invalidate()
         }
         return this
     }
@@ -173,7 +233,6 @@ open class ImageWidget : AbstractWidget {
             red = value
             green = value
             blue = value
-            invalidate()
         }
         return this
     }
@@ -184,6 +243,24 @@ open class ImageWidget : AbstractWidget {
             u1 = 1f - v1, v1 = u1,
             u2 = 1f - v2, v2 = u2,
             u3 = 1f - v3, v3 = u3
+        )
+    }
+
+    fun flipUvU(): ImageWidget {
+        return setUv(
+            u0 = u3, v0 = v0,
+            u1 = u2, v1 = v1,
+            u2 = u1, v2 = v2,
+            u3 = u0, v3 = v3
+        )
+    }
+
+    fun flipUvV(): ImageWidget {
+        return setUv(
+            u0 = u0, v0 = v1,
+            u1 = u1, v1 = v0,
+            u2 = u2, v2 = v3,
+            u3 = u3, v3 = v2
         )
     }
 }

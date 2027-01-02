@@ -1,43 +1,35 @@
 package org.academy.internal.client.terminal
 
 import net.minecraft.network.chat.Component
-import net.neoforged.neoforge.client.network.ClientPacketDistributor
 import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.StateListDrawable
+import org.academy.api.client.gui.dsl.add
+import org.academy.api.client.gui.dsl.column
+import org.academy.api.client.gui.dsl.frame
+import org.academy.api.client.gui.dsl.lp
+import org.academy.api.client.gui.dsl.nextChildName
+import org.academy.api.client.gui.dsl.scrollBar
+import org.academy.api.client.gui.dsl.scrollPanel
 import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.gui.layout.Gravity
-import org.academy.api.client.gui.layout.Orientation
-import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.UiScreen
 import org.academy.api.client.gui.text.model.Ellipsize
-import org.academy.api.client.gui.widget.ButtonWidget
-import org.academy.api.client.gui.widget.FillWidget
-import org.academy.api.client.gui.widget.FrameLayoutWidget
-import org.academy.api.client.gui.widget.LinearLayoutWidget
-import org.academy.api.client.gui.widget.ScrollBarWidget
-import org.academy.api.client.gui.widget.ScrollPanelWidget
-import org.academy.api.client.gui.widget.TextInputWidget
-import org.academy.api.client.gui.widget.TextWidget
-import org.academy.api.client.gui.widget.ToggleButtonWidget
-import org.academy.api.client.gui.widget.Widget
+import org.academy.api.client.gui.widget.*
 import org.academy.api.server.time.TemporalTimeline
-import org.academy.internal.common.network.ControlTerminalPackets.Action
-import org.academy.internal.common.network.ControlTerminalPackets.Ai
-import org.academy.internal.common.network.ControlTerminalPackets.Mode
-import org.academy.internal.common.network.ControlTerminalPackets.Operation
-import org.academy.internal.common.network.ControlTerminalPackets.Options
-import org.academy.internal.common.network.ControlTerminalPackets.Request
-import org.academy.internal.common.network.ControlTerminalPackets.Result
-import org.academy.internal.common.network.ControlTerminalPackets.RewindRequest
-import org.academy.internal.common.network.ControlTerminalPackets.RewindState
-import org.academy.internal.common.network.ControlTerminalPackets.Scope
-import org.academy.internal.common.network.ControlTerminalPackets.State
-import org.academy.internal.common.network.ControlTerminalPackets.Timeline
+import org.academy.internal.common.network.ControlTerminalPackets.*
+import org.misaka.MisakaNetworkClient
 import java.math.BigDecimal
-import java.util.Locale
+import java.util.*
 import kotlin.math.min
 
-class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("item.academy.academy_control_terminal")) {
+class ControlTerminalScreen(initial: State) :
+    UiScreen(Component.translatable("item.academy.academy_control_terminal")) {
+    private companion object {
+        const val PANEL_HEIGHT = 192f
+        const val BODY_TOP = 30f
+        const val COMMAND_HEIGHT = 18f
+    }
+
     private var state = initial
     private var mode = initial.mode()
     private var ai = initial.ai()
@@ -77,7 +69,7 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         super.tick()
         if (mode == Mode.REWIND && ++statusTicks >= 10) {
             statusTicks = 0
-            ClientPacketDistributor.sendToServer(RewindRequest(Operation.STATUS, Options.DEFAULT, null))
+            MisakaNetworkClient.send(RewindRequest.CHANNEL, RewindRequest(Operation.STATUS, Options.DEFAULT, null))
         }
     }
 
@@ -94,7 +86,8 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         }
         rewind = next
         if (previous == null || previous.selected() != next.selected() ||
-            previous.timelines().map { it.id() } != next.timelines().map { it.id() }) {
+            previous.timelines().map { it.id() } != next.timelines().map { it.id() }
+        ) {
             rebuild()
         } else {
             updateStatus(next.timelines().find { it.id() == next.selected() })
@@ -120,11 +113,14 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         root.clearChildren()
         val panelWidth = min(384f, width - 12f)
         contentWidth = panelWidth - 112f
-        panel = FrameLayoutWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().size(panelWidth, 192f).gravity(Gravity.CENTER)
+        panel = root.frame("terminal") {
+            lp {
+                size(panelWidth, PANEL_HEIGHT)
+                gravity(Gravity.CENTER)
+            }
         }
-        root.addChild("terminal", panel)
-        put(panel, FillWidget(0x80000000.toInt()), 0f, 0f, panelWidth, 192f)
+
+        put(panel, FillWidget(0x80000000.toInt()), 0f, 0f, panelWidth, PANEL_HEIGHT)
         put(panel, FillWidget(0xB0FFFFFF.toInt()), 8f, 23f, panelWidth - 16, 1f)
         put(panel, FillWidget(0x55FFFFFF), 105f, 29f, 1f, 139f)
         put(panel, FillWidget(0x55FFFFFF), 8f, 172f, panelWidth - 16, 1f)
@@ -144,7 +140,7 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
             }, 8f, 32f + index * 23f, 92f, 19f)
         }
         body = FrameLayoutWidget()
-        put(panel, body, 112f, 30f, contentWidth - 8f, 136f)
+        put(panel, body, 112f, BODY_TOP, contentWidth - 8f, 136f)
         feedback = text("", 0xAEE9FFFF.toInt())
         put(panel, feedback, 112f, 174f, contentWidth - 8f, 15f)
         when (mode) {
@@ -167,6 +163,7 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
                 operate(Operation.APPLY)
             }, i * (third + 4f), 0f, third, 18f)
         }
+
         toggle("rewind.world", 22f, profile == TemporalTimeline.Profile.WORLD, w - third - 66f) {
             profile = if (it) TemporalTimeline.Profile.WORLD else TemporalTimeline.Profile.MOTION
             operate(Operation.APPLY)
@@ -201,7 +198,10 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         for (direction in listOf(-1, 1)) {
             val cycle = button(if (direction < 0) "<" else ">", false) {
                 val next = if (index < 0 && direction < 0) lines.lastIndex else (index + direction).mod(lines.size)
-                ClientPacketDistributor.sendToServer(RewindRequest(Operation.SELECT, state.options(), lines[next].id()))
+                MisakaNetworkClient.send(
+                    RewindRequest.CHANNEL,
+                    RewindRequest(Operation.SELECT, state.options(), lines[next].id())
+                )
             }
             cycle.available(lines.isNotEmpty() && (line == null || lines.size > 1))
             put(body, cycle, if (direction < 0) 0f else w - 18f, 73f, 18f, 18f)
@@ -224,15 +224,19 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
     }
 
     private fun updateStatus(line: Timeline?) {
-        status.text = if (line == null) "" else Component.translatable("screen.academy.control_terminal.rewind.status",
-            label("rewind.status.${line.mode().name.lowercase(Locale.ROOT)}"), line.available(), line.skipped()).string
+        status.text = if (line == null) "" else Component.translatable(
+            "screen.academy.control_terminal.rewind.status",
+            label("rewind.status.${line.mode().name.lowercase(Locale.ROOT)}"), line.available(), line.skipped()
+        ).string
         for ((action, control) in playback) {
-            control.available(line != null && when (action) {
-                Operation.REWIND -> line.available() > 0
-                Operation.PAUSE -> line.mode() != TemporalTimeline.Mode.PAUSED
-                Operation.RESUME -> line.mode() != TemporalTimeline.Mode.RECORDING
-                else -> true
-            })
+            control.available(
+                line != null && when (action) {
+                    Operation.REWIND -> line.available() > 0
+                    Operation.PAUSE -> line.mode() != TemporalTimeline.Mode.PAUSED
+                    Operation.RESUME -> line.mode() != TemporalTimeline.Mode.RECORDING
+                    else -> true
+                }
+            )
         }
     }
 
@@ -249,7 +253,7 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
             }
             values
         } else state.options()
-        ClientPacketDistributor.sendToServer(RewindRequest(action, options, state.selected()))
+        MisakaNetworkClient.send(RewindRequest.CHANNEL, RewindRequest(action, options, state.selected()))
     }
 
     private fun timePage() {
@@ -285,14 +289,15 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
             input(newFaction, label("faction_name"), 32, 0f, 65f, col) { newFaction = it }
             command(label("create"), 65f, col + 4f, col) { request(Action.ADD_FACTION, factionName = newFaction) }
             val available = contentWidth - 8f
-            command((faction.ifEmpty { label("no_faction") }) + "  ▾", 86f, 0f, available - 62f) {
+            val buttonY = 86f
+            command((faction.ifEmpty { label("no_faction") }) + "  ▾", buttonY, 0f, available - 62f) {
                 dropdown = !dropdown
                 rebuild()
             }
-            command(label("delete"), 86f, available - 58f, 58f) {
+            command(label("delete"), buttonY, available - 58f, 58f) {
                 if (faction.isNotEmpty()) request(Action.DELETE_FACTION, factionName = faction)
             }
-            if (dropdown) choices(listOf("") + state.factions(), 104f, available - 62f, 62f) {
+            if (dropdown) choices(listOf("") + state.factions(), faction, buttonY, available - 62f, 62f) {
                 faction = it
                 dropdown = false
                 configure()
@@ -335,7 +340,9 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
             val start = index * (col + 4f)
             put(body, text(axis, 0xBBFFFFFF.toInt()), start, 23f, 12f, 15f)
             input(listOf(x, y, z)[index], axis, 24, start + 12f, 23f, col - 12f) {
-                when (index) { 0 -> x = it; 1 -> y = it; else -> z = it }
+                when (index) {
+                    0 -> x = it; 1 -> y = it; else -> z = it
+                }
             }
         }
         input(target, label("teleport_subject"), 80, 0f, 47f, available)
@@ -350,38 +357,66 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         command(label("follow"), 100f, available - 64f, 64f) {
             if (destination.isNotBlank()) request(Action.FOLLOW, destination)
         }
-        if (dropdown) choices(state.dimensions().map { it.toString() }, 18f, available, 75f) {
+        if (dropdown) choices(state.dimensions().map { it.toString() }, dimension, 0f, available, 75f) {
             dimension = it
             dropdown = false
             rebuild()
         }
     }
 
-    private fun choices(values: List<String>, y: Float, w: Float, maxHeight: Float, choose: (String) -> Unit) {
+    private fun choices(
+        values: List<String>, selected: String, buttonY: Float, w: Float, maxHeight: Float, choose: (String) -> Unit
+    ) {
         if (values.isEmpty()) return
         val totalHeight = 16f * values.size
         val visibleHeight = min(maxHeight, totalHeight)
         val listWidth = if (totalHeight > visibleHeight) w - 5f else w
-        val list = LinearLayoutWidget().apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().size(listWidth, totalHeight)
-        }
-        for (value in values) {
-            val option = button(value.ifEmpty { label("no_faction") }, value == dimension || value == faction) {
-                choose(value)
+        val below = BODY_TOP + buttonY + COMMAND_HEIGHT
+        val top = if (below + visibleHeight <= PANEL_HEIGHT) below else BODY_TOP + buttonY - visibleHeight
+        panel.frame("choices") {
+            lp {
+                size(w, visibleHeight)
+                margin(112f, top, 0f, 0f)
             }
-            option.layoutParams = LinearLayoutWidget.LayoutParams().size(listWidth, 16f)
-            list.addChild("option${list.children.size}", option)
+
+            background = ColorDrawable(0xFF18191B.toInt())
+
+            val scroll = scrollPanel {
+                lp {
+                    size(listWidth, visibleHeight)
+                }
+
+                column("content") {
+                    lp {
+                        size(listWidth, totalHeight)
+                    }
+
+                    boundedRowHeight = 16f
+                    targetedMouseMove = true
+
+                    for ((index, value) in values.withIndex()) {
+                        val label = value.ifEmpty { label("no_faction") }
+                        add("option$index", button(label, value == selected) { choose(value) }) {
+                            lp {
+                                size(listWidth, 16f)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (listWidth != w) {
+                scrollBar(scroll) {
+                    lp {
+                        size(5f, visibleHeight)
+                        marginLeft(listWidth)
+                    }
+
+                    setThumbColor(0x99FFFFFF.toInt())
+                    setTrackColor(0x24FFFFFF)
+                }
+            }
         }
-        val scroll = ScrollPanelWidget().apply { setContent(list) }
-        val menu = FrameLayoutWidget().apply { background = ColorDrawable(0xFF18191B.toInt()) }
-        put(menu, scroll, 0f, 0f, listWidth, visibleHeight)
-        if (listWidth != w) {
-            put(menu, ScrollBarWidget(scroll, Orientation.VERTICAL).apply {
-                setThumbColor(0x99FFFFFF.toInt())
-                setTrackColor(0x24FFFFFF)
-            }, listWidth, 0f, 5f, visibleHeight)
-        }
-        put(panel, menu, 112f, 30f + y, w, visibleHeight)
     }
 
     private fun row(name: String, value: String, y: Float) {
@@ -389,7 +424,13 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         put(body, text(value), 70f, y, contentWidth - 78f, 17f)
     }
 
-    private fun toggle(key: String, y: Float, checked: Boolean, width: Float = contentWidth - 9f, changed: (Boolean) -> Unit) {
+    private fun toggle(
+        key: String,
+        y: Float,
+        checked: Boolean,
+        width: Float = contentWidth - 9f,
+        changed: (Boolean) -> Unit
+    ) {
         put(body, text(label(key)), 27f, y, width - 27f, 18f)
         put(body, ToggleButtonWidget().apply {
             isChecked = checked
@@ -400,16 +441,10 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
     }
 
     private fun command(text: String, y: Float, x: Float, w: Float, run: () -> Unit) {
-        put(body, button(text, false, run), x, y, w, 18f)
+        put(body, button(text, false, run), x, y, w, COMMAND_HEIGHT)
     }
 
     private fun button(value: String, selected: Boolean, run: () -> Unit) = ButtonWidget().apply {
-        val caption = text(value).apply {
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-                .marginHorizontal(3f)
-            gravity = Gravity.CENTER
-        }
-        addChild("label", caption)
         background = StateListDrawable().apply {
             setDefault(ColorDrawable(if (selected) 0x62FFFFFF else 0x28FFFFFF))
             addState(Widget.PRESSED, ColorDrawable(0x75FFFFFF))
@@ -417,9 +452,26 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
             addState(Widget.FOCUSED, ColorDrawable(0x50FFFFFF))
         }
         onClickListener = OnClickListener { run() }
+
+        add("label", text(value)) {
+            lp {
+                matchParent()
+                marginHorizontal(3f)
+            }
+
+            gravity = Gravity.CENTER
+        }
     }
 
-    private fun input(value: String, hint: String, limit: Int, x: Float, y: Float, w: Float, changed: (String) -> Unit) {
+    private fun input(
+        value: String,
+        hint: String,
+        limit: Int,
+        x: Float,
+        y: Float,
+        w: Float,
+        changed: (String) -> Unit
+    ) {
         put(body, TextInputWidget(limit).apply {
             text = value
             this.hint = hint
@@ -440,9 +492,13 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         ellipsize = Ellipsize.END
     }
 
-    private fun put(parent: FrameLayoutWidget, widget: Widget, x: Float, y: Float, w: Float, h: Float) {
-        widget.layoutParams = FrameLayoutWidget.LayoutParams().size(w.coerceAtLeast(1f), h).margin(x, y, 0f, 0f)
-        parent.addChild("widget${parent.children.size}", widget)
+    private fun put(parent: FrameLayoutWidget, widget: Widget, left: Float, top: Float, w: Float, h: Float) {
+        parent.add(parent.nextChildName("widget"), widget) {
+            lp {
+                size(w.coerceAtLeast(1f), h)
+                margin(left, top, 0f, 0f)
+            }
+        }
     }
 
     private fun configure(): Boolean {
@@ -453,19 +509,33 @@ class ControlTerminalScreen(initial: State) : UiScreen(Component.translatable("i
         }
         val step = rate.toBigDecimalOrNull()?.movePointRight(2)
         if (step == null || step < BigDecimal.ONE || step > BigDecimal.valueOf(800)
-            || step.stripTrailingZeros().scale() > 0) {
+            || step.stripTrailingZeros().scale() > 0
+        ) {
             if (::feedback.isInitialized) feedback.text = label("invalid_step")
             return false
         }
-        ClientPacketDistributor.sendToServer(Request(Action.CONFIGURE, mode, ai, step.toInt(), drops, group, bypassProtection,
-            faction, "", "", 0.0, 0.0, 0.0))
+        MisakaNetworkClient.send(
+            Request.CHANNEL, Request(
+                Action.CONFIGURE, mode, ai, step.toInt(), drops, group, bypassProtection,
+                faction, "", "", 0.0, 0.0, 0.0
+            )
+        )
         return true
     }
 
-    private fun request(action: Action, subject: String = "", factionName: String = "", position: List<Double> = listOf(0.0, 0.0, 0.0)) {
+    private fun request(
+        action: Action,
+        subject: String = "",
+        factionName: String = "",
+        position: List<Double> = listOf(0.0, 0.0, 0.0)
+    ) {
         if (!configure()) return
-        ClientPacketDistributor.sendToServer(Request(action, mode, ai, 1, drops, group, bypassProtection, factionName,
-            subject, dimension, position[0], position[1], position[2]))
+        MisakaNetworkClient.send(
+            Request.CHANNEL, Request(
+                action, mode, ai, 1, drops, group, bypassProtection, factionName,
+                subject, dimension, position[0], position[1], position[2]
+            )
+        )
     }
 
     private fun label(key: String) = Component.translatable("screen.academy.control_terminal.$key").string

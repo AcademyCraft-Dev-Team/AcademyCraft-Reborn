@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.misaka.api.common.network.NetworkSystem;
 import com.google.gson.GsonBuilder;
 import com.mojang.serialization.MapCodec;
 import io.netty.buffer.ByteBuf;
@@ -24,7 +25,6 @@ import org.academy.api.common.profiler.AcademyProfiler;
 import org.academy.internal.client.validation.PrecisionPerformanceGraphs;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
 import org.jspecify.annotations.NonNull;
-import org.misaka.api.common.network.packet.Packet;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
@@ -53,8 +53,8 @@ public final class ProgramNetworkBenchmarkGameTests {
                 Rotation.NONE, false, 1, 1, false, 16)));
     }
 
-    private record Payload(String name, Packet<?, ?> packet, boolean clientbound) {}
-    private record Observation(int payloadBytes, int envelopeBytes, Packet<?, ?> packet) {}
+    private record Payload(String name, Object packet, boolean clientbound) {}
+    private record Observation(int payloadBytes, int envelopeBytes, Object packet) {}
 
     private static void run(GameTestHelper helper) {
         var report = new LinkedHashMap<String, Object>();
@@ -165,22 +165,22 @@ public final class ProgramNetworkBenchmarkGameTests {
                         30, AbilityProgramManager.ResultCode.REVISION_CONFLICT, null, -1, ProgramVmDiagnostic.NONE), true));
     }
 
-    private static void send(CapturedProgramPlayer peer, Packet<?, ?> packet) {
+    private static void send(CapturedProgramPlayer peer, Object packet) {
         if (packet instanceof AbilityProgramManager.SyncPacket value) ProgramNetworkMetrics.send(peer.player(), value);
         else if (packet instanceof AbilityProgramManager.ResultPacket value) ProgramNetworkMetrics.send(peer.player(), value);
         else throw new IllegalArgumentException("Expected clientbound packet");
     }
-    @SuppressWarnings("unchecked") private static StreamCodec<ByteBuf, Packet<?, ?>> codec(Packet<?, ?> packet) {
-        return (StreamCodec<ByteBuf, Packet<?, ?>>) packet.getPacketType().codec();
+    @SuppressWarnings("unchecked") private static StreamCodec<ByteBuf, Object> codec(Object packet) {
+        return (StreamCodec<ByteBuf, Object>) NetworkSystem.getPacketType(packet.getClass()).codec();
     }
-    private static byte[] encode(Packet<?, ?> packet) {
+    private static byte[] encode(Object packet) {
         return ProgramNetworkMetrics.observeUnprofiled(() -> {
             var buffer = Unpooled.buffer();
             try { codec(packet).encode(buffer, packet); var result = new byte[buffer.readableBytes()]; buffer.readBytes(result); return result; }
             finally { buffer.release(); }
         });
     }
-    private static Observation payloadRoundTrip(Packet<?, ?> packet) {
+    private static Observation payloadRoundTrip(Object packet) {
         var buffer = Unpooled.buffer();
         try { var codec = codec(packet); codec.encode(buffer, packet); int bytes = buffer.readableBytes();
             var decoded = codec.decode(buffer); check(!buffer.isReadable(), "application codec left bytes");

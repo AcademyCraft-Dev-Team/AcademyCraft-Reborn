@@ -1,5 +1,6 @@
 package org.academy.internal.client.validation;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -197,8 +198,7 @@ final class SubLevelDirectSkillSmoke {
             require(runtime.rotate(id, 90), "cannot rotate retained jet");
             direction = runtime.get(id).orElseThrow().pose().localToWorldDirection(new Vec3(0, 0, 1));
             var activate = new HighSpeedJet.ActivatePacket(false);
-            activate.setPacketListener(player.connection);
-            HighSpeedJet.Server.handleActivate(activate);
+            HighSpeedJet.Server.handleActivate(activate, new ServerReceiveContext(player.connection));
             require(nozzle.activeTicks() > 0, "jet activation packet rejected retained structure nozzle");
             target.discard();
             advance();
@@ -220,11 +220,9 @@ final class SubLevelDirectSkillSmoke {
             kineticEarlyPressChecked = false;
             aim(player, Vec3.atCenterOf(seed));
             var press = KineticThrow.PressPacket.INSTANCE;
-            press.setPacketListener(player.connection);
-            KineticThrow.Server.handlePress(press);
+            KineticThrow.Server.handlePress(press, new ServerReceiveContext(player.connection));
             var release = KineticThrow.ReleasePacket.INSTANCE;
-            release.setPacketListener(player.connection);
-            KineticThrow.Server.handleRelease(release);
+            KineticThrow.Server.handleRelease(release, new ServerReceiveContext(player.connection));
             require(VectorStructureService.diagnostic(player).isPresent(), "kinetic charge/release packet rejected");
             start = null;
             advance();
@@ -250,8 +248,7 @@ final class SubLevelDirectSkillSmoke {
                     requireForeignActorRejected(player, center);
                     aim(player, center);
                     var earlyPress = KineticThrow.PressPacket.INSTANCE;
-                    earlyPress.setPacketListener(player.connection);
-                    KineticThrow.Server.handlePress(earlyPress);
+                    KineticThrow.Server.handlePress(earlyPress, new ServerReceiveContext(player.connection));
                     var afterPress = VectorStructureService.diagnostic(player).orElseThrow();
                     require(reference.equals(afterPress.reference()) && !afterPress.flying()
                                     && afterPress.stage() == VectorStructureService.Stage.LIFTING,
@@ -279,8 +276,7 @@ final class SubLevelDirectSkillSmoke {
                     "kinetic H aim did not resolve its held SubLevel: eye=" + eye + " look=" + player.getLookAngle()
                             + " center=" + center + " range=" + range + " ray=" + lookedAt);
             var press = KineticThrow.PressPacket.INSTANCE;
-            press.setPacketListener(player.connection);
-            KineticThrow.Server.handlePress(press);
+            KineticThrow.Server.handlePress(press, new ServerReceiveContext(player.connection));
             require(VectorStructureService.diagnostic(player).orElseThrow().flying(),
                     "kinetic H-press packet rejected held SubLevel");
             start = center;
@@ -352,8 +348,7 @@ final class SubLevelDirectSkillSmoke {
                 require(StructureQueries.validate(level, eye, end, hit, ClipContext.Block.COLLIDER).succeeded(),
                         "collision validation rejected the visible retained body");
                 var pull = MagnetManipulation.MoveStartPacket.TARGET_TO_PLAYER;
-                pull.setPacketListener(player.connection);
-                MagnetManipulation.Server.handleMoveStart(pull);
+                MagnetManipulation.Server.handleMoveStart(pull, new ServerReceiveContext(player.connection));
                 return;
             }
             var diagnostic = MagnetManipulation.Server.diagnostic(player).orElseThrow(
@@ -361,8 +356,7 @@ final class SubLevelDirectSkillSmoke {
             require(reference.equals(diagnostic.reference()) && diagnostic.controlActive(),
                     "magnetic R-start packet lost the retained body or its control");
             var stop = MagnetManipulation.MoveStopPacket.INSTANCE;
-            stop.setPacketListener(player.connection);
-            MagnetManipulation.Server.handleMoveStop(stop);
+            MagnetManipulation.Server.handleMoveStop(stop, new ServerReceiveContext(player.connection));
             require(MagnetManipulation.Server.diagnostic(player).isEmpty(),
                     "magnetic R-stop packet left its context active");
             require(!StructureDirectControl.occupied(reference,
@@ -430,8 +424,7 @@ final class SubLevelDirectSkillSmoke {
             require(StructureDynamics.motion(level, reference).isEmpty(), "legacy fixture was already physical");
             aim(player, start);
             var press = KineticThrow.PressPacket.INSTANCE;
-            press.setPacketListener(player.connection);
-            KineticThrow.Server.handlePress(press);
+            KineticThrow.Server.handlePress(press, new ServerReceiveContext(player.connection));
             var diagnostic = VectorStructureService.diagnostic(player).orElseThrow(
                     () -> new IllegalStateException("legacy H packet rejected static structure"));
             require(reference.equals(diagnostic.reference()), "legacy H recaptured or replaced the content");

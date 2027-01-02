@@ -1,19 +1,23 @@
 package org.academy.api.client.gui.widget
 
+import org.academy.api.client.gui.event.ScrollEvent
 import org.academy.api.client.gui.animation.Animator
 import org.academy.api.client.gui.animation.EasingFunctions
 import org.academy.api.client.gui.animation.ObjectAnimator
 import org.academy.api.client.gui.animation.TimeInterpolator
 import org.academy.api.client.gui.event.InputEvent
 import org.academy.api.client.gui.event.MouseEvent
-import org.academy.api.client.gui.event.ScrollEvent
-import org.academy.api.client.gui.render.Canvas
 
 open class PagerLayoutWidget : FrameLayoutWidget() {
     private var pageOffset = 0f
 
     var currentPage: Int = 0
-        private set
+        private set(value) {
+            if (field != value) {
+                cancelInput()
+                field = value
+            }
+        }
 
     val pageCount: Int get() = children.size
 
@@ -30,23 +34,24 @@ open class PagerLayoutWidget : FrameLayoutWidget() {
         val to = index.toFloat()
         if (!animate) {
             pageOffset = to
+            applyPageOffset()
             invalidate()
             return
         }
         val anim = ObjectAnimator.ofFloat({ p ->
             pageOffset = p
             applyPageOffset()
-            invalidate()
         }, from, to)
             .setDuration(pageSwitchDuration)
             .setInterpolator(pageSwitchInterpolator)
         activeAnimator = anim
-        startAnimation(anim)
+        startPlacementAnimation(anim)
         invalidate()
     }
 
     fun jumpToPage(index: Int) {
         if (index < 0 || index >= children.size) return
+        activeAnimator?.cancel()
         currentPage = index
         pageOffset = index.toFloat()
         applyPageOffset()
@@ -54,6 +59,7 @@ open class PagerLayoutWidget : FrameLayoutWidget() {
     }
 
     fun setCurrentPageUnchecked(index: Int) {
+        activeAnimator?.cancel()
         currentPage = index.coerceAtLeast(0)
         pageOffset = index.coerceAtLeast(0).toFloat()
         applyPageOffset()
@@ -69,25 +75,15 @@ open class PagerLayoutWidget : FrameLayoutWidget() {
 
     override fun onLayout() {
         super.onLayout()
+        val lastPage = (children.size - 1).coerceAtLeast(0)
+        if (currentPage > lastPage) currentPage = lastPage
+        pageOffset = pageOffset.coerceIn(0f, lastPage.toFloat())
         applyPageOffset()
-    }
-
-    override fun render(context: Canvas) {
-        if (!isVisible()) return
-        pageOffset = pageOffset.coerceIn(0f, (children.size - 1).coerceAtLeast(0).toFloat())
-        applyPageOffset()
-        super.render(context)
     }
 
     override fun dispatchEvent(event: InputEvent) {
-        if (event is MouseEvent && !isWithinVisibleBounds(event.x, event.y)) return
-        if (event is ScrollEvent && !isWithinVisibleBounds(event.x, event.y)) return
+        if (event is ScrollEvent && !isMouseOver(event.x, event.y)) return
+        if (event is MouseEvent && gestureTarget == null && !isMouseOver(event.x, event.y)) return
         super.dispatchEvent(event)
-    }
-
-    private fun isWithinVisibleBounds(x: Double, y: Double): Boolean {
-        val left = getAbsoluteX() + getAbsoluteTranslationX()
-        val top = getAbsoluteY() + getAbsoluteTranslationY()
-        return x >= left && y >= top && x < left + width && y < top + height
     }
 }

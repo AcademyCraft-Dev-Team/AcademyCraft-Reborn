@@ -1,6 +1,7 @@
 package org.academy.api.client.gui.widget
 
 import net.minecraft.client.input.PreeditEvent
+import org.academy.api.client.gui.environment.UiEnvironment
 
 /**
  * 进程级唯一的文本输入焦点 / IME 目标协调者。
@@ -13,11 +14,15 @@ object TextInputFocus {
     private var target: TextInputWidget? = null
 
     fun acquire(widget: TextInputWidget) {
+        val wasActive = isActive()
         target = widget
+        if (!wasActive) UiEnvironment.get().textInputFocusChanged(true)
     }
 
     fun release(widget: TextInputWidget) {
-        if (target === widget) target = null
+        if (target !== widget) return
+        target = null
+        UiEnvironment.get().textInputFocusChanged(false)
     }
 
     fun isActive(): Boolean = target != null

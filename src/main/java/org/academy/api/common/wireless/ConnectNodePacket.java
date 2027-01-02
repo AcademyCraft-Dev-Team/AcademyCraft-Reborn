@@ -1,18 +1,12 @@
 package org.academy.api.common.wireless;
 
+import org.misaka.api.common.network.packet.Serverbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.common.network.PacketTypes;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
-@PacketTarget(ThreadType.SERVER)
-public class ConnectNodePacket extends Packet<ServerGamePacketListenerImpl, ConnectNodePacket> {
+public class ConnectNodePacket implements Serverbound {
     public static final StreamCodec<ByteBuf, ConnectNodePacket> CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC,
             ConnectNodePacket::getUserPos,
@@ -43,10 +37,5 @@ public class ConnectNodePacket extends Packet<ServerGamePacketListenerImpl, Conn
 
     public String getPasswordAttempt() {
         return passwordAttempt;
-    }
-
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, ConnectNodePacket> getPacketType() {
-        return PacketTypes.CONNECT_NODE.get();
     }
 }

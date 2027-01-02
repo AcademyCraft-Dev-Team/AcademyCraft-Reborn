@@ -1,11 +1,10 @@
 package org.academy.desktop.grapheditor.viewport
 
+import com.mojang.blaze3d.buffers.Std140Builder
+import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.GpuFormat
 import com.mojang.blaze3d.buffers.GpuBuffer
-import com.mojang.blaze3d.buffers.Std140Builder
-import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.systems.GpuDevice
-import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.textures.FilterMode
 import com.mojang.blaze3d.textures.GpuTexture
 import com.mojang.blaze3d.textures.GpuTextureView
@@ -29,22 +28,31 @@ import java.nio.ByteBuffer
  * 复用游戏同款 GAUSSIAN_BLUR 降采样模糊，再以 GLOW_BLEND 叠加回视口 —— 与游戏内
  * bloom 观感一致，无需复刻整个 GlowEffect 管线。
  */
-class EditorGlow(
-    private val renderer: VfxGraphRenderer,
+class EditorGlow internal constructor(
+    private val getRenderer: () -> VfxGraphRenderer,
 ) {
-    private var input: TextureTarget? = null
-    private var blurB: TextureTarget? = null
+    constructor(renderer: VfxGraphRenderer) : this({ renderer })
+
+    private var input: PreviewTarget? = null
+    private var blurB: PreviewTarget? = null
     private var glowUbo: GpuBuffer? = null
     private var blackTexture: GpuTexture? = null
     private var blackView: GpuTextureView? = null
 
     /** 释放全部 GPU 资源（视口/预览销毁时调用，防泄漏）。 */
     fun destroy() {
-        input?.destroyBuffers(); input = null
-        blurB?.destroyBuffers(); blurB = null
-        glowUbo?.close(); glowUbo = null
-        blackView?.close(); blackView = null
-        blackTexture?.close(); blackTexture = null
+        com.google.common.io.Closer.create().use { resources ->
+            input?.let { resources.register(java.io.Closeable(it::destroyBuffers)) }
+            blurB?.let { resources.register(java.io.Closeable(it::destroyBuffers)) }
+            glowUbo?.let { resources.register(java.io.Closeable(it::close)) }
+            blackTexture?.let { resources.register(java.io.Closeable(it::close)) }
+            blackView?.let { resources.register(java.io.Closeable(it::close)) }
+            input = null
+            blurB = null
+            glowUbo = null
+            blackTexture = null
+            blackView = null
+        }
     }
 
     fun render(
@@ -73,7 +81,8 @@ class EditorGlow(
 
         // 1) 发光主体（bloomPass=true：只画 GLOW 输出规格，translucent 层不参与 glow）渲进清黑的输入（additive）
         device.createCommandEncoder().clearColorTexture(inputView.texture(), CLEAR_BLACK)
-        if (arcBuffer != null) renderer.setArcBuffer(arcBuffer)
+        val renderer = getRenderer()
+        renderer.setArcBuffer(arcBuffer)
         renderer.render(inputView, depth, buffer, camera, false, specs, WorldTransform.identity(), true)
 
         // 2) 半分辨率高斯模糊 (复用唯一 BackdropBlur 引擎); 细亮芯 + 更宽模糊 = 明显光晕
@@ -105,27 +114,30 @@ class EditorGlow(
         }
     }
 
-    private fun ensureBlack(device: GpuDevice): GpuTextureView {
+    internal fun ensureBlack(device: GpuDevice): GpuTextureView {
         blackView?.let { return it }
         val texture = device.createTexture(
             { "EditorGlow Black" }, GpuTexture.USAGE_COPY_DST or GpuTexture.USAGE_TEXTURE_BINDING,
             GpuFormat.RGBA8_UNORM, 1, 1, 1, 1,
         )
-        val bytes =
-            ByteBuffer.allocateDirect(4).put(0.toByte()).put(0.toByte()).put(0.toByte()).put(0.toByte())
-        bytes.flip()
-        device.createCommandEncoder().writeToTexture(texture, bytes, 0, 0, 0, 0, 1, 1)
-        blackTexture = texture
-        blackView = device.createTextureView(texture)
-        return blackView!!
+        try {
+            val bytes = ByteBuffer.allocateDirect(4).putInt(0).flip()
+            device.createCommandEncoder().writeToTexture(texture, bytes, 0, 0, 0, 0, 1, 1)
+            val view = device.createTextureView(texture)
+            blackTexture = texture
+            blackView = view
+            return view
+        } catch (failure: Throwable) {
+            runCatching { texture.close() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
     }
 
-    private fun ensureTarget(cur: TextureTarget?, name: String, w: Int, h: Int): TextureTarget {
+    private fun ensureTarget(cur: PreviewTarget?, name: String, w: Int, h: Int): PreviewTarget {
         val width = w.coerceAtLeast(64)
         val height = h.coerceAtLeast(64)
         if (cur != null && cur.width == width && cur.height == height) return cur
-        cur?.destroyBuffers()
-        return TextureTarget(name, width, height, false, GpuFormat.RGBA8_UNORM)
+        return (cur ?: PreviewTarget(name, false)).apply { resize(width, height) }
     }
 
     companion object {

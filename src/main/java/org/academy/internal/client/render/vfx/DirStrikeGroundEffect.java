@@ -24,7 +24,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.model.quad.BakedNormals;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.academy.AcademyCraft;
@@ -141,6 +140,11 @@ public final class DirStrikeGroundEffect implements Vfx {
                 if (timeline.level != level) continue;
                 double realDt = TemporalPresentationClock.sampleRealDeltaSeconds(timeline.lastNanos, nowNanos, paused);
                 timeline.lastNanos = nowNanos;
+                if (recording) {
+                    var center = timeline.center;
+                    var track = TemporalReplayClient.track(center.x, center.y, center.z);
+                    if (track != null && track.playing()) continue;
+                }
                 if (realDt > 0.0D) {
                     if (!hasLocalSpheres) {
                         double dtTicks = TemporalPresentationClock.spatialDeltaTicks(
@@ -545,12 +549,7 @@ public final class DirStrikeGroundEffect implements Vfx {
         }
     }
 
-    @SubscribeEvent
-    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut ignored) {
-        clear();
-    }
-
-    private static void clear() {
+    static void clear() {
         synchronized (ACTIVE) {
             ACTIVE.clear();
             HISTORY.clear();

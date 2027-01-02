@@ -1,29 +1,22 @@
 package org.academy.internal.common.network.misaka;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.api.server.wireless.EquipmentEnergy;
 import org.academy.api.server.wireless.SatelliteEnergyService;
 import org.academy.internal.client.misaka.MisakaEquipmentEnergyClient;
-import org.academy.internal.common.network.PacketTypes;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class MisakaEquipmentEnergyPacket extends Packet<ClientPacketListener, MisakaEquipmentEnergyPacket> {
+public final class MisakaEquipmentEnergyPacket implements Clientbound {
     public static final int MAX_ROWS = 128;
     public static final StreamCodec<ByteBuf, MisakaEquipmentEnergyPacket> CODEC = StreamCodec.of(
             MisakaEquipmentEnergyPacket::encode, MisakaEquipmentEnergyPacket::decode);
@@ -110,11 +103,6 @@ public final class MisakaEquipmentEnergyPacket extends Packet<ClientPacketListen
         if (initialized) return;
         initialized = true;
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
-    }
-
-    @Override
-    public @NonNull PacketType<ClientPacketListener, MisakaEquipmentEnergyPacket> getPacketType() {
-        return PacketTypes.MISAKA_EQUIPMENT_ENERGY.get();
     }
 
     public static final class Client {

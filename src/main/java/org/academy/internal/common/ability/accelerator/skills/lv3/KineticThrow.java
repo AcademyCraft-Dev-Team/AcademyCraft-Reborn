@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.accelerator.skills.lv3;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
@@ -8,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -41,16 +42,11 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.movement.VectorStructureService;
 import org.academy.internal.common.ability.accelerator.skills.lv2.KineticEnergyApplied;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.HashMap;
 import java.util.List;
@@ -231,13 +227,13 @@ public final class KineticThrow extends Skill {
         }
 
         @SubscribePacket
-        public static void handleStart(StartPacket packet) {
-            startCharge(packet.getPacketListener().getPlayer());
+        public static void handleStart(StartPacket packet, ServerReceiveContext received) {
+            startCharge(received.player());
         }
 
         @SubscribePacket
-        public static void handlePress(PressPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handlePress(PressPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (acceptPacketPress(player.getUUID(), player.level().getServer().getTickCount())) pressHeld(player);
         }
 
@@ -287,8 +283,8 @@ public final class KineticThrow extends Skill {
         }
 
         @SubscribePacket
-        public static void handleRelease(ReleasePacket packet) {
-            releaseCharge(packet.getPacketListener().getPlayer());
+        public static void handleRelease(ReleasePacket packet, ServerReceiveContext received) {
+            releaseCharge(received.player());
         }
 
         /** Same server-owned entry point used by the skill packet. */
@@ -316,8 +312,8 @@ public final class KineticThrow extends Skill {
         }
 
         @SubscribePacket
-        public static void handleThrow(ThrowPacket packet) {
-            throwHeld(packet.getPacketListener().getPlayer());
+        public static void handleThrow(ThrowPacket packet, ServerReceiveContext received) {
+            throwHeld(received.player());
         }
 
         /** Same server-owned entry point used by the skill packet. */
@@ -446,59 +442,35 @@ public final class KineticThrow extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.KINETIC_THROW_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class PressPacket extends Packet<ServerGamePacketListenerImpl, PressPacket> {
+    public static final class PressPacket implements Serverbound {
         public static final PressPacket INSTANCE = new PressPacket();
         public static final StreamCodec<ByteBuf, PressPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private PressPacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, PressPacket> getPacketType() {
-            return PacketTypes.KINETIC_THROW_PRESS.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ReleasePacket extends Packet<ServerGamePacketListenerImpl, ReleasePacket> {
+    public static final class ReleasePacket implements Serverbound {
         public static final ReleasePacket INSTANCE = new ReleasePacket();
         public static final StreamCodec<ByteBuf, ReleasePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ReleasePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ReleasePacket> getPacketType() {
-            return PacketTypes.KINETIC_THROW_RELEASE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ThrowPacket extends Packet<ServerGamePacketListenerImpl, ThrowPacket> {
+    public static final class ThrowPacket implements Serverbound {
         public static final ThrowPacket INSTANCE = new ThrowPacket();
         public static final StreamCodec<ByteBuf, ThrowPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ThrowPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ThrowPacket> getPacketType() {
-            return PacketTypes.KINETIC_THROW_THROW.get();
         }
     }
 }

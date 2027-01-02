@@ -1,11 +1,11 @@
 package org.academy.desktop.grapheditor.preview
 
-import com.mojang.blaze3d.GpuFormat
-import com.mojang.blaze3d.PrimitiveTopology
-import com.mojang.blaze3d.buffers.GpuBuffer
 import com.mojang.blaze3d.buffers.Std140Builder
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.blaze3d.GpuFormat
+import com.mojang.blaze3d.buffers.GpuBuffer
+import com.mojang.blaze3d.PrimitiveTopology
 import com.mojang.blaze3d.textures.*
 import net.minecraft.resources.Identifier
 import org.academy.api.client.render.Render
@@ -38,7 +38,7 @@ class ShaderPreview(
     private val loadTexture: (Identifier) -> GpuTextureView,
 ) {
     private val model: GraphEditorModel get() = modelRef.model
-    private val pipeline = ShaderGraphPipeline(glslRegistry)
+    private var closed = false
     private var compiled: ShaderGraphResult? = null
     private var material: GraphMaterial? = null
     private var uniformBuffer: GpuBuffer? = null
@@ -59,6 +59,7 @@ class ShaderPreview(
 
     /** 若模型变更（含标签页切换替换模型）则重编译。 */
     fun sync() {
+        check(!closed)
         if (model === lastModel && model.version == lastVersion) return
         recompile()
     }
@@ -66,10 +67,7 @@ class ShaderPreview(
     private fun recompile() {
         error = null
         fragmentSource = null
-        compiled = null
-        material = null
-        uniformBuffer?.close()
-        uniformBuffer = null
+        releaseProgram()
         try {
             val graph =
                 SubGraphFlattener.flatten(model.toGraph(), subGraphs)
@@ -80,9 +78,10 @@ class ShaderPreview(
                 return
             }
             val compiledGraph = DefaultGraphCompiler(registry).compile(graph)
+            val pipeline = ShaderGraphPipeline(glslRegistry)
             val result = pipeline.compile(graph, compiledGraph)
             val device = RenderSystem.getDevice()
-            pipeline.precompile(device, result)
+            check(pipeline.precompile(device, result).isValid) { "Shader compilation failed" }
 
             fragmentSource = GlslGenerator(glslRegistry).generate(graph, compiledGraph).fragmentSource()
             material = GraphMaterial(result.layout(), graph.parameters())
@@ -93,11 +92,37 @@ class ShaderPreview(
             )
             rebuildTextureBindings(result)
             compiled = result
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            runCatching { releaseProgram() }.onFailure(e::addSuppressed)
+            if (e !is Exception) throw e
             error = e.message ?: e.javaClass.simpleName
         }
         lastModel = model
         lastVersion = model.version
+    }
+
+    private fun releaseProgram() {
+        compiled = null
+        material = null
+        textureBindings.clear()
+        val buffer = uniformBuffer
+        uniformBuffer = null
+        buffer?.close()
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        com.google.common.io.Closer.create().use { resources ->
+            fallbackTexture?.let { view ->
+                resources.register(java.io.Closeable(view.texture()::close))
+                resources.register(java.io.Closeable(view::close))
+            }
+            previewSampler?.let { resources.register(java.io.Closeable(it::close)) }
+            fallbackTexture = null
+            previewSampler = null
+            releaseProgram()
+        }
     }
 
     fun render(target: RenderTarget) {
@@ -162,12 +187,16 @@ class ShaderPreview(
             GpuFormat.RGBA8_UNORM,
             1, 1, 1, 1
         )
-        val bytes: ByteBuffer = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
-        bytes.put(0xFF.toByte()).put(0x00.toByte()).put(0xFF.toByte()).put(0xFF.toByte())
-        bytes.flip()
-        device.createCommandEncoder().writeToTexture(texture, bytes, 0, 0, 0, 0, 1, 1)
-        fallbackTexture = device.createTextureView(texture)
-        return fallbackTexture!!
+        try {
+            val bytes = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+            bytes.put(0xFF.toByte()).put(0x00.toByte()).put(0xFF.toByte()).put(0xFF.toByte())
+            bytes.flip()
+            device.createCommandEncoder().writeToTexture(texture, bytes, 0, 0, 0, 0, 1, 1)
+            return device.createTextureView(texture).also { fallbackTexture = it }
+        } catch (failure: Throwable) {
+            runCatching { texture.close() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
     }
 
     private fun writeUniforms(mat: GraphMaterial, buffer: GpuBuffer, result: ShaderGraphResult, time: Float) {

@@ -13,6 +13,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -37,6 +40,14 @@ import java.util.*;
 /** Actual material/geometry masks, isolated from vanilla entity outlines and the main scene. */
 @EventBusSubscriber(modid = "academy", value = Dist.CLIENT)
 public final class WorldSurfaceMasks {
+    private static class MaskStorage extends SubmitNodeStorage {
+        @Override
+        public void submitItem(PoseStack pose, ItemDisplayContext context, int light, int overlay, int outline,
+                               int[] tints, List<BakedQuad> quads, ItemStackRenderState.FoilType foil) {
+            super.submitItem(pose, context, light, overlay, outline, tints, quads, ItemStackRenderState.FoilType.NONE);
+        }
+    }
+
     private record EntityDraw(EntityRenderState state, CameraRenderState camera, double x, double y, double z,
                               Matrix4f pose, Matrix3f normal, boolean selected) { }
     private static final List<EntityDraw> ENTITIES = new ArrayList<>();
@@ -82,8 +93,10 @@ public final class WorldSurfaceMasks {
         if (active()) {
             ensureTargets();
             var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-            Objects.requireNonNull(opaque).copyDepthFrom(main);
-            var surface = Objects.requireNonNull(transparent);
+            var depth = opaque;
+            var surface = transparent;
+            if (depth == null || surface == null || entities == null || selected == null) return;
+            depth.copyDepthFrom(main);
             surface.copyDepthFrom(main);
             RenderSystem.getDevice().createCommandEncoder().clearColorTexture(surface.getColorTexture(), new Vector4f(0));
             ready = true;
@@ -92,7 +105,8 @@ public final class WorldSurfaceMasks {
 
     private static void ensureTargets() {
         var main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-        if (opaque != null && opaque.width == main.width && opaque.height == main.height) return;
+        if (opaque != null && transparent != null && entities != null && selected != null
+                && opaque.width == main.width && opaque.height == main.height) return;
         releaseTargets();
         opaque = target("Opaque surface depth", main);
         transparent = target("Transparent material mask", main);
@@ -111,7 +125,8 @@ public final class WorldSurfaceMasks {
         if (groups == null || chunks.maxIndicesRequired() == 0) return;
         var indices = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         var indexBuffer = indices.getBuffer(chunks.maxIndicesRequired());
-        var surface = Objects.requireNonNull(transparent);
+        var surface = transparent;
+        if (surface == null) return;
         try (var pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 () -> "Directional field transparent surfaces", surface.getColorTextureView(), Optional.empty(),
                 surface.getDepthTextureView(), OptionalDouble.empty())) {
@@ -148,13 +163,23 @@ public final class WorldSurfaceMasks {
             dispatcher = new FeatureRenderDispatcher(buffers, mc.getModelManager(), mc.getAtlasManager(), mc.font,
                     mc.gameRenderer.gameRenderState());
         }
-        replay(Objects.requireNonNull(entities), false);
-        replay(Objects.requireNonNull(selected), true);
-        Objects.requireNonNull(buffers).endFrame();
+        var renderer = dispatcher;
+        var frameBuffers = buffers;
+        var depth = opaque;
+        var entityTarget = entities;
+        var selectedTarget = selected;
+        if (renderer == null || frameBuffers == null || depth == null || entityTarget == null || selectedTarget == null) return;
+        try {
+            replay(renderer, depth, entityTarget, false);
+            replay(renderer, depth, selectedTarget, true);
+        } finally {
+            frameBuffers.endFrame();
+        }
     }
 
-    private static void replay(RenderTarget output, boolean onlySelected) {
-        output.copyDepthFrom(Objects.requireNonNull(opaque));
+    private static void replay(FeatureRenderDispatcher renderer, RenderTarget depth, RenderTarget output,
+                               boolean onlySelected) {
+        output.copyDepthFrom(depth);
         RenderSystem.getDevice().createCommandEncoder().clearColorTexture(output.getColorTexture(), new Vector4f(0));
         if (ENTITIES.isEmpty()) return;
         if (onlySelected) {
@@ -162,7 +187,7 @@ public final class WorldSurfaceMasks {
             for (var draw : ENTITIES) if (draw.selected) { member = true; break; }
             if (!member) return;
         }
-        var storage = new SubmitNodeStorage();
+        var storage = new MaskStorage();
         replayTarget = output;
         try {
             for (var draw : ENTITIES) {
@@ -182,7 +207,7 @@ public final class WorldSurfaceMasks {
                     state.outlineColor = outline; state.displayFireAnimation = fire;
                 }
             }
-            Objects.requireNonNull(dispatcher).renderAllFeatures(storage);
+            renderer.renderAllFeatures(storage);
         } finally { replayTarget = null; }
     }
 

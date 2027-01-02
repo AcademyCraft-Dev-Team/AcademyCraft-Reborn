@@ -4,12 +4,15 @@ import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
+import org.academy.api.client.gui.dsl.add
+import org.academy.api.client.gui.dsl.lp
+import org.academy.api.client.gui.dsl.text
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.ContainerUiScreen
+import org.academy.api.client.gui.util.WirelessPanelUtil
 import org.academy.api.client.gui.util.infoArea
 import org.academy.api.client.gui.util.infoRow
-import org.academy.api.client.gui.util.WirelessPanelUtil
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
 import org.academy.internal.common.world.inventory.AerospaceSignalCabinMenu
@@ -32,46 +35,55 @@ class AerospaceSignalCabinScreen private constructor(
         get() = minecraft
 
     override fun onInit(
-        pageButtons: RadioGroupWidget,
-        invButton: RadioButtonWidget,
+        buttonGroupPage: RadioGroupWidget,
+        buttonInv: RadioButtonWidget,
         content: FrameLayoutWidget,
-        invPage: FrameLayoutWidget
+        pageInv: FrameLayoutWidget
     ) {
         val duration = 600L
         val childDuration = duration - 100
 
-        val hint = TextWidget(Component.translatable("gui.academy.aerospace_signal_cabin.hint").string).apply {
+        lateinit var pageOps: FrameLayoutWidget
+        lateinit var pageWireless: FrameLayoutWidget
+
+        val hint = pageInv.text(Component.translatable("gui.academy.aerospace_signal_cabin.hint").string, "hint") {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(12f)
+                gravity(Gravity.TOP)
+                margin(8f, 2f, 8f, 0f)
+            }
+
             gravity = Gravity.TOP
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(12f)
-                .gravity(Gravity.TOP)
-                .margin(8f, 2f, 8f, 0f)
             textSize = 8f * (0.75f)
         }
-        invPage.addChild("hint", hint)
+
         MisakaMachineUi.playOpenReveal(hint, 1f, duration, childDuration)
 
-        val opsPage = opsUi.createOpsPage()
-        opsPage.visibility = Widget.Visibility.GONE
-        opsPage.isEnabled = false
-        content.addChild("page_ops", opsPage)
+        content.apply {
+            pageOps = add("page_ops", opsUi.createOpsPage()) {
+                visibility = Widget.Visibility.GONE
+                isEnabled = false
+            }
 
-        val wirelessPage = WirelessPanelUtil.create(mainPos, true)
-        wirelessPage.visibility = Widget.Visibility.GONE
-        wirelessPage.isEnabled = false
-        content.addChild("page_wireless", wirelessPage)
+            pageWireless = add("page_wireless", WirelessPanelUtil.create(mainPos, true)) {
+                visibility = Widget.Visibility.GONE
+                isEnabled = false
+            }
+        }
 
-        val opsButton = createButton(R.textures.gui.icon.icon_settings)
-        MisakaMachineUi.sizeRailButton(opsButton)
-        pageButtons.addChild("ops", opsButton)
+        buttonGroupPage.apply {
+            add("ops", createButtonPage(R.textures.gui.icon.icon_settings)) {
+                MisakaMachineUi.sizeRailButton(this)
+            }
 
-        val wirelessButton = createButton(R.textures.gui.icon.icon_wireless)
-        MisakaMachineUi.sizeRailButton(wirelessButton)
-        pageButtons.addChild("wireless", wirelessButton)
+            add("wireless", createButtonPage(R.textures.gui.icon.icon_wireless)) {
+                MisakaMachineUi.sizeRailButton(this)
+            }
+        }
 
         fun showCabinPage(active: FrameLayoutWidget) {
-            listOf(invPage, opsPage, wirelessPage).forEach { page ->
+            listOf(pageInv, pageOps, pageWireless).forEach { page ->
                 page.cancelAnimations()
                 if (page === active) {
                     page.visibility = Widget.Visibility.VISIBLE
@@ -88,37 +100,37 @@ class AerospaceSignalCabinScreen private constructor(
             active.requestLayout()
         }
 
-        pageButtons.onSelectionChanged = {
+        buttonGroupPage.onSelectionChanged = {
             when (it.name) {
                 "inv" -> {
                     opsUi.closeOpsDetail(immediate = true)
                     opsUi.closeAssetPane(immediate = true)
-                    showCabinPage(invPage)
+                    showCabinPage(pageInv)
                     isHandleContainer = true
                     isRenderInventory = true
                 }
+
                 "ops" -> {
-                    showCabinPage(opsPage)
+                    showCabinPage(pageOps)
                     opsUi.onOpsPageShown()
                     isHandleContainer = false
                     isRenderInventory = false
                 }
+
                 "wireless" -> {
                     opsUi.closeOpsDetail(immediate = true)
                     opsUi.closeAssetPane(immediate = true)
-                    showCabinPage(wirelessPage)
+                    showCabinPage(pageWireless)
                     isHandleContainer = false
                     isRenderInventory = false
                 }
             }
         }
-        pageButtons.selectButton(invButton)
-        MisakaMachineUi.playOpenReveal(pageButtons, 1f, duration, childDuration)
+        buttonGroupPage.selectButton(buttonInv)
+        MisakaMachineUi.playOpenReveal(buttonGroupPage, 1f, duration, childDuration)
 
         val info = root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat())
-        run {
-            energyValueLabel = info.infoRow("ENERGY", "icon_energy", -0xda3b01, "0 AF", name = "energy_layout")
-        }
+        energyValueLabel = info.infoRow("ENERGY", "icon_energy", -0xda3b01, "0 AF", name = "energy_layout")
     }
 
     override fun containerTick() {
@@ -143,8 +155,7 @@ class AerospaceSignalCabinScreen private constructor(
             mainPos: BlockPos
         ): AerospaceSignalCabinScreen? {
             val entity = Minecraft.getInstance().level?.getBlockEntity(mainPos)
-            // Keep the factory menu so server-synced ContainerData (owner / manage tier)
-            // is not discarded by replacing player.containerMenu after open.
+
             return if (entity is AerospaceSignalCabinBlockEntity) {
                 AerospaceSignalCabinScreen(menu, playerInventory, title, entity)
             } else {

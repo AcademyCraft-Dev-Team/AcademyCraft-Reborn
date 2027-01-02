@@ -1,12 +1,13 @@
 package org.academy.internal.common.world.damagesource;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,17 +23,12 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.ability.AbilityEffectPolicy;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.pvp.PvpCooldownData;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -242,8 +238,8 @@ public final class PvpSetting {
         }
 
         @SubscribePacket
-        public static void setPvp(SetPacket packet) {
-            trySetPvpEnabled(packet.getPacketListener().getPlayer(), packet.enabled);
+        public static void setPvp(SetPacket packet, ServerReceiveContext received) {
+            trySetPvpEnabled(received.player(), packet.enabled);
         }
     }
 
@@ -289,8 +285,7 @@ public final class PvpSetting {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SetPacket extends Packet<ServerGamePacketListenerImpl, SetPacket> {
+    public static final class SetPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SetPacket> CODEC =
                 ByteBufCodecs.BOOL.map(SetPacket::new, packet -> packet.enabled);
         private final boolean enabled;
@@ -298,26 +293,15 @@ public final class PvpSetting {
         public SetPacket(boolean enabled) {
             this.enabled = enabled;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SetPacket> getPacketType() {
-            return PacketTypes.PVP_SET.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class StatePacket extends Packet<ClientPacketListener, StatePacket> {
+    public static final class StatePacket implements Clientbound {
         public static final StreamCodec<ByteBuf, StatePacket> CODEC =
                 ByteBufCodecs.BOOL.map(StatePacket::new, packet -> packet.enabled);
         private final boolean enabled;
 
         public StatePacket(boolean enabled) {
             this.enabled = enabled;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, StatePacket> getPacketType() {
-            return PacketTypes.PVP_STATE.get();
         }
     }
 }

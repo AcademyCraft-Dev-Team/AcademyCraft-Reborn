@@ -17,7 +17,6 @@ import net.neoforged.neoforge.client.gui.LoadingErrorScreen;
 import org.academy.api.common.ability.program.AbilityProgram;
 import org.academy.api.common.ability.program.ProgramEditorLayout;
 import org.academy.api.common.ability.program.ProgramGraph;
-import org.academy.api.client.gui.screen.ScreenDispatcher;
 import org.academy.internal.client.ability.mentalout.ModularProgramEditorSession;
 import org.academy.internal.client.ability.mentalout.ModularProgramScreen;
 import org.academy.internal.client.ability.program.ProgramStarterTemplates;
@@ -235,7 +234,7 @@ public final class ProgramEditorClientSmoke {
 
     private static void capture(String name) {
         var output = Path.of(System.getProperty("academy.programEditorSmokeOutput"), name + ".png");
-        var target = ScreenDispatcher.Companion.getRenderTarget();
+        var target = Minecraft.getInstance().gameRenderer.mainRenderTarget();
         if (target.width <= 1 || target.height <= 1) {
             throw new IllegalStateException("Program editor render target is not ready");
         }

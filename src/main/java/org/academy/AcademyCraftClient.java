@@ -1,5 +1,19 @@
 package org.academy;
 
+import org.academy.api.client.render.vfx.VfxContexts;
+import org.academy.internal.common.ability.teleport.map.ChunkMapClientState;
+import org.academy.internal.client.app.music.backend.AlbumArtworkCache;
+import org.academy.internal.client.app.music.backend.AccountAvatarCache;
+import net.neoforged.neoforge.client.event.ClientResourceLoadFinishedEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import org.academy.internal.client.gui.UiFailures;
+import org.academy.api.client.gui.environment.UiDeviceResources;
+import org.academy.internal.client.misaka.MisakaClientLifecycleGuard;
+import org.academy.internal.client.terminal.ControlTerminalClient;
+import org.academy.internal.client.time.TemporalEntityPresentation;
+import net.neoforged.bus.api.IEventBus;
+import org.misaka.api.common.network.packet.S2CPacket;
 import com.google.common.reflect.TypeToken;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.brigadier.arguments.FloatArgumentType;
@@ -44,7 +58,6 @@ import org.academy.api.client.gui.text.debug.MsdfAtlasDebugger;
 import org.academy.api.client.gui.text.debug.BitmapAtlasDebugger;
 import org.academy.api.client.gui.text.debug.BitmapGlyphDebug;
 import org.academy.api.client.gui.text.font.FontRepository;
-import org.academy.api.client.gui.text.glyph.bitmap.BitmapFacePool;
 import org.academy.api.client.gui.text.glyph.GlyphPrewarm;
 import org.academy.api.client.gui.screen.ScreenDispatcher;
 import org.academy.api.client.hud.HudManager;
@@ -97,6 +110,7 @@ import org.academy.internal.client.renderer.entity.layers.quantum.QuantumInterfe
 import org.academy.internal.client.renderer.special.*;
 import org.academy.internal.client.time.TemporalClientRuntime;
 import org.academy.internal.client.world.item.ImagPhaseDowsingRodClient;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.teleport.network.InstantTeleportSyncPacket;
 import org.academy.internal.common.attachment.AttachmentTypes;
@@ -141,6 +155,15 @@ import static org.academy.AcademyCraft.vanilla;
 @EventBusSubscriber(Dist.CLIENT)
 @Mod(value = AcademyCraft.MOD_ID, dist = Dist.CLIENT)
 public final class AcademyCraftClient {
+    private static @Nullable UiDeviceResources uiResources;
+
+    public AcademyCraftClient(IEventBus bus) {
+        uiResources = new UiDeviceResources(UiEnvironment.get());
+        AbilitySystemClient.SkillUpdates.register(bus);
+        TemporalEntityPresentation.register(bus);
+        ControlTerminalClient.register(bus);
+    }
+
     private static final Logger LOGGER = AcademyCraft.getLogger();
     private static boolean renderInitialized = false;
 
@@ -167,6 +190,7 @@ public final class AcademyCraftClient {
 
         MusicPlayerBackend.Companion.init();
         Screens.register();
+        S2CPacket.onDecoded(MisakaClientLifecycleGuard::decoded);
         AbilitySystemClient.init();
         SkillSoundClient.init();
         HudManager.INSTANCE.initMain();
@@ -233,7 +257,6 @@ public final class AcademyCraftClient {
         }
         GlowEffect.init();
         ScreenDispatcher.Companion.init();
-        HudManager.INSTANCE.initRender();
 
         // 预热必须在字体 face 全部加载完成之后进行，否则会在字体未就绪时解析码点，
         // 污染 charToFontCache 导致文字变豆腐块/不显示。正常情况下由 TextReloadListener
@@ -250,6 +273,17 @@ public final class AcademyCraftClient {
 
     public static boolean isRenderInitialized() {
         return renderInitialized;
+    }
+
+    @SubscribeEvent
+    public static void registerGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.HOTBAR, academy("after_hotbar"),
+                (graphics, tracker) -> HudManager.INSTANCE.extractAfterHotbar(graphics));
+    }
+
+    @SubscribeEvent
+    public static void onClientResourcesReady(ClientResourceLoadFinishedEvent ignored) {
+        HudManager.INSTANCE.prepareOpening();
     }
 
     @SubscribeEvent
@@ -499,13 +533,13 @@ public final class AcademyCraftClient {
 
     @SubscribeEvent
     public static void onResizeDisplay(ResizeDisplayEvent event) {
-        resize(event.getWidth(), event.getHeight());
+        if (Minecraft.getInstance().isGameLoadFinished()) resize(event.getWidth(), event.getHeight());
     }
 
     public static void resize(int width, int height) {
         Render.resize();
         PostEffect.resize(width, height);
-        HudManager.INSTANCE.resize(width, height);
+        HudManager.INSTANCE.rebuildHudLayouts();
     }
 
     @SubscribeEvent
@@ -514,24 +548,31 @@ public final class AcademyCraftClient {
     }
 
     public static void closeClientResources() {
-        TemporalClientRuntime.reset();
-        MentaloutRosterClientState.clearLocal();
-        ImGuiUtilApi.INSTANCE.close();
-        AtlasManager.INSTANCE.closeAll();
-        BitmapFacePool.INSTANCE.clear();
-        FontRepository.INSTANCE.close();
-        SpacialExcisionVfxClient.close();
-        PostEffect.close();
-        InterferenceFieldClient.close();
-        GlowEffect.getInstance().close();
-        VfxManager.INSTANCE.close();
-        VfxGraphManager.INSTANCE.close();
-        Render.close();
+        var failures = new UiFailures();
+        failures.attempt(TemporalClientRuntime::reset);
+        failures.attempt(MentaloutRosterClientState::clearLocal);
+        failures.attempt(ImGuiUtilApi.INSTANCE::close);
+        failures.attempt(HudManager.INSTANCE::close);
+        failures.attempt(AccountAvatarCache.INSTANCE::clear);
+        failures.attempt(AlbumArtworkCache.INSTANCE::clear);
+        var resources = uiResources;
+        uiResources = null;
+        if (resources != null) failures.attempt(resources::close);
+        failures.attempt(PostEffect::close);
+        failures.attempt(() -> GlowEffect.getInstance().close());
+        failures.attempt(VfxContexts::resetWorld);
+        failures.attempt(VfxGraphManager.INSTANCE::close);
+        failures.attempt(SpacialExcisionVfxClient::close);
+        failures.attempt(InterferenceFieldClient::close);
+        failures.attempt(VfxManager.INSTANCE::close);
+        failures.attempt(Render::close);
+        failures.throwIfAny();
     }
 
     @SubscribeEvent
     public static void onClientLoggingOut(ClientPlayerNetworkEvent.LoggingOut ignored) {
         InputSystem.resetInputState();
+        ChunkMapClientState.clear();
         TemporalClientRuntime.reset();
     }
 
@@ -612,6 +653,7 @@ public final class AcademyCraftClient {
         event.registerAvatarEntityModifier(new AvatarRenderStateModifier() {
             @Override
             public <T extends Avatar & ClientAvatarEntity> void accept(T avatar, AvatarRenderState renderState) {
+                ForcedEvolution.Client.extract(avatar, renderState, renderState.partialTick);
                 AbilityDeveloperSleepClient.extract(avatar, renderState);
                 renderState.setRenderData(CloudroomLayer.VISIBLE,
                         CloudroomLayer.shouldReveal(avatar));

@@ -1,7 +1,7 @@
 package org.academy.internal.common.ability.aeromanip.field;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -9,22 +9,16 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.util.ServerHost;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener, AeromanipFieldSyncPacket> {
+public final class AeromanipFieldSyncPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, AeromanipFieldSyncPacket> CODEC = StreamCodec.of(
             AeromanipFieldSyncPacket::write,
             AeromanipFieldSyncPacket::read
@@ -112,11 +106,6 @@ public final class AeromanipFieldSyncPacket extends Packet<ClientPacketListener,
 
     public boolean active() {
         return active;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, AeromanipFieldSyncPacket> getPacketType() {
-        return PacketTypes.AEROMANIP_FIELD_SYNC.get();
     }
 
     private static void write(ByteBuf buf, AeromanipFieldSyncPacket packet) {

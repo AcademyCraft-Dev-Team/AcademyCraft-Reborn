@@ -1,5 +1,6 @@
 package org.academy.internal.client.validation;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.CameraType;
@@ -200,8 +201,7 @@ public final class ShaderRegressionClientSmoke {
             if (!level.addFreshEntity(golem)) throw new IllegalStateException("Failed to spawn cloudroom target");
             golemId = golem.getId();
         } else if (next == Scene.CLOUD_ON_SOLID || next == Scene.CLOUD_OFF_HALF) {
-            Cloudroom.TogglePacket.INSTANCE.setPacketListener(player.connection);
-            Cloudroom.Server.handleToggle(Cloudroom.TogglePacket.INSTANCE);
+            Cloudroom.Server.handleToggle(Cloudroom.TogglePacket.INSTANCE, new ServerReceiveContext(player.connection));
             if (Skills.CLOUDROOM.get().isEnabled(player) != next.cloudOn()) {
                 throw new IllegalStateException("Cloudroom toggle failed");
             }

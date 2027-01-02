@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.shared.linear;
 
+import java.util.function.BiPredicate;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -19,6 +20,7 @@ public final class LinearAttackPayload {
     private final float radius;
     private final DamageCalculator damageCalculator;
     private final DamageCalculator maximumHealthCalculator;
+    private final BiPredicate<Entity, LinearSegment> segmentContact;
     private final Predicate<Entity> targetFilter;
     private final Predicate<Entity> outboundTargetFilter;
     private final Predicate<Entity> returnTargetFilter;
@@ -33,6 +35,7 @@ public final class LinearAttackPayload {
         radius = builder.radius;
         damageCalculator = builder.damageCalculator;
         maximumHealthCalculator = builder.maximumHealthCalculator;
+        segmentContact = builder.segmentContact;
         targetFilter = builder.targetFilter;
         outboundTargetFilter = builder.outboundTargetFilter;
         returnTargetFilter = builder.returnTargetFilter;
@@ -97,6 +100,10 @@ public final class LinearAttackPayload {
         return target != attacker && outboundTargetFilter.test(target);
     }
 
+    boolean contacts(Entity target, LinearSegment segment) {
+        return segmentContact.test(target, segment);
+    }
+
     void afterHit(Entity target, boolean reflected, boolean hurt, LinearSegment segment) {
         hitEffect.onHit(target, reflected, hurt);
         if (hurt && segmentHitEffect != null && target instanceof LivingEntity living) segmentHitEffect.hit(living, segment);
@@ -128,6 +135,7 @@ public final class LinearAttackPayload {
         private final float radius;
         private DamageCalculator damageCalculator = _ -> 0.0f;
         private DamageCalculator maximumHealthCalculator = _ -> 0.0f;
+        private BiPredicate<Entity, LinearSegment> segmentContact = (_, _) -> true;
         private Predicate<Entity> targetFilter = _ -> true;
         private Predicate<Entity> outboundTargetFilter = _ -> true;
         private Predicate<Entity> returnTargetFilter = _ -> true;
@@ -168,6 +176,11 @@ public final class LinearAttackPayload {
 
         public Builder maximumHealthDamage(DamageCalculator calculator) {
             maximumHealthCalculator = Objects.requireNonNull(calculator, "calculator");
+            return this;
+        }
+
+        public Builder segmentContact(BiPredicate<Entity, LinearSegment> contact) {
+            segmentContact = Objects.requireNonNull(contact);
             return this;
         }
 

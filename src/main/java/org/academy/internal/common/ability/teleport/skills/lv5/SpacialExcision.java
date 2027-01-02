@@ -1,12 +1,14 @@
 package org.academy.internal.common.ability.teleport.skills.lv5;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.common.network.packet.Clientbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.effect.CutPlane;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -17,7 +19,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.AbortableIterationConsumer;
 import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.entity.LivingEntity;
@@ -56,7 +57,6 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.teleport.effect.SpacialExcisionMath;
 import org.academy.internal.common.ability.teleport.effect.TeleportCompletedEvent;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -64,11 +64,7 @@ import org.academy.internal.common.world.damagesource.SkillDamageUtil;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -201,8 +197,8 @@ public final class SpacialExcision extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(ActivatePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(ActivatePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             tryActivate(player);
         }
 
@@ -726,22 +722,15 @@ public final class SpacialExcision extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActivatePacket extends Packet<ServerGamePacketListenerImpl, ActivatePacket> {
+    public static final class ActivatePacket implements Serverbound {
         public static final ActivatePacket INSTANCE = new ActivatePacket();
         public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ActivatePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActivatePacket> getPacketType() {
-            return PacketTypes.SPACIAL_EXCISION_ACTIVATE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SegmentPacket extends Packet<ClientPacketListener, SegmentPacket> {
+    public static final class SegmentPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SegmentPacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> {
                     writeUuid(buffer, packet.sessionId);
@@ -825,15 +814,9 @@ public final class SpacialExcision extends Skill {
         public long seed() {
             return seed;
         }
-
-        @Override
-        public PacketType<ClientPacketListener, SegmentPacket> getPacketType() {
-            return PacketTypes.SPACIAL_EXCISION_SEGMENT.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class EndPacket extends Packet<ClientPacketListener, EndPacket> {
+    public static final class EndPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, EndPacket> CODEC = StreamCodec.of(
                 (buffer, packet) -> writeUuid(buffer, packet.sessionId),
                 buffer -> new EndPacket(readUuid(buffer))
@@ -847,11 +830,6 @@ public final class SpacialExcision extends Skill {
 
         public UUID sessionId() {
             return sessionId;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, EndPacket> getPacketType() {
-            return PacketTypes.SPACIAL_EXCISION_END.get();
         }
     }
 

@@ -13,6 +13,7 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.SkillDamageUtil;
+import org.academy.api.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -54,7 +55,11 @@ public final class DarkmatterLawMark {
                         target.level().getGameTime())
                 .map(entry -> 1.0f + 0.8f * entry.value())
                 .orElse(0.0f);
-                if (damage > 0.0f) SkillSounds.DARKMATTER_CUT_BURST.pulse(owner, target.position(), 4);
+                if (damage > 0.0f) {
+                    var system = AbilitySystemServer.getSystem(owner);
+                    if (system != null) damage *= system.getPlayerDamageMultiplier(owner.getUUID());
+                    SkillSounds.DARKMATTER_CUT_BURST.pulse(owner, target.position(), 4);
+                }
                 return damage;
     }
 

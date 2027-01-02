@@ -1,5 +1,8 @@
 package org.academy.internal.common.ability.program;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.common.network.packet.Clientbound;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.internal.common.ability.program.compile.CompiledProgram;
 import org.academy.internal.common.ability.program.compile.ProgramBookCodec;
@@ -15,12 +18,10 @@ import org.academy.internal.common.ability.program.registry.PrecisionProgramNode
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import io.netty.handler.codec.EncoderException;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -61,16 +62,11 @@ import org.academy.internal.common.ability.mentalout.precision.PrecisionGraph;
 import org.academy.internal.common.ability.mentalout.skills.lv5.PrecisionOperation;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramExecutionBridge;
 import org.academy.internal.common.ability.teleport.program.TeleportProgramNodeCatalog;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.CommonSkillData;
 import org.academy.internal.server.world.level.storage.Player;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -1074,8 +1070,8 @@ public final class AbilityProgramManager {
         }
 
         @SubscribePacket
-        public static void observe(ObserveRunPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void observe(ObserveRunPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (packet.target == null) {
                 ProgramRunObservations.unsubscribe(player, packet.token);
                 return;
@@ -1093,15 +1089,15 @@ public final class AbilityProgramManager {
         }
 
         @SubscribePacket
-        public static void dismissStarter(DismissStarterPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void dismissStarter(DismissStarterPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!unlocked(player)) return;
             AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID()).dismissProgramStarter();
         }
 
         @SubscribePacket
-        public static void request(RequestPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void request(RequestPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!unlocked(player)) return;
             var category = parseCategory(packet.category);
             if (!isSupportedCategory(category) || !ownsCategory(player, category)) return;
@@ -1110,8 +1106,8 @@ public final class AbilityProgramManager {
         }
 
         @SubscribePacket
-        public static void importBook(ImportPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void importBook(ImportPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!unlocked(player)) return;
             var category = parseCategory(packet.category);
             if (!isSupportedCategory(category) || !ownsCategory(player, category)) {
@@ -1185,8 +1181,8 @@ public final class AbilityProgramManager {
         }
 
         @SubscribePacket
-        public static void save(SavePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void save(SavePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var libraryOnly = packet.slot == SavePacket.PACKAGE_LIBRARY;
             if (!unlocked(player) && !libraryOnly) return;
             var category = parseCategory(packet.category);
@@ -1327,16 +1323,24 @@ public final class AbilityProgramManager {
         }
 
         @SubscribePacket
-        public static void updateKeys(ProgramKeyState.InputPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void updateSight(ProgramSight.OffsetPacket packet, ServerReceiveContext received) {
+            var player = received.player();
+            if (player.isAlive() && !player.isSpectator() && unlocked(player)) {
+                ProgramSight.accept(player, packet.offset);
+            }
+        }
+
+        @SubscribePacket
+        public static void updateKeys(ProgramKeyState.InputPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (player.isAlive() && !player.isSpectator() && unlocked(player)) {
                 ProgramKeyState.accept(player, packet.keys());
             }
         }
 
         @SubscribePacket
-        public static void execute(ExecutePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void execute(ExecutePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!unlocked(player)) return;
             var category = parseCategory(packet.category);
             if (!isSupportedCategory(category) || !ownsCategory(player, category)) {
@@ -1531,8 +1535,7 @@ public final class AbilityProgramManager {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ObserveRunPacket extends Packet<ServerGamePacketListenerImpl, ObserveRunPacket> {
+    public static final class ObserveRunPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ObserveRunPacket> CODEC = ProgramNetworkMetrics.instrument(
                 ProgramNetworkMetrics.Kind.OBSERVE_RUN, StreamCodec.of((buffer, packet) -> {
                     ProgramRunStatusCodec.writeUuid(buffer, packet.token);
@@ -1546,37 +1549,23 @@ public final class AbilityProgramManager {
         public ObserveRunPacket(UUID token, ProgramRunStatus.@Nullable Target target) {
             this.token = Objects.requireNonNull(token); this.target = target;
         }
-        @Override public PacketType<ServerGamePacketListenerImpl, ObserveRunPacket> getPacketType() {
-            return PacketTypes.ABILITY_PROGRAM_OBSERVE_RUN.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class RunStatusPacket extends Packet<ClientPacketListener, RunStatusPacket> {
+    public static final class RunStatusPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, RunStatusPacket> CODEC = ProgramNetworkMetrics.instrument(
                 ProgramNetworkMetrics.Kind.RUN_STATUS, ProgramRunStatusCodec.CODEC.map(RunStatusPacket::new, packet -> packet.status));
         private final ProgramRunStatus status;
         public RunStatusPacket(ProgramRunStatus status) { this.status = Objects.requireNonNull(status); }
         public ProgramRunStatus status() { return status; }
-        @Override public PacketType<ClientPacketListener, RunStatusPacket> getPacketType() {
-            return PacketTypes.ABILITY_PROGRAM_RUN_STATUS.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class DismissStarterPacket extends Packet<ServerGamePacketListenerImpl, DismissStarterPacket> {
+    public static final class DismissStarterPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, DismissStarterPacket> CODEC = ProgramNetworkMetrics.instrument(
                 ProgramNetworkMetrics.Kind.DISMISS_STARTER, StreamCodec.of(
                 (buf, packet) -> {}, buf -> new DismissStarterPacket()));
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, DismissStarterPacket> getPacketType() {
-            return PacketTypes.ABILITY_PROGRAM_DISMISS_STARTER.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RequestPacket extends Packet<ServerGamePacketListenerImpl, RequestPacket> {
+    public static final class RequestPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, RequestPacket> CODEC =
                 ProgramNetworkMetrics.instrument(ProgramNetworkMetrics.Kind.REQUEST,
                         ByteBufCodecs.STRING_UTF8.map(RequestPacket::new, packet -> packet.category));
@@ -1593,15 +1582,9 @@ public final class AbilityProgramManager {
         String category() {
             return category;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RequestPacket> getPacketType() {
-            return PacketTypes.ABILITY_PROGRAM_REQUEST.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ImportPacket extends Packet<ServerGamePacketListenerImpl, ImportPacket> {
+    public static final class ImportPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ImportPacket> CODEC = ProgramNetworkMetrics.instrument(
                 ProgramNetworkMetrics.Kind.IMPORT, StreamCodec.of(
                 (buf, packet) -> {
@@ -1640,15 +1623,9 @@ public final class AbilityProgramManager {
         byte[] book() {
             return book.clone();
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ImportPacket> getPacketType() {
-            return PacketTypes.ABILITY_PROGRAM_IMPORT.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SavePacket extends Packet<ServerGamePacketListenerImpl, SavePacket> {
+    public static final class SavePacket implements Serverbound {
         public static final int PACKAGE_LIBRARY = -1;
         public static final StreamCodec<ByteBuf, SavePacket> CODEC = ProgramNetworkMetrics.instrument(
                 ProgramNetworkMetrics.Kind.SAVE, StreamCodec.of(
@@ -1712,15 +1689,9 @@ public final class AbilityProgramManager {
         byte[] program() {
             return program.clone();
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SavePacket> getPacketType() {
-            return PacketTypes.ABILITY_PROGRAM_SAVE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ExecutePacket extends Packet<ServerGamePacketListenerImpl, ExecutePacket> {
+    public static final class ExecutePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ExecutePacket> CODEC = ProgramNetworkMetrics.instrument(
                 ProgramNetworkMetrics.Kind.EXECUTE, StreamCodec.of(
                 (buf, packet) -> {
@@ -1759,15 +1730,9 @@ public final class AbilityProgramManager {
         long sequence() {
             return sequence;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ExecutePacket> getPacketType() {
-            return PacketTypes.ABILITY_PROGRAM_EXECUTE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = ProgramNetworkMetrics.instrument(
                 ProgramNetworkMetrics.Kind.SYNC, StreamCodec.of(
                 (buf, packet) -> {
@@ -1820,11 +1785,6 @@ public final class AbilityProgramManager {
             return book.clone();
         }
 
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.ABILITY_PROGRAM_SYNC.get();
-        }
-
         private static String fingerprintFor(@Nullable String rawCategory) {
             var category = rawCategory == null ? null : Identifier.tryParse(rawCategory);
             var definition = category == null ? null : AbilityProgramDefinitions.find(category);
@@ -1832,8 +1792,7 @@ public final class AbilityProgramManager {
         }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ResultPacket extends Packet<ClientPacketListener, ResultPacket> {
+    public static final class ResultPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ResultPacket> CODEC = ProgramNetworkMetrics.instrument(
                 ProgramNetworkMetrics.Kind.RESULT, StreamCodec.of(
                 (buf, packet) -> {
@@ -1991,11 +1950,6 @@ public final class AbilityProgramManager {
 
         boolean traceTruncated() {
             return traceTruncated;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, ResultPacket> getPacketType() {
-            return PacketTypes.ABILITY_PROGRAM_RESULT.get();
         }
     }
 

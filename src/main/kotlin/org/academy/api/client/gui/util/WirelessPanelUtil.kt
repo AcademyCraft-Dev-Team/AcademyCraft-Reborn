@@ -17,21 +17,21 @@ import org.academy.api.common.wireless.GetAvailableNodesPacket
 import org.academy.api.common.wireless.GetCurrentNodePacket
 import org.misaka.MisakaNetworkClient
 import java.util.function.Consumer
+import org.academy.api.client.resources.R.ui.wireless_panel as WirelessLayout
 
 object WirelessPanelUtil {
-    const val PANEL_WIDTH: Float = 176.0f
-    const val PANEL_HEIGHT: Float = 187.0f
+    const val PANEL_WIDTH: Float = WirelessLayout.panel_width
+    const val PANEL_HEIGHT: Float = WirelessLayout.panel_height
 
     fun create(position: BlockPos, withBackground: Boolean): FrameLayoutWidget =
         FrameLayoutWidget().apply {
-            layoutParams = WidgetContainer.LayoutParams().size(PANEL_WIDTH, PANEL_HEIGHT)
+            lp {
+                size(PANEL_WIDTH, PANEL_HEIGHT)
+            }
+
             wirelessPanel(position, withBackground)
         }
 
-    /**
-     * Shared wireless-style node row (Fill back, icon, name, connect/disconnect).
-     * [trailing] is invoked on the content row before action buttons (e.g. password field).
-     */
     fun nodeRow(
         nodeName: String,
         isConnected: Boolean,
@@ -39,96 +39,71 @@ object WirelessPanelUtil {
         onConnect: () -> Unit,
         onDisconnect: () -> Unit,
         trailing: (LinearLayoutWidget) -> Unit = {}
-    ): FrameLayoutWidget {
-        val nodeViewPanel = FrameLayoutWidget()
-        val nodeBack = FillWidget(-0x1)
-        nodeBack.layoutParams = FrameLayoutWidget.LayoutParams()
-            .sizeMode(SizeMode.MATCH_PARENT)
-            .padding(2f, 2f)
-        nodeBack.alpha = 0.25f
-        nodeViewPanel.addChild("back", nodeBack)
-
-        val itemContent = LinearLayoutWidget()
-        itemContent.orientation = Orientation.HORIZONTAL
-        itemContent.layoutParams = FrameLayoutWidget.LayoutParams()
-            .sizeMode(SizeMode.MATCH_PARENT)
-            .gravity(Gravity.CENTER_VERTICAL)
-            .paddingHorizontal(4f)
-        itemContent.spacing = 4f
-        nodeViewPanel.addChild("content", itemContent)
-
-        val nodeIcon = ImageWidget(R.textures.gui.icon.icon_node)
-        nodeIcon.layoutParams = LinearLayoutWidget.LayoutParams()
-            .gravity(Gravity.CENTER)
-            .size(14f, 14f)
-        itemContent.addChild("icon", nodeIcon)
-
-        val nodeNameLabel = TextWidget(nodeName).apply {
-            maxLines = 1
-            ellipsize = Ellipsize.END
-        }
-        nodeNameLabel.layoutParams = LinearLayoutWidget.LayoutParams()
-            .weight(1f)
-            .height(10f)
-            .gravity(Gravity.CENTER_VERTICAL)
-        itemContent.addChild("node_name", nodeNameLabel)
-
-        trailing(itemContent)
-
-        if (!isConnected) {
-            val connectButton = ButtonWidget()
-            connectButton.layoutParams = LinearLayoutWidget.LayoutParams()
-                .gravity(Gravity.CENTER)
-                .size(14f, 14f)
-            connectButton.onClickListener = { onConnect() }
-            itemContent.addChild("button", connectButton) {
-                val content = ImageWidget()
-                val defaultDrawable = TextureDrawable(R.textures.gui.icon.icon_unconnected)
-                defaultDrawable.tintColor = 0xFFE6E6E6.toInt()
-                val hoveredDrawable = TextureDrawable(R.textures.gui.icon.icon_unconnected)
-                hoveredDrawable.tintColor = -0x1
-                val sld = StateListDrawable()
-                sld.setDefault(defaultDrawable)
-                sld.addState(Widget.HOVERED, hoveredDrawable)
-                sld.addState(Widget.FOCUSED, hoveredDrawable)
-                connectButton.background = sld
-                content.layoutParams = FrameLayoutWidget.LayoutParams()
-                    .sizeMode(SizeMode.MATCH_PARENT)
-                connectButton.addChild("content", content)
+    ): FrameLayoutWidget = FrameLayoutWidget().apply {
+        fill(-0x1, "back") {
+            lp {
+                matchParent()
+                padding(2f)
             }
-        } else if (!isNone) {
-            val disconnectButton = ButtonWidget()
-            disconnectButton.onClickListener = { onDisconnect() }
-            disconnectButton.layoutParams = LinearLayoutWidget.LayoutParams()
-                .gravity(Gravity.CENTER)
-                .size(14f, 14f)
-            itemContent.addChild("button", disconnectButton) {
-                val content = ImageWidget()
-                val defaultDrawable = TextureDrawable(R.textures.gui.icon.icon_connected)
-                defaultDrawable.tintColor = 0xFFE6E6E6.toInt()
-                val hoveredDrawable = TextureDrawable(R.textures.gui.icon.icon_connected)
-                hoveredDrawable.tintColor = -0x1
-                val sld = StateListDrawable()
-                sld.setDefault(defaultDrawable)
-                sld.addState(Widget.HOVERED, hoveredDrawable)
-                sld.addState(Widget.FOCUSED, hoveredDrawable)
-                disconnectButton.background = sld
-                content.layoutParams = FrameLayoutWidget.LayoutParams()
-                    .sizeMode(SizeMode.MATCH_PARENT)
-                disconnectButton.addChild("content", content)
+
+            alpha = 0.25f
+        }
+
+        row("content", spacing = 4f) {
+            lp {
+                matchParent()
+                gravity(Gravity.CENTER_VERTICAL)
+                paddingHorizontal(4f)
+            }
+
+            image(R.textures.gui.icon.icon_node, "icon") {
+                lp {
+                    gravity(Gravity.CENTER)
+                    size(14f, 14f)
+                }
+            }
+
+            text(nodeName, "node_name") {
+                lp {
+                    weight(1f)
+                    height(10f)
+                    gravity(Gravity.CENTER_VERTICAL)
+                }
+
+                maxLines = 1
+                ellipsize = Ellipsize.END
+            }
+
+            trailing(this)
+
+            if (!isConnected || !isNone) {
+                val icon = if (isConnected) R.textures.gui.icon.icon_connected else R.textures.gui.icon.icon_unconnected
+
+                button("button") {
+                    lp {
+                        gravity(Gravity.CENTER)
+                        size(14f, 14f)
+                    }
+
+                    background = iconStateList(icon, focusable = true)
+
+                    onClick(if (isConnected) onDisconnect else onConnect)
+
+                    add("content", ImageWidget()) {
+                        lp { matchParent() }
+                    }
+                }
             }
         }
-        return nodeViewPanel
     }
-
 }
 
-private const val MARGIN_HORIZONTAL = 12.0f
-private const val MARGIN_VERTICAL = 10.0f
-private const val SPACING_MAJOR = 8.0f
-private const val SPACING_MINOR = 4.0f
-private const val LIST_ITEM_HEIGHT = 18.0f
-private const val SCROLLBAR_WIDTH = 5.0f
+private const val MARGIN_HORIZONTAL = WirelessLayout.margin_horizontal
+private const val MARGIN_VERTICAL = WirelessLayout.margin_vertical
+private const val SPACING_MAJOR = WirelessLayout.spacing_major
+private const val SPACING_MINOR = WirelessLayout.spacing_minor
+private const val LIST_ITEM_HEIGHT = WirelessLayout.list_item_height
+private const val SCROLLBAR_WIDTH = WirelessLayout.scrollbar_width
 
 fun WidgetContainer.wirelessPanel(
     position: BlockPos,
@@ -143,20 +118,29 @@ fun WidgetContainer.wirelessPanel(
         lp {
             size(WirelessPanelUtil.PANEL_WIDTH, WirelessPanelUtil.PANEL_HEIGHT)
         }
+
         if (withBackground) {
             blendQuad("back") {
-                matchParent()
+                lp {
+                    matchParent()
+                }
+
                 alpha = 0.5f
             }
         }
+
         column("content", spacing = SPACING_MINOR) {
             lp {
                 sizeMode(SizeMode.MATCH_PARENT)
                 padding(MARGIN_HORIZONTAL, MARGIN_VERTICAL)
             }
+
             image(R.textures.gui.icon.icon_tonode, "icon") {
-                size(16f, 16f)
+                lp {
+                    size(16f, 16f)
+                }
             }
+
             text("Connected", "connected_node_label")
 
             connectedNodeContainer = frame("connected_node_container") {
@@ -175,25 +159,20 @@ fun WidgetContainer.wirelessPanel(
                     widthMode(SizeMode.MATCH_PARENT)
                     height(0f)
                     marginTop(SPACING_MINOR - SPACING_MAJOR)
+                    weight(1f)
                 }
-                weight(1f)
 
                 val scroll = scrollPanel(Orientation.VERTICAL, "scroll_panel") {
                     lp {
                         width(0f)
                         heightMode(SizeMode.MATCH_PARENT)
+                        weight(1f)
                     }
-                    weight(1f)
-                }
 
-                val content = standaloneColumn {
-                    lp {
-                        sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT)
+                    nodeList = column("content") {
+                        lp { sizeMode(SizeMode.MATCH_PARENT, SizeMode.WRAP_CONTENT) }
                     }
                 }
-                content.name = "node_list"
-                scroll.setContent(content)
-                nodeList = content
 
                 scrollBar(scroll, Orientation.VERTICAL, "scroll_bar") {
                     lp {
@@ -203,6 +182,7 @@ fun WidgetContainer.wirelessPanel(
                 }
             }
         }
+
         init()
     }
 
@@ -225,7 +205,9 @@ private fun updateConnectedNodeDisplay(
         val connectedNodeWidget =
             nodeRow(position, connectedNodeContainer, nodeList, nodeName, isConnected = true, isNone = node.isNone)
         connectedNodeContainer.add("connected_node", connectedNodeWidget) {
-            matchParent()
+            lp {
+                matchParent()
+            }
         }
         updateAvailableNodesList(position, nodeName, connectedNodeContainer, nodeList)
     }
@@ -254,9 +236,12 @@ private fun updateAvailableNodesList(
                     isConnected = false,
                     isNone = false
                 )
+
                 nodeList.add("node_$name", nodeViewPanel) {
-                    widthMode(SizeMode.MATCH_PARENT)
-                    height(LIST_ITEM_HEIGHT)
+                    lp {
+                        widthMode(SizeMode.MATCH_PARENT)
+                        height(LIST_ITEM_HEIGHT)
+                    }
                 }
             }
         })
@@ -268,15 +253,19 @@ private fun WidgetContainer.iconButton(name: String, icon: Identifier, action: (
             gravity(Gravity.CENTER)
             size(14f, 14f)
         }
+
         onClick { action() }
         image(icon, "content") {
-            matchParent()
+            lp {
+                matchParent()
+            }
+
             background = iconStateList(icon)
         }
     }
 }
 
-private fun iconStateList(icon: Identifier): StateListDrawable {
+private fun iconStateList(icon: Identifier, focusable: Boolean = false): StateListDrawable {
     val defaultDrawable = TextureDrawable(icon)
     defaultDrawable.tintColor = 0xFFE6E6E6.toInt()
 
@@ -286,6 +275,7 @@ private fun iconStateList(icon: Identifier): StateListDrawable {
     return StateListDrawable().apply {
         setDefault(defaultDrawable)
         addState(Widget.HOVERED, hoveredDrawable)
+        if (focusable) addState(Widget.FOCUSED, hoveredDrawable)
     }
 }
 
@@ -298,30 +288,38 @@ private fun nodeRow(
     isNone: Boolean
 ): FrameLayoutWidget = standaloneFrame {
     fill(-0x1, "back") {
-        matchParent()
-        padding(2f)
+        lp {
+            matchParent()
+            padding(2f)
+        }
+
         alpha = 0.25f
     }
+
     row("content", spacing = 4f) {
         lp {
             sizeMode(SizeMode.MATCH_PARENT)
             gravity(Gravity.CENTER_VERTICAL)
             paddingHorizontal(4f)
         }
+
         image(R.textures.gui.icon.icon_node, "icon") {
             lp {
                 gravity(Gravity.CENTER)
                 size(14f, 14f)
             }
         }
+
         text(nodeName, "node_name") {
             lp {
                 gravity(Gravity.CENTER_VERTICAL)
+                weight(1f)
             }
+
             gravity = Gravity.BOTTOM
             ellipsize = Ellipsize.MARQUEE
-            weight(1f)
         }
+
         if (!isConnected) {
             val connectAction = { password: String ->
                 MisakaNetworkClient.send(
@@ -329,13 +327,16 @@ private fun nodeRow(
                 )
                 updateConnectedNodeDisplay(position, connectedNodeContainer, nodeList)
             }
+
             val inputBox = textBox(12, "input") {
                 lp {
                     gravity(Gravity.CENTER)
                     size(46f, 10f)
                 }
+
                 enter { password -> connectAction(password) }
             }
+
             iconButton("connect", R.textures.gui.icon.icon_unconnected) {
                 connectAction(inputBox.text)
             }

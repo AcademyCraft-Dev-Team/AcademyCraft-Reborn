@@ -1,21 +1,17 @@
 package org.academy.api.common.ability.program;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
-/**
- * Immutable values resolved for one program-node invocation.
- */
 public final class ProgramInputView {
     private final Map<String, List<ProgramValue<?>>> values;
 
-    public ProgramInputView(Map<String, List<ProgramValue<?>>> values) {
-        this.values = values.entrySet().stream().collect(Collectors.toUnmodifiableMap(
-                Map.Entry::getKey,
-                entry -> List.copyOf(entry.getValue())
-        ));
+    public ProgramInputView(Map<String, ? extends List<? extends ProgramValue<?>>> values) {
+        var snapshot = new HashMap<String, List<ProgramValue<?>>>();
+        values.forEach((port, inputs) -> snapshot.put(port, List.copyOf(inputs)));
+        this.values = Map.copyOf(snapshot);
     }
 
     public List<ProgramValue<?>> all(String port) {

@@ -6,6 +6,8 @@ import org.academy.api.client.render.graph.model.GraphNode;
 import org.academy.api.client.render.graph.model.GraphParameter;
 import org.academy.api.client.render.graph.type.Value;
 import org.academy.api.client.render.vfxgraph.arc.ArcBuffer;
+import org.academy.api.client.render.vfxgraph.model.VfxBlock;
+import org.academy.api.client.render.vfxgraph.model.VfxContext;
 import org.academy.api.client.render.vfxgraph.model.VfxSystem;
 import org.academy.api.client.render.vfxgraph.nodes.VfxBlockRegistry;
 import org.academy.api.client.render.vfxgraph.nodes.VfxNodeRegistry;
@@ -42,50 +44,50 @@ import java.util.Objects;
  * <p>注意：参数覆盖会在下次 tick 时重建模拟器，从而重置粒子状态（效果重启）。
  * 存活参数（[setLiveParam]，M15-04）不重建模拟器，供游戏值连续绑定。</p>
  */
-public final class GraphEffect {
-    private final @Nullable VfxNodeRegistry registry;
-    private final List<GraphNode> sourceNodes;
+public final class GraphEffect implements AutoCloseable {
+    private int spawnLimit = Integer.MAX_VALUE;
+    private final Runnable rebuildPlan;
     private final List<GraphParameter> parameters;
-    private final Map<String, String> overrides = new HashMap<>();
+    private final Map<String, Map<String, String>> overrides = new HashMap<>();
     private final Map<String, Value> liveParams = new HashMap<>();
-    private final List<RenderSpec> specs;
+    private List<RenderSpec> specs = List.of();
     private @Nullable VfxSimulator simulator;
     private @Nullable VfxSystemSimulator systemSimulator;
     private @Nullable VfxGraphRenderer renderer;
     private boolean dirty;
 
     public GraphEffect(Graph graph, VfxNodeRegistry registry) {
-        this.registry = registry;
-        this.sourceNodes = List.copyOf(graph.nodes());
-        this.parameters = List.copyOf(graph.parameters());
-        var outputSpecs = graph.nodes().stream()
-                .filter(n -> n.type().startsWith("vfx.output_"))
-                .map(RenderSpec::fromOutputNode)
-                .toList();
-        this.specs = outputSpecs.isEmpty() ? List.of(RenderSpec.DEFAULT) : outputSpecs;
-        this.simulator = new VfxSimulator(sourceNodes, registry, 0L, parameters);
+        parameters = graph.parameters();
+        rebuildPlan = () -> {
+            var nodes = graph.nodes().stream().map(node -> new GraphNode(node.id(), node.type(),
+                    properties(node.id(), node.properties()), node.ports(), node.x(), node.y())).toList();
+            var outputs = nodes.stream().filter(n -> n.type().startsWith("vfx.output_"))
+                    .map(RenderSpec::fromOutputNode).toList();
+            simulator = new VfxSimulator(nodes, registry, 0L, parameters);
+            specs = outputs.isEmpty() ? List.of(RenderSpec.DEFAULT) : outputs;
+        };
+        rebuildPlan.run();
     }
 
-    /**
-     * 容器模型构造（M27）：VfxSystem → VfxSystemSimulator（批次 flow + 数据流算子）。
-     */
+    private GraphEffect(VfxSystem system, VfxBlockRegistry blockRegistry,
+                        VfxOperatorRegistry operatorRegistry, List<GraphParameter> parameters) {
+        this.parameters = List.copyOf(parameters);
+        rebuildPlan = () -> {
+            var source = overrides.isEmpty() ? system : applyOverrides(system);
+            var outputs = systemSpecs(source);
+            var next = new VfxSystemSimulator(source, blockRegistry, operatorRegistry, 0L, this.parameters);
+            if (systemSimulator != null) systemSimulator.transferSourcesTo(next);
+            systemSimulator = next;
+            specs = outputs;
+        };
+        rebuildPlan.run();
+    }
+
     public static GraphEffect container(VfxSystem system, VfxBlockRegistry blockRegistry,
                                         VfxOperatorRegistry operatorRegistry, List<GraphParameter> parameters) {
         return new GraphEffect(system, blockRegistry, operatorRegistry, parameters);
     }
 
-    private GraphEffect(VfxSystem system, VfxBlockRegistry blockRegistry,
-                        VfxOperatorRegistry operatorRegistry, List<GraphParameter> parameters) {
-        this.registry = null;
-        this.sourceNodes = List.of();
-        this.parameters = List.copyOf(parameters);
-        this.specs = systemSpecs(system);
-        this.systemSimulator = new VfxSystemSimulator(system, blockRegistry, operatorRegistry, 0L, parameters);
-    }
-
-    /**
-     * 容器系统全部输出块 → RenderSpec 列表（几何由 output 块类型派生，着色器/混合/层由图数据；M21n 多输出）。
-     */
     private static List<RenderSpec> systemSpecs(VfxSystem system) {
         var out = new ArrayList<RenderSpec>();
         for (var context : system.contexts()) {
@@ -99,25 +101,35 @@ public final class GraphEffect {
         return out.isEmpty() ? List.of(RenderSpec.DEFAULT) : List.copyOf(out);
     }
 
-    /**
-     * 全部输出规格（M21n 多输出：分层外观由各 spec 的 layer 过滤表达）。
-     */
+    private Map<String, String> properties(String id, Map<String, String> original) {
+        var changes = overrides.get(id);
+        if (changes == null) return original;
+        var result = new HashMap<>(original);
+        result.putAll(changes);
+        return result;
+    }
+
+    private VfxSystem applyOverrides(VfxSystem system) {
+        var contexts = new ArrayList<VfxContext>();
+        for (var context : system.contexts()) {
+            var blocks = context.blocks().stream().map(block -> new VfxBlock(block.id(), block.type(),
+                    properties(block.id(), block.properties()), block.ports())).toList();
+            contexts.add(new VfxContext(context.id(), context.type(), context.name(), blocks, context.x(), context.y()));
+        }
+        return new VfxSystem(system.id(), contexts, system.operators(), system.flowEdges(), system.blockFlows(),
+                system.dataEdges(), system.parameters(), system.outputs());
+    }
+
     public List<RenderSpec> specs() {
         return specs;
     }
 
-    /**
-     * 主输出规格（首个，兼容单输出调用方）。
-     */
     public RenderSpec spec() {
         return specs.getFirst();
     }
 
-    /**
-     * 覆盖某节点的某属性值（下次 tick 生效，重建模拟器）。
-     */
     public void setParameter(String nodeId, String propertyId, String value) {
-        overrides.put(nodeId + ':' + propertyId, value);
+        overrides.computeIfAbsent(nodeId, _ -> new HashMap<>()).put(propertyId, value);
         dirty = true;
     }
 
@@ -232,7 +244,7 @@ public final class GraphEffect {
     /**
      * 运行时渲染（M15-01/03）：复用共享渲染器、叠加世界变换、不清屏。
      *
-     * @param sharedRenderer 由管理器按拓扑共享的渲染器；null 则用实例私有渲染器
+     * @param sharedRenderer 由管理器共享的渲染器；null 则用实例私有渲染器
      */
     public void render(GpuTextureView target, @Nullable GpuTextureView depth, GraphCamera camera,
                        @Nullable VfxGraphRenderer sharedRenderer, boolean clear, WorldTransform transform) {
@@ -257,35 +269,42 @@ public final class GraphEffect {
         var buffer = systemSimulator != null ? systemSimulator.buffer() : Objects.requireNonNull(simulator).buffer();
         renderer.setArcBuffer(arcBuffer());
         renderer.setCurveStripBuffer(stripBuffer());
-        renderer.render(target, depth, buffer, camera, clear, specs, transform, bloomPass);
+        try {
+            renderer.render(target, depth, buffer, camera, clear, specs, transform, bloomPass);
+        } finally {
+            renderer.setArcBuffer(null);
+            renderer.setCurveStripBuffer(null);
+        }
+    }
+
+    public @Nullable Value liveParam(String key) {
+        return liveParams.get(key);
+    }
+
+    public void resetLiveParams() {
+        liveParams.clear();
+        if (systemSimulator != null) systemSimulator.resetLiveParams();
+        else Objects.requireNonNull(simulator).resetLiveParams();
+    }
+
+    public void setSpawnLimit(int limit) {
+        spawnLimit = limit;
+        buffer().setSpawnLimit(limit);
+    }
+
+    @Override
+    public void close() {
+        if (systemSimulator != null) systemSimulator.clearSources();
+        var owned = renderer;
+        renderer = null;
+        if (owned != null) owned.close();
     }
 
     private void rebuild() {
-        var nodes = new ArrayList<GraphNode>(sourceNodes.size());
-        for (var node : sourceNodes) {
-            nodes.add(applyOverrides(node));
-        }
-        simulator = new VfxSimulator(nodes, Objects.requireNonNull(registry), 0L, parameters);
-        for (var entry : liveParams.entrySet()) {
-            simulator.setLiveParam(entry.getKey(), entry.getValue());
-        }
+        rebuildPlan.run();
+        buffer().setSpawnLimit(spawnLimit);
+        if (systemSimulator != null) liveParams.forEach(systemSimulator::setLiveParam);
+        else liveParams.forEach(Objects.requireNonNull(simulator)::setLiveParam);
         dirty = false;
-    }
-
-    private GraphNode applyOverrides(GraphNode node) {
-        var any = false;
-        var props = new HashMap<>(node.properties());
-        for (var entry : overrides.entrySet()) {
-            var colon = entry.getKey().indexOf(':');
-            if (colon < 0) continue;
-            if (entry.getKey().substring(0, colon).equals(node.id())) {
-                props.put(entry.getKey().substring(colon + 1), entry.getValue());
-                any = true;
-            }
-        }
-        if (!any) {
-            return node;
-        }
-        return new GraphNode(node.id(), node.type(), props, node.ports(), node.x(), node.y());
     }
 }

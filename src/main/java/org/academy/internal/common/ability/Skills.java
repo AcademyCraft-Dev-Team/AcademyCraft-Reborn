@@ -53,6 +53,7 @@ import org.academy.internal.common.ability.electromaster.skills.lv4.Electromagne
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
 import org.academy.internal.common.ability.electromaster.skills.lv5.BallLightning;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.ability.electromaster.skills.lv5.LightningStorm;
 import org.academy.internal.common.ability.electromaster.skills.lv5.Thunderclap;
 import org.academy.internal.common.ability.level0.skills.*;
@@ -246,6 +247,7 @@ public final class Skills {
      */
     public static final DeferredHolder<Skill, LightningNova> LIGHTNING_NOVA = SKILLS.register(SkillNames.LIGHTNING_NOVA, LightningNova::new);
     public static final DeferredHolder<Skill, LightningStorm> LIGHTNING_STORM = SKILLS.register(SkillNames.LIGHTNING_STORM, LightningStorm::new);
+    public static final DeferredHolder<Skill, ForcedEvolution> FORCED_EVOLUTION = SKILLS.register(SkillNames.FORCED_EVOLUTION, ForcedEvolution::new);
     public static final DeferredHolder<Skill, Thunderclap> THUNDERCLAP = SKILLS.register(SkillNames.THUNDERCLAP, Thunderclap::new);
     public static final DeferredHolder<Skill, MiningBeam> MINING_BEAM = SKILLS.register(SkillNames.MINING_BEAM, MiningBeam::new);
     public static final DeferredHolder<Skill, LightShield> LIGHT_SHIELD = SKILLS.register(SkillNames.LIGHT_SHIELD, LightShield::new);

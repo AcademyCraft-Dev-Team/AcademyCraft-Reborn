@@ -2,7 +2,7 @@ package org.academy.api.client.gui.text.glyph.msdf
 
 import net.minecraft.resources.Identifier
 import org.academy.api.client.gui.text.atlas.AtlasManager
-import org.academy.api.client.gui.text.atlas.GlyphStatus
+import org.academy.api.client.gui.text.atlas.GlyphSignal
 import org.academy.api.client.gui.text.font.FontFace
 import org.academy.api.client.gui.text.font.FontRepository
 import java.util.concurrent.ConcurrentHashMap
@@ -14,7 +14,8 @@ class MsdfGlyphCache private constructor(private val font: FontFace, executor: E
     fun getGlyphByIndex(glyphIndex: Int, codePoint: Int): MsdfGlyph? =
         atlas.getOrGenerate(glyphIndex, codePoint)
 
-    fun isReady(glyphIndex: Int): Boolean = atlas.status(glyphIndex) == GlyphStatus.READY
+    fun isReady(glyphIndex: Int): Boolean =
+        GlyphSignal.isReady(font.descriptor.identifier, glyphIndex)
 
     fun getGlyph(codePoint: Int): MsdfGlyph? =
         getGlyphByIndex(font.glyphIndex(codePoint), codePoint)
@@ -28,8 +29,9 @@ class MsdfGlyphCache private constructor(private val font: FontFace, executor: E
             }
 
         fun clear() {
-            AtlasManager.closeMsdf()
+            AtlasManager.closeMsdf(retire = true)
             caches.clear()
+            GlyphSignal.clear()
         }
     }
 }

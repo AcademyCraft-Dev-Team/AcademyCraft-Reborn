@@ -1,12 +1,13 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.resources.Identifier;
 import org.academy.api.common.ability.WingControlIntent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -37,16 +38,11 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.accelerator.skills.lv4.StormWing;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.damagesource.CategoryDamageRuntime;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -208,8 +204,8 @@ public final class WhiteWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleToggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.WHITE_WING.get();
             var enabling = !skill.isEnabled(player);
             var upgradingFromBlack = enabling
@@ -234,15 +230,15 @@ public final class WhiteWing extends Skill {
         }
 
         @SubscribePacket
-        public static void handleAction(ActionPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleAction(ActionPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!isActive(player) || packet.epoch != WhiteWingActionsRuntime.epoch(player)) return;
             WhiteWingActionsRuntime.tryAction(player, packet.action, null, 1);
         }
 
         @SubscribePacket
-        public static void handleControl(ControlPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleControl(ControlPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (isActive(player)) WhiteWingActionsRuntime.control(player, packet.epoch, packet.sequence, packet.input);
         }
 
@@ -327,8 +323,7 @@ public final class WhiteWing extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActionPacket extends Packet<ServerGamePacketListenerImpl, ActionPacket> {
+    public static final class ActionPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ActionPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> { buf.writeByte(packet.action.ordinal()); buf.writeLong(packet.epoch); }, buf -> {
                     int id = buf.readUnsignedByte();
@@ -338,25 +333,17 @@ public final class WhiteWing extends Skill {
         final WhiteWingAction action;
         final long epoch;
         public ActionPacket(WhiteWingAction action, long epoch) { this.action = action; this.epoch = epoch; }
-        public PacketType<ServerGamePacketListenerImpl, ActionPacket> getPacketType() { return PacketTypes.WHITE_WING_ACTION.get(); }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.WHITE_WING_TOGGLE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ControlPacket extends Packet<ServerGamePacketListenerImpl, ControlPacket> {
+    public static final class ControlPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ControlPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> { WingControlIntent.CODEC.encode(buf, packet.input); buf.writeLong(packet.epoch); buf.writeLong(packet.sequence); },
                 buf -> new ControlPacket(WingControlIntent.CODEC.decode(buf), buf.readLong(), buf.readLong()));
@@ -367,10 +354,6 @@ public final class WhiteWing extends Skill {
             this.input = input;
             this.epoch = epoch;
             this.sequence = sequence;
-        }
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ControlPacket> getPacketType() {
-            return PacketTypes.WHITE_WING_CONTROL.get();
         }
     }
 }

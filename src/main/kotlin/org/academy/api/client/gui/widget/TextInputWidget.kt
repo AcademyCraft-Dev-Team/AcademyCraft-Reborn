@@ -1,5 +1,6 @@
 package org.academy.api.client.gui.widget
 
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.input.PreeditEvent
 import net.minecraft.util.ARGB
 import org.academy.api.client.gui.command.FillRectDrawCommand
@@ -9,26 +10,36 @@ import org.academy.api.client.gui.environment.UiEnvironment
 import org.academy.api.client.gui.event.CharTypedEvent
 import org.academy.api.client.gui.event.KeyEvent
 import org.academy.api.client.gui.event.MouseEvent
+import org.academy.api.client.gui.frame.UiClock
+import org.academy.api.client.gui.frame.UiFrame
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.render.Canvas
-import org.academy.api.client.gui.text.model.TextBlob
 import org.academy.api.client.gui.text.edit.TextEditCommand
 import org.academy.api.client.gui.text.edit.TextEditingState
 import org.academy.api.client.gui.text.edit.TextInputKeymap
-import org.academy.api.client.gui.text.shape.TextMeasurer
+import org.academy.api.client.gui.text.model.TextBlob
+import org.academy.api.client.gui.text.model.TextShapingOptions
 import org.academy.api.client.gui.text.record.TextPainter
 import org.academy.api.client.gui.text.shape.CaretGeometry
 import org.academy.api.client.gui.text.shape.ShapingCache
-import org.academy.api.client.gui.text.model.TextShapingOptions
+import org.academy.api.client.gui.text.shape.TextMeasurer
 import java.util.function.Consumer
 import java.util.function.Predicate
 import kotlin.math.max
 import kotlin.math.min
 
 open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), TextHolder {
+    override val canRecordLocally get() = javaClass == TextInputWidget::class.java
+
     private val editing = TextEditingState(maxLength)
     private val painter = TextPainter()
     private val hintPainter = TextPainter()
+
+    internal override fun discardDrawing() {
+        super.discardDrawing()
+        painter.clear()
+        hintPainter.clear()
+    }
 
     override var textSize: Float = TextShapingOptions.DEFAULT_SIZE
         set(value) {
@@ -91,6 +102,7 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
     protected var clearWhenEnter: Boolean = true
 
     private var showCaret = true
+    private var cancelBlink: (() -> Unit)? = null
     private var lastBlinkTime = 0L
     private var mouseDragging = false
     private var dragStartPos = 0
@@ -104,22 +116,26 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
         sld.setDefault(ColorDrawable(0x5F1F1F1F))
         sld.addState(Widget.FOCUSED, ColorDrawable(0x5F5A5A5A))
         background = sld
+    }
 
-        setFrameUpdate {
-            if (isFocused) {
-                val now = System.currentTimeMillis()
-                if (now - lastBlinkTime >= 500) {
-                    showCaret = !showCaret
-                    invalidate()
-                    lastBlinkTime = now
-                }
+    override fun onAttached() {
+        if (isFocused) startBlink()
+    }
+
+    private fun startBlink() {
+        if (!isAttached() || cancelBlink != null) return
+        cancelBlink = UiFrame.post {
+            val now = UiClock.millis()
+            if (now - lastBlinkTime >= 500) {
+                showCaret = !showCaret
+                lastBlinkTime = now
+                invalidate()
             }
-            true
         }
     }
 
-    override fun renderInternal(context: Canvas) {
-        super.renderInternal(context)
+    override fun drawLocal(context: Canvas) {
+        super.drawLocal(context)
         renderText(context)
         if (text.isEmpty() && hint.isNotEmpty() && !isFocused) {
             renderHint(context)
@@ -142,7 +158,7 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
             ARGB.red(textColor) / 255.0f, ARGB.green(textColor) / 255.0f, ARGB.blue(textColor) / 255.0f,
             TextShapingOptions.DEFAULT,
             originX, originY, finalScale,
-            alpha * context.accumulatedAlpha
+            context.accumulatedAlpha
         )
     }
 
@@ -156,7 +172,7 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
             context, hint, textSize,
             ARGB.red(hintTextColor) / 255.0f, ARGB.green(hintTextColor) / 255.0f, ARGB.blue(hintTextColor) / 255.0f,
             TextShapingOptions.DEFAULT,
-            originX, originY, finalScale, alpha * context.accumulatedAlpha
+            originX, originY, finalScale, context.accumulatedAlpha
         )
     }
 
@@ -186,7 +202,7 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
                 1f,
                 1f,
                 1f,
-                alpha * context.accumulatedAlpha
+                context.accumulatedAlpha
             )
         )
         context.pose().popPose()
@@ -221,7 +237,7 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
                     (x1 - x0).coerceAtLeast(0f),
                     (line.ascent + line.descent) * finalScale,
                     0.3f, 0.5f, 0.8f,
-                    alpha * context.accumulatedAlpha * 0.5f
+                    context.accumulatedAlpha * 0.5f
                 )
             )
             context.pose().popPose()
@@ -229,9 +245,13 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
     }
 
     override fun onCharTyped(event: CharTypedEvent) {
-        editing.clearPreedit()
         if (!isFocused) return
-        if (!editing.insertCodePoint(event.codePoint)) return
+        val hadPreedit = editing.preeditText.isNotEmpty()
+        editing.clearPreedit()
+        if (!editing.insertCodePoint(event.codePoint)) {
+            if (hadPreedit) afterTextChanged()
+            return
+        }
         afterTextChanged()
         event.consume()
     }
@@ -282,27 +302,27 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
     }
 
     override fun onMousePressed(event: MouseEvent) {
-        if (event.button == 0 && isMouseOver(event.x, event.y)) {
+        if (event.button == InputConstants.MOUSE_BUTTON_LEFT && isMouseOver(event.x, event.y)) {
             mouseDragging = true
             dragStartPos = getCaretPosAtMouse(event.x, event.y)
             editing.beginSelection(dragStartPos)
 
             showCaret = true
-            lastBlinkTime = System.currentTimeMillis()
+            lastBlinkTime = UiClock.millis()
             event.consume()
             invalidate()
         }
     }
 
     override fun onMouseReleased(event: MouseEvent) {
-        if (event.button == 0) {
+        if (event.button == InputConstants.MOUSE_BUTTON_LEFT) {
             mouseDragging = false
             invalidate()
         }
     }
 
     override fun onMouseDragged(event: MouseEvent) {
-        if (mouseDragging && event.button == 0) {
+        if (mouseDragging && event.button == InputConstants.MOUSE_BUTTON_LEFT) {
             val newCaretPos = getCaretPosAtMouse(event.x, event.y)
             editing.dragSelection(dragStartPos, newCaretPos)
             event.consume()
@@ -310,13 +330,19 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
         }
     }
 
+    internal override fun cancelPointer() {
+        mouseDragging = false
+        super.cancelPointer()
+    }
+
     private fun getCaretPosAtMouse(mouseX: Double, mouseY: Double): Int {
+        val point = localPointer(mouseX, mouseY) ?: return editing.caretPos
         val blob = textLayout()
         if (blob.lines.isEmpty()) return 0
         val finalScale = 1f
         val (originX, originY) = textOrigin(blob.width, blob.height)
 
-        val textY = ((mouseY - getAbsoluteY()).toFloat() - originY) / finalScale
+        val textY = (point.y.toFloat() - originY) / finalScale
         var target = blob.lines.first()
         var bestDist = Float.MAX_VALUE
         for (line in blob.lines) {
@@ -333,7 +359,7 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
             }
         }
 
-        val textX = ((mouseX - getAbsoluteX()).toFloat() - originX) / finalScale
+        val textX = (point.x.toFloat() - originX) / finalScale
         val unitOffset = CaretGeometry.hitTest(blob, target, textX)
         val composedCp = blob.text.codePointCount(0, unitOffset)
         return mapComposedToCommitted(composedCp)
@@ -393,15 +419,17 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
 
     override fun onFocusGained() {
         TextInputFocus.acquire(this)
-        UiEnvironment.get().textInputFocusChanged(true)
         showCaret = true
-        lastBlinkTime = System.currentTimeMillis()
+        lastBlinkTime = UiClock.millis()
+        startBlink()
     }
 
     override fun onFocusLost() {
+        cancelBlink?.invoke()
+        cancelBlink = null
+        mouseDragging = false
         editing.clearPreedit()
         TextInputFocus.release(this)
-        UiEnvironment.get().textInputFocusChanged(false)
         showCaret = false
         onFocusLostCallback?.run()
         afterTextChanged()

@@ -143,6 +143,14 @@ public final class TeleportPlacementGameTest extends GameTestInstance {
                 && level.getBlockState(target.above()).getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)
                 == DoubleBlockHalf.UPPER, "Door placement incomplete");
         check(player.getYRot() == 90 && player.getXRot() == 0, "Placement rotated the caster");
+        var top = new BlockPos(target.getX(), level.getMaxY(), target.getZ());
+        var original = level.getBlockState(top);
+        try {
+            player.snapTo(Vec3.atBottomCenterOf(top.west(3).below(3)));
+            check(place(player, top, Blocks.STONE, EAST).is(Blocks.STONE), "Top layer placement rejected");
+        } finally {
+            level.setBlockAndUpdate(top, original);
+        }
     }
 
     private static BlockState place(ServerPlayer player, BlockPos target, Block block,

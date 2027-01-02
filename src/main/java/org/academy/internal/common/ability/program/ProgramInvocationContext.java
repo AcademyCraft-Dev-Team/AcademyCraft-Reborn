@@ -64,8 +64,8 @@ public final class ProgramInvocationContext {
     record CasterSight(ProgramWorldPosition eye,
                        ProgramDirection direction) {
         static CasterSight capture(ServerPlayer player) {
-            var eye = player.getEyePosition();
-            var look = player.getLookAngle();
+            var eye = ProgramSight.eye(player);
+            var look = ProgramSight.direction(player);
             return new CasterSight(new ProgramWorldPosition(
                     player.level().dimension().identifier(), eye.x, eye.y, eye.z),
                     new ProgramDirection(look.x, look.y, look.z));

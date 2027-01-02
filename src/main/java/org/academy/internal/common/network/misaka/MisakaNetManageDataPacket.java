@@ -1,20 +1,14 @@
 package org.academy.internal.common.network.misaka;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.academy.internal.client.gui.screen.MisakaNetworkPanelScreen;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.world.level.storage.MisakaNetworkAllocations;
-import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -22,9 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-@PacketTarget(ThreadType.CLIENT)
 public final class MisakaNetManageDataPacket
-        extends Packet<ClientPacketListener, MisakaNetManageDataPacket> {
+        implements Clientbound {
     public static final StreamCodec<ByteBuf, MisakaNetManageDataPacket> CODEC = StreamCodec.of(
             MisakaNetManageDataPacket::encode,
             MisakaNetManageDataPacket::decode
@@ -284,11 +277,6 @@ public final class MisakaNetManageDataPacket
 
     public int allocatedSum() {
         return MisakaNetworkAllocations.sum(toMap(playerPercents));
-    }
-
-    @Override
-    public @NonNull PacketType<ClientPacketListener, MisakaNetManageDataPacket> getPacketType() {
-        return PacketTypes.MISAKA_NET_MANAGE_DATA.get();
     }
 
     public record SisterSummary(

@@ -9,6 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ServerProgramTargetResolverTest {
     @Test
+    void proneCameraOffsetMustStayFiniteAndCloseToTheEyes() {
+        assertTrue(ProgramSight.validOffset(Vec3.ZERO));
+        assertTrue(ProgramSight.validOffset(new Vec3(0.2, -0.1, 0.5)));
+        assertFalse(ProgramSight.validOffset(new Vec3(0.6, 0, 0.6)));
+        assertFalse(ProgramSight.validOffset(new Vec3(0, 0.36, 0)));
+        assertFalse(ProgramSight.validOffset(new Vec3(Double.NaN, 0, 0)));
+        assertFalse(ProgramSight.validOffset(new Vec3(0, 0, Double.POSITIVE_INFINITY)));
+    }
+
+    @Test
     void nearbyEntityQueriesUseSphericalRatherThanBoxDistance() {
         var center = Vec3.ZERO;
 

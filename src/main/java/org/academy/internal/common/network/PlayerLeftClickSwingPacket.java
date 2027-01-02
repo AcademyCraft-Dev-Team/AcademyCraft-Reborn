@@ -1,24 +1,21 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.BlackWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.PlatinumWing;
 import org.academy.internal.common.ability.accelerator.skills.lv5.wing.WhiteWing;
 import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 /** Logical attack-key intent, including attacks with a custom animation or no target. */
-@PacketTarget(ThreadType.SERVER)
+
 public final class PlayerLeftClickSwingPacket
-        extends Packet<ServerGamePacketListenerImpl, PlayerLeftClickSwingPacket> {
+        implements Serverbound {
     public static final PlayerLeftClickSwingPacket INSTANCE = new PlayerLeftClickSwingPacket();
     public static final StreamCodec<ByteBuf, PlayerLeftClickSwingPacket> CODEC =
             StreamCodec.unit(INSTANCE);
@@ -33,18 +30,13 @@ public final class PlayerLeftClickSwingPacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, PlayerLeftClickSwingPacket> getPacketType() {
-        return PacketTypes.PLAYER_LEFT_CLICK_SWING.get();
-    }
-
     public static final class Server {
         private Server() {
         }
 
         @SubscribePacket
-        public static void handle(PlayerLeftClickSwingPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(PlayerLeftClickSwingPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (!player.isAlive()
                     || player.isSpectator()
                     || PlayerControlSessionManager.blocksUntrustedWorldAction(player)

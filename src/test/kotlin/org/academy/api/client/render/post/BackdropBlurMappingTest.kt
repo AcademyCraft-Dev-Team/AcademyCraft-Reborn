@@ -18,7 +18,7 @@ class BackdropBlurMappingTest {
 
     @Test
     fun `radius zero is identity span`() {
-        val span = BackdropBlur.levelSpan(0f, s, layerCount = 4)
+        val span = BackdropBlur.levelSpan(0f, s, 4)
         assertTrue(span.isIdentity)
         assertEquals(0, span.lo)
         assertEquals(0, span.hi)
@@ -44,7 +44,7 @@ class BackdropBlurMappingTest {
 
     @Test
     fun `levelSpan crosses between adjacent levels at integer boundaries`() {
-        val span = BackdropBlur.levelSpan(BackdropBlur.layerRadius(2, s), s, layerCount = 6)
+        val span = BackdropBlur.levelSpan(BackdropBlur.layerRadius(2, s), s, 6)
         assertEquals(2, span.lo)
         assertTrue(span.hi == 2)
         assertEquals(0f, span.frac, 1e-5f)
@@ -52,7 +52,7 @@ class BackdropBlurMappingTest {
 
     @Test
     fun `fractional radius interpolates between levels`() {
-        val span = BackdropBlur.levelSpan(1.5f * BackdropBlur.layerRadius(1, s), s, layerCount = 6)
+        val span = BackdropBlur.levelSpan(1.5f * BackdropBlur.layerRadius(1, s), s, 6)
         // r/s = 1.5 => k = log2(2.5) ~ 1.3219, lo=1 hi=2 frac>0
         assertTrue(span.lo in 1..2)
         assertTrue(span.frac > 0f && span.frac < 1f)
@@ -69,9 +69,9 @@ class BackdropBlurMappingTest {
     fun `pyramid sizes halve to a floor of one`() {
         val sizes = BackdropBlur.pyramidSize(100, 60, 8)
         assertEquals(8, sizes.size)
-        assertEquals(100 to 60, sizes[0])
-        assertEquals(50 to 30, sizes[1])
-        assertEquals(1 to 1, sizes.last())
+        assertEquals(BackdropBlur.Size(100, 60), sizes[0])
+        assertEquals(BackdropBlur.Size(50, 30), sizes[1])
+        assertEquals(BackdropBlur.Size(1, 1), sizes.last())
     }
 
     @Test

@@ -1,8 +1,8 @@
 package org.academy.internal.common.ability.accelerator.skills.lv2.dirstrike;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -11,17 +11,11 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.api.server.util.ServerPlayerUtil;
 import org.academy.internal.client.render.vfx.DirStrikeGroundEffect;
 import org.academy.internal.client.render.vfx.DirStrikeGroundVfxClient;
-import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
-@PacketTarget(ThreadType.CLIENT)
-public final class DirStrikeVisualPacket extends Packet<ClientPacketListener, DirStrikeVisualPacket> {
+public final class DirStrikeVisualPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, DirStrikeVisualPacket> CODEC = StreamCodec.of(
             (buffer, packet) -> {
                 Vec3.STREAM_CODEC.encode(buffer, packet.center);
@@ -84,11 +78,6 @@ public final class DirStrikeVisualPacket extends Packet<ClientPacketListener, Di
                 MisakaNetworkServer.send(observer, packet);
             }
         }
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, DirStrikeVisualPacket> getPacketType() {
-        return PacketTypes.DIR_STRIKE_VISUAL.get();
     }
 
     public static final class Client {

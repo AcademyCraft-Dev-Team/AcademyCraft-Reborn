@@ -206,6 +206,7 @@ public final class SkyDischargeEmitter {
 
     private static void particle(ParticleBuffer buffer, float owner, String layer, float x, float y, float z,
                                  float size, float r, float g, float b, float alpha, float rotation, float time) {
+        if (buffer.remainingSpawns() == 0) return;
         int i = buffer.spawn();
         buffer.setMass(i, owner);
         buffer.setLayer(i, ParticleBuffer.layerByte(layer));

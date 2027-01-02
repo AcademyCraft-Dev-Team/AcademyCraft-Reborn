@@ -53,6 +53,7 @@ class MentalControlRuntimeTest {
                 controller,
                 subject,
                 MentalControlRuntime.IMPRESSION_GUARD_SOURCE,
+                ControlRequest.DEFAULT_SCOPE,
                 MentalControlRuntime.IMPRESSION_GUARD_PRIORITY,
                 100,
                 DIMENSION,
@@ -295,7 +296,8 @@ class MentalControlRuntimeTest {
                 100,
                 DIMENSION,
                 DIMENSION,
-                target(firstTarget)
+                target(firstTarget),
+                null
         ));
         var second = table.add(new MentalControlRuntime.LeaseInput(
                 controller,
@@ -306,7 +308,8 @@ class MentalControlRuntimeTest {
                 100,
                 DIMENSION,
                 DIMENSION,
-                target(secondTarget)
+                target(secondTarget),
+                null
         ));
 
         assertTrue(table.isActive(first));
@@ -329,10 +332,10 @@ class MentalControlRuntimeTest {
         var scope = UUID.randomUUID();
         var ai = table.add(new MentalControlRuntime.LeaseInput(
                 controller, subject, SOURCE_A, scope, 100, 100,
-                DIMENSION, DIMENSION, aiTakeover()));
+                DIMENSION, DIMENSION, aiTakeover(), null));
         var movement = table.add(new MentalControlRuntime.LeaseInput(
                 controller, subject, SOURCE_A, scope, 100, 100,
-                DIMENSION, DIMENSION, path(UUID.randomUUID())));
+                DIMENSION, DIMENSION, path(UUID.randomUUID()), null));
 
         assertEquals(Set.of(ControlDomain.AI_EXECUTION), table.effectiveDomains(ai, 0));
         assertEquals(
@@ -643,6 +646,30 @@ class MentalControlRuntimeTest {
 
         assertFalse(table.isActive(replacementGuard));
         assertNull(table.forcedTarget(subject, 0));
+    }
+
+    @Test
+    void expiryOfOneScopeDoesNotReleaseTheOtherScopeOrItsReplacement() {
+        var table = new MentalControlRuntime.LeaseTable();
+        var controller = UUID.randomUUID();
+        var subject = UUID.randomUUID();
+        var scope = UUID.randomUUID();
+        var early = table.add(new MentalControlRuntime.LeaseInput(
+                controller, subject, SOURCE_A, scope, 2, 5, DIMENSION, DIMENSION, freeze(), null));
+        var replacement = table.add(new MentalControlRuntime.LeaseInput(
+                controller, subject, SOURCE_A, scope, 2, 10, DIMENSION, DIMENSION, freeze(), null));
+        var other = table.add(new MentalControlRuntime.LeaseInput(
+                controller, subject, SOURCE_A, UUID.randomUUID(), 1, 20, DIMENSION, DIMENSION, freeze(), null));
+
+        assertFalse(table.isActive(early));
+        table.expire(5);
+        assertEquals(Set.of(ControlDomain.MOVEMENT, ControlDomain.ACTION), table.effectiveDomains(replacement, 5));
+        assertTrue(table.effectiveDomains(other, 5).isEmpty());
+        table.expire(10);
+        assertFalse(table.isActive(replacement));
+        assertEquals(Set.of(ControlDomain.MOVEMENT, ControlDomain.ACTION), table.effectiveDomains(other, 10));
+        table.expire(20);
+        assertTrue(table.isEmpty());
     }
 
     @Test

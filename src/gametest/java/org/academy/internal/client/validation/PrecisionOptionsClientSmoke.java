@@ -16,7 +16,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.client.gui.screen.ScreenDispatcher;
 import org.academy.api.client.gui.widget.FrameLayoutWidget;
 import org.academy.api.client.gui.widget.ScrollPanelWidget;
 import org.academy.api.client.gui.widget.Widget;
@@ -273,7 +272,7 @@ public final class PrecisionOptionsClientSmoke {
 
     private static void screenshot(String name) {
         capture = new CompletableFuture<>();
-        Screenshot.takeScreenshot(ScreenDispatcher.Companion.getRenderTarget(), image -> {
+        Screenshot.takeScreenshot(Minecraft.getInstance().gameRenderer.mainRenderTarget(), image -> {
             try (image) {
                 var directory = Files.createDirectories(Minecraft.getInstance().gameDirectory.toPath().resolve("screenshots"));
                 image.writeToFile(directory.resolve(name + ".png"));

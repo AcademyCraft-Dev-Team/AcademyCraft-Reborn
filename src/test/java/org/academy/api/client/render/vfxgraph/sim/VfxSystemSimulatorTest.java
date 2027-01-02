@@ -10,15 +10,31 @@ import org.academy.api.client.render.vfxgraph.nodes.VfxBlocks;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VfxSystemSimulatorTest {
     private VfxBlockRegistry blocks;
+
+    @Test
+    void drainingSpawnBatchesDropsEmptyRangesAndClearsReusedStorage() {
+        var context = new SimContext(0.1f, 0f, new Random(7L));
+        var batches = new ArrayList<SpawnBatch>();
+        context.emitBatch(1, 1);
+        context.emitBatch(1, 3);
+        context.emitBatch(3, 7);
+        context.drainEmittedBatches(batches);
+        assertEquals(List.of(new SpawnBatch(1, 3), new SpawnBatch(3, 7)), batches);
+        assertTrue(context.emittedBatches().isEmpty());
+        context.drainEmittedBatches(batches);
+        assertTrue(batches.isEmpty());
+    }
 
     @BeforeEach
     void setUp() {

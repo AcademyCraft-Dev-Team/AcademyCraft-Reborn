@@ -14,35 +14,51 @@ object AwtFaceCache {
 
     private data class SizedKey(val fontId: Identifier, val millis: Int, val awtStyle: Int)
 
-    private val baseFonts = ConcurrentHashMap<Identifier, Font>()
-    private val sizedFonts = ConcurrentHashMap<SizedKey, Font>()
+    private class Base(val bytes: ByteArray, val font: Font?)
 
-    private val failed = ConcurrentHashMap.newKeySet<Identifier>()
+    internal class Faces {
+        private val bases = ConcurrentHashMap<Identifier, Base>()
+        private val sized = ConcurrentHashMap<SizedKey, Font>()
 
-    fun font(fontId: Identifier, size: Float, awtStyle: Int = Font.PLAIN): Font? {
-        if (fontId in failed) return null
-        val base = baseFonts[fontId] ?: loadBase(fontId) ?: return null
-        val key = SizedKey(fontId, (size * 1000f).toInt(), awtStyle)
-        return sizedFonts.getOrPut(key) {
-            if (awtStyle == Font.PLAIN) base.deriveFont(size) else base.deriveFont(awtStyle, size)
+        fun prepare(fontId: Identifier, bytes: ByteArray) {
+            val previous = current.bases[fontId]
+            if (previous?.font != null && previous.bytes.contentEquals(bytes)) {
+                bases[fontId] = Base(bytes, previous.font)
+            } else if (fontId == FontRepository.DEFAULT_FONT_ID) {
+                bases[fontId] = load(fontId, bytes)
+            }
+        }
+
+        fun font(fontId: Identifier, size: Float, awtStyle: Int): Font? {
+            val base = bases.getOrPut(fontId) { load(fontId, FontRepository.bytes(fontId)) }.font ?: return null
+            val key = SizedKey(fontId, (size * 1000f).toInt(), awtStyle)
+            return sized.getOrPut(key) {
+                if (awtStyle == Font.PLAIN) base.deriveFont(size) else base.deriveFont(awtStyle, size)
+            }
         }
     }
 
-    private fun loadBase(fontId: Identifier): Font? {
-        val data = FontBytes.bytes(fontId) ?: return null
-        return try {
-            Font.createFont(Font.TRUETYPE_FONT, ByteArrayInputStream(data))
-                .also { f -> baseFonts[fontId] = f }
+    @Volatile
+    private var current = Faces()
+
+    fun font(fontId: Identifier, size: Float, awtStyle: Int = Font.PLAIN): Font? =
+        current.font(fontId, size, awtStyle)
+
+    private fun load(fontId: Identifier, bytes: ByteArray): Base {
+        val font = try {
+            Font.createFont(Font.TRUETYPE_FONT, ByteArrayInputStream(bytes))
         } catch (e: Exception) {
-            failed.add(fontId)
             LOGGER.error("Failed to load AWT font {}", fontId, e)
             null
         }
+        return Base(bytes, font)
+    }
+
+    internal fun publish(faces: Faces) {
+        current = faces
     }
 
     fun clear() {
-        baseFonts.clear()
-        sizedFonts.clear()
-        failed.clear()
+        current = Faces()
     }
 }

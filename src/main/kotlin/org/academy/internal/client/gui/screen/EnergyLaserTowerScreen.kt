@@ -4,13 +4,16 @@ import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
+import org.academy.api.client.gui.dsl.add
+import org.academy.api.client.gui.dsl.lp
+import org.academy.api.client.gui.dsl.text
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.ContainerUiScreen
+import org.academy.api.client.gui.util.WirelessPanelUtil
+import org.academy.api.client.gui.util.attributeRow
 import org.academy.api.client.gui.util.infoArea
 import org.academy.api.client.gui.util.infoRow
-import org.academy.api.client.gui.util.attributeRow
-import org.academy.api.client.gui.util.WirelessPanelUtil
 import org.academy.api.client.gui.widget.*
 import org.academy.api.client.resources.R
 import org.academy.api.client.util.AnimationUtil
@@ -30,93 +33,105 @@ class EnergyLaserTowerScreen private constructor(
     private var assetPage: DeviceAssetPage? = null
 
     override fun onInit(
-        pageButtons: RadioGroupWidget,
-        invButton: RadioButtonWidget,
+        buttonGroupPage: RadioGroupWidget,
+        buttonInv: RadioButtonWidget,
         content: FrameLayoutWidget,
-        invPage: FrameLayoutWidget
+        pageInv: FrameLayoutWidget
     ) {
         val duration = 600L
         val childDuration = duration - 100
 
-        invPage.addChild("hint", TextWidget(Component.translatable("gui.academy.energy_laser_tower.hint").string).apply {
+        pageInv.text(Component.translatable("gui.academy.energy_laser_tower.hint").string, "hint") {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                heightMode(SizeMode.WRAP_CONTENT)
+                gravity(Gravity.TOP)
+                margin(8f, 8f, 8f, 0f)
+            }
+
             gravity = Gravity.TOP
             textSize = 8f * (0.75f)
             alpha = 0.78f
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .heightMode(SizeMode.WRAP_CONTENT)
-                .gravity(Gravity.TOP)
-                .margin(8f, 8f, 8f, 0f)
-        })
+        }
 
-        val wirelessPage = WirelessPanelUtil.create(mainPos, true)
-        wirelessPage.visibility = Widget.Visibility.GONE
-        wirelessPage.isEnabled = false
-        content.addChild("page_wireless", wirelessPage)
+        val pageWireless = content.add("page_wireless", WirelessPanelUtil.create(mainPos, true)) {
+            visibility = Widget.Visibility.GONE
+            isEnabled = false
+        }
 
-        val wirelessButton = createButton(R.textures.gui.icon.icon_wireless)
-        MisakaMachineUi.sizeRailButton(wirelessButton)
-        pageButtons.addChild("wireless", wirelessButton)
+        buttonGroupPage.add("wireless", createButtonPage(R.textures.gui.icon.icon_wireless)) {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(MisakaMachineUi.RAIL_BUTTON_HEIGHT)
+            }
+        }
 
         val asset = DeviceAssetPage.attach(
-            pageButtons = pageButtons,
-            invButton = invButton,
+            pageButtons = buttonGroupPage,
+            invButton = buttonInv,
             content = content,
             devicePos = mainPos,
             isOwner = { viewerOwnsTower() },
-            createRailButton = { createButton(R.textures.gui.icon.icon_settings) }
+            createRailButton = { createButtonPage(R.textures.gui.icon.icon_settings) }
         )
         assetPage = asset
 
-        pageButtons.onSelectionChanged = {
+        buttonGroupPage.onSelectionChanged = {
             when (it.name) {
                 "inv" -> {
-                    AnimationUtil.hide(wirelessPage)
+                    AnimationUtil.hide(pageWireless)
                     asset.hide()
-                    AnimationUtil.show(invPage)
+                    AnimationUtil.show(pageInv)
                     isHandleContainer = true
                     isRenderInventory = true
                 }
+
                 "wireless" -> {
-                    AnimationUtil.hide(invPage)
+                    AnimationUtil.hide(pageInv)
                     asset.hide()
-                    AnimationUtil.show(wirelessPage)
+                    AnimationUtil.show(pageWireless)
                     isHandleContainer = false
                     isRenderInventory = false
                 }
+
                 "asset" -> {
-                    AnimationUtil.hide(invPage)
-                    AnimationUtil.hide(wirelessPage)
+                    AnimationUtil.hide(pageInv)
+                    AnimationUtil.hide(pageWireless)
                     asset.show()
                     isHandleContainer = false
                     isRenderInventory = false
                 }
             }
         }
-        pageButtons.selectButton(invButton)
-        MisakaMachineUi.playOpenReveal(pageButtons, 1f, duration, childDuration)
+        buttonGroupPage.selectButton(buttonInv)
+        MisakaMachineUi.playOpenReveal(buttonGroupPage, 1f, duration, childDuration)
 
-        val info = root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat())
-        run {
-            energyValueLabel = info.infoRow("ENERGY", "icon_energy", -0xda3b01, "0 AF", name = "energy_layout")
+        root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat()) {
+            energyValueLabel = infoRow("ENERGY", "icon_energy", -0xda3b01, "0 AF", name = "energy_layout")
 
-            val infoLabel = TextWidget("Information")
-            infoLabel.layoutParams = LinearLayoutWidget.LayoutParams()
-                .padding(6.5f, 0f, 0f, 0f)
-            infoLabel.textSize = 8f * (0.75f)
-            info.addChild("label_info", infoLabel)
+            text("Information", "label_info") {
+                lp {
+                    sizeMode(SizeMode.WRAP_CONTENT)
+                    paddingLeft(6.5f)
+                }
 
-            statusValueLabel = TextWidget("")
-            statusValueLabel.layoutParams = WidgetContainer.LayoutParams()
-                .gravity(Gravity.CENTER_RIGHT)
-                .sizeMode(SizeMode.WRAP_CONTENT)
-            info.attributeRow("Status", "status_layout") { addChild("value", statusValueLabel) }
+                textSize = 8f * 0.75f
+            }
 
-            feedValueLabel = TextWidget("")
-            feedValueLabel.layoutParams = WidgetContainer.LayoutParams()
-                .gravity(Gravity.CENTER_RIGHT)
-                .sizeMode(SizeMode.WRAP_CONTENT)
-            info.attributeRow("Feed", "feed_layout") { addChild("value", feedValueLabel) }
+            attributeRow("Status", "status_layout") {
+                statusValueLabel = valueLabel()
+            }
+
+            attributeRow("Feed", "feed_layout") {
+                feedValueLabel = valueLabel()
+            }
+        }
+    }
+
+    private fun WidgetContainer.valueLabel() = text("", "value") {
+        lp {
+            gravity(Gravity.CENTER_RIGHT)
+            sizeMode(SizeMode.WRAP_CONTENT)
         }
     }
 

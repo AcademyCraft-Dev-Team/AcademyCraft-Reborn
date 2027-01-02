@@ -1,10 +1,12 @@
 package org.academy.internal.common.ability.mentalout.skills.lv5;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.common.network.packet.Clientbound;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -16,7 +18,6 @@ import org.academy.api.server.ability.MentaloutVisualEffects;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.internal.common.sounds.SkillSounds;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -56,17 +57,12 @@ import org.academy.internal.common.ability.mentalout.skills.lv1.TargetMisidentif
 import org.academy.internal.common.ability.mentalout.skills.lv2.MentalStupor;
 import org.academy.internal.common.ability.mentalout.skills.lv3.CommandPositioning;
 import org.academy.internal.common.ability.mentalout.skills.lv3.ImpressionManipulation;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.world.level.storage.SkillDataSerializer;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -226,8 +222,8 @@ public final class WideAreaInterference extends Skill {
         }
 
         @SubscribePacket
-        public static void enroll(EnrollPacket packet) {
-            var listener = packet.getPacketListener();
+        public static void enroll(EnrollPacket packet, ServerReceiveContext received) {
+            var listener = received.listener();
             if (!MentaloutRequestGuard.acceptSkillUse(
                     listener,
                     MentaloutRequestGuard.SkillUse.WIDE_AREA_INTERFERENCE,
@@ -254,8 +250,8 @@ public final class WideAreaInterference extends Skill {
         }
 
         @SubscribePacket
-        public static void command(CommandPacket packet) {
-            var listener = packet.getPacketListener();
+        public static void command(CommandPacket packet, ServerReceiveContext received) {
+            var listener = received.listener();
             if (!MentaloutRequestGuard.acceptSkillUse(
                     listener,
                     MentaloutRequestGuard.SkillUse.WIDE_AREA_INTERFERENCE,
@@ -697,8 +693,7 @@ public final class WideAreaInterference extends Skill {
         return List.copyOf(new LinkedHashSet<>(result));
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class EnrollPacket extends Packet<ServerGamePacketListenerImpl, EnrollPacket> {
+    public static final class EnrollPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, EnrollPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeLong(packet.sequence);
@@ -713,15 +708,9 @@ public final class WideAreaInterference extends Skill {
             this.sequence = sequence;
             this.targets = targets.stream().distinct().limit(MAX_TARGETS).toList();
         }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, EnrollPacket> getPacketType() {
-            return PacketTypes.WIDE_AREA_INTERFERENCE_ENROLL.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class CommandPacket extends Packet<ServerGamePacketListenerImpl, CommandPacket> {
+    public static final class CommandPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, CommandPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeLong(packet.sequence);
@@ -781,15 +770,9 @@ public final class WideAreaInterference extends Skill {
             this.second = Objects.requireNonNull(second, "second").immutable();
             this.entityTarget = entityTarget;
         }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, CommandPacket> getPacketType() {
-            return PacketTypes.WIDE_AREA_INTERFERENCE_COMMAND.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class FeedbackPacket extends Packet<ClientPacketListener, FeedbackPacket> {
+    public static final class FeedbackPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, FeedbackPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.VAR_INT.encode(buf, packet.code.ordinal());
@@ -818,11 +801,6 @@ public final class WideAreaInterference extends Skill {
             this.skipped = Math.max(0, skipped);
             this.failed = Math.max(0, failed);
             this.detail = detail == null ? "" : detail.substring(0, Math.min(16384, detail.length()));
-        }
-
-        @Override
-        public @NonNull PacketType<ClientPacketListener, FeedbackPacket> getPacketType() {
-            return PacketTypes.WIDE_AREA_INTERFERENCE_FEEDBACK.get();
         }
     }
 

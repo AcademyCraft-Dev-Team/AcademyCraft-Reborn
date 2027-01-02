@@ -1,5 +1,16 @@
 package org.academy.mixin.client;
 
+import org.academy.internal.client.sublevel.SubLevelPrediction;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import org.academy.api.client.hud.HudManager;
+import org.academy.api.client.gui.frame.UiFrame;
+import org.academy.api.client.gui.screen.ScreenDispatcher;
+import net.minecraft.client.renderer.GameRenderer;
+import org.academy.internal.client.gui.UiFailures;
 import org.academy.AcademyCraftClient;
 import org.academy.internal.client.ability.ActionReplay;
 import org.academy.internal.client.ability.InputSovereignty;
@@ -67,16 +78,26 @@ public abstract class MixinMinecraft {
     private void academy$useReached(CallbackInfo ignoredCi) {
         ActionReplay.markUse();
     }
+    @WrapOperation(method = "renderFrame", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/GameRenderer;extract(Lnet/minecraft/client/DeltaTracker;Z)V"))
+    private void academy$extractUiFrame(GameRenderer renderer, DeltaTracker tracker, boolean advanceGameTime, Operation<Void> original) {
+        UiFrame.INSTANCE.onGameFrame();
+        HudManager.INSTANCE.beginFrame();
+        original.call(renderer, tracker, advanceGameTime);
+        HudManager.INSTANCE.extract((Minecraft) (Object) this);
+    }
+
     @Shadow @Final private DeltaTracker.Timer deltaTracker;
 
     @WrapMethod(method = "renderFrame")
     private void academy$withRenderClock(boolean advanceGameTime, Operation<Void> original) {
         TemporalClientClocks.beginFrame(Minecraft.class.cast(this), deltaTracker, advanceGameTime);
-        try {
-            original.call(advanceGameTime);
-        } finally {
-            TemporalClientClocks.endFrame();
-        }
+        var failures = new UiFailures();
+        failures.attempt(() -> original.call(advanceGameTime));
+        failures.attempt(ScreenDispatcher::finishFrame);
+        if (AcademyCraftClient.isRenderInitialized()) failures.attempt(HudManager.INSTANCE::finishFrame);
+        failures.attempt(TemporalClientClocks::endFrame);
+        failures.throwIfAny();
     }
 
     @Inject(method = "getDeltaTracker", at = @At("RETURN"), cancellable = true)
@@ -107,7 +128,7 @@ public abstract class MixinMinecraft {
             cir.setReturnValue(false);
             return;
         }
-        if (SubLevelClientInteraction.attack(Minecraft.class.cast(this))) {
+        if (SubLevelClientInteraction.attack(Minecraft.class.cast(this), missTime)) {
             ActionReplay.markAttack();
             cir.setReturnValue(false);
             return;
@@ -123,32 +144,37 @@ public abstract class MixinMinecraft {
             ci.cancel();
             return;
         }
-        if (SubLevelClientInteraction.continueAttack(Minecraft.class.cast(this), down)) {
+        if (SubLevelClientInteraction.continueAttack(Minecraft.class.cast(this), down, missTime)) {
             ci.cancel();
             return;
         }
         if (NativeStructureMiningClient.continueAttack(Minecraft.class.cast(this), down, missTime)) ci.cancel();
     }
 
-    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
-    private void startUseItem(CallbackInfo ci) {
-        if (TerminalHud.Companion.blocksWorldAction(Minecraft.class.cast(this).options.keyUse)
-                || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()) {
-            ci.cancel();
-            return;
-        }
-        if (MentalIntrusionClientState.blocksWorldInteraction()
-                || PlayerControlClientState.blocksWorldInteraction(true)) {
-            ci.cancel();
-            return;
-        }
-        if (SubLevelClientInteraction.use(Minecraft.class.cast(this))) {
+    @WrapMethod(method = "startUseItem")
+    private void academy$useStructure(Operation<Void> original) {
+        var mc = Minecraft.class.cast(this);
+        if (TerminalHud.Companion.blocksWorldAction(mc.options.keyUse)
+                || NativeStructureMiningClient.isActive() || SubLevelClientInteraction.isMining()
+                || MentalIntrusionClientState.blocksWorldInteraction()
+                || PlayerControlClientState.blocksWorldInteraction(true)) return;
+        if (SubLevelClientInteraction.use(mc, () -> original.call())) {
             ActionReplay.markUse();
-            ci.cancel();
             return;
         }
-        if (NativeStructureClientInteraction.tryUse(
-                Minecraft.class.cast(this))) ci.cancel();
+        if (!NativeStructureClientInteraction.tryUse(mc)) original.call();
+    }
+
+    @WrapOperation(method = "startUseItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;useItemOn(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
+    private InteractionResult academy$predictStructure(MultiPlayerGameMode mode, LocalPlayer player, InteractionHand hand,
+                                                       BlockHitResult hit, Operation<InteractionResult> original) {
+        return hit instanceof SubLevelPrediction.Target target ? target.use(hand) : original.call(mode, player, hand, hit);
+    }
+
+    @Inject(method = "pickBlockOrEntity", at = @At("HEAD"), cancellable = true)
+    private void academy$pickStructure(CallbackInfo callback) {
+        if (SubLevelClientInteraction.pick(Minecraft.class.cast(this))) callback.cancel();
     }
 
     @Inject(method = "runTick", at = @At("HEAD"))

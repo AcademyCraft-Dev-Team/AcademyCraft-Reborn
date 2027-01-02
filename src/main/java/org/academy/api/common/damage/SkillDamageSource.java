@@ -129,6 +129,10 @@ public class SkillDamageSource extends DamageSource {
     }
 
     /** Returns a copy with an explicit charge award for a primary, echo or secondary hit. */
+    public SkillDamageSource withDamageType(Holder<DamageType> type) {
+        return new SkillDamageSource(type, getDirectEntity(), getEntity(), skill, electricalChargePoints, canMarkHostility());
+    }
+
     public SkillDamageSource withElectricalChargePoints(int points) {
         if (points < 0) throw new IllegalArgumentException("Charge points must be non-negative");
         return new SkillDamageSource(typeHolder(), getDirectEntity(), getEntity(), skill, points, canMarkHostility());

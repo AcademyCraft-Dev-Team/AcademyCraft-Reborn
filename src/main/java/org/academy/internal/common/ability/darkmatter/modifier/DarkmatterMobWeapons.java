@@ -19,26 +19,25 @@ import net.neoforged.neoforge.common.damagesource.DamageContainer;
 import net.neoforged.neoforge.event.enchanting.EnchantedEntityLootEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import org.academy.AcademyCraft;
 import org.academy.api.common.ability.darkmatter.DarkmatterModifiers;
 import org.academy.api.common.ability.darkmatter.DarkmatterShape;
-import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.internal.common.ability.darkmatter.equipment.DarkmatterEnchantments;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
+import org.academy.api.common.damage.SkillDamageSource;
 
-/** Mob attacks never fire the player attack event. Modify their original hit, not a second hurt call. */
-@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
+@EventBusSubscriber
 public final class DarkmatterMobWeapons {
-    private DarkmatterMobWeapons() {}
+    private DarkmatterMobWeapons() {
+    }
 
     private static ItemStack weapon(DamageSource source, LivingEntity attacker) {
         if (attacker instanceof Player || source instanceof SkillDamageSource
                 || !(attacker.level() instanceof ServerLevel)) return ItemStack.EMPTY;
         var direct = source.getDirectEntity();
         if (direct instanceof AbstractArrow arrow && arrow.getOwner() == attacker) {
-            // An arrow carries the weapon/ammo snapshots from launch, even after a hand swap.
+
             return DarkmatterModifierRuntime.projectileSource(arrow);
         }
         if (direct != attacker || !(source.is(DamageTypes.MOB_ATTACK)
@@ -58,7 +57,7 @@ public final class DarkmatterMobWeapons {
         var target = event.getEntity();
         if (weapon.isEmpty() || !DarkmatterTargeting.isAttackableBy(attacker, target)) return;
         if (!DarkmatterItemUtil.hasShapingEffects(weapon)) {
-            // A bare anvil enchantment has no stored phase. Never read the owner's abilities.
+
             event.setAmount(event.getAmount() + DarkmatterShaping.Server.enchantmentDamage(0));
             return;
         }
@@ -69,12 +68,12 @@ public final class DarkmatterMobWeapons {
         var penetration = DarkmatterShaping.Server.penetration(shape, DarkmatterItemUtil.effectBetaPower(weapon));
         if (penetration > 0) {
             event.addReductionModifier(DamageContainer.Reduction.ARMOR,
-                    (hit, reduction) -> reduction * (1.0f - penetration));
+                    (_, reduction) -> reduction * (1.0f - penetration));
         }
     }
 
     static float shapedDamage(float base, DarkmatterShape shape, boolean nativeMelee, float alpha) {
-        // Non-mace native melee replaces the ordinary attack, as in the player attack handler.
+
         return nativeMelee && shape != DarkmatterShape.MACE
                 ? DarkmatterShaping.Server.directDamage(shape, alpha)
                 : base + DarkmatterShaping.Server.phaseDamageBonus(alpha);
@@ -89,7 +88,7 @@ public final class DarkmatterMobWeapons {
         if (!DarkmatterItemUtil.hasShapingEffects(weapon)
                 || !DarkmatterTargeting.allowsMobWeaponHit(attacker, target)) return;
         if (!target.isAlive()) {
-            // NeoForge posts after die() and lastDamageSource assignment. Only this fatal hit qualifies.
+
             if (event.getHealthDamage() > 0 && target.deathTime == 0 && target.getLastDamageSource() == source) {
                 DarkmatterModifierRuntime.applyImpactEffects(attacker, target, weapon);
             }
@@ -102,13 +101,13 @@ public final class DarkmatterMobWeapons {
     @SubscribeEvent
     public static void onLoot(EnchantedEntityLootEvent event) {
         var source = event.getDamageSource();
-        if (!event.getEnchantment().is(Enchantments.LOOTING) || source == null
+        if (!event.getEnchantment().is(Enchantments.LOOTING)
                 || !(source.getEntity() instanceof LivingEntity attacker)) return;
         var weapon = weapon(source, attacker);
         if (weapon.isEmpty() || !DarkmatterTargeting.allowsMobWeaponHit(attacker, event.getEntity())) return;
         var lucky = DarkmatterItemUtil.modifierLevel(weapon, DarkmatterModifiers.LUCKY);
         if (lucky <= 0) return;
-        // A previous player holder may already have synchronized native looting onto the item.
+
         var current = event.getEnchantmentLevel();
         event.setEnchantmentLevel(DarkmatterItemUtil.hasNativeItemEffects(weapon)
                 ? Math.max(current, lucky) : current + lucky);

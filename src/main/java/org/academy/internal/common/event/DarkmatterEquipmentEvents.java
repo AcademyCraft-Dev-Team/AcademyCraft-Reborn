@@ -1,5 +1,10 @@
 package org.academy.internal.common.event;
 
+import java.util.*;
+import org.academy.internal.common.world.item.Items;
+import org.academy.internal.common.attribute.BlockLootPlayerContext;
+import org.academy.api.server.team.TeamRelations;
+import org.academy.api.server.ability.AbilitySystemServer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,36 +34,28 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.darkmatter.DarkmatterModifiers;
 import org.academy.api.common.ability.darkmatter.DarkmatterShape;
-import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.api.server.ability.AbilitySystemServer;
-import org.academy.api.server.team.TeamRelations;
-import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.darkmatter.resource.DarkmatterAbsorption;
 import org.academy.internal.common.ability.darkmatter.equipment.DarkmatterEnchantments;
 import org.academy.internal.common.ability.darkmatter.modifier.DarkmatterMobWeapons;
 import org.academy.internal.common.ability.darkmatter.modifier.DarkmatterModifierRuntime;
+import org.academy.internal.common.ability.darkmatter.resource.DarkmatterAbsorption;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
-import org.academy.internal.common.attribute.BlockLootPlayerContext;
-import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.common.world.item.DarkmatterItemUtil;
-import org.academy.internal.common.world.item.Items;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.api.common.damage.SkillDamageSource;
 
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
+
 
 public final class DarkmatterEquipmentEvents {
     private static final Identifier ENCHANTMENT_PENETRATION_ID =
             AcademyCraft.academy("darkmatter_enchantment_penetration");
     private static final Set<LivingIncomingDamageEvent> CONVERTED_DAMAGE_EVENTS =
             Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
-    private static final Map<AttackPair, Long> NEXT_CORROSION_TICK = new ConcurrentHashMap<>();
-    private static final Map<UUID, Long> NEXT_GAMMA_ARMOR_TICK = new ConcurrentHashMap<>();
-
-    private record AttackPair(UUID defender, UUID attacker) {
-    }
 
     private DarkmatterEquipmentEvents() {
     }
@@ -90,12 +87,12 @@ public final class DarkmatterEquipmentEvents {
         return new MatterConversionPlan(converted, remaining);
     }
 
-    record MatterConversionPlan(float consumedMatter, float remainingDamage) {
-    }
-
     static int integrityLifetimeTicks(int shapingMilestone) {
         return Math.clamp(shapingMilestone, 0, 3) >= 3 ? 18_000
                 : Math.clamp(shapingMilestone, 0, 3) >= 2 ? 14_400 : 12_000;
+    }
+
+    record MatterConversionPlan(float consumedMatter, float remainingDamage) {
     }
 
     @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
@@ -105,11 +102,10 @@ public final class DarkmatterEquipmentEvents {
 
         @SubscribeEvent
         public static void onAttackEntity(AttackEntityEvent event) {
-            if (!(event.getEntity() instanceof ServerPlayer player)) return;
-            var level = player.level();
-            if (!ServerHost.isServerLevel(level)
+            if (!(event.getEntity() instanceof ServerPlayer player)
                     || !(event.getTarget() instanceof LivingEntity target)
                     || target == player || TeamRelations.areAllied(player, target)) return;
+            var level = player.level();
             var held = player.getMainHandItem();
             var nativeEffects = DarkmatterItemUtil.hasNativeItemEffects(held);
             var coating = DarkmatterItemUtil.hasCoating(held);
@@ -143,7 +139,8 @@ public final class DarkmatterEquipmentEvents {
                         .gammaShapingMultiplier(shapingMilestone);
                 var count = 1 + (int) Math.floor(phase.gamma() * shapingGamma);
                 var pursuitDamage = (1.0f + 0.5f * phase.gamma() * shapingGamma)
-                        * DarkmatterSixWings.Server.gammaMagnitudeMultiplier(sixMilestone);
+                        * DarkmatterSixWings.Server.gammaMagnitudeMultiplier(sixMilestone)
+                        * AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
                 var pursuitRange = 8.0
                         * DarkmatterSixWings.Server.areaMultiplier(sixMilestone);
                 var processed = 0;
@@ -162,7 +159,7 @@ public final class DarkmatterEquipmentEvents {
         public static void onMatterDamageConversion(LivingIncomingDamageEvent event) {
             if (event.isCanceled() || !(event.getAmount() > 0.0f)
                     || !CONVERTED_DAMAGE_EVENTS.add(event)) return;
-            // Settle the weapon once, before the defender spends matter on the complete hit.
+
             DarkmatterMobWeapons.applyIncomingDamage(event);
             if (!(event.getEntity() instanceof ServerPlayer player)) return;
             var system = AbilitySystemServer.getSystem(player);
@@ -170,7 +167,7 @@ public final class DarkmatterEquipmentEvents {
                     != AbilityCategories.DARKMATTER.get()) return;
             var level = system.getPlayerLevel(player.getUUID());
             var rawDamage = event.getAmount();
-            var manager = system.getDarkmatterResourceManager();
+            var manager = AbilitySystemServer.getSystem(player).getDarkmatterResourceManager();
             var target = matterConversionTarget(rawDamage, level);
             var requested = Float.isInfinite(target)
                     ? manager.getView(player).totalMatter() : target;
@@ -179,8 +176,7 @@ public final class DarkmatterEquipmentEvents {
                     player, requested, Skills.DARKMATTER_GENERATION.get(),
                     Skills.DARKMATTER_GENERATION.get().getIterationTicks(player));
             if (absorbed > 0.0f) {
-                event.setAmount(Float.isInfinite(rawDamage)
-                        ? rawDamage : Math.max(0.0f, rawDamage - absorbed));
+                event.setAmount(damageAfterMatterConversion(rawDamage, level, absorbed));
             }
         }
 
@@ -225,8 +221,7 @@ public final class DarkmatterEquipmentEvents {
             if (!event.getEnchantment().is(Enchantments.LOOTING)
                     || !(event.getDamageSource().getEntity() instanceof ServerPlayer player)) return;
             var held = player.getMainHandItem();
-            // Native equipment already exposes the aggregate level through its synchronized
-            // vanilla enchantment, so only ordinary coated targets need an event-side bonus.
+
             if (DarkmatterItemUtil.hasNativeItemEffects(held)
                     || !DarkmatterItemUtil.hasCoating(held)) return;
             var extra = DarkmatterItemUtil.modifierLevel(
@@ -266,10 +261,7 @@ public final class DarkmatterEquipmentEvents {
                     * (1.0f - fullSetReduction * protectedPieces / 4.0f));
             if (protectedPieces > 0 && armorBeta > 0.0f
                     && event.getSource().getEntity() instanceof LivingEntity attacker) {
-                var now = player.level().getGameTime();
-                var pair = new AttackPair(player.getUUID(), attacker.getUUID());
-                if (now >= NEXT_CORROSION_TICK.getOrDefault(pair, 0L)) {
-                    NEXT_CORROSION_TICK.put(pair, now + 20L);
+                if (CombatCooldowns.corrode(player, attacker.getUUID())) {
                     attacker.addEffect(new MobEffectInstance(
                             MobEffects.WEAKNESS,
                             DarkmatterShaping.Server.armorWeaknessTicks(armorBeta), 0));
@@ -283,9 +275,7 @@ public final class DarkmatterEquipmentEvents {
                     || !(event.getHealthDamage() > 0.0f)) return;
             var phase = DarkmatterPhase.snapshot(player);
             if (!(phase.activeGammaPower() > 0.0f) || !hasOperationalNativeArmorSet(player)) return;
-            var now = player.level().getGameTime();
-            if (now < NEXT_GAMMA_ARMOR_TICK.getOrDefault(player.getUUID(), 0L)) return;
-            NEXT_GAMMA_ARMOR_TICK.put(player.getUUID(), now + 100L);
+            if (!CombatCooldowns.gamma(player)) return;
             var shapingMilestone = Skills.DARKMATTER_SHAPING.get()
                     .getEffectiveProficiencyMilestone(player);
             var cap = (1.0f + phase.activeGammaPower())

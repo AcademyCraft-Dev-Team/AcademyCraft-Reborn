@@ -241,10 +241,15 @@ class VfxPreview(
 
     /** 释放 GPU 资源（编辑器销毁时调用，防泄漏）。 */
     fun close() {
-        glow?.destroy()
+        val previousGlow = glow
+        val previousRenderer = renderer
         glow = null
-        renderer?.close()
         renderer = null
+        try {
+            previousGlow?.destroy()
+        } finally {
+            previousRenderer?.close()
+        }
     }
 
     fun stepOnce() {

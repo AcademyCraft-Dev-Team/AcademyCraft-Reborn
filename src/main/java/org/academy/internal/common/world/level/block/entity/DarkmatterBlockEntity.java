@@ -194,7 +194,7 @@ public final class DarkmatterBlockEntity extends BlockEntity {
             var visibleProfile = new DarkmatterBlockProfile(profile.hardness(), profile.explosionResistance(),
                     profile.gravity(), new DarkmatterBlockBehavior(behavior.template(), 1, Optional.empty(), 0, 20,
                     DarkmatterBlockBehavior.Effect.NONE, passage, visibility, DarkmatterBlockBehavior.Funding.CASTER,
-                    behavior.glint(), behavior.jadeDisguise()));
+                    behavior.glint(), behavior.jadeDisguise(), false));
             DarkmatterBlockProfile.CODEC.encodeStart(NbtOps.INSTANCE, visibleProfile)
                     .result().ifPresent(encoded -> tag.put("profile", encoded));
         }

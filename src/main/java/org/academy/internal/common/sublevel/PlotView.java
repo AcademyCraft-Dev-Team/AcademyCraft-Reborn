@@ -3,13 +3,13 @@ package org.academy.internal.common.sublevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
+import org.academy.internal.common.erosion.ErodedBlocks;
 import org.academy.internal.common.structure.space.NativeStructureView;
 
 import java.util.ArrayList;
-import java.util.List;
+import java.util.HashMap;
 import java.util.Objects;
 
-/** Builds the bounded render view for a plot-backed SubLevel. */
 public final class PlotView {
     private PlotView() {
     }
@@ -25,6 +25,7 @@ public final class PlotView {
         int maxY = (int) Math.ceil(localBounds.maxY);
         int maxZ = (int) Math.ceil(localBounds.maxZ);
         var cells = new ArrayList<NativeStructureView.Cell>();
+        var erosion = new HashMap<BlockPos, ErodedBlocks.Cell>();
         var allFilled = true;
         var position = new BlockPos.MutableBlockPos();
         for (int x = minX; x < maxX; x++) {
@@ -36,7 +37,9 @@ public final class PlotView {
                         allFilled = false;
                         continue;
                     }
-                    if (!state.hasBlockEntity() && occluded(storage, plot, position)) continue;
+                    var cell = ErodedBlocks.at(storage.level(), storage.worldPosition(plot, position));
+                    if (cell != null && cell.state() == state) erosion.put(position.immutable(), cell);
+                    else if (!state.hasBlockEntity() && occluded(storage, plot, position)) continue;
                     if (cells.size() >= NativeStructureView.MAX_CELLS) {
                         throw new IllegalStateException("SubLevel view exceeds " + NativeStructureView.MAX_CELLS + " cells");
                     }
@@ -45,10 +48,9 @@ public final class PlotView {
             }
         }
         return cells.isEmpty() ? NativeStructureView.EMPTY
-                : new NativeStructureView(List.copyOf(cells), allFilled);
+                : new NativeStructureView(cells, allFilled, erosion);
     }
 
-    /** Drops fully enclosed opaque cells; collision geometry remains complete in PlotGeometry. */
     private static boolean occluded(PlotStorage storage, PlotPos plot, BlockPos local) {
         for (var direction : Direction.values()) {
             var offset = local.relative(direction);
@@ -56,7 +58,8 @@ public final class PlotView {
                 return false;
             }
             var neighbor = storage.blockState(plot, offset);
-            if (!neighbor.canOcclude()) return false;
+            if (!neighbor.canOcclude() || ErodedBlocks.at(storage.level(), storage.worldPosition(plot, offset)) != null)
+                return false;
         }
         return true;
     }

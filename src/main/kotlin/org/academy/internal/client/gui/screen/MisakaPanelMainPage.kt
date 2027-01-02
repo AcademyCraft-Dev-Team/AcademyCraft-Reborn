@@ -1,10 +1,16 @@
 package org.academy.internal.client.gui.screen
 
 import net.minecraft.network.chat.Component
+import org.academy.api.client.gui.dsl.add
+import org.academy.api.client.gui.dsl.fill
+import org.academy.api.client.gui.dsl.lp
+import org.academy.api.client.gui.dsl.text
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.layout.SizeMode
-import org.academy.api.client.gui.widget.*
+import org.academy.api.client.gui.widget.LinearLayoutWidget
+import org.academy.api.client.gui.widget.ScrollBarWidget
+import org.academy.api.client.gui.widget.ScrollPanelWidget
 import org.academy.internal.common.network.misaka.RequestMisakaPanelPacket
 import org.academy.internal.common.network.misaka.SetMisakaAbilityPacket
 import org.academy.internal.common.world.entity.misaka.MisakaPersonality
@@ -15,61 +21,74 @@ import org.misaka.MisakaNetworkClient
 internal object MisakaPanelMainPage {
     fun build(host: MisakaPanelHost): LinearLayoutWidget {
         val page = LinearLayoutWidget().apply {
+            lp {
+                matchParent()
+            }
+
             orientation = Orientation.VERTICAL
             spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-            layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
         }
 
-        page.addChild("title", TextWidget(host.screenTitle).apply {
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(10f)
-                .gravity(Gravity.CENTER)
-        })
-        page.addChild("title_rule", FillWidget(MisakaNetworkPanelScreen.PRIMARY_FOREGROUND).apply {
-            alpha = 0.8f
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(1f)
-                .marginTop(1f)
-                .marginBottom(1f)
-        })
+        page.text(host.screenTitle, "title") {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(10f)
+                gravity(Gravity.CENTER)
+            }
 
-        // Body scrolls inside the fixed panel so privilege/wander/bind rows never clip out.
+            gravity = Gravity.CENTER
+        }
+
+        page.fill(MisakaNetworkPanelScreen.PRIMARY_FOREGROUND, "title_rule") {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                height(1f)
+                marginTop(1f)
+                marginBottom(1f)
+            }
+
+            alpha = 0.8f
+        }
+
         val listHost = LinearLayoutWidget().apply {
+            lp {
+                weight(1f)
+                widthMode(SizeMode.MATCH_PARENT)
+                height(0f)
+            }
+
             orientation = Orientation.HORIZONTAL
             spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .widthMode(SizeMode.MATCH_PARENT)
-                .height(0f)
         }
-        page.addChild("body_host", listHost)
+        page.add("body_host", listHost)
 
         val scrollPanel = ScrollPanelWidget(Orientation.VERTICAL).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .weight(1f)
-                .width(0f)
-                .heightMode(SizeMode.MATCH_PARENT)
+            lp {
+                weight(1f)
+                width(0f)
+                heightMode(SizeMode.MATCH_PARENT)
+            }
         }
-        listHost.addChild("scroll_panel", scrollPanel)
-        listHost.addChild("scroll_bar", ScrollBarWidget(scrollPanel, Orientation.VERTICAL).apply {
-            layoutParams = LinearLayoutWidget.LayoutParams()
-                .width(MisakaNetworkPanelScreen.SCROLLBAR_WIDTH)
-                .heightMode(SizeMode.MATCH_PARENT)
+        listHost.add("scroll_panel", scrollPanel)
+        listHost.add("scroll_bar", ScrollBarWidget(scrollPanel, Orientation.VERTICAL).apply {
+            lp {
+                width(MisakaNetworkPanelScreen.SCROLLBAR_WIDTH)
+                heightMode(SizeMode.MATCH_PARENT)
+            }
         })
 
         val body = LinearLayoutWidget().apply {
+            lp {
+                widthMode(SizeMode.MATCH_PARENT)
+                heightMode(SizeMode.WRAP_CONTENT)
+            }
+
             orientation = Orientation.VERTICAL
             spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-            layoutParams = FrameLayoutWidget.LayoutParams()
-                .widthMode(SizeMode.MATCH_PARENT)
-                .heightMode(SizeMode.WRAP_CONTENT)
         }
         scrollPanel.setContent(body)
 
-        body.addChild(
+        body.add(
             "serial",
             host.infoRow(
                 Component.translatable("screen.academy.misaka_serial_label").string,
@@ -77,7 +96,7 @@ internal object MisakaPanelMainPage {
             )
         )
         if (host.data.incapacitated()) {
-            body.addChild(
+            body.add(
                 "incapacitated",
                 host.statusLine(
                     Component.translatable("screen.academy.misaka_incapacitated_badge").string,
@@ -86,7 +105,7 @@ internal object MisakaPanelMainPage {
             )
         }
         if (host.data.reconstructionWork()) {
-            body.addChild(
+            body.add(
                 "badge",
                 host.statusLine(
                     Component.translatable("screen.academy.misaka_reconstruction_badge").string,
@@ -96,14 +115,14 @@ internal object MisakaPanelMainPage {
         }
         val detailed = host.data.relation() >= MobRelation.DEFAULT.ordinal
         val withheld = Component.translatable("screen.academy.misaka_value_withheld").string
-        body.addChild(
+        body.add(
             "perception",
             host.infoRow(
                 Component.translatable("screen.academy.misaka_perception_label").string,
                 if (detailed) host.data.perception().toString() else withheld
             )
         )
-        body.addChild(
+        body.add(
             "msk",
             host.infoRow(
                 Component.translatable("screen.academy.misaka_msk_label").string,
@@ -117,19 +136,19 @@ internal object MisakaPanelMainPage {
                 }
             )
         )
-        body.addChild(
+        body.add(
             "personality",
             host.infoRow(
                 Component.translatable("screen.academy.misaka_personality_label").string,
                 personalityName(host)
             )
         )
-        body.addChild(
+        body.add(
             "node",
             host.infoRow(
                 Component.translatable("screen.academy.misaka_node_label").string,
                 host.data.currentNodeName().ifEmpty {
-                    // Bound but withheld still reports "connected", just not which network.
+
                     if (host.data.networkBound()) {
                         Component.translatable("screen.academy.misaka_node_protected").string
                     } else {
@@ -138,7 +157,7 @@ internal object MisakaPanelMainPage {
                 }
             )
         )
-        body.addChild(
+        body.add(
             "relation",
             host.infoRow(
                 Component.translatable("screen.academy.misaka_relation_label").string,
@@ -146,7 +165,7 @@ internal object MisakaPanelMainPage {
             )
         )
         if (host.data.reconstructionBlocked()) {
-            body.addChild(
+            body.add(
                 "reconstruction",
                 host.statusLine(
                     Component.translatable("screen.academy.misaka_reconstruction_blocked").string,
@@ -158,62 +177,82 @@ internal object MisakaPanelMainPage {
         val readOnly = !detailed
         val ability = host.data.ability()
         if (detailed && ability.level() > 0) {
-            body.addChild("ability_rule", host.sectionRule())
-            body.addChild("ability_title", host.sectionLabel(
-                Component.translatable("screen.academy.misaka_ability", ability.level()).string))
-            body.addChild("ability_cp", host.infoRow("CP",
-                "%.0f / %.0f".format(ability.availableCp(), ability.capacity())))
-            if (!ability.active()) body.addChild("ability_inactive", host.statusLine(
-                Component.translatable("screen.academy.misaka_ability_inactive").string,
-                MisakaNetworkPanelScreen.ACCENT_WARNING))
+            body.add("ability_rule", host.sectionRule())
+            body.add(
+                "ability_title", host.sectionLabel(
+                    Component.translatable("screen.academy.misaka_ability", ability.level()).string
+                )
+            )
+            body.add(
+                "ability_cp", host.infoRow(
+                    "CP",
+                    "%.0f / %.0f".format(ability.availableCp(), ability.capacity())
+                )
+            )
+            if (!ability.active()) body.add(
+                "ability_inactive", host.statusLine(
+                    Component.translatable("screen.academy.misaka_ability_inactive").string,
+                    MisakaNetworkPanelScreen.ACCENT_WARNING
+                )
+            )
             for (skill in ability.skills()) {
                 val name = Component.translatable("skill.${skill.id().namespace}.${skill.id().path}").string
                 val state = when {
                     !skill.enabled() -> Component.translatable("screen.academy.misaka_skill_disabled").string
                     skill.running() -> Component.translatable("screen.academy.misaka_skill_running").string
-                    skill.cooldown() > 0 -> Component.translatable("screen.academy.misaka_skill_cooldown",
-                        (skill.cooldown() + 19) / 20).string
+                    skill.cooldown() > 0 -> Component.translatable(
+                        "screen.academy.misaka_skill_cooldown",
+                        (skill.cooldown() + 19) / 20
+                    ).string
+
                     else -> Component.translatable("screen.academy.misaka_skill_ready").string
                 }
                 if (host.data.privilege()) {
-                    body.addChild("ability_${skill.id().path}", host.textActionButton("$name · $state") {
+                    body.add("ability_${skill.id().path}", host.textActionButton("$name · $state") {
                         MisakaNetworkClient.send(
                             SetMisakaAbilityPacket(
-                                host.data.entityUuid(), skill.id().toString(), !skill.enabled()))
+                                host.data.entityUuid(), skill.id().toString(), !skill.enabled()
+                            )
+                        )
                     })
-                } else body.addChild("ability_${skill.id().path}", host.infoRow(name, state))
+                } else body.add("ability_${skill.id().path}", host.infoRow(name, state))
             }
-            body.addChild("ability_refresh", host.textActionButton(
-                Component.translatable("screen.academy.misaka_ability_refresh").string) {
-                MisakaNetworkClient.send(
-                    RequestMisakaPanelPacket(host.data.entityUuid()))
-            })
+            body.add(
+                "ability_refresh", host.textActionButton(
+                    Component.translatable("screen.academy.misaka_ability_refresh").string
+                ) {
+                    MisakaNetworkClient.send(
+                        RequestMisakaPanelPacket(host.data.entityUuid())
+                    )
+                })
         }
         if (readOnly) {
-            body.addChild(
+            body.add(
                 "locked",
                 host.statusLine(lockedReason(host), MisakaNetworkPanelScreen.ACCENT_WARNING)
             )
         }
 
         if (!readOnly && host.data.privilege()) {
-            body.addChild("section_rule_wander", host.sectionRule())
-            body.addChild(
+            body.add("section_rule_wander", host.sectionRule())
+            body.add(
                 "wander_label",
                 host.sectionLabel(Component.translatable("screen.academy.misaka_wander_style").string)
             )
             val wanderRow = LinearLayoutWidget().apply {
+                lp {
+                    widthMode(SizeMode.MATCH_PARENT)
+                    height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
+                }
+
                 orientation = Orientation.HORIZONTAL
                 spacing = MisakaNetworkPanelScreen.SPACING_MINOR
-                layoutParams = LinearLayoutWidget.LayoutParams()
-                    .widthMode(SizeMode.MATCH_PARENT)
-                    .height(MisakaNetworkPanelScreen.LIST_ITEM_HEIGHT)
             }
-            body.addChild("wander_row", wanderRow)
-            wanderRow.addChild("waiting", host.styleButton(WanderStyle.WAITING))
-            wanderRow.addChild("free", host.styleButton(WanderStyle.FREE_MOVE))
-            wanderRow.addChild("follow", host.styleButton(WanderStyle.FOLLOW))
-            body.addChild(
+            body.add("wander_row", wanderRow)
+            wanderRow.add("waiting", host.styleButton(WanderStyle.WAITING))
+            wanderRow.add("free", host.styleButton(WanderStyle.FREE_MOVE))
+            wanderRow.add("follow", host.styleButton(WanderStyle.FOLLOW))
+            body.add(
                 "wander_anchor",
                 host.textActionButton(
                     Component.translatable("screen.academy.misaka_wander_anchor").string
@@ -222,21 +261,22 @@ internal object MisakaPanelMainPage {
         }
 
         if (!readOnly && host.data.reconstructionWork() && host.data.privilege() && host.data.networkBound()) {
-            body.addChild("section_rule_manage", host.sectionRule())
-            body.addChild("manage_entry", host.manageMenuEntry())
+            body.add("section_rule_manage", host.sectionRule())
+            body.add("manage_entry", host.manageMenuEntry())
         }
 
         val unbound = !host.data.networkBound()
         val canBind = !readOnly && if (unbound) true else host.data.privilege()
         if (canBind && (host.data.availableNodes().isNotEmpty() || !unbound)) {
-            body.addChild("section_rule_nodes", host.sectionRule())
-            body.addChild("bind_entry", host.bindMenuEntry())
+            body.add("section_rule_nodes", host.sectionRule())
+            body.add("bind_entry", host.bindMenuEntry())
         }
 
-        body.addChild("section_rule_close", host.sectionRule())
-        body.addChild("close", host.textActionButton(
-            Component.translatable("screen.academy.misaka_close").string
-        ) { host.onClose() })
+        body.add("section_rule_close", host.sectionRule())
+        body.add(
+            "close", host.textActionButton(
+                Component.translatable("screen.academy.misaka_close").string
+            ) { host.onClose() })
         return page
     }
 

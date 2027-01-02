@@ -58,6 +58,7 @@ public final class R {
             public static final Identifier glow_blend = academy("core/glow_blend");
             public static final Identifier distortion_ring = academy("core/distortion_ring");
             public static final Identifier backdrop_sample = academy("core/backdrop_sample");
+            public static final Identifier ui_gaussian_blur = academy("core/ui_gaussian_blur");
             public static final Identifier gaussian_blur = academy("core/gaussian_blur");
             public static final Identifier glow_circle = academy("core/glow_circle");
             public static final Identifier platinum_cosmic_wing = academy("core/platinum_cosmic_wing");
@@ -780,5 +781,162 @@ public final class R {
             private item() {
             }
         }
+    }
+
+    public static final class ui {
+        private ui() {
+        }
+
+        public static final class wireless_panel {
+            public static final float panel_width = 176.0f;
+            public static final float panel_height = 187.0f;
+            public static final float margin_horizontal = 12.0f;
+            public static final float margin_vertical = 10.0f;
+            public static final float spacing_major = 8.0f;
+            public static final float spacing_minor = 4.0f;
+            public static final float list_item_height = 18.0f;
+            public static final float scrollbar_width = 5.0f;
+
+            private wireless_panel() {
+            }
+        }
+
+        public static final class location_teleport {
+            public static final float panel_width = 420f;
+            public static final float panel_height = 236f;
+            public static final float content_width = 396f;
+            public static final float content_margin = 12f;
+            public static final float control_height = 20f;
+            public static final float row_height = 18f;
+            public static final float marks_height = 94f;
+            public static final float title_margin_top = 8f;
+            public static final float divider_margin_top = 24f;
+            public static final float name_margin_top = 32f;
+            public static final float coordinates_margin_top = 58f;
+            public static final float mark_actions_margin_top = 84f;
+            public static final float marks_margin_top = 108f;
+            public static final float bottom_actions_margin_top = 208f;
+            public static final float action_gap = 8f;
+            public static final float coordinate_gap = 4f;
+            public static final float quick_action_width = 50f;
+            public static final float defensive_action_width = 50f;
+            public static final float teleport_action_width = 24f;
+            public static final float remove_action_width = 18f;
+            public static final float text_inset = 6f;
+            public static final float quick_rail_width = 2f;
+            public static final float defensive_bracket_width = 4f;
+            public static final float scrollbar_width = 5f;
+            public static final float scrollbar_gap = 2f;
+            public static final float scroll_speed = 18f;
+            public static final float panel_alpha = 0.12f;
+            public static final int name_max_length = 64;
+            public static final int coordinate_max_length = 12;
+            public static final int border_color = 0xFF7680DE;
+            public static final int section_color = 0x14000000;
+            public static final int control_color = 0x0C000000;
+            public static final int input_color = 0x201F1F1F;
+            public static final int input_focused_color = 0x305A5A5A;
+            public static final int row_color = 0x18FFFFFF;
+            public static final int row_alternate_color = 0x10FFFFFF;
+            public static final int row_hover_color = 0x28FFFFFF;
+            public static final int row_selected_color = 0x30FFFFFF;
+            public static final int border_dim_color = 0x60FFFFFF;
+            public static final int text_color = 0xFFFFFFFF;
+            public static final int dim_color = 0xBFFFFFFF;
+            public static final int teleport_color = 0xFF25C4FF;
+            public static final int danger_color = 0xFFFF6C00;
+            public static final int scroll_track_color = 0x28000000;
+
+            private location_teleport() {
+            }
+        }
+
+        public static final class terminal_hud {
+            public static final int background_color = 0x40000000;
+            public static final int primary_color = 0xFFFFFFFF;
+            public static final int control_base_color = 0x20000000;
+            public static final int control_hover_color = 0x40000000;
+            public static final int control_active_color = 0x50000000;
+            public static final float main_width = 150f;
+            public static final float unfolded_main_width = 384f;
+            public static final float main_height = 200f;
+            public static final int apps_per_row = 3;
+
+            private terminal_hud() {
+            }
+        }
+
+        public static final class ability_developer {
+            public static final float panel_main_width = 400f;
+            public static final float panel_main_height = 187f;
+            public static final float panel_left_width = 108.5f;
+            public static final float panel_right_width = 278f;
+            public static final float tree_area_width = 257f;
+            public static final float tree_area_height = 139f;
+            public static final long cover_anim_ms = 300L;
+            public static final float blur_max_radius = 8f;
+            public static final long console_char_delay_ms = 10L;
+            public static final float console_reveal_fade_len = 12f;
+            public static final float max_du_skills = 10f;
+
+            private ability_developer() {
+            }
+        }
+
+        public static final class music_player {
+            public static final float volume_scale = 0.35f;
+            public static final float vinyl_size = 88f;
+            public static final long vinyl_rotation_ms = 5000L;
+            public static final float info_area_width = 228f;
+            public static final float info_area_height = 56f;
+            public static final float list_width = 100f;
+            public static final float progress_width = 128f;
+            public static final float progress_height = 6f;
+            public static final float room_progress_width = 96f;
+            public static final float volume_bar_width = 48f;
+            public static final float volume_bar_height = 4f;
+            public static final float members_width = 76f;
+            public static final int search_max_length = 64;
+            public static final float button_size = 16f;
+            public static final float row_height = 14f;
+
+            private music_player() {
+            }
+        }
+
+        public static final class tutorial {
+            public static final float width = 384f;
+            public static final float height = 200f;
+            public static final float nav_width = 80f;
+            public static final float preview_width = 122f;
+            public static final float font_body = 6f;
+            public static final float font_subtitle = 8f;
+            public static final float recipe_slot_size = 18f;
+            public static final float recipe_slot_gap = 2f;
+            public static final int progression_blue = 0xFF1177D6;
+            public static final int row_fill = 0x28000000;
+            public static final int rule_strong = 0xBFFFFFFF;
+            public static final int rule_medium = 0xA0FFFFFF;
+            public static final int rule_soft = 0x60FFFFFF;
+            public static final int rule_faint = 0x70FFFFFF;
+            public static final int plane_preview = 0x18000000;
+
+            private tutorial() {
+            }
+        }
+
+        public static final class darkmatter_creation {
+            public static final float panel_width = 540f;
+            public static final float tab_gap = 3f;
+            public static final float slot_button_height = 18f;
+            public static final float save_button_width = 92f;
+            public static final float summon_button_width = 100f;
+            public static final int divider = 0x28FFFFFF;
+            public static final int tooltip_description = 0xFF9AA4AA;
+
+            private darkmatter_creation() {
+            }
+        }
+
     }
 }

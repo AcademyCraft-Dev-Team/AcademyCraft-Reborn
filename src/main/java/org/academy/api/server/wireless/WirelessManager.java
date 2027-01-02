@@ -1,5 +1,6 @@
 package org.academy.api.server.wireless;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,7 +14,6 @@ import org.apache.commons.lang3.tuple.Pair;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.future.annotation.HandleFuture;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -29,20 +29,18 @@ public class WirelessManager {
 
     public static void initServer() {
         MisakaNetworkServer.NETWORK_MANAGER.register(WirelessManager.class);
-        MisakaNetworkServer.FUTURE_MANAGER.register(WirelessManager.class);
+
     }
 
-    @HandleFuture
-    public static GetAvailableNodesPacket.Response onGetAvailableNodes(GetAvailableNodesPacket payload) {
-        var player = payload.getPacketListener().getPlayer();
+    public static GetAvailableNodesPacket.Response onGetAvailableNodes(GetAvailableNodesPacket payload, ServerReceiveContext received) {
+        var player = received.player();
         var level = player.level();
         var requesterPos = payload.getRequesterPos();
         return new GetAvailableNodesPacket.Response(getAvailableNodes(level, requesterPos));
     }
 
-    @HandleFuture
-    public static GetCurrentNodePacket.Response onGetCurrentNode(GetCurrentNodePacket payload) {
-        var player = payload.getPacketListener().getPlayer();
+    public static GetCurrentNodePacket.Response onGetCurrentNode(GetCurrentNodePacket payload, ServerReceiveContext received) {
+        var player = received.player();
         var level = player.level();
         var userPos = payload.getUserPos();
         var currentNode = getCurrentNode(level, userPos);
@@ -50,8 +48,8 @@ public class WirelessManager {
     }
 
     @SubscribePacket
-    public static void onConnectNode(ConnectNodePacket packet) {
-        var player = packet.getPacketListener().getPlayer();
+    public static void onConnectNode(ConnectNodePacket packet, ServerReceiveContext received) {
+        var player = received.player();
         var level = player.level();
         var userPos = packet.getUserPos();
         var targetNodeName = packet.getTargetNodeName();
@@ -60,16 +58,16 @@ public class WirelessManager {
     }
 
     @SubscribePacket
-    public static void onDisconnectNode(DisconnectNodePacket packet) {
-        var player = packet.getPacketListener().getPlayer();
+    public static void onDisconnectNode(DisconnectNodePacket packet, ServerReceiveContext received) {
+        var player = received.player();
         var level = player.level();
         var userPos = packet.getUserPos();
         handleDisconnect(player, level, userPos);
     }
 
     @SubscribePacket
-    public static void onSetNodeName(SetNodeNamePacket packet) {
-        var player = packet.getPacketListener().getPlayer();
+    public static void onSetNodeName(SetNodeNamePacket packet, ServerReceiveContext received) {
+        var player = received.player();
         var level = player.level();
         var nodePos = packet.getNodePos();
         var newName = packet.getNewName();
@@ -77,8 +75,8 @@ public class WirelessManager {
     }
 
     @SubscribePacket
-    public static void onSetNodePass(SetNodePassPacket packet) {
-        var player = packet.getPacketListener().getPlayer();
+    public static void onSetNodePass(SetNodePassPacket packet, ServerReceiveContext received) {
+        var player = received.player();
         var level = player.level();
         var nodePos = packet.getNodePos();
         var newPass = packet.getNewPass();

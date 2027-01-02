@@ -703,8 +703,8 @@ public final class ProgramFactorAbilityNodes {
                     var order = UUID.randomUUID();
                     frame(context).markWorkPending(order);
                     frame(context).stage(context, () -> {
-                        var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers, positions, destination, mode,
-                                supply, crop, order);
+                        var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers, new MentaloutEffects.WorkOrder(positions, destination, mode,
+                                supply, crop, order));
                         if (result.applied() == 0) {
                             throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_WORK_REJECTED, null);
                         }
@@ -748,9 +748,9 @@ public final class ProgramFactorAbilityNodes {
                     var order = UUID.randomUUID();
                     frame(context).markWorkPending(order);
                     frame(context).stage(context, () -> {
-                        var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers, positions, source,
+                        var result = MentaloutEffects.orderPrecisionWork(caster(context), world, workers, new MentaloutEffects.WorkOrder(positions, source,
                                 construction ? WorkSettings.Mode.BUILDING : WorkSettings.Mode.EQUIPPING,
-                                Optional.of(source), item, order);
+                                Optional.of(source), item, order));
                         if (result.applied() == 0) throw new ProgramActionFailure(ProgramVmDiagnostic.MENTAL_WORK_REJECTED, null);
                         return () -> result.handles().forEach(GroupControlHandle::close);
                     });

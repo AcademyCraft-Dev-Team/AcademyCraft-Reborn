@@ -14,7 +14,7 @@ class TutorialScreen private constructor() : UiScreen(Component.translatable("sc
         val panel = FrameLayoutWidget().apply {
             layoutParams = FrameLayoutWidget.LayoutParams()
                 .gravity(Gravity.CENTER)
-                .size(TutorialUi.WIDTH, TutorialUi.HEIGHT)
+                .size(org.academy.api.client.resources.R.ui.tutorial.width, org.academy.api.client.resources.R.ui.tutorial.height)
         }
         root.addChild("tutorial_panel", panel)
 

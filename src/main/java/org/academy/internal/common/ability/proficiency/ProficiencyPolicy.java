@@ -1,10 +1,10 @@
 package org.academy.internal.common.ability.proficiency;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import org.academy.internal.common.ability.SkillNames;
 
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,17 +13,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.ability.Skill;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.util.ServerHost;
 import org.academy.internal.server.config.AbilityConfig;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 public final class ProficiencyPolicy {
     public static final int HARD_MAX_AREA_TELEPORT_AXIS = 40;
@@ -119,8 +114,7 @@ public final class ProficiencyPolicy {
         }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 SyncPacket::write,
                 SyncPacket::read
@@ -129,11 +123,6 @@ public final class ProficiencyPolicy {
 
         public SyncPacket(Snapshot snapshot) {
             this.snapshot = snapshot == null ? Snapshot.DEFAULT : snapshot;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.PROFICIENCY_POLICY_SYNC.get();
         }
 
         private static void write(ByteBuf buf, SyncPacket packet) {

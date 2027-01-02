@@ -1,0 +1,35 @@
+package org.academy.api.server.ability;
+
+import net.minecraft.resources.Identifier;
+import org.academy.internal.server.ability.AbilitySubsystem;
+import org.academy.api.server.ability.AbilitySystemServer.SubsystemRegistry;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ServerBindingsTest {
+    @Test
+    void lateAndRepeatedReleaseCannotDropNewWorldOrOtherRoutes() {
+        var type = Identifier.parse("academy:test_session");
+        var other = Identifier.parse("academy:test_other");
+        AbilitySubsystem first = _ -> {
+        };
+        AbilitySubsystem second = _ -> {
+        };
+        var closeFirst = SubsystemRegistry.bind(first, type);
+        var closeOther = SubsystemRegistry.bind(first, other);
+        var closeSecond = SubsystemRegistry.bind(second, type);
+        try {
+            closeFirst.run();
+            closeFirst.run();
+            assertSame(second, SubsystemRegistry.getHandler(type).orElseThrow());
+            assertSame(first, SubsystemRegistry.getHandler(other).orElseThrow());
+        } finally {
+            closeOther.run();
+            closeSecond.run();
+        }
+        assertTrue(SubsystemRegistry.getHandler(type).isEmpty());
+        assertTrue(SubsystemRegistry.getHandler(other).isEmpty());
+    }
+}

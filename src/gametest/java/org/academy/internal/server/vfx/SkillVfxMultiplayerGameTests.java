@@ -110,7 +110,7 @@ public final class SkillVfxMultiplayerGameTests {
                     try {
                         envelope.write(bytes);
                         int size = bytes.readableBytes();
-                        if (VarInt.read(bytes) != PacketTypes.SKILL_VFX.get().getPacketId()) continue;
+                        if (VarInt.read(bytes) != PacketTypes.SKILL_VFX.getPacketId()) continue;
                         var packet = SkillVfxPacket.CODEC.decode(bytes);
                         if (bytes.isReadable()) throw new AssertionError("Unconsumed VFX packet bytes");
                         encodedBytes += size;

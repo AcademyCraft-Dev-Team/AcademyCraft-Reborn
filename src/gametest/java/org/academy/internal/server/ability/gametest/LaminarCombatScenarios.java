@@ -1,5 +1,6 @@
 package org.academy.internal.server.ability.gametest;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import io.netty.buffer.Unpooled;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
@@ -78,8 +79,7 @@ final class LaminarCombatScenarios {
             var bytes = Unpooled.buffer();
             try {
                 var start = LaminarCutter.StartPacket.CODEC.decode(bytes.writeBoolean(false));
-                start.setPacketListener(caster.connection);
-                LaminarCutter.Server.handleStart(start);
+                LaminarCutter.Server.handleStart(start, new ServerReceiveContext(caster.connection));
             } finally {
                 bytes.release();
             }
@@ -104,8 +104,7 @@ final class LaminarCombatScenarios {
                     program(caster, null, 1);
                 } else {
                     var stop = LaminarCutter.StopPacket.INSTANCE;
-                    stop.setPacketListener(caster.connection);
-                    LaminarCutter.Server.handleStop(stop);
+                    LaminarCutter.Server.handleStop(stop, new ServerReceiveContext(caster.connection));
                 }
                 var cost = before - system.getPlayerAvailableCP(id);
                 var damage = 80 - victim.getHealth();

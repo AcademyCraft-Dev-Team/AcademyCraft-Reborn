@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -25,11 +24,10 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
 import org.academy.api.common.structure.BlockStructure;
 import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.api.server.ability.ServerContext;
 import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
 import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeContext;
@@ -37,26 +35,22 @@ import org.academy.internal.common.ability.aeromanip.charge.AeromanipChargeTier;
 import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
-import org.academy.internal.client.ability.aeromanip.AeromanipChargeHud;
+import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
-import org.jspecify.annotations.NonNull;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
-/** Radial compressed-air rejection with escalating lift and low-drag control. */
+/**
+ * Radial compressed-air rejection with escalating lift and low-drag control.
+ */
 public final class RejectingWind extends Skill {
     private static final double BASE_RADIUS = 8.0;
 
@@ -118,7 +112,7 @@ public final class RejectingWind extends Skill {
     }
 
     @Override
-    public void initServer(@NonNull MinecraftServerContext context) {
+    public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -127,7 +121,7 @@ public final class RejectingWind extends Skill {
                 AbilityCategories.AEROMANIP.get(),
                 new AbilitySystemClient.SkillInfo(
                         Skills.REJECTING_WIND.get(),
-                        List.of(TailwindField.Client.SKILL_INFO),
+                        List.of(Objects.requireNonNull(TailwindField.Client.SKILL_INFO)),
                         R.textures.atmosphere_blast_gun_icon,
                         130,
                         104));
@@ -157,12 +151,12 @@ public final class RejectingWind extends Skill {
                 }
 
                 @Override
-                public @NonNull Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public @NonNull Class<Config> getTypeClass() {
+                public Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -177,8 +171,8 @@ public final class RejectingWind extends Skill {
         }
 
         @SubscribePacket
-        public static void handleStart(StartPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handleStart(StartPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.REJECTING_WIND.get();
             if (CHARGES.containsKey(player) || !skill.isEnabled(player)) return;
             var context = new ChargeContext(player);
@@ -187,12 +181,12 @@ public final class RejectingWind extends Skill {
         }
 
         @SubscribePacket
-        public static void handleStop(StopPacket packet) {
-            var context = CHARGES.get(packet.getPacketListener().getPlayer());
+        public static void handleStop(StopPacket packet, ServerReceiveContext received) {
+            var context = CHARGES.get(received.player());
             if (context != null) context.release();
         }
 
-        public static boolean tryAutomatedAttack(ServerPlayer player) {
+        public static boolean tryAutomatedAttack(@Nullable ServerPlayer player) {
             if (player == null) return false;
             var skill = Skills.REJECTING_WIND.get();
             return skill.executeActiveWithResource(
@@ -200,47 +194,6 @@ public final class RejectingWind extends Skill {
                     _ -> 25.0f,
                     _ -> 24.0f,
                     (_, _) -> cast(player, skill, AeromanipChargeTier.INSTANT));
-        }
-
-        private static final class ChargeContext extends AeromanipChargeContext {
-            private ChargeContext(ServerPlayer player) {
-                super(player, Skills.REJECTING_WIND.get());
-                SkillSounds.REJECTING_WIND_CHARGE.start(player);
-            }
-
-            @Override
-            protected void onReleased(@NonNull AeromanipChargeTier tier, long chargeTicks) {
-                var skill = Skills.REJECTING_WIND.get();
-                var cp = switch (tier) {
-                    case INSTANT -> 25.0f;
-                    case HALF -> 40.0f;
-                    case FULL -> 60.0f;
-                };
-                var air = switch (tier) {
-                    case INSTANT -> 24.0f;
-                    case HALF -> 44.0f;
-                    case FULL -> 68.0f;
-                };
-                skill.executeActiveWithResource(
-                        player,
-                        _ -> cp,
-                        _ -> air,
-                        (_, _) -> cast(player, skill, tier));
-            }
-
-            @Override
-            protected void onTierReached(@NonNull AeromanipChargeTier tier) {
-                (tier == AeromanipChargeTier.FULL ? SkillSounds.REJECTING_WIND_FULL : SkillSounds.REJECTING_WIND_HALF).play(player);
-                AeromanipVfx.burst(player.level(),
-                        player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
-                        tier == AeromanipChargeTier.FULL ? 1.35 : 0.82);
-            }
-
-            @Override
-            protected void onChargeEnded(boolean released) {
-                SkillSounds.REJECTING_WIND_CHARGE.stop(player);
-                CHARGES.remove(player, this);
-            }
         }
 
         private static void cast(ServerPlayer player, RejectingWind skill, AeromanipChargeTier tier) {
@@ -317,6 +270,47 @@ public final class RejectingWind extends Skill {
             AbilitySystemServer.registerContext(context);
         }
 
+        private static final class ChargeContext extends AeromanipChargeContext {
+            private ChargeContext(ServerPlayer player) {
+                super(player, Skills.REJECTING_WIND.get());
+                SkillSounds.REJECTING_WIND_CHARGE.start(player);
+            }
+
+            @Override
+            protected void onReleased(AeromanipChargeTier tier, long chargeTicks) {
+                var skill = Skills.REJECTING_WIND.get();
+                var cp = switch (tier) {
+                    case INSTANT -> 25.0f;
+                    case HALF -> 40.0f;
+                    case FULL -> 60.0f;
+                };
+                var air = switch (tier) {
+                    case INSTANT -> 24.0f;
+                    case HALF -> 44.0f;
+                    case FULL -> 68.0f;
+                };
+                skill.executeActiveWithResource(
+                        player,
+                        _ -> cp,
+                        _ -> air,
+                        (_, _) -> cast(player, skill, tier));
+            }
+
+            @Override
+            protected void onTierReached(AeromanipChargeTier tier) {
+                (tier == AeromanipChargeTier.FULL ? SkillSounds.REJECTING_WIND_FULL : SkillSounds.REJECTING_WIND_HALF).play(player);
+                AeromanipVfx.burst(player.level(),
+                        player.position().add(0.0, player.getBbHeight() * 0.45, 0.0),
+                        tier == AeromanipChargeTier.FULL ? 1.35 : 0.82);
+            }
+
+            @Override
+            protected void onChargeEnded(boolean released) {
+                SkillSounds.REJECTING_WIND_CHARGE.stop(player);
+                CHARGES.remove(player, this);
+            }
+        }
+
         private static final class LowDragContext extends ServerContext {
             private final LivingEntity target;
             private final int duration;
@@ -330,7 +324,7 @@ public final class RejectingWind extends Skill {
             }
 
             @SubscribeEvent
-            public void onTick(ServerTickEvent.Pre event) {
+            public void onTick(ServerTickEvent.Pre ignored) {
                 if (ended || ++age >= duration || !target.isAlive()
                         || target.level() != player.level() || player.hasDisconnected()) {
                     end();
@@ -357,31 +351,19 @@ public final class RejectingWind extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.REJECTING_WIND_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StopPacket extends Packet<ServerGamePacketListenerImpl, StopPacket> {
+    public static final class StopPacket implements Serverbound {
         public static final StopPacket INSTANCE = new StopPacket();
         public static final StreamCodec<ByteBuf, StopPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StopPacket() {
-        }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
-            return PacketTypes.REJECTING_WIND_STOP.get();
         }
     }
 }

@@ -5,12 +5,15 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -53,7 +56,9 @@ public final class AbilityProgramEditorClient {
     public static final int SLOT_COUNT = AbilityProgramManager.SLOT_COUNT;
     private static final Map<String, State> STATES = new HashMap<>();
 
-    private static Config config;
+    private static final BitSet sentKeys = new BitSet();
+    private static final BitSet sampledKeys = new BitSet();
+    private static Config config = new Config();
     private static @Nullable ModularProgramScreen screen;
     private static @Nullable Session activeSession;
     private static long executionSequence;
@@ -63,8 +68,9 @@ public final class AbilityProgramEditorClient {
     private static final Identifier KEY_DOWN_NODE = AcademyCraft.academy("program/core/logic/key_down");
     private static @Nullable ProgramBook keySamplingBook;
     private static boolean keySamplingRequired;
-    private static BitSet sentKeys = new BitSet();
     private static int keyRefreshTicks;
+    private static Vec3 sentSightOffset = Vec3.ZERO;
+    private static int sightTick = -1;
 
     private AbilityProgramEditorClient() {
     }
@@ -153,10 +159,37 @@ public final class AbilityProgramEditorClient {
     }
 
     @SubscribeEvent
+    public static void sampleSight(RenderFrameEvent.Post ignored) {
+        var client = Minecraft.getInstance();
+        var player = client.player;
+        if (player == null || player.getPose() != Pose.SWIMMING) {
+            sentSightOffset = Vec3.ZERO;
+            sightTick = -1;
+            return;
+        }
+        if (player.tickCount == sightTick || !canUsePrecisionOperation()) return;
+        var camera = client.gameRenderer.mainCamera();
+        var offset = Vec3.ZERO;
+        if (camera.isInitialized() && !camera.isDetached() && camera.entity() == player
+                && client.options.getCameraType().isFirstPerson()) {
+            var partial = camera.getCameraEntityPartialTicks(client.getDeltaTracker());
+            var shift = camera.position().subtract(player.getEyePosition(partial));
+            if (ProgramSight.validOffset(shift) && shift.lengthSqr() >= 1.0e-6) offset = shift;
+        }
+        if (offset.distanceToSqr(sentSightOffset) < 1.0e-6
+                && (offset == Vec3.ZERO || player.tickCount - sightTick < 3)) return;
+        MisakaNetworkClient.send(new ProgramSight.OffsetPacket(offset));
+        sentSightOffset = offset;
+        sightTick = player.tickCount;
+    }
+
+    @SubscribeEvent
     public static void tickProgramKeys(ClientTickEvent.Post ignored) {
         var client = Minecraft.getInstance();
         if (client.player == null || !canUsePrecisionOperation()) {
             keySamplingBook = null;
+            keySamplingRequired = false;
+            keyRefreshTicks = 0;
             sentKeys.clear();
             return;
         }
@@ -170,16 +203,19 @@ public final class AbilityProgramEditorClient {
                     || book.packages().values().stream().map(ProgramPackage::program)
                     .anyMatch(AbilityProgramEditorClient::usesKeyFeedback));
         }
-        var down = new BitSet();
+        if (!keySamplingRequired && sentKeys.isEmpty()) return;
+        var down = sampledKeys;
+        down.clear();
         if (keySamplingRequired && client.isWindowActive() && client.gui.screen() == null && client.gui.overlay() == null) {
             for (int key = GLFW.GLFW_KEY_SPACE; key <= ProgramKeyState.LAST_KEY; key++) {
                 if (InputConstants.isKeyDown(client.getWindow(), key)) down.set(key);
             }
         }
         if (!down.equals(sentKeys) || !down.isEmpty() && ++keyRefreshTicks >= 25) {
-            sentKeys = down;
-            keyRefreshTicks = 0;
             MisakaNetworkClient.send(new ProgramKeyState.InputPacket(down.toByteArray()));
+            sentKeys.clear();
+            sentKeys.or(down);
+            keyRefreshTicks = 0;
         }
     }
 

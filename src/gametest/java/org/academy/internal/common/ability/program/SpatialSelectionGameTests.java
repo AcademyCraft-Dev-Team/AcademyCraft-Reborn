@@ -43,6 +43,8 @@ import org.academy.internal.common.ability.aeromanip.program.ServerAeromanipProg
 import org.academy.internal.common.ability.program.compile.ProgramCompiler;
 import org.academy.internal.common.ability.program.registry.AbilityProgramDefinitions;
 import org.academy.internal.common.ability.program.registry.ProgramNodeExecutor;
+import org.academy.internal.common.ability.teleport.program.ServerTeleportProgramRuntime;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
 import org.academy.api.server.ability.AbilitySystemServer;
 import org.jspecify.annotations.NonNull;
 
@@ -131,6 +133,7 @@ public final class SpatialSelectionGameTests {
             ProgramProjectionIndex.distant(target, level, center.add(160, 0, 0), 128, 256, orbs.entityClass(), distant::add);
             helper.assertTrue(distant.size() == 384 && distant.stream().allMatch(orbs), "Wrong distant bucket: " + distant.size());
             blocks(helper, graph, frame, center);
+            topLayer(helper, actor);
             helper.succeed();
         } finally {
             AUTHORIZED.clear();
@@ -270,6 +273,25 @@ public final class SpatialSelectionGameTests {
         edges.addAll(List.of(edge(3, "value", 10, "collection"), edge(10, "value", 11, "collection"),
                 edge(7, "count", 12, "left"), edge(11, "count", 12, "right"), edge(12, "result", 8, "value")));
         return new ProgramGraph(nodes, edges);
+    }
+
+    private static void topLayer(GameTestHelper helper, ServerPlayer actor) {
+        var level = helper.getLevel();
+        var original = actor.position();
+        var top = new Vec3(original.x, level.getMaxY() + 0.5, original.z);
+        var cell = new ProgramVector(top.x, top.y, top.z);
+        var above = new ProgramVector(top.x, top.y + 1, top.z);
+        try {
+            actor.snapTo(top.add(0, -3, 0));
+            helper.assertTrue(top.equals(TeleportSafety.findSafe(actor, level, top)), "Top landing shifted down");
+            var runtime = new ServerTeleportProgramRuntime(actor);
+            helper.assertTrue(runtime.isSpaceSafe(actor, cell.position(level.dimension().identifier())), "Top cell rejected");
+            helper.assertTrue(!runtime.isSpaceSafe(actor, above.position(level.dimension().identifier())), "Above top accepted");
+            helper.assertTrue(ProgramFactorBoxQuery.run(actor, "block", true, cell, above).size() == 1,
+                    "Expected only the top cell in a box crossing the build limit");
+        } finally {
+            actor.snapTo(original);
+        }
     }
 
     private static void blocks(GameTestHelper helper, ProgramGraph graph, ProgramExecutionFrame frame, Vec3 center) {

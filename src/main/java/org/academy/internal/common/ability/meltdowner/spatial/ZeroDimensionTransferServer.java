@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.meltdowner.spatial;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.common.ability.ProficiencyEvent;
 import org.academy.api.common.ability.SkillCastPoseId;
@@ -71,8 +72,8 @@ public final class ZeroDimensionTransferServer {
 
     private static void save(ServerPlayer player, Profile profile) { player.getPersistentData().putString(PROFILE, JSON.toJson(profile)); }
 
-    @SubscribePacket public static void handle(Request packet) {
-        var player = packet.getPacketListener().getPlayer();
+    @SubscribePacket public static void handle(Request packet, ServerReceiveContext received) {
+        var player = received.player();
         var command = packet.command;
         if (command.action() == Action.SYNC) { send(player, false, "", null); return; }
         if (command.action() == Action.CONSENT) {

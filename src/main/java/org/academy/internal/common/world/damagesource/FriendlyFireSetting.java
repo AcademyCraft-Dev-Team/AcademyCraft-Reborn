@@ -1,11 +1,12 @@
 package org.academy.internal.common.world.damagesource;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -15,15 +16,10 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.server.team.TeamRelations;
 import org.academy.internal.common.attachment.AttachmentTypes;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.UUID;
 
@@ -106,8 +102,8 @@ public final class FriendlyFireSetting {
         }
 
         @SubscribePacket
-        public static void setFriendlyFire(SetPacket packet) {
-            setFriendlyFireEnabled(packet.getPacketListener().getPlayer(), packet.enabled);
+        public static void setFriendlyFire(SetPacket packet, ServerReceiveContext received) {
+            setFriendlyFireEnabled(received.player(), packet.enabled);
         }
     }
 
@@ -132,19 +128,13 @@ public final class FriendlyFireSetting {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SetPacket extends Packet<ServerGamePacketListenerImpl, SetPacket> {
+    public static final class SetPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SetPacket> CODEC =
                 ByteBufCodecs.BOOL.map(SetPacket::new, packet -> packet.enabled);
         private final boolean enabled;
 
         public SetPacket(boolean enabled) {
             this.enabled = enabled;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SetPacket> getPacketType() {
-            return PacketTypes.FRIENDLY_FIRE_SET.get();
         }
     }
 }

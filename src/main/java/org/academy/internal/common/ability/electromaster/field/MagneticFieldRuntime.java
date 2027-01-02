@@ -22,6 +22,7 @@ import org.academy.api.server.ability.*;
 import org.academy.api.server.ability.electromaster.MagneticFieldEffects;
 import org.academy.api.server.ability.electromaster.MagneticLevitation;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.api.server.ability.electromaster.SupportReference;
@@ -116,6 +117,10 @@ public final class MagneticFieldRuntime {
                     || !dimension.equals(player.level().dimension()) || !skill.isEnabled(player)
                     || !SkillAvailability.requestExecution(player, skill, true)) {
                 unregister(); return;
+            }
+            if (ForcedEvolution.age(player) >= 0) {
+                if (phase != Phase.WAITING) releaseField();
+                return;
             }
             var tuning = MagneticFieldEffects.levitationTuning(player);
             var radius = MagneticFieldTuning.supportRadius(skill.getEffectiveProficiencyMilestone(player));

@@ -1,5 +1,7 @@
 package org.academy.internal.server.misaka;
 
+import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
+import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,36 +16,22 @@ import org.academy.api.common.misaka.MisakaEquipmentSlots;
 import org.academy.api.server.ability.EquipmentEffects;
 import org.academy.internal.common.network.misaka.MisakaEquipmentStatePacket;
 import org.academy.internal.common.world.item.MisakaEquipmentItem;
-import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
-import org.academy.internal.common.ability.mentalout.control.MentalControlRuntime;
+import org.academy.internal.server.util.PlayerSnapshotSync;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
-/** Requests all worn devices before the final compute flush, then applies only final grants. */
 public final class MisakaEquipmentRuntime {
     private static final Map<UUID, State> STATES = new HashMap<>();
-
-    private static final class State {
-        final Map<MisakaEquipmentItem.Kind, ItemStack> pending = new EnumMap<>(MisakaEquipmentItem.Kind.class);
-        final Map<MisakaEquipmentItem.Kind, Float> rates = new EnumMap<>(MisakaEquipmentItem.Kind.class);
-        @Nullable LivingEntity target;
-        long lastActionTick = Long.MIN_VALUE;
-        long requestedTick = Long.MIN_VALUE;
-        long settledTick = Long.MIN_VALUE;
-    }
+    private static final PlayerSnapshotSync<MisakaEquipmentStatePacket> SNAPSHOTS =
+            new PlayerSnapshotSync<>(MisakaEquipmentRuntime::sameUnlockedState);
 
     private MisakaEquipmentRuntime() {
     }
 
     private static boolean blocked(ServerPlayer player) {
-        return !player.isAlive() || player.isSpectator()
+        return !player.isAlive() || player.isSpectator() || player.isRemoved()
                 || PlayerControlSessionManager.blocksUntrustedWorldAction(player)
                 || MentalControlRuntime.isFrozen(player);
     }
@@ -105,14 +93,13 @@ public final class MisakaEquipmentRuntime {
         if (state.rates.getOrDefault(MisakaEquipmentItem.Kind.GOGGLES, 0f) <= 0
                 || state.target != null && (state.target.level() != player.level()
                 || !EquipmentTargeting.canLock(player, state.target, lockRange(state)))) state.target = null;
-        if (player.level().getServer().getTickCount() % 5 == 0) sync(player);
+        if (tick % 5 == 0) sync(player, false);
     }
 
     private static double lockRange(State state) {
         return EquipmentPerformance.lockRange(state.rates.getOrDefault(MisakaEquipmentItem.Kind.GOGGLES, 0f));
     }
 
-    /** Action 0..2 sets a worn device switch, 3 cycles locks, 4 clears the mark. */
     public static void action(ServerPlayer player, int action, boolean enabled, float yaw, float pitch) {
         if (blocked(player)) return;
         var state = STATES.computeIfAbsent(player.getUUID(), ignored -> new State());
@@ -149,6 +136,15 @@ public final class MisakaEquipmentRuntime {
     }
 
     public static void sync(ServerPlayer player) {
+        sync(player, true);
+    }
+
+    static boolean sameUnlockedState(MisakaEquipmentStatePacket last, MisakaEquipmentStatePacket next) {
+        return last.targetUuid() == null && next.targetUuid() == null
+                && last.targetId() == next.targetId() && last.rows().equals(next.rows());
+    }
+
+    private static void sync(ServerPlayer player, boolean force) {
         var state = STATES.get(player.getUUID());
         var rows = new ArrayList<MisakaEquipmentStatePacket.Row>();
         for (var kind : MisakaEquipmentItem.Kind.values()) {
@@ -157,15 +153,28 @@ public final class MisakaEquipmentRuntime {
                     state == null ? 0 : state.rates.getOrDefault(kind, 0f)));
         }
         var target = state == null ? null : state.target;
-        MisakaNetworkServer.send(player, new MisakaEquipmentStatePacket(rows,
-                target == null ? -1 : target.getId(), target == null ? null : target.getUUID()));
+        var packet = new MisakaEquipmentStatePacket(rows,
+                target == null ? -1 : target.getId(), target == null ? null : target.getUUID());
+        SNAPSHOTS.sync(player.getUUID(), player.level().getServer().getTickCount(), packet, force,
+                update -> MisakaNetworkServer.send(player, update));
     }
 
     public static void clear(UUID player) {
         STATES.remove(player);
+        SNAPSHOTS.remove(player);
     }
 
     public static void clearRuntime() {
         STATES.clear();
+        SNAPSHOTS.clear();
+    }
+
+    private static final class State {
+        final Map<MisakaEquipmentItem.Kind, ItemStack> pending = new EnumMap<>(MisakaEquipmentItem.Kind.class);
+        final Map<MisakaEquipmentItem.Kind, Float> rates = new EnumMap<>(MisakaEquipmentItem.Kind.class);
+        @Nullable LivingEntity target;
+        long lastActionTick = Long.MIN_VALUE;
+        long requestedTick = Long.MIN_VALUE;
+        long settledTick = Long.MIN_VALUE;
     }
 }

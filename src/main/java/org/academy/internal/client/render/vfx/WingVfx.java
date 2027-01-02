@@ -5,6 +5,7 @@ import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import org.academy.api.client.render.AvatarBackPose;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -341,6 +342,15 @@ public final class WingVfx implements Vfx {
         var roots = WingAvatarRegistry.bodyEntries();
         sampleBlackGraphs(ctx, roots);
         WhiteWingVfxClient.sample(ctx, roots);
+        for (var avatar : AvatarBackPose.entries()) {
+            int id = avatar.state().id;
+            if (!roots.containsKey(id) && level.getEntity(id) instanceof Player player
+                    && TemporalAnimationHistory.meshWings(player, ctx.partialTick()).storm()) {
+                roots.put(id, avatar.torso());
+            }
+        }
+        var viewer = minecraft.getCameraEntity();
+        if (viewer != null && minecraft.options.getCameraType().isFirstPerson()) roots.remove(viewer.getId());
         if (roots.isEmpty()) return;
 
         var counts = new EnumMap<WingKind, Integer>(WingKind.class);

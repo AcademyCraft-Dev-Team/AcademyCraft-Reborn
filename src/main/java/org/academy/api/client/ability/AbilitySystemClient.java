@@ -1,5 +1,7 @@
 package org.academy.api.client.ability;
 
+import net.neoforged.bus.api.IEventBus;
+import org.academy.api.common.ability.pakcet.SkillDataUpdate;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -308,17 +310,31 @@ public final class AbilitySystemClient {
 
     @SubscribePacket
     public static void handleSync(SyncSkillDataPacket packet) {
-        var newData = packet.getSkillDataMap();
+        applySkills(packet.getSkillDataMap(), true);
+    }
 
-        SKILL_DATA.clear();
+    private static void applySkills(Map<String, SkillData> newData, boolean full) {
+        if (full) {
+            var learned = new ArrayList<Skill>(newData.size());
+            newData.keySet().forEach(skillId -> Registries.SKILLS.get(Identifier.parse(skillId))
+                    .filter(holder -> !holder.value().isHidden())
+                    .ifPresent(holder -> learned.add(holder.value())));
+            SKILL_DATA.clear();
+            LEARNED_SKILLS.clear();
+            LEARNED_SKILLS.addAll(learned);
+        }
         SKILL_DATA.putAll(newData);
-
-        LEARNED_SKILLS.clear();
-        newData.keySet().forEach(skillId -> Registries.SKILLS.get(Identifier.parse(skillId))
-                // Hidden skills keep their persisted data but stay out of every learned-skill UI gate.
-                .filter(holder -> !holder.value().isHidden())
-                .ifPresent(holder -> LEARNED_SKILLS.add(holder.value())));
         PENDING_TOGGLE_REQUESTS.clear();
+    }
+
+    public static final class SkillUpdates {
+        private SkillUpdates() {
+        }
+
+        public static void register(IEventBus bus) {
+            MisakaNetworkClient.receive(bus, SkillDataUpdate.CHANNEL,
+                    (update, listener) -> applySkills(update.decodeEntries(), update.full()));
+        }
     }
 
     public static boolean canUseSkill(Skill skill) {

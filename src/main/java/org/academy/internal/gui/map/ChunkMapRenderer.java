@@ -87,9 +87,14 @@ public final class ChunkMapRenderer {
     }
 
     /** Applies queued tile patches incrementally; a full rebuild happens only on re-anchor. */
-    public void applyTilePatches(ResourceKey<Level> dimension) {
+    public void applyTilePatches(@Nullable ResourceKey<Level> dimension) {
         if (dimension == null) return;
         var patches = ChunkMapClientState.drainTilePatches();
+        if (ChunkMapClientState.takeResync()) {
+            texture.reanchor(texture.originChunkX(), texture.originChunkZ());
+            resyncAll(dimension);
+            return;
+        }
         if (patches.isEmpty()) return;
         var map = ChunkMapClientState.map(dimension.identifier().toString());
         for (var patch : patches) {
@@ -103,7 +108,7 @@ public final class ChunkMapRenderer {
     }
 
     /** Rebuilds the whole window from the cache; used after a re-anchor or dimension switch. */
-    public void resyncAll(ResourceKey<Level> dimension) {
+    public void resyncAll(@Nullable ResourceKey<Level> dimension) {
         if (dimension == null) return;
         var map = ChunkMapClientState.map(dimension.identifier().toString());
         // Only the chunks the server was asked for are in the cache, so walk those rather than the

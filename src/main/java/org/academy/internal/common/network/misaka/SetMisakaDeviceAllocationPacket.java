@@ -1,29 +1,23 @@
 package org.academy.internal.common.network.misaka;
 
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaDeviceQuotaSync;
 import org.academy.internal.server.misaka.ServerMisakaComputeAccess;
-import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-@PacketTarget(ThreadType.SERVER)
 public final class SetMisakaDeviceAllocationPacket
-        extends Packet<ServerGamePacketListenerImpl, SetMisakaDeviceAllocationPacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, SetMisakaDeviceAllocationPacket> CODEC = StreamCodec.of(
             SetMisakaDeviceAllocationPacket::encode,
             SetMisakaDeviceAllocationPacket::decode
@@ -67,18 +61,13 @@ public final class SetMisakaDeviceAllocationPacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public @NonNull PacketType<ServerGamePacketListenerImpl, SetMisakaDeviceAllocationPacket> getPacketType() {
-        return PacketTypes.SET_MISAKA_DEVICE_ALLOCATION.get();
-    }
-
     public static final class Server {
         private Server() {
         }
 
         @SubscribePacket
-        public static void handle(SetMisakaDeviceAllocationPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(SetMisakaDeviceAllocationPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             Map<Identifier, Integer> map = new LinkedHashMap<>();
             for (var entry : packet.percents()) {
                 if (entry.id() != null) {

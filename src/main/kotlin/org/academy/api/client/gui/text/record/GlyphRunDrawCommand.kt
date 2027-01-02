@@ -1,16 +1,16 @@
 package org.academy.api.client.gui.text.record
 
-import com.mojang.blaze3d.pipeline.RenderPipeline
-import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.blaze3d.textures.FilterMode
-import com.mojang.blaze3d.textures.GpuTextureView
 import com.mojang.blaze3d.vertex.PoseStack
+import com.mojang.blaze3d.pipeline.RenderPipeline
+import com.mojang.blaze3d.textures.GpuSampler
+import com.mojang.blaze3d.textures.GpuTextureView
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.LocalBounds
 import org.academy.api.client.gui.command.PosColorRectDrawCommand
 import org.academy.api.client.gui.render.VertexWriter
 import org.academy.api.client.render.TextureBinding
 import org.academy.api.client.render.UniformPayload
+import org.joml.Matrix4fc
 import org.joml.Vector3f
 import kotlin.math.max
 import kotlin.math.min
@@ -19,14 +19,15 @@ abstract class GlyphRunDrawCommand protected constructor(
     pipeline: RenderPipeline,
     textureView: GpuTextureView,
     private val quads: List<GlyphQuad>,
-    uniforms: List<UniformPayload<*>>
+    uniforms: List<UniformPayload<*>>,
+    sampler: GpuSampler
 ) : DrawCommand(
     pipeline,
     listOf(
         TextureBinding(
             "Sampler0",
             textureView,
-            RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
+            sampler
         )
     ),
     uniforms
@@ -65,24 +66,26 @@ abstract class GlyphRunDrawCommand protected constructor(
         writer.putVec3f(1f, 0f, 0f)
     }
 
-    final override fun instanceCount(pose: PoseStack.Pose, alphaMul: Float): Int = quads.size
+    final override fun instanceCount(pose: PoseStack.Pose, alphaMul: Float): Int {
+        org.academy.api.client.gui.text.atlas.AtlasPage.touch(textures.first().view)
+        return quads.size
+    }
 
     final override fun appendInstances(slot: Int, writer: VertexWriter, pose: PoseStack.Pose, alphaMul: Float) {
-        if (slot != 1) return
-        val matrix = pose.pose()
-        val start = Vector3f()
-        val end = Vector3f()
-        for ((x, y, width, height, u0, v0, u1, v1, red, green, blue, alpha, fadeLeft, fadeRight) in quads) {
-            matrix.transformPosition(x, y, 0f, start)
-            matrix.transformPosition(x + width, y + height, 0f, end)
+        if (slot == 1) writeGlyphInstances(writer, pose.pose(), quads, alphaMul)
+    }
+}
 
-            writer.beginVertex()
-            writer.putVec3f(start.x, start.y, start.z)
-            writer.putVec2f(end.x - start.x, end.y - start.y)
-            writer.putVec2f(u0, v0)
-            writer.putVec2f(u1, v1)
-            writer.putVec4f(red, green, blue, alpha * alphaMul)
-            writer.putVec2f(fadeLeft, fadeRight)
-        }
+internal fun writeGlyphInstances(writer: VertexWriter, matrix: Matrix4fc, quads: List<GlyphQuad>, alphaMul: Float) {
+    val start = Vector3f()
+    for ((x, y, width, height, u0, v0, u1, v1, red, green, blue, alpha, fadeLeft, fadeRight) in quads) {
+        matrix.transformPosition(x, y, 0f, start)
+        writer.beginVertex()
+        writer.putVec3f(start.x, start.y, start.z)
+        writer.putVec4f(matrix.m00() * width, matrix.m01() * width, matrix.m10() * height, matrix.m11() * height)
+        writer.putVec2f(u0, v0)
+        writer.putVec2f(u1, v1)
+        writer.putVec4f(red, green, blue, alpha * alphaMul)
+        writer.putVec2f(fadeLeft, fadeRight)
     }
 }

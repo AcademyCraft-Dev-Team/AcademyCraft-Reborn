@@ -24,10 +24,11 @@ public record TemporalGraphFrame(List<RenderSpec> specs, WorldTransform transfor
     public static TemporalGraphFrame capture(ActiveEffect effect, EffectBudget budget) {
         var graph = effect.effect();
         var arcs = graph.arcBuffer();
-        var strips = graph.stripBuffer();
-        return new TemporalGraphFrame(effect.specs(), effect.worldTransform(), graph.buffer().snapshot(),
+        var particles = graph.buffer().snapshot();
+        var strips = particles.strips();
+        return new TemporalGraphFrame(effect.specs(), effect.worldTransform(), particles,
                 arcs == null || arcs.count() == 0 ? null : arcs.renderSnapshot(),
-                strips == null || strips.count() == 0 ? null : strips.renderSnapshot(),
+                strips.count() == 0 ? null : strips,
                 new Vector3f(effect.cullingCenter()), effect.cullingRadius(budget.effectRadius()),
                 effect.renderDistance(budget.maxRenderDistance()), effect.minimumFarPlane(),
                 effect.alwaysVisible(), graph.curveStripFrameVertexCount());

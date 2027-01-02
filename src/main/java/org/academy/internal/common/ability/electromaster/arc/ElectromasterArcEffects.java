@@ -228,9 +228,13 @@ public final class ElectromasterArcEffects {
     }
 
     public static void spawnSkyStrike(ServerLevel level, Vec3 impact, @Nullable SkyStrikeProfile profile) {
+        var resolved = profile == null ? SkyStrikeProfile.LIGHTNING_STORM : profile;
+        spawnSkyStrike(level, impact, resolved, resolved.ringEndRadius());
+    }
+
+    public static void spawnSkyStrike(ServerLevel level, Vec3 impact, SkyStrikeProfile profile, float radius) {
         var random = level.getRandom();
-        var resolvedProfile = profile == null ? SkyStrikeProfile.LIGHTNING_STORM : profile;
-        SkyStrikeVisualPacket.broadcast(level, impact, resolvedProfile);
+        SkyStrikeVisualPacket.broadcast(level, impact, profile, radius);
         level.playSound(
                 null,
                 impact.x,
@@ -238,7 +242,7 @@ public final class ElectromasterArcEffects {
                 impact.z,
                 SoundEvents.LIGHTNING_BOLT_THUNDER,
                 SoundSource.WEATHER,
-                resolvedProfile.thunderVolume(),
+                profile.thunderVolume(),
                 0.8f + random.nextFloat() * 0.2f
         );
         level.playSound(
@@ -248,7 +252,7 @@ public final class ElectromasterArcEffects {
                 impact.z,
                 SoundEvents.LIGHTNING_BOLT_IMPACT,
                 SoundSource.WEATHER,
-                resolvedProfile.impactVolume(),
+                profile.impactVolume(),
                 0.9f + random.nextFloat() * 0.2f
         );
     }

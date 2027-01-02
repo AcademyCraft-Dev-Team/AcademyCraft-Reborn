@@ -8,7 +8,6 @@ import net.minecraft.world.entity.PositionMoveRotation;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.academy.api.server.time.*;
 import org.academy.internal.common.authority.CallerAuthority;
 import org.academy.internal.common.network.TemporalReplayState;
@@ -378,8 +377,8 @@ final class TemporalReplaySession implements TemporalTimeline {
                 history.time(), subject, sphere == null ? Vec3.ZERO : sphere.center(), sphere == null ? 0 : sphere.radius(),
                 profile);
         for (var player : level.players()) {
-            if (TemporalEntityTracking.canSend(player, TemporalReplayState.TYPE)) {
-                PacketDistributor.sendToPlayer(player, packet);
+            if (TemporalReplayState.CHANNEL.supportedBy(player)) {
+                TemporalReplayState.CHANNEL.send(player, packet);
             }
         }
     }

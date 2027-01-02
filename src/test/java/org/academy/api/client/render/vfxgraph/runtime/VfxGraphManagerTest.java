@@ -72,6 +72,7 @@ class VfxGraphManagerTest {
 
     @AfterEach
     void tearDown() {
+        VfxGraphManager.INSTANCE.budget().setMaxParticlesPerEffect(10_000);
         VfxGraphManager.INSTANCE.close();
     }
 
@@ -164,8 +165,7 @@ class VfxGraphManagerTest {
     }
 
     @Test
-    void particleCapFreezesSpawnAtLimit() {
-        // Bug 修复回归：粒子上限生效——达到上限后不再 tick 产粒
+    void particleCapLimitsNewSpawns() {
         var capGraph = new Graph("capped",
                 List.of(
                         new GraphNode("spawn", "vfx.spawn_rate",
@@ -192,7 +192,7 @@ class VfxGraphManagerTest {
         wrapper.addProperty(GraphSchemaVersion.VERSION_FIELD, GraphSchemaVersion.CURRENT);
         json.entrySet().forEach(e -> wrapper.add(e.getKey(), e.getValue()));
         VfxGraphManager.INSTANCE.registerAsset(ASSET, wrapper);
-        var graph = VfxGraphManager.INSTANCE.assets().get(ASSET.toString());
+        var graph = VfxGraphManager.INSTANCE.flatAsset(ASSET).orElseThrow();
         assertNotNull(graph);
         assertEquals(2, graph.nodes().size());
     }

@@ -1,17 +1,11 @@
 package org.academy.api.common.wireless;
 
+import org.misaka.api.common.network.packet.Serverbound;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import org.academy.internal.common.network.PacketTypes;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
-@PacketTarget(ThreadType.SERVER)
-public class DisconnectNodePacket extends Packet<ServerGamePacketListenerImpl, DisconnectNodePacket> {
+public class DisconnectNodePacket implements Serverbound {
     public static final StreamCodec<ByteBuf, DisconnectNodePacket> CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC,
             DisconnectNodePacket::getUserPos,
@@ -26,10 +20,5 @@ public class DisconnectNodePacket extends Packet<ServerGamePacketListenerImpl, D
 
     public BlockPos getUserPos() {
         return userPos;
-    }
-
-    @Override
-    public PacketType<ServerGamePacketListenerImpl, DisconnectNodePacket> getPacketType() {
-        return PacketTypes.DISCONNECT_NODE.get();
     }
 }

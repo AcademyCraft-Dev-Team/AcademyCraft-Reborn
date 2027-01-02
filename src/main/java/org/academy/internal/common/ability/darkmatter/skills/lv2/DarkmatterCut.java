@@ -1,5 +1,13 @@
 package org.academy.internal.common.ability.darkmatter.skills.lv2;
 
+import java.util.UUID;
+import java.util.Map;
+import java.util.List;
+import java.util.HashMap;
+import java.util.ArrayList;
+import org.academy.internal.common.ability.SkillNames;
+import org.academy.internal.common.sounds.SkillSounds;
+import org.academy.api.server.ability.AbilitySystemServer;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.particles.ParticleTypes;
@@ -7,67 +15,56 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.academy.AcademyCraft;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.AcademyCraftClient;
-import org.academy.AcademyCraftConfig;
-import org.academy.api.client.ability.AbilitySystemClient;
-import org.academy.api.client.config.KeyBindingConfig;
-import org.academy.api.client.input.InputSystem;
-import org.academy.api.client.resources.R;
-import org.academy.api.client.util.ClientUtil;
-import org.academy.api.common.ability.AbilityLevel;
-import org.academy.api.common.ability.DevCondition;
-import org.academy.api.common.ability.Skill;
-import org.academy.api.common.damage.SkillDamageSource;
-import org.academy.api.common.effect.CutPlane;
-import org.academy.api.common.gson.TypeHandler;
-import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.api.server.ability.AbilitySystemServer;
-import org.academy.api.server.effect.EntityCutEffects;
-import org.academy.internal.common.sounds.SkillSounds;
-import org.academy.api.server.ability.DarkmatterGraphEffects;
-import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.SkillNames;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
-import org.academy.internal.common.ability.darkmatter.damage.DarkmatterLawMark;
-import org.academy.internal.common.ability.darkmatter.damage.DarkmatterSlashDamageSource;
-import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
-import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
-import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
-import org.academy.internal.common.network.PacketTypes;
-import org.jspecify.annotations.NonNull;
-import org.misaka.MisakaNetworkClient;
-import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
-import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import net.minecraft.util.RandomSource;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import org.academy.AcademyCraft;
+import org.academy.AcademyCraftClient;
+import org.academy.AcademyCraftConfig;
+import org.academy.api.client.resources.R;
+import org.academy.internal.common.ability.darkmatter.damage.DarkmatterLawMark;
+import org.academy.internal.common.ability.darkmatter.damage.DarkmatterSlashDamageSource;
+import org.academy.internal.common.ability.darkmatter.modifier.DarkmatterModifierRuntime;
+import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
+import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
+import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
+import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.ability.Skills;
+import org.academy.api.server.ability.DarkmatterGraphEffects;
+import org.academy.api.client.ability.AbilitySystemClient;
+import org.academy.api.client.config.KeyBindingConfig;
+import org.academy.api.client.input.InputSystem;
+import org.academy.api.client.util.ClientUtil;
+import org.academy.api.common.ability.AbilityLevel;
+import org.academy.api.common.ability.DevCondition;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.internal.common.ability.effect.TimedSkillEffectRuntime;
+import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.effect.CutPlane;
+import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.util.ViewTargetScanner;
+import org.academy.api.server.ability.AbilityCastPresentation;
+import org.academy.api.server.effect.EntityCutEffects;
+import org.academy.api.server.vanilla.MinecraftServerContext;
+import org.jspecify.annotations.Nullable;
+import org.misaka.MisakaNetworkClient;
+import org.misaka.MisakaNetworkServer;
+import org.misaka.api.common.network.annotation.SubscribePacket;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
+
+import java.util.*;
+
 
 public final class DarkmatterCut extends Skill {
     static final double RADIUS = 7.0;
@@ -102,11 +99,11 @@ public final class DarkmatterCut extends Skill {
                 Client.KEY_NAME_CAST,
                 InputSystem.combo(InputSystem.InputType.KEYBOARD, InputConstants.KEY_R,
                         InputConstants.RELEASE, 0)
-        ), context -> Client.cast());
+        ), _ -> Client.cast());
     }
 
     @Override
-    public void initServer(@NonNull MinecraftServerContext context) {
+    public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -140,12 +137,12 @@ public final class DarkmatterCut extends Skill {
                 }
 
                 @Override
-                public @NonNull Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public @NonNull Class<Config> getTypeClass() {
+                public Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -154,6 +151,11 @@ public final class DarkmatterCut extends Skill {
 
     @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
     public static final class Server {
+        private static final Map<UUID, SlashRoll> SLASH_ROLLS = new HashMap<>();
+
+        private Server() {
+        }
+
         public static void playSlashPose(ServerPlayer player, float rollRadians) {
             playSlashPose(player, rollRadians, 1);
         }
@@ -168,13 +170,6 @@ public final class DarkmatterCut extends Skill {
             );
         }
 
-        /**
-         * Encodes the main hand's starting angle in {@code (-PI, PI]}.
-         *
-         * @param rollRadians the blade plane angle in radians
-         * @param reverse a negative value starts the sweep at the opposite end of the plane
-         * @return the pose roll, or zero for a non-finite plane angle
-         */
         public static float encodeSlashPoseRoll(float rollRadians, int reverse) {
             if (!Float.isFinite(rollRadians)) return 0.0f;
 
@@ -183,7 +178,7 @@ public final class DarkmatterCut extends Skill {
             if (Math.abs(rollRadians) == pi) {
                 roll = Math.PI;
             } else if (Math.abs(rollRadians) > pi) {
-                // Trigonometric reduction keeps the plane direction even for very large angles.
+
                 roll = Math.atan2(Math.sin(roll), Math.cos(roll));
             }
             if (reverse < 0) {
@@ -195,22 +190,14 @@ public final class DarkmatterCut extends Skill {
             return encoded == 0.0f ? 0.0f : encoded;
         }
 
-        private record SlashRoll(float degrees, boolean nextPositive, boolean shallow) { }
-
-        private static final Map<UUID, SlashRoll> SLASH_ROLLS = new HashMap<>();
-
-        private Server() {
-        }
-
-        /** Selects the next roll on the logical server thread using the supplied random source. */
         public static float nextSlashRollRadians(UUID actorId, RandomSource random) {
-            var next = SLASH_ROLLS.compute(actorId, (id, previous) -> {
+            var next = SLASH_ROLLS.compute(actorId, (_, previous) -> {
                 boolean positive = previous == null ? random.nextBoolean() : previous.nextPositive();
-                // Reserve one diagonal between shallow cuts for a long-run shallow rate of 15%.
+
                 if ((previous == null || !previous.shallow()) && random.nextFloat() < 3.0f / 17.0f) {
                     float min = -12.0f;
                     float max = 12.0f;
-                    // Allow for rounding when converting to float radians.
+
                     if (previous != null && previous.degrees() > 0) max = Math.min(max, previous.degrees() - 18.001f);
                     if (previous != null && previous.degrees() < 0) min = Math.max(min, previous.degrees() + 18.001f);
                     return new SlashRoll(min + (max - min) * random.nextFloat(), positive, true);
@@ -236,13 +223,13 @@ public final class DarkmatterCut extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(CastPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(CastPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             tryCast(player, player.getLookAngle());
         }
 
         public static boolean tryCast(ServerPlayer player, Vec3 direction) {
-            return tryCastInternal(player, direction, -1.0, 1.0f, -1.0f);
+            return tryCastInternal(player, direction, -1.0, 1.0f, -1.0f, false);
         }
 
         public static boolean tryProgramCast(
@@ -252,15 +239,16 @@ public final class DarkmatterCut extends Skill {
                 float damageScale,
                 float baseCost
         ) {
-            return tryCastInternal(player, direction, maximumRadius, damageScale, baseCost);
+            return tryCastInternal(player, direction, maximumRadius, damageScale, baseCost, true);
         }
 
         private static boolean tryCastInternal(
-                ServerPlayer player,
-                Vec3 direction,
+                @Nullable ServerPlayer player,
+                @Nullable Vec3 direction,
                 double maximumRadius,
                 float damageScale,
-                float baseCost
+                float baseCost,
+                boolean program
         ) {
             if (player == null
                     || direction == null
@@ -301,8 +289,8 @@ public final class DarkmatterCut extends Skill {
             var applied = new boolean[1];
             var executed = skill.executeActive(
                     player,
-                    context -> 0.0f,
-                    (context, actualCost) -> {
+                    _ -> 0.0f,
+                    (context, _) -> {
                         var currentCost = matterCost(requestedBaseCost, context.milestone());
                         if (currentCost > 1.0e-5f && !manager.consume(
                                 player, currentCost, skill,
@@ -325,8 +313,9 @@ public final class DarkmatterCut extends Skill {
                         var slashSound = phase.beta() > phase.alpha() ? SkillSounds.DARKMATTER_CUT_BETA : SkillSounds.DARKMATTER_CUT_ALPHA;
                         slashSound.play(player);
                         var system = AbilitySystemServer.getSystem(player);
+                        var abilityPower = program ? 1.0f : system.getPlayerAbilityPowerMultiplier(player.getUUID());
                         var damage = directDamage(phase.alpha(), phase.beta())
-                                * system.getPlayerAbilityPowerMultiplier(player.getUUID())
+                                * abilityPower
                                 * system.getPlayerDamageMultiplier(player.getUUID())
                                 * damageScale;
                         var slash = new Slash(level, player, new DarkmatterSlashDamageSource(
@@ -367,24 +356,6 @@ public final class DarkmatterCut extends Skill {
             return executed && applied[0];
         }
 
-        private record Slash(ServerLevel level, ServerPlayer player, SkillDamageSource source, float beta) {
-            boolean hit(LivingEntity target, Vec3 normal, float damage) {
-                // A fan can hit off-axis entities. Anchor each blade to the target at impact, including delayed hits.
-                var plane = new CutPlane(target.getBoundingBox().getCenter(), normal);
-                return EntityCutEffects.apply(target, plane, () -> {
-                    var detonation = DarkmatterLawMark.detonate(player, target);
-                    if (detonation > 0.0f) {
-                        target.invulnerableTime = 0;
-                        var applied = DarkmatterLawMark.damageDetonation(target, source, detonation);
-                        if (!target.isAlive()) return applied;
-                        target.invulnerableTime = 0;
-                        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
-                    }
-                    return hurtWithPhase(level, target, source, damage, beta);
-                });
-            }
-        }
-
         private static boolean hurtWithPhase(
                 ServerLevel level,
                 LivingEntity target,
@@ -392,22 +363,8 @@ public final class DarkmatterCut extends Skill {
                 float damage,
                 float beta
         ) {
-            var armor = target.getAttribute(Attributes.ARMOR);
-            if (armor == null || beta <= 0.0f) {
-                return DarkmatterTargeting.hurt(level, target, source, damage);
-            }
-            var existing = armor.getModifier(PENETRATION_ID);
-            if (existing != null) armor.removeModifier(PENETRATION_ID);
-            armor.addTransientModifier(new AttributeModifier(
-                    PENETRATION_ID,
-                    -penetration(beta),
-                    AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
-            try {
-                return DarkmatterTargeting.hurt(level, target, source, damage);
-            } finally {
-                armor.removeModifier(PENETRATION_ID);
-                if (existing != null) armor.addTransientModifier(existing);
-            }
+            return DarkmatterModifierRuntime.hurtWithPenetration(level, target, source, damage,
+                    PENETRATION_ID, penetration(beta));
         }
 
         static Vec3 horizontalLook(Vec3 look, float yaw) {
@@ -455,6 +412,10 @@ public final class DarkmatterCut extends Skill {
                     * Math.max(0.6f, 1.0f - 0.08f * Math.max(0.0f, beta));
         }
 
+        static double knockback(float alpha) {
+            return 0.2 + Math.max(0.0f, alpha) * 0.12;
+        }
+
         static float penetration(float beta) {
             return Math.clamp(Math.max(0.0f, beta) * 0.10f, 0.0f, 0.50f);
         }
@@ -487,19 +448,34 @@ public final class DarkmatterCut extends Skill {
             DarkmatterGraphEffects.cut(player, direction, scale, reverse, rollRadians);
             playSlashPose(player, rollRadians, reverse);
         }
+
+        private record SlashRoll(float degrees, boolean nextPositive, boolean shallow) {
+        }
+
+        private record Slash(ServerLevel level, ServerPlayer player, SkillDamageSource source, float beta) {
+            boolean hit(LivingEntity target, Vec3 normal, float damage) {
+
+                var plane = new CutPlane(target.getBoundingBox().getCenter(), normal);
+                return EntityCutEffects.apply(target, plane, () -> {
+                    var detonation = DarkmatterLawMark.detonate(player, target);
+                    if (detonation > 0.0f) {
+                        target.invulnerableTime = 0;
+                        var applied = DarkmatterLawMark.damageDetonation(target, source, detonation);
+                        if (!target.isAlive()) return applied;
+                        target.invulnerableTime = 0;
+                        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
+                    }
+                    return hurtWithPhase(level, target, source, damage, beta);
+                });
+            }
+        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class CastPacket extends Packet<ServerGamePacketListenerImpl, CastPacket> {
+    public static final class CastPacket implements Serverbound {
         public static final CastPacket INSTANCE = new CastPacket();
         public static final StreamCodec<ByteBuf, CastPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private CastPacket() {
-        }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, CastPacket> getPacketType() {
-            return PacketTypes.DARKMATTER_CUT_CAST.get();
         }
     }
 }

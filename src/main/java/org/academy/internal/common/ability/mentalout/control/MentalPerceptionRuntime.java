@@ -40,6 +40,28 @@ public final class MentalPerceptionRuntime {
             int priority,
             long expiresAt
     ) {
+        return new Handle(register(controller, observer, hidden, source, priority, expiresAt));
+    }
+
+    public static void applyUntil(
+            ServerPlayer controller,
+            LivingEntity observer,
+            LivingEntity hidden,
+            Identifier source,
+            int priority,
+            long expiresAt
+    ) {
+        register(controller, observer, hidden, source, priority, expiresAt);
+    }
+
+    private static UUID register(
+            ServerPlayer controller,
+            LivingEntity observer,
+            LivingEntity hidden,
+            Identifier source,
+            int priority,
+            long expiresAt
+    ) {
         if (controller == null || observer == null || hidden == null || source == null) {
             throw new IllegalArgumentException("Perception mask arguments must not be null");
         }
@@ -81,7 +103,7 @@ public final class MentalPerceptionRuntime {
                     player, hidden, true, relation.suppressesAmbient());
         }
         clearNaturalTarget(observer, hidden);
-        return new Handle(id);
+        return id;
     }
 
     public static PerceptionDecision decision(@Nullable LivingEntity observer, @Nullable LivingEntity target) {

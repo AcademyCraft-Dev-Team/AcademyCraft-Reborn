@@ -460,9 +460,8 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
                             || !RestorationPlacementView.collidableObstacle(host, destination)) return null;
                     obstructed = true;
                 }
-                var state = item.state().rotate(candidate.rotation());
-                var placed = new StructureBlockData(state, item.data().blockEntityData());
-                BlockStructureTransferState.validateWrite(host, destination, state, placed.blockEntityData());
+                var placed = StructureCellPayload.rotate(item.data(), candidate.rotation());
+                BlockStructureTransferState.validateWrite(host, destination, placed.state(), placed.blockEntityData());
                 cells.add(new Cell(item.localPosition(), destination, item.data(), placed));
             }
             if (!obstructed) return targetsSafe(access, cells) ? new Plan(body, candidate, List.copyOf(cells)) : null;
@@ -578,6 +577,8 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             if (sourceData != null) payload.put("source_block_entity", sourceData);
             var placedData = cell.placedData().blockEntityData();
             if (placedData != null) payload.put("block_entity", placedData);
+            cell.sourceData().erosion().ifPresent(tag -> payload.put("source_erosion", tag));
+            cell.placedData().erosion().ifPresent(tag -> payload.put("erosion", tag));
             payload.putInt("local_x", cell.local().getX()); payload.putInt("local_y", cell.local().getY()); payload.putInt("local_z", cell.local().getZ());
             access.actor().ownerId().ifPresent(owner -> payload.putString("owner", owner.toString()));
             if (metadata != null) payload.putString("creation_operation", metadata.creationOperationId().toString());
@@ -595,7 +596,7 @@ public final class MarkedGridRestoration implements StructureGridRestoration {
             var input = TagValueInput.create(ProblemReporter.DISCARDING, host.registryAccess(), payload);
             return new Cell(new BlockPos(payload.getInt("local_x").orElseThrow(), payload.getInt("local_y").orElseThrow(), payload.getInt("local_z").orElseThrow()),
                     entry.position(), StructureCellPayload.normalize(new StructureBlockData(input.read("source_state", BlockState.CODEC).orElseThrow(),
-                            payload.getCompound("source_block_entity").orElse(null))), StructureCellPayload.decode(host, payload));
+                            payload.getCompound("source_block_entity").orElse(null), payload.getCompound("source_erosion"))), StructureCellPayload.decode(host, payload));
         }).toList();
     }
 

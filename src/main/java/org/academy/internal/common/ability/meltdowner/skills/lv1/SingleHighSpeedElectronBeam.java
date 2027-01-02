@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.meltdowner.skills.lv1;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -7,7 +9,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
@@ -31,7 +32,6 @@ import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.meltdowner.targeting.MeltdownerTargeting;
 import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.skilldata.SkillData;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.util.ServerHost;
@@ -41,11 +41,7 @@ import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.Optional;
@@ -239,8 +235,8 @@ public final class SingleHighSpeedElectronBeam extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(ShootPacket packet) {
-            tryAutomatedAttack(packet.getPacketListener().getPlayer());
+        public static void handle(ShootPacket packet, ServerReceiveContext received) {
+            tryAutomatedAttack(received.player());
         }
 
         public static boolean tryAutomatedAttack(ServerPlayer player) {
@@ -335,17 +331,11 @@ public final class SingleHighSpeedElectronBeam extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ShootPacket extends Packet<ServerGamePacketListenerImpl, ShootPacket> {
+    public static final class ShootPacket implements Serverbound {
         public static final ShootPacket INSTANCE = new ShootPacket();
         public static final StreamCodec<ByteBuf, ShootPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private ShootPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ShootPacket> getPacketType() {
-            return PacketTypes.SINGLE_HIGH_SPEED_ELECTRON_BEAM_SHOOT.get();
         }
     }
 }

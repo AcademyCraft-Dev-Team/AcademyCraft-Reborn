@@ -1,14 +1,16 @@
 package org.academy.api.client.gui.widget
 
+import org.academy.api.client.gui.event.ScrollEvent
 import net.minecraft.util.Mth
 import org.academy.api.client.gui.event.EventType
 import org.academy.api.client.gui.event.InputEvent
 import org.academy.api.client.gui.event.MouseEvent
-import org.academy.api.client.gui.event.ScrollEvent
+import org.academy.api.client.gui.frame.UiFrame
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.layout.Orientation
 import org.academy.api.client.gui.render.Canvas
 import org.academy.api.client.util.Chase
+import kotlin.math.abs
 import kotlin.math.max
 
 open class ScrollPanelWidget(protected val orientation: Orientation? = Orientation.VERTICAL) :
@@ -17,9 +19,12 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
     protected var scrollTargetY: Float = 0f
     protected var scrollSpeed: Float = 24f
     private var pendingScrollToEnd = false
+    private var pointerInside = false
+    private var lastMouseX: Double = 0.0
+    private var lastMouseY: Double = 0.0
+    private var scrollFrameCancel: (() -> Unit)? = null
 
-    var content: Widget? = null
-        private set
+    val content: Widget? get() = children.values.firstOrNull()
 
     private val scrollListeners: MutableList<() -> Unit> = ArrayList()
 
@@ -28,6 +33,7 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
     }
 
     private fun notifyScrollChanged() {
+        if (pointerInside) dispatchEvent(MouseEvent.createMoveEvent(lastMouseX, lastMouseY))
         if (scrollListeners.isEmpty()) return
         for (listener in scrollListeners) listener()
     }
@@ -47,27 +53,14 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
     fun setContent(content: Widget?) {
         if (this.content === content) return
 
-        clearChildren()
-
-        if (content != null) addChild("content", content)
+        if (content == null) clearChildren() else addChild(children.keys.firstOrNull() ?: "content", content)
     }
 
     override fun addChild(name: String, child: Widget) {
-        check(content == null) { "ScrollPanelWidget can host only one direct child. Use a container like LinearLayoutWidget as the single child." }
-        child.name = name
-        content = child
-        super.addChild(name, child)
-    }
-
-    override fun removeChild(name: String) {
-        if (content != null && content!!.name == name) clearChildren()
-    }
-
-    override fun clearChildren() {
-        if (content != null) {
-            super.removeChild(content!!.name)
-            content = null
+        check(content == null || children[name] === content || content === child) {
+            "Only one direct child is allowed"
         }
+        super.addChild(name, child)
     }
 
     override fun onMeasure(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
@@ -75,7 +68,8 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
         var desiredWidth = lp.paddingLeft + lp.paddingRight
         var desiredHeight = lp.paddingTop + lp.paddingBottom
 
-        if (content != null && content!!.isVisible()) {
+        val content = content
+        if (content != null && content.isVisible()) {
             var contentWidthSpec = widthMeasureSpec
             var contentHeightSpec = heightMeasureSpec
 
@@ -91,11 +85,11 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
                 }
             }
 
-            measureChild(content!!, contentWidthSpec, contentHeightSpec)
+            measureChild(content, contentWidthSpec, contentHeightSpec)
 
-            val contentLp = content!!.layoutParams
-            desiredWidth += content!!.measuredWidth + contentLp.marginLeft + contentLp.marginRight
-            desiredHeight += content!!.measuredHeight + contentLp.marginTop + contentLp.marginBottom
+            val contentLp = content.layoutParams
+            desiredWidth += content.measuredWidth + contentLp.marginLeft + contentLp.marginRight
+            desiredHeight += content.measuredHeight + contentLp.marginTop + contentLp.marginBottom
         }
 
         setMeasuredDimension(
@@ -105,51 +99,39 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
     }
 
     override fun onLayout() {
-        if (content != null && content!!.isVisible()) {
-            content!!.layout(0f, 0f, content!!.measuredWidth, content!!.measuredHeight)
-
-            val maxScrollX = max(0f, content!!.width - width)
-            val maxScrollY = max(0f, content!!.height - height)
-
-            var currentScrollX = scrollX
-            var currentScrollY = scrollY
-
-            var needsClamping = false
-            if (currentScrollX > maxScrollX) {
-                currentScrollX = maxScrollX
-                needsClamping = true
-            }
-            if (currentScrollY > maxScrollY) {
-                currentScrollY = maxScrollY
-                needsClamping = true
-            }
-
-            if (needsClamping) scrollTo(currentScrollX, currentScrollY)
-
-            scrollTargetX = Mth.clamp(scrollTargetX, 0f, maxScrollX)
-            scrollTargetY = Mth.clamp(scrollTargetY, 0f, maxScrollY)
+        val content = content
+        if (content != null && content.isVisible()) {
+            val left = layoutParams.paddingLeft + content.layoutParams.marginLeft
+            val top = layoutParams.paddingTop + content.layoutParams.marginTop
+            content.layout(left, top, left + content.measuredWidth, top + content.measuredHeight)
         }
+        val limitX = maxScrollX
+        val limitY = maxScrollY
+        super.scrollTo(scrollX.coerceIn(0f, limitX), scrollY.coerceIn(0f, limitY))
+        scrollTargetX = scrollTargetX.coerceIn(0f, limitX)
+        scrollTargetY = scrollTargetY.coerceIn(0f, limitY)
+        if (pendingScrollToEnd) {
+            pendingScrollToEnd = false
+            if (orientation == Orientation.HORIZONTAL) scrollTargetX = limitX
+            else scrollTargetY = limitY
+        }
+        updateScrollFrames()
         notifyScrollChanged()
     }
 
     override fun dispatchEvent(event: InputEvent) {
-        if (!isAbsoluteEnabled() || !isVisible()) {
-            if (gestureTarget != null || hoveredWidget != null) {
-                clearPointerCapture()
-            }
-            return
+        if (event is ScrollEvent && !isMouseOver(event.x, event.y)) return
+        if (!isAbsoluteEnabled() || !isVisible()) return
+
+        if (event is MouseEvent && event.type == EventType.MOUSE_MOVED) {
+            lastMouseX = event.x
+            lastMouseY = event.y
+            pointerInside = isMouseOver(event.x, event.y)
         }
-
         if (event is MouseEvent && !isMouseOver(event.x, event.y)) {
-            if (hoveredWidget != null) {
-                hoveredWidget!!.isHovered = false
-                hoveredWidget = null
-            }
-
-            if (gestureTarget != null) {
-                gestureTarget!!.dispatchEvent(event)
-                if (event.type == EventType.MOUSE_RELEASED) gestureTarget = null
-            }
+            clearHoveredPath()
+            isHovered = false
+            if (gestureTarget != null) super.dispatchEvent(event)
             return
         }
 
@@ -157,7 +139,7 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
     }
 
     val maxScroll: Float
-        get() = if (orientation == Orientation.VERTICAL) maxScrollY else maxScrollX
+        get() = if (orientation == Orientation.HORIZONTAL) maxScrollX else maxScrollY
 
     private val maxScrollX: Float
         get() = maxScrollAlong(horizontal = true)
@@ -167,12 +149,13 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
 
     private fun maxScrollAlong(horizontal: Boolean): Float {
         val content = content ?: return 0f
+        if (!content.isVisible()) return 0f
         val lp = layoutParams
         val contentLp = content.layoutParams
         val contentSize = if (horizontal) {
-            content.measuredWidth + contentLp.marginLeft + contentLp.marginRight
+            content.width + contentLp.marginLeft + contentLp.marginRight
         } else {
-            content.measuredHeight + contentLp.marginTop + contentLp.marginBottom
+            content.height + contentLp.marginTop + contentLp.marginBottom
         }
         val viewSize = if (horizontal) {
             width - lp.paddingLeft - lp.paddingRight
@@ -188,59 +171,80 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
             invalidate()
         } else {
             pendingScrollToEnd = false
-            setScrollTarget(this.maxScroll)
+            setScrollTarget(maxScroll)
         }
     }
 
-    override fun render(context: Canvas) {
-        if (!isVisible()) return
+    override fun onAttached() {
+        super.onAttached()
+        updateScrollFrames()
+    }
 
-        if (pendingScrollToEnd) {
-            pendingScrollToEnd = false
-            if (orientation == Orientation.HORIZONTAL) scrollTargetX = maxScrollX
-            else scrollTargetY = maxScrollY
+    override fun onDetached() {
+        stopScrollFrames()
+        super.onDetached()
+    }
+
+    private fun updateScrollFrames() {
+        if (scrollX == scrollTargetX && scrollY == scrollTargetY) {
+            stopScrollFrames()
+            return
         }
+        if (!isAttached() || scrollFrameCancel != null) return
+        scrollFrameCancel = UiFrame.post {
+            if (!isAttached()) {
+                stopScrollFrames()
+                return@post
+            }
+            val nextX = Chase.approach(scrollX, scrollTargetX)
+            val nextY = Chase.approach(scrollY, scrollTargetY)
+            if (abs(scrollTargetX - nextX) <= SCROLL_SETTLE_EPSILON_PX &&
+                abs(scrollTargetY - nextY) <= SCROLL_SETTLE_EPSILON_PX
+            ) {
+                scrollTo(scrollTargetX, scrollTargetY)
+            } else {
+                scrollTo(nextX, nextY)
+            }
+        }
+    }
 
-        scrollTo(
-            Chase.approach(scrollX, scrollTargetX),
-            Chase.approach(scrollY, scrollTargetY)
-        )
-
-        super.render(context)
+    private fun stopScrollFrames() {
+        scrollFrameCancel?.invoke()
+        scrollFrameCancel = null
     }
 
     override fun renderChildren(context: Canvas) {
         context.pose().pushPose()
-        context.pose().translate(-scrollX, -scrollY)
-        super.renderChildren(context)
-        context.pose().popPose()
+        try {
+            context.pose().translate(-scrollX, -scrollY)
+            super.renderChildren(context)
+        } finally {
+            context.pose().popPose()
+        }
     }
 
     override fun onMouseScrolled(event: ScrollEvent) {
         if (isMouseOver(event.x, event.y)) {
             event.consume()
-            scrollTargetY = Mth.clamp(scrollTargetY - (event.delta * scrollSpeed).toFloat(), 0f, maxScrollY)
-            if (event.xDelta != 0.0) {
-                scrollTargetX = Mth.clamp(scrollTargetX - (event.xDelta * scrollSpeed).toFloat(), 0f, maxScrollX)
-            }
-            invalidate()
+            val target = if (orientation == Orientation.HORIZONTAL) scrollTargetX else scrollTargetY
+            val delta = if (orientation == Orientation.HORIZONTAL && event.xDelta != 0.0) event.xDelta else event.delta
+            setScrollTarget(target - (delta * scrollSpeed).toFloat())
         }
     }
 
+    internal override fun cancelPointer() {
+        pointerInside = false
+        super.cancelPointer()
+    }
+
     fun setScrollTarget(scrollTarget: Float): ScrollPanelWidget {
+        val clamped = Mth.clamp(scrollTarget, 0f, maxScroll)
         if (orientation == Orientation.HORIZONTAL) {
-            val clamped = Mth.clamp(scrollTarget, 0f, maxScrollX)
-            if (this.scrollTargetX != clamped) {
-                this.scrollTargetX = clamped
-                invalidate()
-            }
+            scrollTargetX = clamped
         } else {
-            val clamped = Mth.clamp(scrollTarget, 0f, maxScrollY)
-            if (this.scrollTargetY != clamped) {
-                this.scrollTargetY = clamped
-                invalidate()
-            }
+            scrollTargetY = clamped
         }
+        updateScrollFrames()
         return this
     }
 
@@ -254,25 +258,20 @@ open class ScrollPanelWidget(protected val orientation: Orientation? = Orientati
     fun getPanelScrollSpeed(): Float = scrollSpeed
 
     override fun scrollTo(x: Float, y: Float) {
-        if (content == null) {
-            val changed = scrollX != x || scrollY != y
-            super.scrollTo(x, y)
-            if (changed) notifyScrollChanged()
-            return
-        }
-
-        val maxScrollX = max(0f, content!!.width - width)
-        val maxScrollY = max(0f, content!!.height - height)
-
         val finalX = Mth.clamp(x, 0f, maxScrollX)
         val finalY = Mth.clamp(y, 0f, maxScrollY)
 
         val changed = scrollX != finalX || scrollY != finalY
         super.scrollTo(finalX, finalY)
+        if (scrollX == scrollTargetX && scrollY == scrollTargetY) stopScrollFrames()
         if (changed) notifyScrollChanged()
     }
 
     override fun scrollBy(dx: Float, dy: Float) {
         scrollTo(scrollX + dx, scrollY + dy)
+    }
+
+    companion object {
+        private const val SCROLL_SETTLE_EPSILON_PX = 1e-3f
     }
 }

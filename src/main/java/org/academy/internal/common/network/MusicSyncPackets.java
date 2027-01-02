@@ -1,18 +1,15 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.jspecify.annotations.Nullable;
 import org.academy.api.server.util.ServerPlayerUtil;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 public final class MusicSyncPackets {
     private static final double SHARE_RANGE_SQR = 32.0 * 32.0;
@@ -82,8 +79,8 @@ public final class MusicSyncPackets {
         }
 
         @SubscribePacket
-        public static void share(SharePacket packet) {
-            var sender = packet.getPacketListener().getPlayer();
+        public static void share(SharePacket packet, ServerReceiveContext received) {
+            var sender = received.player();
             var broadcast = new SyncPacket(sender.getGameProfile().name(), packet.snapshot);
             for (var receiver : sender.level().players()) {
                 if (!ServerPlayerUtil.isOnline(receiver)) continue;
@@ -93,8 +90,7 @@ public final class MusicSyncPackets {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class SharePacket extends Packet<ServerGamePacketListenerImpl, SharePacket> {
+    public static final class SharePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, SharePacket> CODEC = SNAPSHOT_CODEC.map(
                 SharePacket::new,
                 packet -> packet.snapshot
@@ -104,15 +100,9 @@ public final class MusicSyncPackets {
         public SharePacket(TrackSnapshot snapshot) {
             this.snapshot = snapshot;
         }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, SharePacket> getPacketType() {
-            return PacketTypes.MUSIC_SHARE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class SyncPacket extends Packet<ClientPacketListener, SyncPacket> {
+    public static final class SyncPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, SyncPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     ByteBufCodecs.STRING_UTF8.encode(buf, packet.senderName);
@@ -134,11 +124,6 @@ public final class MusicSyncPackets {
 
         public TrackSnapshot snapshot() {
             return snapshot;
-        }
-
-        @Override
-        public PacketType<ClientPacketListener, SyncPacket> getPacketType() {
-            return PacketTypes.MUSIC_SYNC.get();
         }
     }
 }

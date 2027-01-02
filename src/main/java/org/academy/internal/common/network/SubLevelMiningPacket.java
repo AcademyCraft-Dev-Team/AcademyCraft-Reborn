@@ -5,36 +5,27 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.structure.SpaceBlockRef;
-import org.academy.api.common.structure.StructureHit;
+import org.academy.api.common.network.OrderedPlayerInput;
 import org.academy.api.common.structure.StructureInteractionController;
-import org.academy.internal.common.sublevel.SubLevelActivationRegistry;
 import org.academy.internal.common.sublevel.SubLevelEnhancementBootstrap;
 import org.academy.internal.common.sublevel.SubLevelId;
 import org.academy.internal.common.sublevel.SubLevelServer;
-import org.academy.internal.common.sublevel.SubLevelStructureRefs;
 import org.academy.internal.common.util.ServerHost;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.Objects;
 import java.util.UUID;
 
-/** Bounded mining intent for one plot cell; progress and authority are server-owned. */
-@PacketTarget(ThreadType.SERVER)
-public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerImpl, SubLevelMiningPacket> {
-    public enum Action { START, CONTINUE, ABORT }
-
+public final class SubLevelMiningPacket implements Serverbound, OrderedPlayerInput {
     public static final StreamCodec<ByteBuf, SubLevelMiningPacket> CODEC = new StreamCodec<>() {
-        @Override public SubLevelMiningPacket decode(ByteBuf input) {
+        @Override
+        public SubLevelMiningPacket decode(ByteBuf input) {
             int action = input.readUnsignedByte();
             long requestId = input.readLong();
             var id = new SubLevelId(new UUID(input.readLong(), input.readLong()));
@@ -43,17 +34,19 @@ public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerI
             var point = new Vec3(input.readDouble(), input.readDouble(), input.readDouble());
             int hand = input.readUnsignedByte();
             boolean inside = input.readBoolean();
-            if (action >= Action.values().length || face >= Direction.values().length || hand > 1
+            var version = SubLevelViewVersion.read(input);
+            if (action >= Action.values().length || face >= Direction.values().length || hand != 0
                     || requestId <= 0 || !Double.isFinite(point.x) || !Double.isFinite(point.y)
                     || !Double.isFinite(point.z) || input.isReadable()) {
                 throw new IllegalArgumentException("Invalid SubLevel mining payload");
             }
             return new SubLevelMiningPacket(Action.values()[action], requestId, id, local,
                     Direction.values()[face], point, hand == 0 ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND,
-                    inside);
+                    inside, version);
         }
 
-        @Override public void encode(ByteBuf output, SubLevelMiningPacket packet) {
+        @Override
+        public void encode(ByteBuf output, SubLevelMiningPacket packet) {
             output.writeByte(packet.action.ordinal());
             output.writeLong(packet.requestId);
             output.writeLong(packet.id.value().getMostSignificantBits());
@@ -67,9 +60,9 @@ public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerI
             output.writeDouble(packet.point.z);
             output.writeByte(packet.hand == InteractionHand.MAIN_HAND ? 0 : 1);
             output.writeBoolean(packet.inside);
+            packet.version.write(output);
         }
     };
-
     private static boolean initialized;
     private final Action action;
     private final long requestId;
@@ -79,9 +72,10 @@ public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerI
     private final Vec3 point;
     private final InteractionHand hand;
     private final boolean inside;
-
+    private final SubLevelViewVersion version;
     public SubLevelMiningPacket(Action action, long requestId, SubLevelId id, BlockPos local, Direction face,
-                                Vec3 point, InteractionHand hand, boolean inside) {
+                                Vec3 point, InteractionHand hand, boolean inside, SubLevelViewVersion version) {
+        this.version = version;
         this.action = Objects.requireNonNull(action, "action");
         this.id = Objects.requireNonNull(id, "id");
         this.local = Objects.requireNonNull(local, "local").immutable();
@@ -93,15 +87,6 @@ public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerI
         this.inside = inside;
     }
 
-    public Action action() { return action; }
-    public long requestId() { return requestId; }
-    public SubLevelId id() { return id; }
-    public BlockPos local() { return local; }
-    public Direction face() { return face; }
-    public Vec3 point() { return point; }
-    public InteractionHand hand() { return hand; }
-    public boolean inside() { return inside; }
-
     public static void send(SubLevelMiningPacket packet) {
         MisakaNetworkClient.send(packet);
     }
@@ -112,38 +97,57 @@ public final class SubLevelMiningPacket extends Packet<ServerGamePacketListenerI
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override public PacketType<ServerGamePacketListenerImpl, SubLevelMiningPacket> getPacketType() {
-        return PacketTypes.SUBLEVEL_MINING.get();
+    public SubLevelViewVersion version() {
+        return version;
     }
 
+    public Action action() {
+        return action;
+    }
+
+    public long requestId() {
+        return requestId;
+    }
+
+    public SubLevelId id() {
+        return id;
+    }
+
+    public BlockPos local() {
+        return local;
+    }
+
+    public Direction face() {
+        return face;
+    }
+
+    public Vec3 point() {
+        return point;
+    }
+
+    public InteractionHand hand() {
+        return hand;
+    }
+
+    public boolean inside() {
+        return inside;
+    }
+
+    public enum Action {START, CONTINUE, ABORT}
+
     public static final class Server {
-        @SubscribePacket public static void handle(SubLevelMiningPacket packet) {
-            ServerPlayer player = packet.getPacketListener().getPlayer();
+        @SubscribePacket
+        public static void handle(SubLevelMiningPacket packet, ServerReceiveContext received) {
+            ServerPlayer player = received.player();
             if (player == null || player.isSpectator()) return;
             if (ServerHost.isOffServerThread(player.level())) return;
-            var runtime = SubLevelServer.runtime(player.level()).orElse(null);
-            if (runtime == null) return;
-            var subLevel = runtime.get(packet.id()).orElse(null);
-            if (subLevel == null) return;
-            StructureHit observation = null;
-            if (packet.action() != Action.ABORT) {
-                var activation = SubLevelActivationRegistry.find(packet.id()).orElse(null);
-                if (activation == null) return;
-                var reference = SubLevelStructureRefs.of(subLevel, player.level().dimension().identifier(),
-                        activation.generation());
-                var localPoint = subLevel.pose().worldToLocalPoint(packet.point());
-                observation = new StructureHit(new SpaceBlockRef(reference, packet.local()), activation.runtimeId(),
-                        subLevel.geometryRevision(), subLevel.pose(), packet.face(), localPoint, packet.point(),
-                        packet.inside());
-            }
+            var observation = packet.action == Action.ABORT ? null : packet.version.observation(
+                    player, packet.id, packet.local, packet.face, packet.point, packet.inside);
+            var action = observation == null ? StructureInteractionController.MiningAction.ABORT
+                    : packet.action == Action.START ? StructureInteractionController.MiningAction.START
+                    : StructureInteractionController.MiningAction.CONTINUE;
             var receipt = SubLevelEnhancementBootstrap.INTERACTIONS.mine(player,
-                    new StructureInteractionController.MiningRequest(
-                            packet.requestId(), packet.action() == Action.ABORT
-                            ? StructureInteractionController.MiningAction.ABORT
-                            : packet.action() == Action.CONTINUE
-                            ? StructureInteractionController.MiningAction.CONTINUE
-                            : StructureInteractionController.MiningAction.START,
-                            observation));
+                    new StructureInteractionController.MiningRequest(packet.requestId(), action, observation));
             SubLevelServer.publishMining(player, player.getUUID(), receipt);
         }
     }

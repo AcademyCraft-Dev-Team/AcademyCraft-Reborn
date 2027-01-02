@@ -10,8 +10,6 @@ import org.academy.api.client.render.vfxgraph.sim.SimNode;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,27 +30,14 @@ public final class MaterialSheetEmitter {
         float size = Math.clamp(property(block, "size", 0.2f), 0.01f, 1);
         float opacity = Math.clamp(property(block, "opacity", 0.1f), 0, 0.75f);
         String surface = block.properties().getOrDefault("surface", "surface");
-        var owned = new HashMap<Float, Integer>();
-        int[] indices = new int[count];
+        var slots = new ShapeParticleSlots(count);
         var p = new Vector3f();
         var normal = new Vector3f();
         var camera = new Vector3f();
         var forward = new Vector3f();
         var identity = new Matrix4f();
         return (buffer, ctx) -> {
-            Arrays.fill(indices, -1);
-            for (int i = 0; i < buffer.count(); i++) {
-                var ordinal = owned.get(buffer.seed(i));
-                if (ordinal != null) indices[ordinal] = i;
-            }
-            owned.entrySet().removeIf(entry -> indices[entry.getValue()] < 0);
-            int start = buffer.count();
-            for (int i = 0; i < count; i++) {
-                if (indices[i] >= 0) continue;
-                indices[i] = buffer.spawn();
-                owned.put(buffer.seed(indices[i]), i);
-            }
-            ctx.emitBatch(start, buffer.count());
+            slots.update(buffer, ctx);
             float time = ctx.paramFloat("time", -1);
             if (time < 0 || !Float.isFinite(time)) time = ctx.time();
             float progress = Math.clamp(ctx.paramFloat("progress", time / 0.6f), 0, 1);
@@ -115,7 +100,8 @@ public final class MaterialSheetEmitter {
                         + normal.y * ctx.paramVec3("sun_direction", 1, 0.9f)
                         + normal.z * ctx.paramVec3("sun_direction", 2, 0.3f));
                 float shade = (style <= 1 ? 0.7f + light * (0.15f + incidence * 0.15f) : 0.9f) + unit(random, 9) * 0.08f;
-                int particle = indices[i];
+                int particle = slots.index(i);
+                if (particle < 0) continue;
                 buffer.setPosition(particle, p.x, p.y, p.z);
                 buffer.setVelocity(particle, normal.x, normal.y, normal.z);
                 buffer.setSize(particle, sheetSize);

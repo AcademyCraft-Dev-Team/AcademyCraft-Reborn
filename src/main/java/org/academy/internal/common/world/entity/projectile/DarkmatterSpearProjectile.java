@@ -19,6 +19,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import org.academy.AcademyCraft;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.server.ability.AbilitySystemServer;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
@@ -50,7 +51,8 @@ public final class DarkmatterSpearProjectile extends AbstractArrow implements It
     public void configure(ServerPlayer owner, float alphaPower, float betaPower, float gammaPower,
                           int shapingMilestone, int sixWingsMilestone) {
         setOwner(owner);
-        this.phaseDamage = DarkmatterShaping.Server.spearDamage(alphaPower);
+        this.phaseDamage = DarkmatterShaping.Server.spearDamage(alphaPower)
+                * AbilitySystemServer.getSystem(owner).getPlayerDamageMultiplier(owner.getUUID());
         this.betaPower = Float.isFinite(betaPower) ? Math.max(0.0f, betaPower) : 0.0f;
         this.penetration = DarkmatterShaping.Server.spearPenetration(this.betaPower);
         this.gammaPower = Math.max(0.0f, gammaPower);
@@ -120,7 +122,8 @@ public final class DarkmatterSpearProjectile extends AbstractArrow implements It
         var shapingGamma = DarkmatterShaping.Server.gammaShapingMultiplier(shapingMilestone);
         var count = 1 + (int) Math.floor(gammaPower * shapingGamma);
         var damageMultiplier = DarkmatterSixWings.Server.gammaMagnitudeMultiplier(sixWingsMilestone);
-        var damage = (1.0f + 0.5f * gammaPower * shapingGamma) * damageMultiplier;
+        var damage = (1.0f + 0.5f * gammaPower * shapingGamma) * damageMultiplier
+                * AbilitySystemServer.getSystem(owner).getPlayerDamageMultiplier(owner.getUUID());
         var pursuitRange = 8.0
                 * DarkmatterSixWings.Server.areaMultiplier(sixWingsMilestone);
         var processed = 0;

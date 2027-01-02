@@ -1,7 +1,7 @@
 package org.academy.internal.common.network;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.Direction;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -15,15 +15,11 @@ import org.academy.internal.client.render.vfx.MagneticLevitationVfxClient;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 /** The support used by the actual motion solver, refreshed every two ticks while hovering. */
-@PacketTarget(ThreadType.CLIENT)
-public final class MagneticSupportPacket extends Packet<ClientPacketListener, MagneticSupportPacket> {
+
+public final class MagneticSupportPacket implements Clientbound {
     public static final StreamCodec<ByteBuf, MagneticSupportPacket> CODEC = StreamCodec.of((b, p) -> {
         Identifier.STREAM_CODEC.encode(b, p.dimension);
         ByteBufCodecs.VAR_INT.encode(b, p.entityId);
@@ -69,9 +65,6 @@ public final class MagneticSupportPacket extends Packet<ClientPacketListener, Ma
     }
 
     public static void initClient() { MisakaNetworkClient.NETWORK_MANAGER.register(Client.class); }
-    @Override public PacketType<ClientPacketListener, MagneticSupportPacket> getPacketType() {
-        return PacketTypes.MAGNETIC_SUPPORT.get();
-    }
     public static final class Client {
         @SubscribePacket public static void handle(MagneticSupportPacket packet) { MagneticLevitationVfxClient.accept(packet); }
     }

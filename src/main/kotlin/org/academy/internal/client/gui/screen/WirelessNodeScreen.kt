@@ -7,12 +7,10 @@ import net.minecraft.network.chat.Component
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.inventory.ContainerLevelAccess
-import org.academy.api.client.gui.animation.EasingFunctions
-import org.academy.api.client.gui.animation.ObjectAnimator
 import org.academy.api.client.gui.dsl.*
-import org.academy.api.client.gui.event.OnClickListener
 import org.academy.api.client.gui.layout.Gravity
 import org.academy.api.client.gui.layout.Orientation
+import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.screen.ContainerUiScreen
 import org.academy.api.client.gui.util.attributeRow
 import org.academy.api.client.gui.util.infoArea
@@ -26,7 +24,7 @@ import org.academy.internal.common.world.inventory.WirelessNodeMenu
 import org.academy.internal.common.world.level.block.entity.WirelessNodeBlockEntity
 import org.misaka.MisakaNetworkClient
 
-class WirelessNodeScreen(
+open class WirelessNodeScreen(
     menu: WirelessNodeMenu,
     playerInventory: Inventory,
     title: Component,
@@ -43,48 +41,53 @@ class WirelessNodeScreen(
     private val faceUpdates = mutableListOf<() -> Unit>()
 
     override fun onInit(
-        pageButtons: RadioGroupWidget,
-        invButton: RadioButtonWidget,
+        buttonGroupPage: RadioGroupWidget,
+        buttonInv: RadioButtonWidget,
         content: FrameLayoutWidget,
-        invPage: FrameLayoutWidget
+        pageInv: FrameLayoutWidget
     ) {
-        val duration = 600L
-        val childDuration = duration - 100
-
-        invPage.image(R.textures.gui.node.ui_node, "ui") {
-            matchParent()
-        }
-
-        invPage.spriteSheet(
-            R.textures.gui.node.state_node,
-            Orientation.VERTICAL,
-            186, 750,
-            186, 75,
-            10,
-            "effect"
-        ) {
-            lp {
-                matchHeight()
-                width(186 / 2f)
-                gravity(Gravity.CENTER_HORIZONTAL)
-                padding(0f, 33.5f, 0f, 116f)
+        pageInv.apply {
+            image(R.textures.gui.node.ui_node, "ui") {
+                lp {
+                    matchParent()
+                }
             }
-            setFrameUpdate {
-                var progressCapacity =
-                    wirelessNodeBlockEntity.connectedUsersCount.toFloat() / wirelessNodeBlockEntity.maxConnectedUsers
 
-                if (progressCapacity.isNaN()) progressCapacity = 0f
-                frameIndex = if (wirelessNodeBlockEntity.connectedUsersCount == 0) {
-                    if ((ticks / 20) % 2 == 0) 8 else 9
-                } else {
-                    Mth.clamp((progressCapacity * 8 - 1).toInt(), 0, 7)
+            spriteSheet(
+                R.textures.gui.node.state_node,
+                Orientation.VERTICAL,
+                186, 750,
+                186, 75,
+                10,
+                "effect"
+            ) {
+                lp {
+                    heightMode(SizeMode.MATCH_PARENT)
+                    width(186 / 2f)
+                    gravity(Gravity.CENTER_HORIZONTAL)
+                    padding(0f, 33.5f, 0f, 116f)
                 }
 
-                true
+                setFrameUpdate {
+                    var progressCapacity =
+                        wirelessNodeBlockEntity.connectedUsersCount.toFloat() / wirelessNodeBlockEntity.maxConnectedUsers
+
+                    if (progressCapacity.isNaN()) progressCapacity = 0f
+                    frameIndex = if (wirelessNodeBlockEntity.connectedUsersCount == 0) {
+                        if ((ticks / 20) % 2 == 0) 8 else 9
+                    } else {
+                        Mth.clamp((progressCapacity * 8 - 1).toInt(), 0, 7)
+                    }
+
+                    true
+                }
             }
         }
 
-        setupWirelessPage(pageButtons, invButton, content, invPage, mainPos, createButton(R.textures.gui.icon.icon_wireless))
+        setupWirelessPage(
+            buttonGroupPage, buttonInv, content, pageInv, mainPos,
+            createButtonPage(R.textures.gui.icon.icon_wireless)
+        )
 
         root.infoArea((leftPos + imageWidth).toFloat(), (topPos - 22).toFloat()) {
             val energyValueLabel = infoRow("ENERGY", "icon_energy", -0xda3b01, "0 AF")
@@ -104,6 +107,7 @@ class WirelessNodeScreen(
                     lp {
                         gravity(Gravity.CENTER)
                     }
+
                     gravity = Gravity.CENTER
                 }
                 rangeValueSetter = { rangeValueLabel.text = it }
@@ -134,38 +138,37 @@ class WirelessNodeScreen(
             for (pair in Direction.entries.chunked(2)) {
                 row(spacing = 2f) {
                     lp { padding(8f, 0f) }
+
                     for (side in pair) faceButton(side)
                 }
             }
         }
 
-        pageButtons.startAnimation(
-            ObjectAnimator.ofFloat(
-                { pageButtons.alpha = it }, 0f, 1f
-            ).setDuration(childDuration)
-        )
-        pageButtons.startAnimation(
-            ObjectAnimator.ofFloat(
-                { pageButtons.translationY = it }, 20f, 0f
-            ).setDuration(duration).setInterpolator(EasingFunctions.EASE_OUT_CUBIC)
-        )
+        buttonGroupPage.animatePageButtons()
 
         updateInfo()
     }
 
     private fun WidgetContainer.faceButton(side: Direction) {
+        lateinit var label: TextWidget
+
         val control = button("face_${side.name}") {
             lp { size(55f, 14f) }
+
             background = MisakaNetworkPanelScreen.actionBackground(false)
-            onClickListener = OnClickListener {
+
+            onClick {
                 Minecraft.getInstance().gameMode?.handleInventoryButtonClick(menu.containerId, side.ordinal)
             }
+
+            label = text("") {
+                lp { matchParent() }
+
+                textSize = 7f
+                gravity = Gravity.CENTER
+            }
         }
-        val label = control.text("") {
-            lp { matchParent() }
-            textSize = 7f
-            gravity = Gravity.CENTER
-        }
+
         val direction = energyLabel(side.name.lowercase())
         var lastMode: WirelessNodeBlockEntity.FaceMode? = null
         faceUpdates += {

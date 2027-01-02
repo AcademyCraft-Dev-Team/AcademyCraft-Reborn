@@ -79,11 +79,11 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
 
     @Override
     public Optional<Object> lookTarget() {
-        var look = player.getViewVector(1.0f);
+        var look = ProgramSight.direction(player);
         if (!finiteNonZero(look)) return Optional.empty();
         var range = canProject() ? ProjectedQuery.RAY_LIMIT : queryArea.get().spheres().getFirst().radius();
         return raycastEntity(
-                worldPosition(player.getEyePosition()),
+                worldPosition(ProgramSight.eye(player)),
                 new ProgramDirection(look.x, look.y, look.z),
                 range
         );
@@ -91,11 +91,11 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
 
     @Override
     public Optional<ProgramBlockPosition> lookBlockTarget() {
-        var look = player.getViewVector(1.0f);
+        var look = ProgramSight.direction(player);
         if (!finiteNonZero(look)) return Optional.empty();
         var range = canProject() ? ProjectedQuery.RAY_LIMIT : queryArea.get().spheres().getFirst().radius();
         return raycastBlock(
-                worldPosition(player.getEyePosition()),
+                worldPosition(ProgramSight.eye(player)),
                 new ProgramDirection(look.x, look.y, look.z),
                 range
         );
@@ -114,7 +114,7 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         if (!(entityReference instanceof Entity entity) || !sameQueryableEntity(entity)) {
             return Optional.empty();
         }
-        var look = entity.getLookAngle();
+        var look = entity == player ? ProgramSight.direction(player) : entity.getLookAngle();
         if (!finiteNonZero(look)) return Optional.empty();
         return Optional.of(new ProgramDirection(look.x, look.y, look.z));
     }
@@ -122,8 +122,8 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
     @Override
     public Optional<ProgramStructureReference> lookStructureTarget() {
         if (!player.isAlive() || player.isRemoved()) return Optional.empty();
-        var eye = player.getEyePosition();
-        var look = player.getLookAngle();
+        var eye = ProgramSight.eye(player);
+        var look = ProgramSight.direction(player);
         if (!finite(eye) || !finiteNonZero(look)) return Optional.empty();
         if (canProject()) {
             return raycastStructureProjected(level(), player, eye, look.normalize(), ProjectedQuery.RAY_LIMIT);
@@ -366,14 +366,15 @@ public final class ServerProgramTargetResolver implements ProgramTargetResolver 
         if (!(entityReference instanceof Entity entity) || !sameQueryableEntity(entity)) {
             return Optional.empty();
         }
-        var look = entity.getViewVector(1.0f);
+        var look = entity == player ? ProgramSight.direction(player) : entity.getViewVector(1.0f);
         if (!finiteNonZero(look)) return Optional.empty();
         var area = queryArea.get();
         var projected = canProject();
         var distance = projected
                 ? Math.min(requireNonNegativeFinite(maximumDistance), ProjectedQuery.RAY_LIMIT)
                 : requireRange(maximumDistance, area);
-        return clipNormal(entity, entity.getEyePosition(), look, distance, area, projected);
+        var eye = entity == player ? ProgramSight.eye(player) : entity.getEyePosition();
+        return clipNormal(entity, eye, look, distance, area, projected);
     }
 
     @Override

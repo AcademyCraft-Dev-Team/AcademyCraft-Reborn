@@ -7,6 +7,7 @@
 
 uniform sampler2D Sampler0; // sharper level (floor(k)), L0 when radius~0
 uniform sampler2D Sampler1; // blurkier level (ceil(k))
+uniform sampler2D Sampler2;
 
 layout(std140) uniform BackdropInfo {
     vec4 RegionRect;       // region in normalized backdrop space (bottom-up): xy=min, zw=size
@@ -27,7 +28,7 @@ void main() {
 
     // Cross-fade between pyramid levels. frac=0/1 gives the limiting level exactly,
     // so integer level boundaries are continuous; radius=0 keeps only L0 (identity).
-    vec3 blurred = mix(sharp.rgb, blur.rgb, clamp(LevelLerp, 0.0, 1.0));
+    vec4 blurred = mix(sharp, blur, clamp(LevelLerp, 0.0, 1.0));
 
     // Optional rounded-rectangle SDF fade at the region corners (px/local space).
     vec2 regionCenter = RegionRect.xy + 0.5 * RegionRect.zw;
@@ -42,6 +43,6 @@ void main() {
     float alpha = 1.0 - smoothstep(-feather, 0.0, dist);
 
     // Tint applied on top of the blurred backdrop; output premultiplied.
-    vec3 tinted = mix(blurred, blurred * Tint.rgb, Tint.a);
-    fragColor = vec4(tinted * alpha, alpha);
+    blurred.rgb = mix(blurred.rgb, blurred.rgb * Tint.rgb, Tint.a);
+    fragColor = mix(texture(Sampler2, texCoord), blurred, alpha);
 }

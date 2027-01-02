@@ -1,5 +1,9 @@
 package org.academy.internal.common.ability.mentalout.control;
 
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
+import org.academy.internal.common.ability.aeromanip.skills.lv4.Flight;
+import org.academy.internal.common.ability.Skills;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -15,24 +19,18 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.api.common.ability.Skill;
 import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.aeromanip.skills.lv4.Flight;
-import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 
-/**
- * Built-in bounded navigation for vanilla player movement, water, flight, and ridden vehicles.
- */
+
 public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAdapter {
     private static final int[][] DIAGONAL_OFFSETS = {
             {-1, -1}, {-1, 1}, {1, -1}, {1, 1}
     };
 
-    private static @Nullable PlayerMovementMode vehicleMode(Entity vehicle, ServerPlayer subject) {
-        if (vehicle.getControllingPassenger() != subject) return null;
+    private static @Nullable PlayerMovementMode vehicleMode(@Nullable Entity vehicle, ServerPlayer subject) {
+        if (vehicle == null || vehicle.getControllingPassenger() != subject) return null;
         var id = BuiltInRegistries.ENTITY_TYPE.getKey(vehicle.getType()).getPath();
         if (id.equals("boat") || id.endsWith("_boat")) return PlayerMovementMode.BOAT;
         if (id.contains("minecart")) return PlayerMovementMode.RAIL;
@@ -90,8 +88,8 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
 
     @Override
     public Set<PlayerMovementMode> modes(ServerPlayer subject) {
-        var vehicle = subject.getVehicle();
-        if (vehicle != null) {
+        if (subject.isPassenger()) {
+            var vehicle = subject.getVehicle();
             var mode = vehicleMode(vehicle, subject);
             return mode == null ? Set.of() : Set.of(mode);
         }
@@ -115,7 +113,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
     ) {
         var supportedModes = modes(subject);
         if (supportedModes.isEmpty()) {
-            return new FailedBinding(ControlFailureReason.UNSUPPORTED_MOVEMENT_MODE);
+            return UnsupportedMovement.INSTANCE;
         }
         return new PlayerPathBinding(context, subject, directive, supportedModes);
     }
@@ -191,9 +189,8 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
         }
 
         private static PlayerMovementMode initialMode(ServerPlayer subject) {
-            var vehicle = subject.getVehicle();
-            if (vehicle != null) {
-                var mode = vehicleMode(vehicle, subject);
+            if (subject.isPassenger()) {
+                var mode = vehicleMode(subject.getVehicle(), subject);
                 return mode == null ? PlayerMovementMode.MOUNT : mode;
             }
             if (subject.isFallFlying()) return PlayerMovementMode.GLIDE;
@@ -379,8 +376,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
             if (step.mode == PlayerMovementMode.JUMP) {
                 var now = subject.level().getGameTime();
                 if (waterExit) {
-                    // Leaving water for a one-block-higher bank requires a held swim-up input,
-                    // not the grounded jump edge used for ordinary obstacles.
+
                     jump = true;
                 } else {
                     jump = shouldPulseJump(subject.onGround(), now, lastJumpTick);
@@ -409,9 +405,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
         }
 
         private Vec3 waypoint(NodeStep step, Vec3 goal) {
-            // The planner operates on integer occupancy cells. The final flight frame must use the
-            // original destination Y (including its fractional component), otherwise its vertical
-            // controller converges on the cell below the requested point.
+
             return step.mode == PlayerMovementMode.FLY && pathIndex == path.size() - 1
                     ? goal
                     : Vec3.atBottomCenterOf(step.pos);
@@ -492,7 +486,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
                 case ControlDestination.Position position -> position.value();
                 case ControlDestination.Entity entity -> {
                     var target = MentalControlRuntime.findLivingEntity(
-                            subject.level().getServer(), entity.uuid());
+                            Objects.requireNonNull(subject.level().getServer()), entity.uuid());
                     yield target == null || target.level() != subject.level() ? null : target.position();
                 }
             };
@@ -644,7 +638,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
                         && canStand(next.above())
                         && canOccupy(sideX) && canOccupy(sideZ)
                         && canOccupy(sideX.above()) && canOccupy(sideZ.above())) {
-                    // This also covers climbing diagonally from water onto an isolated surface block.
+
                     result.add(new NodeKey(next.above(), PlayerMovementMode.JUMP));
                 }
             }
@@ -698,8 +692,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
 
         private boolean canOccupy(BlockPos pos) {
             var level = subject.level();
-            var vehicle = subject.getVehicle();
-            var body = vehicle != null ? vehicle : subject;
+            var body = subject.isPassenger() ? Objects.requireNonNull(subject.getVehicle()) : subject;
             var box = body.getBoundingBox().move(
                     pos.getX() + 0.5 - body.getX(),
                     pos.getY() - body.getY(),
@@ -801,7 +794,8 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
         }
     }
 
-    private record FailedBinding(ControlFailureReason reason) implements ControlBinding {
+    private enum UnsupportedMovement implements ControlBinding {
+        INSTANCE;
 
         @Override
         public void tick() {
@@ -814,7 +808,7 @@ public final class DefaultPlayerNavigationAdapter implements PlayerNavigationAda
 
         @Override
         public Optional<ControlFailureReason> failureReason() {
-            return Optional.of(reason);
+            return Optional.of(ControlFailureReason.UNSUPPORTED_MOVEMENT_MODE);
         }
 
         @Override

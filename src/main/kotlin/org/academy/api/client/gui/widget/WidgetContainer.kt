@@ -35,6 +35,8 @@ interface WidgetContainer : Widget {
 
     val hoveredWidget: Widget?
 
+    fun cancelPointerCapture()
+
     var focusedChild: Widget?
 
     fun generateDefaultLayoutParams(): LayoutParams
@@ -51,6 +53,7 @@ interface WidgetContainer : Widget {
         var widthMode: SizeMode = SizeMode.WRAP_CONTENT
         var heightMode: SizeMode = SizeMode.WRAP_CONTENT
         var gravity: Int = Gravity.TOP_LEFT
+        var weight: Float = 0f
 
         var width: Float = 0f
         var height: Float = 0f
@@ -83,6 +86,7 @@ interface WidgetContainer : Widget {
             widthMode = source.widthMode
             heightMode = source.heightMode
             gravity = source.gravity
+            weight = source.weight
             width = source.width
             height = source.height
             marginLeft = source.marginLeft
@@ -104,6 +108,20 @@ interface WidgetContainer : Widget {
             widthPercent = source.widthPercent
             heightPercent = source.heightPercent
         }
+
+        internal fun sameLayout(other: LayoutParams): Boolean =
+            widthMode == other.widthMode && heightMode == other.heightMode &&
+                    gravity == other.gravity && weight == other.weight &&
+                    width == other.width && height == other.height &&
+                    marginLeft == other.marginLeft && marginTop == other.marginTop &&
+                    marginRight == other.marginRight && marginBottom == other.marginBottom &&
+                    paddingLeft == other.paddingLeft && paddingTop == other.paddingTop &&
+                    paddingRight == other.paddingRight && paddingBottom == other.paddingBottom &&
+                    stretchX == other.stretchX && stretchY == other.stretchY &&
+                    anchorX == other.anchorX && anchorY == other.anchorY &&
+                    anchorX2 == other.anchorX2 && anchorY2 == other.anchorY2 &&
+                    offsetX == other.offsetX && offsetY == other.offsetY &&
+                    widthPercent == other.widthPercent && heightPercent == other.heightPercent
 
         fun widthMode(mode: SizeMode): LayoutParams {
             widthMode = mode
@@ -148,8 +166,19 @@ interface WidgetContainer : Widget {
             return this
         }
 
+        fun matchParent(): LayoutParams {
+            widthMode = SizeMode.MATCH_PARENT
+            heightMode = SizeMode.MATCH_PARENT
+            return this
+        }
+
         fun gravity(gravity: Int): LayoutParams {
             this.gravity = gravity
+            return this
+        }
+
+        open fun weight(weight: Float): LayoutParams {
+            this.weight = weight
             return this
         }
 

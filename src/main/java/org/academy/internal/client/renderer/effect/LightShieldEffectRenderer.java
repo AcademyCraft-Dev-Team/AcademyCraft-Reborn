@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.context.ContextKey;
 import org.academy.api.client.renderer.EffectRenderer;
 import org.academy.api.client.resources.R;
+import org.academy.internal.common.ability.meltdowner.skills.lv3.LightShield;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.joml.Matrix4f;
 import org.jspecify.annotations.NonNull;
@@ -71,8 +72,7 @@ public final class LightShieldEffectRenderer implements EffectRenderer {
                        @NonNull AvatarRenderState state, float yRot, float xRot) {
         if (!state.getRenderDataOrDefault(CONTEXT_KEY, false)) return;
         poseStack.pushPose();
-        poseStack.translate(0, -0.25, -1.4);
-        poseStack.mulPose(Axis.XP.rotationDegrees(-xRot));
+        LightShield.Client.ShieldPose.thirdPerson(poseStack, state);
         poseStack.mulPose(Axis.ZP.rotationDegrees(state.ageInTicks * 12.0f));
         submitShield(poseStack, collector, packedLight, THIRD_PERSON_HALF_SIZE);
         poseStack.popPose();
@@ -83,7 +83,7 @@ public final class LightShieldEffectRenderer implements EffectRenderer {
                                   @NonNull LocalPlayer player, int packedLight, float partialTick) {
         if (!player.getData(AttachmentTypes.LIGHT_SHIELD_ACTIVE.get())) return;
         poseStack.pushPose();
-        poseStack.translate(0, 0, -1.5);
+        LightShield.Client.ShieldPose.firstPerson(poseStack, player, partialTick);
         poseStack.mulPose(Axis.ZP.rotationDegrees((player.tickCount + partialTick) * 12.0f));
         submitShield(poseStack, collector, packedLight, FIRST_PERSON_HALF_SIZE);
         poseStack.popPose();

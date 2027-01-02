@@ -1,5 +1,25 @@
 package org.academy.internal.common.ability.darkmatter.program;
 
+import java.util.UUID;
+import java.util.Optional;
+import java.util.Objects;
+import java.util.List;
+import java.util.HashSet;
+import java.util.ArrayList;
+import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
+import org.academy.internal.common.ability.program.ProgramPowerScale;
+import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.program.ProgramReach;
+import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
+import org.academy.internal.common.ability.program.ProgramActionFailure;
+import org.academy.internal.common.ability.program.ProgramActionTransaction;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.api.common.ability.program.ProgramWorldPosition;
+import org.academy.api.common.ability.program.ProgramTargetResolver;
+import org.academy.api.common.ability.program.ProgramDirection;
+import org.academy.api.common.ability.program.ProgramFactor;
+import org.academy.api.common.ability.program.ProgramBlockPosition;
+import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -8,53 +28,30 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.academy.api.common.ability.Skill;
+import org.academy.internal.common.ability.darkmatter.Darkmatter;
 import org.academy.api.common.ability.darkmatter.DarkmatterBlockProfile;
 import org.academy.api.common.ability.darkmatter.DarkmatterLiquid;
-import org.academy.api.common.ability.program.ForwardingProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramBlockPosition;
-import org.academy.api.common.ability.program.ProgramFactor;
-import org.academy.api.common.ability.program.ProgramDirection;
-import org.academy.api.common.ability.program.ProgramTargetResolver;
-import org.academy.api.common.ability.program.ProgramWorldPosition;
-import org.academy.api.server.ability.AbilitySystemServer;
-import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
-import org.academy.api.server.ability.program.ProgramSpacePolicy;
-import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterDisassemble;
 import org.academy.internal.common.ability.darkmatter.skills.lv1.DarkmatterShaping;
 import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterCut;
 import org.academy.internal.common.ability.darkmatter.skills.lv3.DarkmatterRadiation;
 import org.academy.internal.common.ability.darkmatter.skills.lv4.DarkmatterCreation;
-import org.academy.internal.common.ability.program.ProgramActionTransaction;
-import org.academy.internal.common.ability.program.ProgramActionFailure;
-import org.academy.internal.common.ability.program.ProgramVmDiagnostic;
-import org.academy.internal.common.ability.program.ProgramReach;
-import org.academy.internal.common.ability.program.ProgramProjection;
+import org.academy.internal.common.ability.Skills;
+import org.academy.api.server.ability.darkmatter.DarkmatterBlocks;
+import org.academy.api.common.ability.Skill;
+import org.academy.api.common.ability.program.*;
 import org.academy.internal.common.ability.program.registry.AbilityProgramSpatialRanges;
-import org.academy.internal.common.ability.program.ProgramPowerScale;
-import org.academy.internal.common.ability.program.ServerProgramTargetResolver;
+import org.academy.api.server.ability.program.ProgramSpacePolicy;
+import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
-/**
- * Authoritative Minecraft-server adapter for Darkmatter programs.
- */
 public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRuntime, ForwardingProgramTargetResolver {
-    public static final double MAX_QUERY_RANGE = AbilityProgramSpatialRanges.forCategory(
-            DarkmatterProgramNodeCatalog.DARKMATTER).queryRange();
     public static final double MAX_ACTION_RANGE = AbilityProgramSpatialRanges.forCategory(
             DarkmatterProgramNodeCatalog.DARKMATTER).actionRange();
     public static final int MAX_QUERY_RESULTS = ProgramFactor.Collection.MAX_MEMBERS;
@@ -65,10 +62,6 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     private final ServerProgramTargetResolver targets;
     private final ProgramReach actionReach;
     private final DarkmatterBlocks.@Nullable Event blockEvent;
-    @Override
-    public @NonNull ProgramTargetResolver targetResolver() {
-        return targets;
-    }
 
     public ServerDarkmatterProgramRuntime(ServerPlayer player) {
         this(player, 1.0f);
@@ -79,7 +72,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     public ServerDarkmatterProgramRuntime(ServerPlayer player, float costMultiplier,
-                                         DarkmatterBlocks.@Nullable Event blockEvent) {
+                                          DarkmatterBlocks.@Nullable Event blockEvent) {
         this.player = Objects.requireNonNull(player, "player");
         this.costMultiplier = requireCostMultiplier(costMultiplier);
         this.blockEvent = blockEvent;
@@ -87,21 +80,71 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         actionReach = ProgramReach.action(player, DarkmatterProgramNodeCatalog.DARKMATTER);
     }
 
+    private static float requireCostMultiplier(float multiplier) {
+        if (!Float.isFinite(multiplier) || multiplier <= 0.0f) {
+            throw new IllegalArgumentException("Program cost multiplier must be positive");
+        }
+        return multiplier;
+    }
+
+    private static Vec3 requireHorizontalDirection(ProgramDirection direction) {
+        Objects.requireNonNull(direction, "direction");
+        var horizontal = new Vec3(direction.x(), 0.0, direction.z());
+        if (horizontal.lengthSqr() < 1.0E-8) {
+            throw new IllegalArgumentException(
+                    "Darkmatter Cut requires a non-vertical direction");
+        }
+        return horizontal.normalize();
+    }
+
+    private static float disassembleCost(float power) {
+        return ProgramPowerScale.cost(10.0f, power);
+    }
+
+    private static float disassembleDamageScale(float power) {
+        return ProgramPowerScale.damageMultiplier(power);
+    }
+
+    private static float cutDamageScale(float power) {
+        ProgramPowerScale.require(power);
+        return ProgramPowerScale.damageMultiplier(power);
+    }
+
+    private static float cutCost(float power) {
+        return ProgramPowerScale.cost(20.0f, power);
+    }
+
+    private static ProgramActionFailure beetleFailure(DarkmatterCreation.SummonResult result) {
+        return switch (result) {
+            case LIMIT_REACHED -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_LIMIT, null);
+            case INSUFFICIENT_MP -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_MATTER, null);
+            case INSUFFICIENT_CP -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_CP, null);
+            case NO_SPAWN_SPACE ->
+                    new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_POSITION, "position", null);
+            case UNAVAILABLE -> new ProgramActionFailure(ProgramVmDiagnostic.SKILL_UNAVAILABLE, null);
+            default -> new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED, null);
+        };
+    }
+
     @Override
-    public @NonNull Object caster() {
+    public ProgramTargetResolver targetResolver() {
+        return targets;
+    }
+
+    @Override
+    public Object caster() {
         return targets.caster();
     }
 
     @Override
-    public @NonNull Optional<Object> lookTarget() {
+    public Optional<Object> lookTarget() {
         return targets.lookTarget();
     }
 
     @Override
     public PhaseState phaseState() {
         var phase = DarkmatterPhase.snapshot(player);
-        var matter = AbilitySystemServer.getSystem(player)
-                .getDarkmatterResourceManager().getView(player);
+        var matter = AbilitySystemServer.getSystem(player).getDarkmatterResourceManager().getView(player);
         return new PhaseState(
                 phase.alphaPower(),
                 phase.betaPower(),
@@ -112,19 +155,19 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     @Override
-    public @NonNull Optional<ProgramBlockPosition> lookBlockTarget() {
+    public Optional<ProgramBlockPosition> lookBlockTarget() {
         return targets.lookBlockTarget();
     }
 
     @Override
     public ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
-            DarkmatterBlockProfile profile) {
+                                                                 DarkmatterBlockProfile profile) {
         return constructBlock(position, profile, Direction.UP);
     }
 
     @Override
     public ProgramActionTransaction.ProgramAction constructBlock(ProgramBlockPosition position,
-            DarkmatterBlockProfile profile, Direction face) {
+                                                                 DarkmatterBlockProfile profile, Direction face) {
         var projection = actionReach.projection(position.center());
         return () -> {
             requireCasterReady(Skills.DARKMATTER_SHAPING.get());
@@ -163,15 +206,17 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     public ProgramActionTransaction.ProgramAction disassemble(
             ProgramFactor.Collection members, float power
     ) {
-        return disassemble(members, power, phase -> { throw ProgramProjection.unavailable(); });
+        return disassemble(members, power, _ -> {
+            throw ProgramProjection.unavailable();
+        });
     }
 
     ProgramActionTransaction.ProgramAction disassemble(ProgramFactor.Collection members, float power,
-            Function<ProgramFactor.Projection, ProgramProjection> resolve) {
-        var actions = new ArrayList<ProgramActionTransaction.ProgramAction>();
+                                                       Function<ProgramFactor.Projection, ProgramProjection> resolve) {
+        var actions = new ArrayList<Disassembly>();
         var positions = new HashSet<ProgramBlockPosition>();
         var entities = new HashSet<UUID>();
-        var level = player.level();
+        var level = targets.level();
         for (var member : members.values()) {
             var handle = member instanceof ProgramFactor.Projection phase ? resolve.apply(phase) : null;
             if (member instanceof ProgramFactor.Entity || member instanceof ProgramFactor.Projection phase && phase.entity().isPresent()) {
@@ -189,7 +234,8 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                         }
                     }
                 }
-                if (!(subject instanceof LivingEntity living) || !living.isAlive() || !entities.add(living.getUUID())) continue;
+                if (!(subject instanceof LivingEntity living) || !living.isAlive() || !entities.add(living.getUUID()))
+                    continue;
                 if (handle == null && (living.level() != level || !actionReach.contains(living.position()))) {
                     handle = living.level() instanceof ServerLevel targetLevel
                             ? ProgramProjection.target(player, targetLevel, living.position(), living) : null;
@@ -217,24 +263,28 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         };
     }
 
-    private ProgramActionTransaction.ProgramAction disassembleBlock(
+    private interface Disassembly {
+        void validate();
+
+        void apply();
+    }
+
+    private Disassembly disassembleBlock(
             ProgramBlockPosition block,
             float power, @Nullable ProgramProjection projection
     ) {
-        return new ProgramActionTransaction.ProgramAction() {
-            private BlockPos target;
-
+        return new Disassembly() {
             @Override
             public void validate() {
                 requireCasterReady(Skills.DARKMATTER_DISASSEMBLE.get());
-                target = checkedBlock(block, projection);
+                var target = checkedBlock(block, projection);
                 requireDisassembleBlock(target, projection);
             }
 
             @Override
-            public ProgramActionTransaction.@NonNull Undo apply() {
+            public void apply() {
                 requireCasterReady(Skills.DARKMATTER_DISASSEMBLE.get());
-                target = checkedBlock(block, projection);
+                var target = checkedBlock(block, projection);
                 if (!DarkmatterDisassemble.Server.tryProgramDestroyBlock(
                         player,
                         target,
@@ -244,7 +294,6 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                     throw new IllegalStateException(
                             "Darkmatter block disassembly was rejected");
                 }
-                return ProgramActionTransaction.Undo.NONE;
             }
         };
     }
@@ -266,18 +315,16 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             float power
     ) {
         return new ProgramActionTransaction.ProgramAction() {
-            private Vec3 normalizedDirection;
-
             @Override
             public void validate() {
                 requireCasterReady(Skills.DARKMATTER_CUT.get());
-                normalizedDirection = requireHorizontalDirection(direction);
+                requireHorizontalDirection(direction);
             }
 
             @Override
-            public ProgramActionTransaction.@NonNull Undo apply() {
+            public ProgramActionTransaction.Undo apply() {
                 requireCasterReady(Skills.DARKMATTER_CUT.get());
-                normalizedDirection = requireHorizontalDirection(direction);
+                var normalizedDirection = requireHorizontalDirection(direction);
                 if (!DarkmatterCut.Server.tryProgramCast(
                         player,
                         normalizedDirection,
@@ -292,23 +339,21 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         };
     }
 
-    private ProgramActionTransaction.ProgramAction disassembleEntity(
+    private Disassembly disassembleEntity(
             Object entity,
             float power, @Nullable ProgramProjection projection
     ) {
-        return new ProgramActionTransaction.ProgramAction() {
-            private LivingEntity target;
-
+        return new Disassembly() {
             @Override
             public void validate() {
                 requireCasterReady(Skills.DARKMATTER_DISASSEMBLE.get());
-                target = requireDisassembleTarget(entity, projection);
+                requireDisassembleTarget(entity, projection);
             }
 
             @Override
-            public ProgramActionTransaction.@NonNull Undo apply() {
+            public void apply() {
                 requireCasterReady(Skills.DARKMATTER_DISASSEMBLE.get());
-                target = requireDisassembleTarget(entity, projection);
+                var target = requireDisassembleTarget(entity, projection);
                 if (!DarkmatterDisassemble.Server.tryProgramAttack(
                         player,
                         target,
@@ -319,7 +364,6 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                     throw new IllegalStateException(
                             "Darkmatter entity disassembly was rejected");
                 }
-                return ProgramActionTransaction.Undo.NONE;
             }
         };
     }
@@ -330,9 +374,10 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             float power
     ) {
         var handle = actionReach.projection(position);
-        var level = handle == null ? player.level() : handle.level();
+        var level = handle == null ? targets.level() : handle.level();
         var point = handle == null ? beetlePosition(position) : handle.origin();
-        if (blockEvent != null && !blockEvent.dimension().equals(level.dimension().identifier())) throw ProgramProjection.unavailable();
+        if (blockEvent != null && !blockEvent.dimension().equals(level.dimension().identifier()))
+            throw ProgramProjection.unavailable();
         requireInBlockRange(point);
         Predicate<Vec3> reachable = handle == null ? actionReach::contains
                 : pos -> handle.validOrigin(player) && ProgramProjection.loadedArea(level,
@@ -347,7 +392,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             }
 
             @Override
-            public ProgramActionTransaction.@NonNull Undo apply() {
+            public ProgramActionTransaction.Undo apply() {
                 requireCasterReady(Skills.DARKMATTER_CREATION.get());
                 var result = DarkmatterCreation.Server.tryProgramCreateDetailed(
                         level, player, point, reachable);
@@ -359,33 +404,33 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     @Override
-    public @NonNull Optional<ProgramWorldPosition> positionOf(@NonNull Object entityReference) {
+    public Optional<ProgramWorldPosition> positionOf(@Nullable Object entityReference) {
         return targets.positionOf(entityReference);
     }
 
     @Override
-    public @NonNull Optional<ProgramDirection> lookDirectionOf(@NonNull Object entityReference) {
+    public Optional<ProgramDirection> lookDirectionOf(@Nullable Object entityReference) {
         return targets.lookDirectionOf(entityReference);
     }
 
     @Override
-    public @NonNull List<?> entitiesAround(@NonNull ProgramWorldPosition center, double radius) {
+    public List<?> entitiesAround(ProgramWorldPosition center, double radius) {
         return targets.entitiesAround(center, radius);
     }
 
     @Override
-    public @NonNull Optional<ProgramBlockPosition> raycastBlock(
-            @NonNull ProgramWorldPosition origin,
-            @NonNull ProgramDirection direction,
+    public Optional<ProgramBlockPosition> raycastBlock(
+            ProgramWorldPosition origin,
+            ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastBlock(origin, direction, maximumDistance);
     }
 
     @Override
-    public @NonNull Optional<Object> raycastEntity(
-            @NonNull ProgramWorldPosition origin,
-            @NonNull ProgramDirection direction,
+    public Optional<Object> raycastEntity(
+            ProgramWorldPosition origin,
+            ProgramDirection direction,
             double maximumDistance
     ) {
         return targets.raycastEntity(origin, direction, maximumDistance);
@@ -401,11 +446,11 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
             return pos;
         }
         Objects.requireNonNull(block, "block");
-        if (!block.dimension().equals(player.level().dimension().identifier())) {
+        if (!block.dimension().equals(targets.level().dimension().identifier())) {
             throw new IllegalArgumentException("Block is in another dimension");
         }
         var position = new BlockPos(block.x(), block.y(), block.z());
-        if (!hasChunkAt(player.level(), position) || !actionReach.contains(Vec3.atCenterOf(position)))
+        if (!hasChunkAt(targets.level(), position) || !actionReach.contains(Vec3.atCenterOf(position)))
             throw ProgramProjection.unavailable();
         requireInBlockRange(Vec3.atCenterOf(position));
         return position;
@@ -427,7 +472,7 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
     }
 
     private void requireInBlockRange(Vec3 position) {
-        if (blockEvent != null && (!player.level().dimension().identifier().equals(blockEvent.dimension())
+        if (blockEvent != null && (!targets.level().dimension().identifier().equals(blockEvent.dimension())
                 || !blockEvent.position().closerToCenterThan(position, blockEvent.range()))) {
             throw new IllegalArgumentException("Target is outside the darkmatter block influence range");
         }
@@ -444,7 +489,8 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
                     "Darkmatter block target is outside program range");
             case DESTRUCTION_DISABLED -> throw new IllegalStateException(
                     "Darkmatter block destruction is disabled");
-            case UNBREAKABLE_OR_PROTECTED -> throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_PROTECTED, "targets", null);
+            case UNBREAKABLE_OR_PROTECTED ->
+                    throw new ProgramActionFailure(ProgramVmDiagnostic.TARGET_PROTECTED, "targets", null);
         }
     }
 
@@ -457,40 +503,6 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         }
     }
 
-    private static float requireCostMultiplier(float multiplier) {
-        if (!Float.isFinite(multiplier) || multiplier <= 0.0f) {
-            throw new IllegalArgumentException("Program cost multiplier must be positive");
-        }
-        return multiplier;
-    }
-
-    private static Vec3 requireHorizontalDirection(ProgramDirection direction) {
-        Objects.requireNonNull(direction, "direction");
-        var horizontal = new Vec3(direction.x(), 0.0, direction.z());
-        if (horizontal.lengthSqr() < 1.0E-8) {
-            throw new IllegalArgumentException(
-                    "Darkmatter Cut requires a non-vertical direction");
-        }
-        return horizontal.normalize();
-    }
-
-    private static float disassembleCost(float power) {
-        return ProgramPowerScale.cost(10.0f, power);
-    }
-
-    private static float disassembleDamageScale(float power) {
-        return ProgramPowerScale.damageMultiplier(power);
-    }
-
-    private static float cutDamageScale(float power) {
-        ProgramPowerScale.require(power);
-        return ProgramPowerScale.damageMultiplier(power);
-    }
-
-    private static float cutCost(float power) {
-        return ProgramPowerScale.cost(20.0f, power);
-    }
-
     private Vec3 beetlePosition(ProgramWorldPosition position) {
         try {
             var spawn = targets.requireSameDimensionPosition(position);
@@ -499,16 +511,5 @@ public final class ServerDarkmatterProgramRuntime implements DarkmatterProgramRu
         } catch (IllegalArgumentException invalidPosition) {
             throw beetleFailure(DarkmatterCreation.SummonResult.NO_SPAWN_SPACE);
         }
-    }
-
-    private static ProgramActionFailure beetleFailure(DarkmatterCreation.SummonResult result) {
-        return switch (result) {
-            case LIMIT_REACHED -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_LIMIT, null);
-            case INSUFFICIENT_MP -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_MATTER, null);
-            case INSUFFICIENT_CP -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_CP, null);
-            case NO_SPAWN_SPACE -> new ProgramActionFailure(ProgramVmDiagnostic.DARKMATTER_BEETLE_POSITION, "position", null);
-            case UNAVAILABLE -> new ProgramActionFailure(ProgramVmDiagnostic.SKILL_UNAVAILABLE, null);
-            default -> new ProgramActionFailure(ProgramVmDiagnostic.ACTION_REJECTED, null);
-        };
     }
 }

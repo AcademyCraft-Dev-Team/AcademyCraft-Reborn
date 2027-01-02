@@ -1,5 +1,6 @@
 package org.academy.internal.common.world.entity.skill;
 
+import java.util.Optional;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -104,6 +105,25 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
     private boolean outputAdjustmentBypassed;
     private boolean destroysProjectiles;
     private int proficiencyMilestone;
+
+    private @Nullable OrbitAttachment attachment;
+    private Optional<SkillVfxState.BeamAnchor> visualAnchor = Optional.empty();
+
+    public @Nullable OrbitAttachment getAttachment() {
+        return attachment;
+    }
+
+    public void setAttachment(@Nullable OrbitAttachment attachment) {
+        this.attachment = attachment;
+    }
+
+    public Optional<SkillVfxState.BeamAnchor> getVisualAnchor() {
+        return visualAnchor;
+    }
+
+    public void setVisualAnchor(SkillVfxState.BeamAnchor anchor) {
+        visualAnchor = Optional.of(anchor);
+    }
 
     public HighSpeedElectronBeam(EntityType<?> entityType, Level level) {
         super(entityType, level);
@@ -356,6 +376,10 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
         setPos(state.position());
         setXRot(state.xRot());
         setYRot(state.yRot());
+        visualAnchor = state.anchor();
+        attachment = state.attached()
+                ? new OrbitAttachment(state.ownerEntityId(), state.orbitIndex(), state.orbitCount())
+                : null;
         setBeamLength(state.length());
         setBeamScale(state.scale());
         setVisualSideOffset(state.sideOffset());
@@ -506,5 +530,34 @@ public class HighSpeedElectronBeam extends RenderOnlyEntity {
         setDeltaMovement(Vec3.ZERO);
         fired = true;
         entityData.set(RAY_FIRED, true);
+    }
+
+    public record OrbitAttachment(int ownerEntityId, int index, int count) {
+        private static final Vec3 WORLD_UP = new Vec3(0.0, 1.0, 0.0);
+        private static final double AXIS_EPSILON_SQUARED = 1.0e-6;
+        private static final double EYE_DROP = 0.5;
+        private static final double FORWARD_DISTANCE = 1.75;
+        private static final double HORIZONTAL_RADIUS = 0.9;
+        private static final double VERTICAL_RADIUS = 0.405;
+
+        public void apply(Entity owner, Entity target) {
+            target.setXRot(owner.getXRot());
+            target.setYRot(owner.getYRot());
+            target.setPos(origin(owner.getEyePosition(), owner.getLookAngle()));
+        }
+
+        private Vec3 origin(Vec3 eye, Vec3 forward) {
+            var right = forward.cross(WORLD_UP);
+            if (right.lengthSqr() < AXIS_EPSILON_SQUARED) right = new Vec3(1.0, 0.0, 0.0);
+            return origin(eye, forward, right.normalize());
+        }
+
+        public Vec3 origin(Vec3 eye, Vec3 forward, Vec3 right) {
+            var up = right.cross(forward).normalize();
+            var angle = index * Math.PI * 2.0 / count;
+            var offset = right.scale(Math.cos(angle) * HORIZONTAL_RADIUS)
+                    .add(up.scale(Math.sin(angle) * VERTICAL_RADIUS));
+            return eye.add(0.0, -EYE_DROP, 0.0).add(forward.scale(FORWARD_DISTANCE)).add(offset);
+        }
     }
 }

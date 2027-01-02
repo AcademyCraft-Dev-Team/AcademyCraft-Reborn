@@ -1,9 +1,10 @@
 package org.academy.api.client.render.vfxgraph.render;
 
-import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.GpuFormat;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
+import org.academy.api.client.render.vfxgraph.runtime.VfxCleanup;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -18,6 +19,13 @@ public final class SceneDepth {
     private int height;
     private @Nullable GpuFormat format;
 
+    private static void release(@Nullable GpuTextureView view, @Nullable GpuTexture texture) {
+        var failures = new VfxCleanup();
+        if (view != null) failures.attempt(view::close);
+        if (texture != null) failures.attempt(texture::close);
+        failures.finish();
+    }
+
     /**
      * 把深度附件拷贝到 scratch（大小/格式变化时重建）。必须在 render pass 外调用。
      */
@@ -25,20 +33,36 @@ public final class SceneDepth {
         var source = depth.texture();
         var w = source.getWidth(0);
         var h = source.getHeight(0);
-        if (texture == null || view == null || w != width || h != height || format != source.getFormat()) {
-            release();
-            width = w;
-            height = h;
-            format = source.getFormat();
-            var device = RenderSystem.getDevice();
-            texture = device.createTexture(
-                    () -> "VfxGraph SceneDepth",
-                    GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING,
-                    format, width, height, 1, 1);
-            view = device.createTextureView(texture);
+        var device = RenderSystem.getDevice();
+        if (texture != null && view != null && w == width && h == height && format == source.getFormat()) {
+            device.createCommandEncoder().copyTextureToTexture(source, texture, 0, 0, 0, 0, 0, w, h);
+            return;
         }
-        RenderSystem.getDevice().createCommandEncoder()
-                .copyTextureToTexture(source, texture, 0, 0, 0, 0, 0, width, height);
+        var nextFormat = source.getFormat();
+        var next = device.createTexture(
+                () -> "VfxGraph SceneDepth",
+                GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_COPY_SRC | GpuTexture.USAGE_TEXTURE_BINDING,
+                nextFormat, w, h, 1, 1);
+        @Nullable GpuTextureView nextView = null;
+        try {
+            nextView = device.createTextureView(next);
+            device.createCommandEncoder().copyTextureToTexture(source, next, 0, 0, 0, 0, 0, w, h);
+        } catch (RuntimeException | Error failure) {
+            try {
+                release(nextView, next);
+            } catch (RuntimeException | Error cleanup) {
+                if (failure != cleanup) failure.addSuppressed(cleanup);
+            }
+            throw failure;
+        }
+        var previousView = view;
+        var previousTexture = texture;
+        texture = next;
+        view = nextView;
+        width = w;
+        height = h;
+        format = nextFormat;
+        release(previousView, previousTexture);
     }
 
     @Nullable
@@ -47,17 +71,10 @@ public final class SceneDepth {
     }
 
     public void close() {
-        release();
-    }
-
-    private void release() {
-        if (view != null) {
-            view.close();
-        }
-        if (texture != null) {
-            texture.close();
-        }
+        var previousView = view;
+        var previousTexture = texture;
         texture = null;
         view = null;
+        release(previousView, previousTexture);
     }
 }

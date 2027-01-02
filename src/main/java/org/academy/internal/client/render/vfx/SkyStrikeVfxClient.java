@@ -46,6 +46,10 @@ public final class SkyStrikeVfxClient {
     }
 
     public static void spawn(Vec3 impact, long seed, SkyStrikeProfile profile) {
+        spawn(impact, seed, profile, profile.ringEndRadius());
+    }
+
+    public static void spawn(Vec3 impact, long seed, SkyStrikeProfile profile, float radius) {
         var minecraft = Minecraft.getInstance();
         if (minecraft.level == null) return;
         var cameraPos = minecraft.gameRenderer.mainCamera().position();
@@ -69,6 +73,7 @@ public final class SkyStrikeVfxClient {
                 impact,
                 seed,
                 profile,
+                radius,
                 detail,
                 flashSetting,
                 feedbackAttenuation

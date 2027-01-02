@@ -1,8 +1,14 @@
 package org.academy.internal.common.ability.mentalout.control;
 
+import java.util.UUID;
+import java.util.Optional;
+import java.util.Map;
+import java.util.List;
+import java.util.HashMap;
+import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -18,22 +24,12 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.*;
-import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
-import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
-/**
- * Turns an effective impression-alliance lease into an explicitly requested riding controller.
- * The relation remains the authorization source while a separate direct-control lease owns the
- * mount's movement and prevents its autonomous AI from overwriting rider input.
- */
-@EventBusSubscriber(modid = AcademyCraft.MOD_ID)
+
+@EventBusSubscriber
 public final class ImpressionRidingManager {
     private static final Identifier SOURCE = AcademyCraft.academy("impression_riding");
     private static final int CONTROL_PRIORITY = 275;
@@ -61,10 +57,6 @@ public final class ImpressionRidingManager {
         event.setCancellationResult(InteractionResult.SUCCESS);
     }
 
-    /**
-     * Requests a mount using the same checks as Shift+right-click. Mounting is deferred until
-     * Shift is released so vanilla's dismount input cannot immediately undo the new ride.
-     */
     public static MountResult requestMount(@Nullable ServerPlayer rider, @Nullable LivingEntity target) {
         if (rider == null || target == null || rider == target
                 || !rider.isAlive() || rider.hasDisconnected()
@@ -99,7 +91,7 @@ public final class ImpressionRidingManager {
         return MountResult.PENDING;
     }
 
-    public static void tick(MinecraftServer server) {
+    public static void tick() {
         for (var session : List.copyOf(BY_RIDER.values())) {
             if (!isRetained(session)) {
                 stop(session, session.active);
@@ -117,7 +109,7 @@ public final class ImpressionRidingManager {
                 feedback(session.rider, MountResult.SHIFT_TIMEOUT.feedbackKey);
                 continue;
             }
-            var input = Optional.ofNullable(session.rider.getLastClientInput()).orElse(Input.EMPTY);
+            var input = session.rider.getLastClientInput();
             if (input.shift()) continue;
             activate(session);
         }
@@ -136,10 +128,6 @@ public final class ImpressionRidingManager {
         ));
     }
 
-    /**
-     * Rejects movement authored by a ridden player's own client. The riding controller is the
-     * only motion source while the direct-control lease is effective.
-     */
     public static boolean validateControlledPlayerMovement(@Nullable ServerPlayer player) {
         if (player == null) return false;
         var session = BY_MOUNT.get(player.getUUID());
@@ -155,17 +143,12 @@ public final class ImpressionRidingManager {
         return true;
     }
 
-    /** Returns whether a ridden player's own interaction packets must be ignored. */
     public static boolean blocksUntrustedWorldAction(@Nullable ServerPlayer player) {
         if (player == null) return false;
         var session = BY_MOUNT.get(player.getUUID());
         return session != null && session.active && session.mount == player && isRetained(session);
     }
 
-    /**
-     * Allows Entity.startRiding to treat a player as a vehicle only for this manager's exact,
-     * server-thread mount attempt. Vanilla rejects player vehicles because they are not serialized.
-     */
     public static boolean permitsNonSerializableVehicle(Entity rider, Entity vehicle) {
         var attempt = MOUNT_ATTEMPT.get();
         return attempt != null && attempt.rider == rider && attempt.mount == vehicle;
@@ -246,7 +229,7 @@ public final class ImpressionRidingManager {
     private static PlayerControlFrame controlFrame(RideSession session) {
         var rider = session.rider;
         var mount = session.mount;
-        var input = Optional.ofNullable(rider.getLastClientInput()).orElse(Input.EMPTY);
+        var input = rider.getLastClientInput();
         var forward = (input.forward() ? 1.0f : 0.0f) - (input.backward() ? 1.0f : 0.0f);
         var strafe = (input.left() ? 1.0f : 0.0f) - (input.right() ? 1.0f : 0.0f);
         var mode = movementMode(mount, input);
@@ -279,39 +262,9 @@ public final class ImpressionRidingManager {
 
     private static void applyControlledPlayerMovement(RideSession session, ServerPlayer player) {
         var frame = controlFrame(session);
-        var oldPosition = player.position();
-        var oldYaw = player.getYRot();
-        var oldPitch = player.getXRot();
         try {
-            player.setYRot(frame.yaw());
-            player.setXRot(frame.pitch());
-            player.setYHeadRot(frame.yaw());
-            player.setYBodyRot(frame.yaw());
-            player.setShiftKeyDown(false);
-            player.setSprinting(frame.sprint()
-                    && (Math.abs(frame.forward()) > 0.01f || Math.abs(frame.strafe()) > 0.01f));
-
-            var verticalInput = verticalInput(frame);
-            EntityMotionGuard.runWithMotionSource(session.rider, () -> {
-                if (frame.jump() && player.onGround()
-                        && frame.mode() != PlayerMovementMode.SWIM
-                        && frame.mode() != PlayerMovementMode.FLY) {
-                    var velocity = player.getDeltaMovement();
-                    player.setDeltaMovement(velocity.x, Math.max(0.42, velocity.y), velocity.z);
-                }
-                player.travel(new Vec3(frame.strafe(), verticalInput, frame.forward()));
-            });
-            session.lastGoodPosition = player.position();
-            player.hurtMarked = true;
-
-            if (oldPosition.distanceToSqr(player.position()) > 1.0e-8
-                    || Math.abs(Mth.wrapDegrees(oldYaw - frame.yaw())) > 0.01f
-                    || Math.abs(oldPitch - frame.pitch()) > 0.01f) {
-                var position = player.position();
-                EntityMotionGuard.runInternalCorrection(player, () -> player.connection.teleport(
-                        position.x, position.y, position.z, frame.yaw(), frame.pitch()
-                ));
-            }
+            session.lastGoodPosition = PlayerControlSessionManager.movePlayer(
+                    session.rider, player, frame, false, verticalInput(frame));
         } catch (RuntimeException exception) {
             AcademyCraft.LOGGER.error(
                     "Failed to apply impression-riding input to player {}",

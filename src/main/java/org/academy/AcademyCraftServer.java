@@ -85,10 +85,12 @@ public final class AcademyCraftServer {
     private final TemporalRuntime temporalRuntime;
     private final VectorReflectionRuntime vectorReflectionRuntime;
     private final MinecraftServer server;
+    private static Object activeToken = new Object();
+    private final Object token = new Object();
+    private boolean stopped;
     private long nextSaveTick = SAVE_INTERVAL_TICKS;
 
     private AcademyCraftServer(MinecraftServerContext context) {
-        context.setAcademyCraftServer(this);
         server = context.getMinecraftServer();
         dimensionEffectsConfig = DimensionEffectsConfig.load(server.getServerDirectory()
                 .resolve("config").resolve(DimensionEffectsConfig.FILE_NAME));
@@ -96,6 +98,7 @@ public final class AcademyCraftServer {
         var worldDataFile = server.getWorldPath(
                 LevelResource.ROOT).resolve(AcademyCraft.MOD_ID + ".json"
         ).toFile();
+
         serverConfig = context.getAcademyCraftServerConfig();
 
         abilityConfig = serverConfig.getConfig(AbilityConfig.KEY);
@@ -110,35 +113,45 @@ public final class AcademyCraftServer {
         worldDataStore = new WorldDataStore(worldData, worldDataFile.toPath());
         temporalRuntime = new TemporalRuntime(server);
         vectorReflectionRuntime = new VectorReflectionRuntime(server);
-        abilitySystemServer = new AbilitySystemServer(context, worldData, abilityConfig);
-        EntityAbilityRuntime.install();
-        EntityExecutionAckPacket.initServer();
-        WirelessManager.initServer();
-        PvpSetting.initServer();
-        FriendlyFireSetting.initServer();
-        DestroyBlocksSetting.initServer();
-        ProficiencySkillSettings.initServer();
-        MusicSyncPackets.initServer();
         musicConfig = serverConfig.getConfig(MusicConfig.KEY);
-        MusicRoomManager.initServer(server, musicConfig);
-        ServerJukeboxManager.initServer(server, musicConfig);
-        SharedAccountService.init(musicConfig);
-        ResolveService.init(musicConfig);
-        MusicAccountPackets.initServer();
-        PlayerLeftClickSwingPacket.initServer();
-        NativeStructureUsePacket.initServer();
-        NativeStructureMinePacket.initServer();
-        SubLevelInteractPacket.initServer();
-        SubLevelMiningPacket.initServer();
-        CoinItem.initServer();
-        MagneticHookActionPacket.initServer();
-        MisakaPackets.initServer();
-        MisakaNAT.install(WirelessForwardingMisakaNAT.INSTANCE);
-        MisakaRelayAccess.install(SatelliteMisakaRelayAccess.INSTANCE);
-        MisakaComputeAccess.install(ServerMisakaComputeAccess.INSTANCE);
-        ServerMisakaComputeAccess.INSTANCE.bindServer(server);
-        MisakaComputeDevicesBootstrap.registerBuiltins();
-        AbilityProgramManager.initServer();
+        try {
+            abilitySystemServer = new AbilitySystemServer(context, worldData, abilityConfig);
+            activeToken = token;
+            context.setAcademyCraftServer(this);
+            abilitySystemServer.init();
+            WirelessManager.initServer();
+            EntityAbilityRuntime.install();
+            NativeStructureUsePacket.initServer();
+            NativeStructureMinePacket.initServer();
+            SubLevelInteractPacket.initServer();
+            SubLevelMiningPacket.initServer();
+            EntityExecutionAckPacket.initServer();
+            MisakaPackets.initServer();
+            MisakaNAT.install(WirelessForwardingMisakaNAT.INSTANCE);
+            MisakaRelayAccess.install(SatelliteMisakaRelayAccess.INSTANCE);
+            MisakaComputeAccess.install(ServerMisakaComputeAccess.INSTANCE);
+            ServerMisakaComputeAccess.INSTANCE.bindServer(server);
+            MisakaComputeDevicesBootstrap.registerBuiltins();
+
+            PvpSetting.initServer();
+            FriendlyFireSetting.initServer();
+            DestroyBlocksSetting.initServer();
+            ProficiencySkillSettings.initServer();
+            MusicSyncPackets.initServer();
+            MusicRoomManager.initServer(server, musicConfig);
+            ServerJukeboxManager.initServer(server, musicConfig);
+            SharedAccountService.init(musicConfig);
+            ResolveService.init(musicConfig);
+            MusicAccountPackets.initServer();
+            PlayerLeftClickSwingPacket.initServer();
+            CoinItem.initServer();
+            MagneticHookActionPacket.initServer();
+            AbilityProgramManager.initServer();
+        } catch (RuntimeException | Error failure) {
+            if (activeToken == token) stop(false);
+            else cleanup(temporalRuntime::shutdown);
+            throw failure;
+        }
     }
 
     /** Loads typed settings before publishing them to world-generation workers. */
@@ -169,33 +182,54 @@ public final class AcademyCraftServer {
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
-        var context = event.getServer();
-        var instance = context.getAcademyCraftServer();
-        VectorReflectionRuntime.shutdown(event.getServer());
-        ServerProgramScheduler.clear(event.getServer());
-        AbilityProgramManager.clear();
-        PrecisionOperationRuntime.clear(event.getServer());
-        instance.abilitySystemServer.onServerStopping();
-        SurvivalDefenseRuntime.shutdown();
-        instance.temporalRuntime.shutdown();
-        LOGGER.info("Server stopping. Performing final data saves...");
-        instance.serverConfig.save();
-        // 关服前落盘音乐室，避免重启后房间消失喵.
-        MusicRoomManager.saveState();
-        MisakaNAT.install(null);
-        MisakaRelayAccess.install(null);
-        MisakaComputeAccess.install(null);
-        ServerMisakaComputeAccess.INSTANCE.clearServer();
-        AcademyProfiler.stopSampling();
-        AcademyProfiler.stopZoneCapture();
-        AcademyProfiler.unregisterThread(context.getRunningThread());
+        var server = event.getServer();
+        if (server.hasAcademyCraftServer()) server.getAcademyCraftServer().stop(true);
+    }
+
+    private static void cleanup(Runnable step) {
+        try {
+            step.run();
+        } catch (Throwable failure) {
+            LOGGER.error("Server cleanup failed", failure);
+        }
+    }
+
+    private void stop(boolean save) {
+        if (stopped) return;
+        stopped = true;
+        var active = activeToken == token;
+        cleanup(() -> ServerProgramScheduler.clear(server));
+        if (active) {
+            cleanup(AbilityProgramManager::clear);
+            cleanup(() -> PrecisionOperationRuntime.clear(server));
+        }
+        cleanup(() -> VectorReflectionRuntime.shutdown(server));
+        cleanup(abilitySystemServer::onServerStopping);
+        if (active) {
+            cleanup(() -> MisakaNAT.install(null));
+            cleanup(() -> MisakaRelayAccess.install(null));
+            cleanup(() -> MisakaComputeAccess.install(null));
+            cleanup(ServerMisakaComputeAccess.INSTANCE::clearServer);
+            cleanup(SurvivalDefenseRuntime::shutdown);
+        }
+        cleanup(temporalRuntime::shutdown);
+        if (save && active) cleanup(serverConfig::save);
+        cleanup(() -> MusicRoomManager.shutdown(server, save));
+        cleanup(() -> ServerJukeboxManager.shutdown(server));
+        if (active) {
+            cleanup(AcademyProfiler::stopSampling);
+            cleanup(AcademyProfiler::stopZoneCapture);
+        }
+        cleanup(() -> AcademyProfiler.unregisterThread(server.getRunningThread()));
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onServerStopped(ServerStoppedEvent event) {
         var server = event.getServer();
         if (!server.hasAcademyCraftServer()) return;
-        var store = server.getAcademyCraftServer().worldDataStore;
+        var instance = server.getAcademyCraftServer();
+        instance.stop(true);
+        var store = instance.worldDataStore;
         try {
             store.finishSave();
         } catch (RuntimeException error) {

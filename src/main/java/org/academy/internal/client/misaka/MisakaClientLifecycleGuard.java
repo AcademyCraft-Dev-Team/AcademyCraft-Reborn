@@ -1,5 +1,7 @@
 package org.academy.internal.client.misaka;
 
+import org.misaka.api.client.network.ClientReceiveContext;
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.MessageToMessageDecoder;
@@ -114,7 +116,10 @@ public final class MisakaClientLifecycleGuard {
             if (RECEIVED.size() > 8192) RECEIVED.clear();
             for (int i = 0; i < batch.size(); i++) {
                 Packet<?> child = batch.get(i);
-                if (child instanceof S2CPacket || child instanceof ClientboundAddEntityPacket
+                boolean beforeEntity = child instanceof S2CPacket && i + 1 < batch.size()
+                        && (batch.get(i + 1) instanceof ClientboundAddEntityPacket
+                        || batch.get(i + 1) instanceof ClientboundRemoveEntitiesPacket);
+                if (beforeEntity || child instanceof ClientboundAddEntityPacket
                         || child instanceof ClientboundRemoveEntitiesPacket || child instanceof ClientboundSetEntityDataPacket
                         || child instanceof ClientboundUpdateAttributesPacket || child instanceof ClientboundForgetLevelChunkPacket) {
                     RECEIVED.put(child, new Receipt(source, source.getPacketListener(), batch, i,
@@ -199,21 +204,24 @@ public final class MisakaClientLifecycleGuard {
     }
 
     /** Invoked only by the S2CPacket dispatch injection; no public network handler is registered. */
-    public static boolean decoded(S2CPacket outer, org.misaka.api.common.network.packet.Packet<?, ?> decoded) {
-        if (!ownInjection(S2CPacket.class, "academy$authenticateLifecycle", "MixinMisakaS2CPacket")) return decoded instanceof MisakaTrackingPacket;
+    public static boolean decoded(S2CPacket outer, Clientbound decoded, ClientReceiveContext received) {
+        if (!(decoded instanceof MisakaTrackingPacket statement)) {
+            take(outer);
+            return false;
+        }
+        if (WALKER.getCallerClass() != S2CPacket.class) return true;
         Receipt receipt = take(outer);
-        if (!(decoded instanceof MisakaTrackingPacket statement)) return false;
         ensureContext();
         trace("statement tracking={} id={} gen={} seq={} receipt={} world={}", statement.tracking, statement.entityId,
                 statement.generation, statement.sequence, valid(receipt), world == null ? null : world.dimension().identifier());
         if (!valid(receipt) || statement.generation <= 0 || world == null
                 || !statement.dimension.equals(world.dimension().identifier())
-                || decoded.getPacketListener() != Minecraft.getInstance().getConnection()) return true;
+                || received.listener() != Minecraft.getInstance().getConnection()) return true;
         Packet<?> following = receipt.index + 1 < receipt.batch.size() ? receipt.batch.get(receipt.index + 1) : null;
         if (statement.tracking && following instanceof ClientboundAddEntityPacket add
                 && add.getId() == statement.entityId && add.getUUID().equals(statement.entityUuid)
                 && LEDGER.start(statement.session, statement.entityId, statement.entityUuid,
-                        statement.generation, statement.sequence)) {
+                statement.generation, statement.sequence)) {
             ADDITIONS.put(add, statement);
             trace("statement bound to add id={}", statement.entityId);
         } else if (!statement.tracking && following instanceof ClientboundRemoveEntitiesPacket remove
@@ -221,7 +229,7 @@ public final class MisakaClientLifecycleGuard {
             Entry entry = find(statement.entityId, statement.entityUuid);
             if (entry != null && entry.generation == statement.generation
                     && LEDGER.stop(statement.session, statement.entityId, statement.entityUuid,
-                            statement.generation, statement.sequence)) {
+                    statement.generation, statement.sequence)) {
                 REMOVALS.put(remove, entry);
                 trace("statement bound to remove id={}", statement.entityId);
             }

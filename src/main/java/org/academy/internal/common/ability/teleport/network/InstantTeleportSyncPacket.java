@@ -2,24 +2,18 @@ package org.academy.internal.common.ability.teleport.network;
 
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
-import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 /**
  * Client snap used because vanilla 26.2 interpolates short absolute entity-position updates.
  */
-@PacketTarget(ThreadType.CLIENT)
 public final class InstantTeleportSyncPacket
-        extends Packet<ClientPacketListener, InstantTeleportSyncPacket> {
+        implements Clientbound {
     public static final StreamCodec<ByteBuf, InstantTeleportSyncPacket> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT,
             InstantTeleportSyncPacket::entityId,
@@ -62,6 +56,14 @@ public final class InstantTeleportSyncPacket
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
+    static float resolveRotation(
+            boolean localPlayer,
+            float clientRotation,
+            float synchronizedRotation
+    ) {
+        return localPlayer ? clientRotation : synchronizedRotation;
+    }
+
     public boolean preserveViewRotation() {
         return preserveViewRotation;
     }
@@ -80,11 +82,6 @@ public final class InstantTeleportSyncPacket
 
     public float xRot() {
         return xRot;
-    }
-
-    @Override
-    public PacketType<ClientPacketListener, InstantTeleportSyncPacket> getPacketType() {
-        return PacketTypes.INSTANT_TELEPORT_SYNC.get();
     }
 
     public static final class Client {
@@ -111,13 +108,5 @@ public final class InstantTeleportSyncPacket
                     && Double.isFinite(value.y)
                     && Double.isFinite(value.z);
         }
-    }
-
-    static float resolveRotation(
-            boolean localPlayer,
-            float clientRotation,
-            float synchronizedRotation
-    ) {
-        return localPlayer ? clientRotation : synchronizedRotation;
     }
 }

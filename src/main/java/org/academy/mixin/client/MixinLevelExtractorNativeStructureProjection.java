@@ -1,5 +1,10 @@
 package org.academy.mixin.client;
 
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.academy.internal.client.structure.StructureSelectionOutline;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -30,5 +35,13 @@ public abstract class MixinLevelExtractorNativeStructureProjection {
         callback.setReturnValue(level != null && entity.level() == level && !entity.isRemoved()
                 && !projection.view().isEmpty()
                 && levelRenderer.entityRenderDispatcher().shouldRender(entity, frustum, camX, camY, camZ));
+    }
+
+    @Inject(method = "extractBlockOutline", at = @At("HEAD"), cancellable = true)
+    private void academy$extractStructureOutline(Camera camera, LevelRenderState state, CallbackInfo callback) {
+        var outline = StructureSelectionOutline.extract(Minecraft.getInstance());
+        if (outline == null) return;
+        state.blockOutlineRenderState = outline;
+        callback.cancel();
     }
 }

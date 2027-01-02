@@ -1,78 +1,69 @@
 package org.academy.internal.common.sublevel;
 
+import net.minecraft.advancements.triggers.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.stats.Stats;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.util.TriState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.EventHooks;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import org.academy.AcademyCraft;
-import org.academy.api.common.structure.SpaceBlockRef;
-import org.academy.api.common.structure.StructureBlockData;
-import org.academy.api.common.structure.StructureContexts;
-import org.academy.api.common.structure.StructureHandle;
-import org.academy.api.common.structure.StructureHit;
-import org.academy.api.common.structure.StructureInteractionController;
-import org.academy.api.common.structure.StructureMiningEvent;
-import org.academy.api.common.structure.StructurePlacementEvent;
-import org.academy.api.common.structure.StructurePose;
-import org.academy.api.common.structure.StructureRef;
+import org.academy.api.common.structure.*;
 import org.academy.api.server.util.ServerPlayerUtil;
-import org.academy.internal.common.structure.BlockStructureOrientedBox;
 import org.academy.internal.common.structure.space.NativeStructureBreakDrops;
+import org.academy.internal.common.structure.transaction.PayloadIsolation;
 import org.academy.internal.common.util.ServerHost;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
-import java.util.WeakHashMap;
+import java.util.*;
 
 import static org.academy.api.server.ability.WorldBlockTargets.hasChunkAt;
 
-/**
- * Server-authoritative interaction sessions for plot-backed structures. Mining is clocked only by
- * server ticks; progress, tool wear, loot and experience are owned here. Placement and use are
- * mapped into the shared plot space, while every receipt and effect stays in the visible host.
- */
 public final class SubLevelInteractionController implements StructureInteractionController {
     private static final long LEASE_TICKS = 10L;
     private static final long PROGRESS_HEARTBEAT_TICKS = 20L;
     private static final double OBSERVER_RANGE_SQUARED = 64.0 * 64.0;
     private static final int MAX_OBSERVERS = 24;
-    private static final int MAX_HOST_CELLS = 64;
 
     private final Map<MinecraftServer, ServerSessions> servers = new WeakHashMap<>();
     private long generatedRequestId;
 
-    /** Existing finite mining/menu activity defers automatic staticization of this exact structure. */
+    private static MiningReceipt rejected(long requestId, String detail) {
+        return new MiningReceipt(Math.max(0, requestId), 0, null, MiningStatus.REJECTED, 0, -1, detail);
+    }
+
+    private static ActionReceipt actionRejected(long requestId, String detail) {
+        return new ActionReceipt(Math.max(0, requestId), null, ActionStatus.REJECTED, List.of(), false, false, detail);
+    }
+
+    private static Target target(StructureHit hit) {
+        return new Target(hit.block(), hit.runtimeId(), hit.geometryRevision());
+    }
+
+    private static void requireActor(ServerPlayer actor) {
+        Objects.requireNonNull(actor, "actor");
+        var server = actor.level().getServer();
+        if (server == null || !server.isSameThread()) {
+            throw new IllegalStateException("SubLevel interactions require the owning server thread");
+        }
+    }
+
     public boolean restorationBusy(ServerLevel host, StructureRef reference) {
         var state = servers.get(host.getServer());
         if (state == null) return false;
@@ -89,13 +80,12 @@ public final class SubLevelInteractionController implements StructureInteraction
         return false;
     }
 
-    /** Server-assigned id for legacy one-shot requests that carry no monotonic request number. */
     public synchronized long nextRequestId() {
         return generatedRequestId = Math.max(generatedRequestId + 1, 1);
     }
 
     @Override
-    public @NonNull MiningReceipt mine(@NonNull ServerPlayer actor, @NonNull MiningRequest request) {
+    public MiningReceipt mine(ServerPlayer actor, @Nullable MiningRequest request) {
         requireActor(actor);
         if (request == null || request.requestId() <= 0) {
             return rejected(0, "invalid_request");
@@ -107,6 +97,10 @@ public final class SubLevelInteractionController implements StructureInteraction
             if (current == null || current.requestId != request.requestId()) {
                 return new MiningReceipt(request.requestId(), 0, null, MiningStatus.ABORTED, 0, -1, "no_session");
             }
+            var edit = new SubLevelEdit(current.runtime, current.subLevel, actor, current.observation, InteractionHand.MAIN_HAND);
+            edit.call(() -> CommonHooks.onLeftClickBlock(actor, edit.plotHit().getBlockPos(), current.observation.localFace(),
+                    ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK));
+            edit.finish(true);
             end(current, MiningStatus.ABORTED, null);
             return terminalReceipt(current, MiningStatus.ABORTED);
         }
@@ -114,7 +108,10 @@ public final class SubLevelInteractionController implements StructureInteraction
             if (current == null || current.requestId != request.requestId()) {
                 return new MiningReceipt(request.requestId(), 0, null, MiningStatus.ABORTED, 0, -1, "no_session");
             }
-            if (current.mustStop(actor)) {
+            var next = request.observation();
+            if (current.mustStop(actor) || next != null && (!next.block().equals(current.observation.block())
+                    || !next.runtimeId().equals(current.runtimeId)
+                    || next.geometryRevision() != current.observation.geometryRevision())) {
                 end(current, MiningStatus.ABORTED, null);
                 return terminalReceipt(current, MiningStatus.ABORTED);
             }
@@ -166,19 +163,44 @@ public final class SubLevelInteractionController implements StructureInteraction
         if (!allowed[0]) {
             return new MiningReceipt(request.requestId(), 0, null, MiningStatus.REJECTED, 0, -1, "protection");
         }
+        var edit = new SubLevelEdit(runtime, subLevel, actor, hit, InteractionHand.MAIN_HAND);
+        boolean started = StructureContexts.call(handle, context -> edit.call(() -> {
+            var click = CommonHooks.onLeftClickBlock(actor, plotPosition, hit.localFace(),
+                    ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK);
+            if (click.isCanceled() || click.getUseItem().isFalse()) return false;
+            if (!actor.getAbilities().instabuild) {
+                var level = runtime.storage().level();
+                EnchantmentHelper.onHitBlock(level, actor.getMainHandItem(), actor, actor, EquipmentSlot.MAINHAND,
+                        Vec3.atCenterOf(plotPosition), blockState, item -> actor.onEquippedItemBroken(item, EquipmentSlot.MAINHAND));
+                if (click.getUseBlock() != TriState.FALSE) blockState.attack(level, plotPosition, actor);
+            }
+            return true;
+        }));
+        edit.finish(started);
+        if (!started || runtime.storage().blockState(plot, local) != blockState
+                || subLevel.geometryRevision() != hit.geometryRevision())
+            return rejected(request.requestId(), "attack_changed");
         var session = new Session(actor, runtime, subLevel, hit, request.requestId(), before, blockEntity,
                 actor.getMainHandItem(), actor.getInventory().getSelectedSlot(),
                 actor.gameMode.getGameModeForPlayer(), server.getTickCount());
         state.active.put(actor, session);
+        if (actor.getAbilities().instabuild) {
+            session.progress = 1.0;
+            var terminal = finishMining(session, hit);
+            end(session, terminal.status(), null);
+            return terminal;
+        }
         return receipt(session, MiningStatus.STARTED, 0);
     }
 
     @Override
-    public void tick(@NonNull MinecraftServer server, @NonNull Feedback feedback) {
+    public void tick(MinecraftServer server, Feedback feedback) {
         Objects.requireNonNull(server, "server");
         if (!server.isSameThread()) throw new IllegalStateException("SubLevel interactions require the server thread");
         var state = servers.get(server);
-        if (state == null || state.active.isEmpty()) return;
+        if (state == null) return;
+        state.menus.entrySet().removeIf(entry -> entry.getKey().containerMenu != entry.getValue().menu());
+        if (state.active.isEmpty()) return;
         long now = server.getTickCount();
         for (var session : new ArrayList<>(state.active.values())) {
             var actor = session.actor;
@@ -192,7 +214,7 @@ public final class SubLevelInteractionController implements StructureInteraction
                 end(session, MiningStatus.ABORTED, feedback);
                 continue;
             }
-            if (!ItemStack.matches(actor.getMainHandItem(), session.tool)
+            if (!SubLevelMiningRules.sameTool(actor.getMainHandItem(), session.tool)
                     || actor.getInventory().getSelectedSlot() != session.slot
                     || actor.gameMode.getGameModeForPlayer() != session.gameType) {
                 end(session, MiningStatus.ABORTED, feedback);
@@ -207,17 +229,19 @@ public final class SubLevelInteractionController implements StructureInteraction
             session.observation = validated;
             var plotPosition = runtime.storage().worldPosition(session.subLevel.plot(), session.local);
             var blockState = runtime.storage().blockState(session.subLevel.plot(), session.local);
-            float hardness = blockState.getDestroySpeed(runtime.storage().level(), plotPosition);
-            boolean harvest = blockState.canHarvestBlock(runtime.storage().level(), plotPosition, actor);
-            double delta = session.gameType == GameType.CREATIVE ? 1.0
-                    : SubLevelMiningRules.increment(hardness, actor.getDestroySpeed(blockState, null), harvest);
+            float delta = blockState.getDestroyProgress(actor, runtime.storage().level(), plotPosition);
+            if (Float.isNaN(delta) || delta < 0) {
+                end(session, MiningStatus.ABORTED, feedback);
+                continue;
+            }
+            session.progressTicks++;
             double previousProgress = session.progress;
-            session.progress = Math.min(1.0, session.progress + Math.max(0.0, delta));
+            session.progress = Math.min(1.0, (float) session.progress + delta);
             int stage = Math.min(9, (int) (session.progress * 10.0));
             boolean changed = stage != session.stage;
             session.stage = stage;
             if (session.progress >= 1.0) {
-                var terminal = finishMining(actor, session.requestId);
+                var terminal = finishMining(session, validated);
                 end(session, terminal.status(), feedback);
             } else if (changed || now - session.lastPublished >= PROGRESS_HEARTBEAT_TICKS) {
                 publish(session, session.progress > previousProgress ? MiningStatus.PROGRESS : MiningStatus.STARTED,
@@ -227,127 +251,113 @@ public final class SubLevelInteractionController implements StructureInteraction
     }
 
     @Override
-    public @NonNull ActionReceipt place(@NonNull ServerPlayer actor, @NonNull ActionRequest request) {
+    public ActionReceipt place(ServerPlayer actor, @Nullable ActionRequest request) {
+        if (request == null || !(actor.getItemInHand(request.hand()).getItem() instanceof BlockItem))
+            return actionRejected(request == null ? 0 : request.requestId(), "not_a_block");
+        return use(actor, request);
+    }
+
+    @Override
+    public ActionReceipt use(ServerPlayer actor, @Nullable ActionRequest request) {
         requireActor(actor);
         if (request == null) return actionRejected(0, "invalid_request");
-        if (SubLevelMiningRules.menuUnavailable(actor)) return actionRejected(request.requestId(), "actor_busy");
+        long sequence = request.requestId();
+        if (SubLevelMiningRules.menuUnavailable(actor) || SubLevelInteractionSpace.current() != null)
+            return actionRejected(sequence, "actor_busy");
         var hit = validateTarget(actor, request.observation());
-        if (hit == null) return actionRejected(request.requestId(), "target_invalid");
-        var server = actor.level().getServer();
-        var runtime = SubLevelServer.runtime(actor.level()).orElse(null);
-        var id = SubLevelStructureRefs.id(hit.block().structure()).orElse(null);
-        var subLevel = runtime == null || id == null ? null : runtime.get(id).orElse(null);
-        StructureHandle handle = SubLevelQueries.resolve(server, hit.block().structure()).orElse(null);
-        if (runtime == null || subLevel == null || handle == null) return actionRejected(request.requestId(), "structure_unavailable");
-        var stack = actor.getItemInHand(request.hand());
-        if (!(stack.getItem() instanceof BlockItem blockItem)) return actionRejected(request.requestId(), "not_a_block");
-        if (!stack.getItem().isEnabled(actor.level().enabledFeatures())) return actionRejected(request.requestId(), "block_disabled");
+        if (hit == null) return actionRejected(sequence, "target_invalid");
+        var runtime = SubLevelServer.runtime(actor.level()).orElseThrow();
+        var id = SubLevelStructureRefs.id(hit.block().structure()).orElseThrow();
+        var body = runtime.get(id).orElseThrow();
         var storage = runtime.storage();
-        var changed = new ArrayList<SpaceBlockRef>();
-        String[] detail = {"rejected"};
-        boolean[] applied = {false};
+        var level = storage.level();
+        var local = hit.block().localPosition();
+        var hand = request.hand();
+        var stack = actor.getItemInHand(hand);
+        if (!stack.isItemEnabled(level.enabledFeatures()) || level.captureBlockSnapshots
+                || level.restoringBlockSnapshots || !level.capturedBlockSnapshots.isEmpty())
+            return actionRejected(sequence, "unavailable");
+        if (!PlotLayout.spacious(body.plot()) && stack.getItem() instanceof BlockItem
+                && !runtime.prepareEdit(id, local, 0, 0)) return actionRejected(sequence, "migration_failed");
+        var handle = new SubLevelStructureHandle(body, storage, hit.block().structure().dimension());
+        var edit = new SubLevelEdit(runtime, body, actor, hit, hand);
+        var plotHit = edit.plotHit();
+        actor.resetLastActionTime();
+        InteractionResult result;
         try {
-            StructureContexts.run(handle, context -> {
-                var plot = subLevel.plot();
-                var origin = storage.worldPosition(plot, BlockPos.ZERO);
-                var plotHit = new BlockHitResult(hit.localPoint().add(origin.getX(), 0, origin.getZ()),
-                        hit.localFace(), storage.worldPosition(plot, hit.block().localPosition()), hit.inside());
-                var placement = new SubLevelPlaceContext(storage.level(), actor, request.hand(), stack, plotHit,
-                        hit.pose(), origin);
-                var targetWorld = placement.getClickedPos();
-                BlockPos targetLocal;
-                try {
-                    targetLocal = storage.localPosition(plot, targetWorld);
-                } catch (IllegalArgumentException outside) {
-                    detail[0] = "outside_bounds";
-                    return;
-                }
-                if (hostDenies(actor, hit.pose(), targetLocal) || entityBlocksPlacement(actor, hit.pose(), targetLocal)) {
-                    detail[0] = "host_obstructed";
-                    return;
-                }
-                if (!runtime.prepareEdit(id, targetLocal, 1, SubLevelGrowth.placementCells(blockItem))) {
-                    detail[0] = "growth_unavailable";
-                    return;
-                }
-                // Legacy storage may have moved; vanilla must receive the new physical positions.
-                plot = subLevel.plot();
-                origin = storage.worldPosition(plot, BlockPos.ZERO);
-                plotHit = new BlockHitResult(hit.localPoint().add(origin.getX(), 0, origin.getZ()),
-                        hit.localFace(), storage.worldPosition(plot, hit.block().localPosition()), hit.inside());
-                placement = new SubLevelPlaceContext(storage.level(), actor, request.hand(), stack, plotHit, hit.pose(), origin);
-                targetWorld = placement.getClickedPos();
-                var before = storage.blockState(plot, targetLocal);
-                if (!before.canBeReplaced(placement)) {
-                    detail[0] = "not_replaceable";
-                    return;
-                }
-                var proposed = blockItem.getBlock().getStateForPlacement(placement);
-                if (proposed == null || !proposed.canSurvive(storage.level(), targetWorld)) {
-                    detail[0] = "unsupported";
-                    return;
-                }
-                if (hostDenies(actor, hit.pose(), targetLocal)) {
-                    detail[0] = "host_protected";
-                    return;
-                }
-                if (entityBlocksPlacement(actor, hit.pose(), targetLocal)) {
-                    detail[0] = "entity_obstructed";
-                    return;
-                }
-                var target = new SpaceBlockRef(hit.block().structure(), targetLocal);
-                var event = new StructurePlacementEvent(actor, hit, context, request.hand(), target,
-                        new StructureBlockData(before), proposed, stack.copyWithCount(1));
-                if (NeoForge.EVENT_BUS.post(event).isCanceled()) {
-                    detail[0] = "protection";
-                    return;
-                }
-                var result = blockItem.place(placement);
-                if (!result.consumesAction()) {
-                    detail[0] = "vanilla_rejected";
-                    return;
-                }
-                actor.awardStat(Stats.ITEM_USED.get(blockItem));
-                runtime.refreshGeometry(subLevel.id());
-                changed.add(target);
-                applied[0] = true;
-                detail[0] = "placed";
-            });
-        } catch (RuntimeException | Error failure) {
-            AcademyCraft.LOGGER.error("SubLevel placement failed for {}", hit.block(), failure);
-            return new ActionReceipt(request.requestId(), target(hit), ActionStatus.REJECTED, List.of(),
-                    false, true, "exception");
+            result = StructureContexts.call(handle, context -> edit.call(() -> {
+                var use = actor.gameMode.useItemOn(actor, level, stack, hand, plotHit);
+                if (use.consumesAction()) CriteriaTriggers.ANY_BLOCK_USE.trigger(actor, plotHit.getBlockPos(), stack);
+                return use;
+            }));
+        } catch (RuntimeException failure) {
+            AcademyCraft.LOGGER.error("SubLevel interaction failed for {}", hit.block(), failure);
+            result = InteractionResult.FAIL;
+        } finally {
+            level.captureBlockSnapshots = false;
+            level.restoringBlockSnapshots = false;
+            level.capturedBlockSnapshots.clear();
         }
-        return new ActionReceipt(request.requestId(), target(hit), applied[0] ? ActionStatus.APPLIED : ActionStatus.REJECTED,
-                List.copyOf(changed), false, !applied[0], detail[0]);
+        var changed = edit.finish(result.consumesAction());
+        if (result instanceof InteractionResult.Fail) return actionRejected(sequence, "use_failed");
+        if (!(result instanceof InteractionResult.Success success))
+            return new ActionReceipt(sequence, target(hit), ActionStatus.PASS, changed, false, false, "pass");
+        rememberMenu(actor, id, local);
+        if (success.swingSource() == InteractionResult.SwingSource.SERVER) actor.swing(hand, true);
+        return new ActionReceipt(sequence, target(hit), ActionStatus.APPLIED, changed,
+                success.swingSource() != InteractionResult.SwingSource.NONE, false, "used");
     }
 
-    @Override
-    public @NonNull ActionReceipt use(@NonNull ServerPlayer actor, @NonNull ActionRequest request) {
+    public void pick(ServerPlayer actor, StructureHit observation, boolean includeData) {
         requireActor(actor);
-        if (request == null) return actionRejected(0, "invalid_request");
-        if (SubLevelMiningRules.menuUnavailable(actor)) return actionRejected(request.requestId(), "actor_busy");
-        var hit = validateTarget(actor, request.observation());
-        if (hit == null) return actionRejected(request.requestId(), "target_invalid");
-        var id = SubLevelStructureRefs.id(hit.block().structure()).orElse(null);
-        var runtime = SubLevelServer.runtime(actor.level()).orElse(null);
-        var subLevel = runtime == null || id == null ? null : runtime.get(id).orElse(null);
-        if (runtime == null || subLevel == null) return actionRejected(request.requestId(), "structure_unavailable");
-        var result = SubLevelInteractionService.useBlock(actor.level().getServer(), id, hit.block().localPosition(),
-                hit.localFace(), hit.worldPoint(), actor, request.hand());
-        if (result == InteractionResult.FAIL) return actionRejected(request.requestId(), "use_failed");
-        if (!result.consumesAction()) {
-            return new ActionReceipt(request.requestId(), target(hit), ActionStatus.PASS, List.of(), false, false, "pass");
+        if (SubLevelMiningRules.menuUnavailable(actor)) return;
+        var hit = validateTarget(actor, observation);
+        if (hit == null) return;
+        var runtime = SubLevelServer.runtime(actor.level()).orElseThrow();
+        var body = runtime.get(new SubLevelId(hit.block().structure().id())).orElseThrow();
+        var storage = runtime.storage();
+        var position = storage.worldPosition(body.plot(), hit.block().localPosition());
+        var level = storage.level();
+        var state = level.getBlockState(position);
+        boolean copy = includeData && actor.hasInfiniteMaterials();
+        var stack = state.getCloneItemStack(position, level, copy, actor);
+        if (stack.isEmpty()) return;
+        if (copy) ServerGamePacketListenerImpl.addBlockDataToItem(state, level, position, stack);
+        actor.connection.tryPickItem(stack);
+    }
+
+    public List<ServerPlayer> viewers(ServerLevel level, BlockPos position) {
+        var sessions = servers.get(level.getServer());
+        if (sessions == null || sessions.menus.isEmpty()) return List.of();
+        var viewers = new ArrayList<ServerPlayer>();
+        for (var entry : sessions.menus.entrySet()) {
+            var open = entry.getValue();
+            var actor = entry.getKey();
+            if (actor.containerMenu == open.menu && open.position().distManhattan(position) <= 1
+                    && !actor.isSpectator() && menuRange(actor, position, 4).orElse(false)) viewers.add(actor);
         }
-        rememberMenu(actor, id, hit.block().localPosition());
-        runtime.refreshGeometry(subLevel.id());
-        return new ActionReceipt(request.requestId(), target(hit), ActionStatus.APPLIED,
-                List.of(new SpaceBlockRef(hit.block().structure(), hit.block().localPosition())),
-                false, false, "used");
+        return viewers;
+    }
+
+    public Optional<Boolean> menuRange(ServerPlayer actor, BlockPos position, double buffer) {
+        if (actor.containerMenu == actor.inventoryMenu || !actor.level().getServer().isSameThread())
+            return Optional.empty();
+        var sessions = servers.get(actor.level().getServer());
+        var open = sessions == null ? null : sessions.menus.get(actor);
+        if (open == null || open.menu() != actor.containerMenu || open.position().distManhattan(position) > 1)
+            return Optional.empty();
+        var runtime = SubLevelServer.runtime(actor.level()).orElse(null);
+        var body = runtime == null ? null : runtime.get(open.id()).orElse(null);
+        if (body == null || !SubLevelServer.published(body) || PayloadIsolation.denied(runtime.storage().level(), position))
+            return Optional.of(false);
+        var local = open.local().offset(position.subtract(open.position()));
+        var eye = body.pose().worldToLocalPoint(actor.getEyePosition());
+        double reach = actor.blockInteractionRange() + buffer;
+        return Optional.of(new AABB(local).distanceToSqr(eye) < reach * reach);
     }
 
     @Override
-    public void cancelActor(@NonNull ServerPlayer actor, @NonNull CancelReason reason, @NonNull Feedback feedback) {
+    public void cancelActor(@Nullable ServerPlayer actor, CancelReason reason, Feedback feedback) {
         if (actor == null) return;
         var server = actor.level().getServer();
         var state = servers.get(server);
@@ -355,14 +365,14 @@ public final class SubLevelInteractionController implements StructureInteraction
         var session = state.active.get(actor);
         if (session != null) end(session, MiningStatus.ABORTED, feedback);
         closeMenu(actor, state);
-        // Do not retain a disconnected player object through this server's lifetime.
+
         state.highest.remove(actor);
         state.menus.remove(actor);
     }
 
     @Override
-    public void cancelStructure(@NonNull MinecraftServer server, @NonNull StructureRef reference, @NonNull UUID runtimeId,
-                                @NonNull CancelReason reason, @NonNull Feedback feedback) {
+    public void cancelStructure(@Nullable MinecraftServer server, @Nullable StructureRef reference, UUID runtimeId,
+                                CancelReason reason, Feedback feedback) {
         if (server == null || reference == null) return;
         var state = servers.get(server);
         if (state == null) return;
@@ -375,7 +385,7 @@ public final class SubLevelInteractionController implements StructureInteraction
     }
 
     @Override
-    public void close(@NonNull MinecraftServer server, @NonNull Feedback feedback) {
+    public void close(@Nullable MinecraftServer server, Feedback feedback) {
         if (server == null) return;
         var state = servers.remove(server);
         if (state == null) return;
@@ -390,164 +400,61 @@ public final class SubLevelInteractionController implements StructureInteraction
         state.menus.clear();
     }
 
-    /** Used by the packet handler to send the synchronous receipt through the shared feedback. */
-    public static void publishSync(Feedback feedback, ServerPlayer actor, MiningReceipt receipt) {
-        if (feedback != null && receipt != null) feedback.mining(actor, actor.getUUID(), receipt);
-    }
-
-    /**
-     * Legacy one-shot BREAK mapping: a repeated hit on the same cell renews the existing session
-     * instead of restarting its progress. It never grants an instant break.
-     */
-    public MiningReceipt continueLegacy(ServerPlayer actor, StructureHit observation) {
-        requireActor(actor);
-        if (observation == null) return rejected(0, "target_invalid");
-        var state = servers(actor.level().getServer());
-        var session = state.active.get(actor);
-        if (session != null && session.reference.equals(observation.block().structure())
-                && session.local.equals(observation.block().localPosition())) {
-            return mine(actor, new MiningRequest(session.requestId, MiningAction.CONTINUE, observation));
-        }
-        return mine(actor, new MiningRequest(nextRequestId(), MiningAction.START, observation));
-    }
-
-    private MiningReceipt finishMining(ServerPlayer actor, long requestId) {
-        var state = servers(actor.level().getServer());
-        var session = state.active.get(actor);
-        if (session == null || session.requestId != requestId) return rejected(requestId, "no_session");
-        if (session.progress < 1.0) return receipt(session, MiningStatus.PROGRESS, session.stage);
-        var runtime = SubLevelServer.runtime(session.host).orElse(null);
-        if (runtime == null || session.mustStop(actor)) {
-            return terminalReceipt(session, MiningStatus.REJECTED);
-        }
-        var validated = validateTarget(actor, session.observation);
-        if (validated == null || session.mismatches(actor, validated, runtime)) {
-            return terminalReceipt(session, MiningStatus.REJECTED);
-        }
-        var plot = session.subLevel.plot();
-        var storage = runtime.storage();
-        var plotPosition = storage.worldPosition(plot, session.local);
-        var blockEntity = storage.blockEntity(plot, session.local);
-        var blockState = storage.blockState(plot, session.local);
-        if (!session.before.state().equals(blockState)) {
-            // The cell changed since START; never destroy a different block than the authorized one.
-            return terminalReceipt(session, MiningStatus.REJECTED);
-        }
-        var handle = SubLevelQueries.resolve(actor.level().getServer(), validated.block().structure()).orElse(null);
-        if (handle == null || !SubLevelMiningRules.canMine(actor, storage.level(), plotPosition, blockState, blockEntity)) {
-            return terminalReceipt(session, MiningStatus.REJECTED);
-        }
-        boolean[] allowed = {true};
-        StructureContexts.run(handle, context -> {
-            var event = new StructureMiningEvent(actor, validated, context, StructureMiningEvent.Phase.FINISH,
-                    session.before, actor.getMainHandItem());
-            if (NeoForge.EVENT_BUS.post(event).isCanceled()) allowed[0] = false;
-        });
-        if (!allowed[0]) return terminalReceipt(session, MiningStatus.REJECTED);
-        var breakEvent = new BreakBlockEvent(storage.level(), plotPosition, blockState, actor);
-        NeoForge.EVENT_BUS.post(breakEvent);
-        if (breakEvent.isCanceled()) return terminalReceipt(session, MiningStatus.REJECTED);
-        // Protection callbacks may change the cell, the actor or the tool; never commit a
-        // different block than the one the session authorized.
-        if (storage.blockState(plot, session.local) != blockState
-                || storage.blockEntity(plot, session.local) != blockEntity
-                || session.mustStop(actor) || validateTarget(actor, session.observation) == null) {
-            return terminalReceipt(session, MiningStatus.REJECTED);
-        }
-        boolean[] completed = {false};
-        try {
-            StructureContexts.run(handle, context -> {
-                destroyBlock(session, validated, blockState, blockEntity);
-                completed[0] = true;
-            });
-        } catch (RuntimeException | Error failure) {
-            AcademyCraft.LOGGER.error("SubLevel mining commit failed for {} at {}", session.reference,
-                    session.local, failure);
-        }
-        if (completed[0] || storage.blockState(plot, session.local) != blockState) {
-            closeMenusFor(session.server, session.subLevel.id(), session.local);
-            runtime.refreshGeometry(session.subLevel.id());
-        }
-        if (actor.connection != null) {
-            actor.connection.send(actor.getInventory().createInventoryUpdatePacket(
-                    actor.getInventory().getSelectedSlot()));
-            actor.inventoryMenu.broadcastChanges();
-        }
-        return terminalReceipt(session, completed[0] ? MiningStatus.COMPLETED : MiningStatus.REJECTED);
-    }
-
-    private void destroyBlock(Session session, StructureHit hit, BlockState state,
-                              @Nullable BlockEntity blockEntity) {
+    private MiningReceipt finishMining(Session session, StructureHit validated) {
         var actor = session.actor;
+        var runtime = session.runtime;
+        var storage = runtime.storage();
+        var body = session.subLevel;
+        var position = storage.worldPosition(body.plot(), session.local);
+        var level = storage.level();
+        var handle = SubLevelQueries.resolve(session.server, session.reference).orElse(null);
+        if (handle == null || level.getBlockState(position) != session.before.state())
+            return terminalReceipt(session, MiningStatus.REJECTED);
+        var edit = new SubLevelEdit(runtime, body, actor, validated, InteractionHand.MAIN_HAND);
+        boolean completed = false;
+        try {
+            completed = StructureContexts.call(handle, context -> edit.call(() -> {
+                if (!actor.getAbilities().instabuild && session.progressTicks > 1
+                        && CommonHooks.onLeftClickBlock(actor, position, validated.localFace(),
+                        ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK).isCanceled()) return false;
+                var event = new StructureMiningEvent(actor, validated, context, StructureMiningEvent.Phase.FINISH,
+                        session.before, actor.getMainHandItem());
+                if (NeoForge.EVENT_BUS.post(event).isCanceled() || session.mustStop(actor)
+                        || level.getBlockState(position) != session.before.state()
+                        || body.geometryRevision() != validated.geometryRevision()) return false;
+                return destroyBlock(session, validated, position);
+            }));
+        } catch (RuntimeException failure) {
+            AcademyCraft.LOGGER.error("SubLevel mining commit failed for {} at {}", session.reference, session.local, failure);
+        }
+        if (level.getBlockState(position) != session.before.state())
+            closeMenusFor(session.server, body.id(), session.local);
+        edit.finish(completed);
+        actor.inventoryMenu.broadcastChanges();
+        return terminalReceipt(session, completed ? MiningStatus.COMPLETED : MiningStatus.REJECTED);
+    }
+
+    private boolean destroyBlock(Session session, StructureHit hit, BlockPos position) {
         var storage = session.runtime.storage();
         var level = storage.level();
-        var position = storage.worldPosition(session.subLevel.plot(), session.local);
         var origin = storage.worldPosition(session.subLevel.plot(), BlockPos.ZERO);
         var bounds = session.subLevel.localBounds().move(origin.getX(), 0, origin.getZ()).inflate(2);
-        var tool = actor.getMainHandItem();
-        var toolBefore = tool.copy();
-        // Keep vanilla callbacks, global loot modifiers and BlockDropsEvent in one scoped path.
-        // Container contents and XP created by callbacks are captured too, then moved exactly once.
         var drops = NativeStructureBreakDrops.open(session.host, level, hit, session.before,
-                blockEntity, origin, bounds);
+                session.blockEntity, origin, bounds);
         try (drops) {
-            var block = state.getBlock();
-            var adjusted = block.playerWillDestroy(level, position, state, actor);
-            if (level.getBlockState(position) != state || level.getBlockEntity(position) != blockEntity
-                    || actor.getMainHandItem() != tool || session.mustStop(actor)
-                    || validateTarget(actor, session.observation) == null) {
-                throw new IllegalStateException("SubLevel mining target changed during will-destroy callbacks");
-            }
-            boolean harvest = !actor.preventsBlockDrops() && adjusted.canHarvestBlock(level, position, actor);
-            if (level.getBlockState(position) != state || level.getBlockEntity(position) != blockEntity
-                    || actor.getMainHandItem() != tool || session.mustStop(actor)
-                    || validateTarget(actor, session.observation) == null) {
-                throw new IllegalStateException("SubLevel mining target changed during harvest callbacks");
-            }
-            if (!actor.hasInfiniteMaterials()) tool.mineBlock(level, adjusted, position, actor);
-            var expectedWear = toolBefore.copy();
-            // setDamageValue also adds a DAMAGE component to seeds/blocks. Such items never
-            // wear, and adding that component makes an unchanged held stack fail equality.
-            if (expectedWear.isDamageableItem()) expectedWear.setDamageValue(tool.getDamageValue());
-            if (level.getBlockState(position) != state || level.getBlockEntity(position) != blockEntity
-                    || actor.level() != session.host || actor.isRemoved() || !actor.isAlive()
-                    || actor.gameMode.getGameModeForPlayer() != session.gameType
-                    || actor.getInventory().getSelectedSlot() != session.slot
-                    || actor.getMainHandItem() != tool || !tool.isEmpty() && !ItemStack.matches(tool, expectedWear)
-                    || hostDenies(actor, hit.pose(), session.local)
-                    || validateTarget(actor, session.observation) == null) {
-                throw new IllegalStateException("SubLevel mining target changed during tool callbacks");
-            }
-            if (!adjusted.onDestroyedByPlayer(level, position, actor, toolBefore, harvest,
-                    level.getFluidState(position))) {
-                throw new IllegalStateException("SubLevel mining removal was refused");
-            }
-            var replacement = level.getBlockState(position);
-            if (!replacement.isAir() && !(replacement.getBlock() instanceof LiquidBlock)) {
-                throw new IllegalStateException("SubLevel mining callback did not remove the solid block");
-            }
-            block.destroy(level, position, adjusted);
-            if (harvest) block.playerDestroy(level, actor, position, adjusted, blockEntity, toolBefore);
+            var actor = session.actor;
+            if (!actor.gameMode.destroyBlock(position) || level.getBlockState(position) == session.before.state())
+                return false;
             SubLevelDetachedContents.dropIfMassless(session.runtime, session.subLevel, actor);
-            if (!actor.hasInfiniteMaterials() && tool.isEmpty() && !toolBefore.isEmpty()) {
-                EventHooks.onPlayerDestroyItem(actor, toolBefore, InteractionHand.MAIN_HAND);
-            }
             drops.publish();
-            var center = hit.pose().localToWorldPoint(Vec3.atCenterOf(session.local));
-            var sound = adjusted.getSoundType(level, position, actor);
-            session.host.playSound(null, center.x, center.y, center.z, sound.getBreakSound(),
-                    SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F,
-                    sound.getPitch() * 0.8F);
-            session.host.sendParticles(new BlockParticleOption(
-                            ParticleTypes.BLOCK, adjusted),
-                    center.x, center.y, center.z, 24, 0.25, 0.25, 0.25, 0.05);
+            return true;
         } catch (RuntimeException | Error failure) {
             SubLevelMiningRecovery.retain(session.server, drops, failure);
             throw failure;
         }
     }
 
-    private @Nullable StructureHit validateTarget(ServerPlayer actor, @Nullable StructureHit observation) {
+    private @Nullable StructureHit validateTarget(@Nullable ServerPlayer actor, @Nullable StructureHit observation) {
         if (actor == null || observation == null) return null;
         if (ServerHost.isOffServerThread(actor.level())) return null;
         var host = actor.level();
@@ -570,56 +477,21 @@ public final class SubLevelInteractionController implements StructureInteraction
         var state = runtime.storage().blockState(subLevel.plot(), local);
         if (state.isAir()) return null;
         var pose = subLevel.pose();
-        var center = pose.localToWorldPoint(Vec3.atCenterOf(local));
-        var eye = actor.getEyePosition();
-        double reach = actor.blockInteractionRange() + 1.25;
-        if (!Double.isFinite(reach) || reach <= 0 || eye.distanceToSqr(center) > reach * reach) return null;
-        var clip = host.clip(new ClipContext(eye, center, ClipContext.Block.OUTLINE,
-                ClipContext.Fluid.NONE, actor));
-        if (clip.getType() == HitResult.Type.BLOCK
-                && eye.distanceToSqr(clip.getLocation()) < eye.distanceToSqr(center) - 0.05) return null;
-        if (hostDenies(actor, pose, local)) return null;
-        // The structure's own cells occlude a hidden target; host blocks were already clipped above.
-        var localEye = pose.worldToLocalPoint(eye);
-        var structureClip = runtime.view(id).clip(new ClipContext(localEye, Vec3.atCenterOf(local),
-                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE,
-                CollisionContext.empty()));
-        if (structureClip.getType() == HitResult.Type.BLOCK && !structureClip.getBlockPos().equals(local)) {
-            return null;
-        }
         var localPoint = observation.localPoint();
         if (!new AABB(local).inflate(0.75).contains(localPoint)) return null;
         var worldPoint = pose.localToWorldPoint(localPoint);
-        return new StructureHit(new SpaceBlockRef(reference, local), observation.runtimeId(),
-                subLevel.geometryRevision(), pose, observation.localFace(), localPoint, worldPoint, observation.inside());
-    }
-
-    private boolean hostDenies(ServerPlayer actor, StructurePose pose, BlockPos local) {
-        var bounds = BlockStructureOrientedBox.transform(
-                new AABB(local), pose).bounds();
-        if (bounds.minX < -30_000_000 || bounds.maxX > 30_000_000
-                || bounds.minZ < -30_000_000 || bounds.maxZ > 30_000_000) return true;
-        var host = actor.level();
-        int minX = (int) Math.floor(bounds.minX), minY = (int) Math.floor(bounds.minY), minZ = (int) Math.floor(bounds.minZ);
-        int maxX = (int) Math.floor(Math.nextDown(bounds.maxX));
-        int maxY = (int) Math.floor(Math.nextDown(bounds.maxY));
-        int maxZ = (int) Math.floor(Math.nextDown(bounds.maxZ));
-        if ((long) (maxX - minX + 1) * (maxY - minY + 1) * (maxZ - minZ + 1) > MAX_HOST_CELLS) return true;
-        for (var cell : BlockPos.betweenClosed(minX, minY, minZ, maxX, maxY, maxZ)) {
-            if (host.isOutsideBuildHeight(cell) || !hasChunkAt(host, cell)
-                    || !host.getWorldBorder().isWithinBounds(cell) || !host.mayInteract(actor, cell)) return true;
-        }
-        return false;
-    }
-
-    private boolean entityBlocksPlacement(ServerPlayer actor, StructurePose pose, BlockPos local) {
-        var bounds = BlockStructureOrientedBox.transform(
-                new AABB(local), pose).bounds().inflate(1.0E-4);
-        for (var entity : actor.level().getEntities(actor, bounds)) {
-            if (entity.isSpectator() || entity.isRemoved()) continue;
-            if (entity.getBoundingBox().intersects(bounds)) return true;
-        }
-        return false;
+        var eye = actor.getEyePosition();
+        double reach = actor.blockInteractionRange() + 0.5;
+        if (!Double.isFinite(reach) || reach <= 0 || eye.distanceToSqr(worldPoint) > reach * reach) return null;
+        var position = runtime.storage().worldPosition(subLevel.plot(), local);
+        if (SubLevelEdit.hostDenies(actor, pose, local) || PayloadIsolation.denied(runtime.storage().level(), position)
+                || !runtime.storage().level().mayInteract(actor, position)) return null;
+        var end = worldPoint.add(worldPoint.subtract(eye).normalize().scale(0.002));
+        var actual = SubLevelQueries.raycast(host, eye, end, ClipContext.Block.OUTLINE, CollisionContext.of(actor)).orElse(null);
+        if (actual == null || !actual.block().equals(observation.block()) || !actual.runtimeId().equals(observation.runtimeId())
+                || actual.localFace() != observation.localFace() || actual.localPoint().distanceToSqr(localPoint) > 1.0 / 4096)
+            return null;
+        return actual;
     }
 
     private void publish(Session session, MiningStatus status, @Nullable Feedback feedback) {
@@ -627,7 +499,15 @@ public final class SubLevelInteractionController implements StructureInteraction
         var receipt = new MiningReceipt(session.requestId, sequence, session.target(), status,
                 (float) Math.clamp(session.progress, 0.0, 1.0), status == MiningStatus.PROGRESS
                 || status == MiningStatus.STARTED ? session.stage : -1, session.detail);
-        if (feedback == null) return;
+        if (feedback == null) {
+            for (var observer : session.observers) {
+                if (observer.level() == session.host)
+                    SubLevelServer.publishMining(observer, session.actor.getUUID(), receipt);
+            }
+            session.observers.clear();
+            return;
+        }
+        session.lastPublished = session.server.getTickCount();
         var recipients = recipients(session);
         for (var recipient : recipients) feedback.mining(recipient, session.actor.getUUID(), receipt);
         if (status != MiningStatus.STARTED && status != MiningStatus.PROGRESS) session.observers.clear();
@@ -668,7 +548,6 @@ public final class SubLevelInteractionController implements StructureInteraction
         closeMenu(session.actor, state);
     }
 
-    /** Closes every menu bound to one removed cell (null local = the whole structure). */
     private void closeMenusFor(MinecraftServer server, SubLevelId id, @Nullable BlockPos local) {
         var state = servers.get(server);
         if (state == null) return;
@@ -686,7 +565,9 @@ public final class SubLevelInteractionController implements StructureInteraction
             state.menus.remove(actor);
             return;
         }
-        state.menus.put(actor, new OpenMenu(id, local, actor.containerMenu));
+        var runtime = SubLevelServer.runtime(actor.level()).orElseThrow();
+        var body = runtime.get(id).orElseThrow();
+        state.menus.put(actor, new OpenMenu(id, local, runtime.storage().worldPosition(body.plot(), local), actor.containerMenu));
     }
 
     private void closeMenu(ServerPlayer actor, ServerSessions state) {
@@ -705,38 +586,17 @@ public final class SubLevelInteractionController implements StructureInteraction
                 (float) Math.clamp(session.progress, 0.0, 1.0), -1, status.name().toLowerCase(Locale.ROOT));
     }
 
-    private static MiningReceipt rejected(long requestId, String detail) {
-        return new MiningReceipt(Math.max(0, requestId), 0, null, MiningStatus.REJECTED, 0, -1, detail);
-    }
-
-    private static ActionReceipt actionRejected(long requestId, String detail) {
-        return new ActionReceipt(Math.max(0, requestId), null, ActionStatus.REJECTED, List.of(), false, false, detail);
-    }
-
-    private static Target target(StructureHit hit) {
-        return new Target(hit.block(), hit.runtimeId(), hit.geometryRevision());
-    }
-
     private ServerSessions servers(MinecraftServer server) {
         return servers.computeIfAbsent(server, ignored -> new ServerSessions());
     }
 
-    private static void requireActor(ServerPlayer actor) {
-        Objects.requireNonNull(actor, "actor");
-        var server = actor.level().getServer();
-        if (server == null || !server.isSameThread()) {
-            throw new IllegalStateException("SubLevel interactions require the owning server thread");
-        }
-    }
-
-    /** Server-owned session state; never persisted and dropped with its server. */
     private static final class ServerSessions {
         private final Map<ServerPlayer, Session> active = new IdentityHashMap<>();
         private final Map<ServerPlayer, Long> highest = new IdentityHashMap<>();
         private final Map<ServerPlayer, OpenMenu> menus = new IdentityHashMap<>();
     }
 
-    private record OpenMenu(SubLevelId id, BlockPos local, AbstractContainerMenu menu) {
+    private record OpenMenu(SubLevelId id, BlockPos local, BlockPos position, AbstractContainerMenu menu) {
     }
 
     private static final class Session {
@@ -756,10 +616,11 @@ public final class SubLevelInteractionController implements StructureInteraction
         private final GameType gameType;
         private final Set<ServerPlayer> observers = Collections.newSetFromMap(new IdentityHashMap<>());
         private StructureHit observation;
+        private int progressTicks;
         private double progress;
         private int stage;
         private long lastHoldTick;
-        private final long lastPublished;
+        private long lastPublished;
         private long sequence;
         private boolean finished;
         private String detail = "";
@@ -803,7 +664,7 @@ public final class SubLevelInteractionController implements StructureInteraction
                     || actor.containerMenu != actor.inventoryMenu || actor.isUsingItem()
                     || actor.gameMode.getGameModeForPlayer() != gameType
                     || actor.getInventory().getSelectedSlot() != slot
-                    || !ItemStack.matches(actor.getMainHandItem(), tool)) {
+                    || !SubLevelMiningRules.sameTool(actor.getMainHandItem(), tool)) {
                 return true;
             }
             var entry = SubLevelServer.runtime(host).orElse(null);
@@ -815,19 +676,20 @@ public final class SubLevelInteractionController implements StructureInteraction
             var state = storage.blockState(subLevel.plot(), local);
             var entity = storage.blockEntity(subLevel.plot(), local);
             return entity != blockEntity
-                    || !SubLevelMiningRules.canMine(actor, plotLevel, plotPosition, state, entity)
-                    || !SubLevelMiningRules.sameTool(actor.getMainHandItem(), tool);
+                    || !SubLevelMiningRules.canMine(actor, plotLevel, plotPosition, state, entity);
         }
 
         private boolean mismatches(ServerPlayer actor, StructureHit validated, SubLevelRuntime current) {
-            if (!validated.block().equals(observation.block())
+            if (current != runtime || !validated.block().localPosition().equals(local)
+                    || !validated.block().equals(observation.block())
                     || !validated.runtimeId().equals(observation.runtimeId())
                     || !validated.block().structure().equals(reference)) return true;
             var storage = current.storage();
             var plotPosition = storage.worldPosition(subLevel.plot(), local);
             var entity = storage.blockEntity(subLevel.plot(), local);
             var state = storage.blockState(subLevel.plot(), local);
-            return entity != blockEntity || !SubLevelMiningRules.canMine(actor, storage.level(), plotPosition, state, entity);
+            return state != before.state() || entity != blockEntity
+                    || !SubLevelMiningRules.canMine(actor, storage.level(), plotPosition, state, entity);
         }
     }
 }

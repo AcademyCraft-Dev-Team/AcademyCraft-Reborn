@@ -1,25 +1,20 @@
 package org.academy.internal.common.ability.accelerator.skills.lv5.wing;
 
+import org.misaka.api.common.network.packet.Clientbound;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
 import org.academy.internal.client.render.vfx.WhiteWingVfxClient;
-import org.academy.internal.common.network.PacketTypes;
 import org.misaka.MisakaNetworkClient;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.UUID;
 
 /** Identity and generation protect against late packets and entity-id reuse. Geometry is server clipped. */
-@PacketTarget(ThreadType.CLIENT)
-public final class WhiteWingStatePacket extends Packet<ClientPacketListener, WhiteWingStatePacket> {
+
+public final class WhiteWingStatePacket implements Clientbound {
     public static final int MAX_VISUAL_TARGETS = 256;
     private static final StreamCodec<ByteBuf, List<Integer>> TARGETS_CODEC =
             ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(MAX_VISUAL_TARGETS));
@@ -47,9 +42,6 @@ public final class WhiteWingStatePacket extends Packet<ClientPacketListener, Whi
         buf.writeDouble(value.x); buf.writeDouble(value.y); buf.writeDouble(value.z);
     }
     private static Vec3 readVec(ByteBuf buf) { return new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()); }
-    @Override public PacketType<ClientPacketListener, WhiteWingStatePacket> getPacketType() {
-        return PacketTypes.WHITE_WING_STATE.get();
-    }
     public static void initClient() { MisakaNetworkClient.NETWORK_MANAGER.register(Client.class); }
     public static final class Client {
         @SubscribePacket public static void receive(WhiteWingStatePacket packet) { WhiteWingVfxClient.receive(packet.state); }

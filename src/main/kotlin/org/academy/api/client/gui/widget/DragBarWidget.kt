@@ -1,5 +1,7 @@
 package org.academy.api.client.gui.widget
 
+import com.mojang.blaze3d.platform.InputConstants
+
 import org.academy.api.client.gui.event.MouseEvent
 import org.academy.api.client.gui.layout.Orientation
 
@@ -28,15 +30,21 @@ abstract class DragBarWidget(protected val orientation: Orientation) : AbstractW
 
     fun getDragBarOrientation(): Orientation = orientation
 
-    protected fun getMouseRelative(mouseX: Float, mouseY: Float): Float {
-        return if (orientation == Orientation.HORIZONTAL) (mouseX - getAbsoluteX()) else (mouseY - getAbsoluteY())
+    private fun updateFromPointer(event: MouseEvent) {
+        val point = localPointer(event.x, event.y) ?: return
+        updateTargetFromMouse(if (orientation == Orientation.HORIZONTAL) point.x.toFloat() else point.y.toFloat())
+    }
+
+    internal override fun cancelPointer() {
+        isDragging = false
+        super.cancelPointer()
     }
 
     override fun onMousePressed(event: MouseEvent) {
-        if (isMouseOver(event.x, event.y) && event.button == 0) {
+        if (isMouseOver(event.x, event.y) && event.button == InputConstants.MOUSE_BUTTON_LEFT) {
             isDragging = true
-            dragOffset = this.thumbSize / 2f
-            updateTargetFromMouse(getMouseRelative(event.x.toFloat(), event.y.toFloat()))
+            dragOffset = thumbSize / 2f
+            updateFromPointer(event)
             event.consume()
         }
     }
@@ -47,8 +55,8 @@ abstract class DragBarWidget(protected val orientation: Orientation) : AbstractW
     }
 
     override fun onMouseDragged(event: MouseEvent) {
-        if (isDragging && event.button == 0) {
-            updateTargetFromMouse(getMouseRelative(event.x.toFloat(), event.y.toFloat()))
+        if (isDragging && event.button == InputConstants.MOUSE_BUTTON_LEFT) {
+            updateFromPointer(event)
             event.consume()
         }
     }
@@ -70,8 +78,8 @@ abstract class DragBarWidget(protected val orientation: Orientation) : AbstractW
     }
 
     fun setShowBackground(show: Boolean): DragBarWidget {
-        if (this.isShowBackground != show) {
-            this.isShowBackground = show
+        if (isShowBackground != show) {
+            isShowBackground = show
             invalidate()
         }
         return this

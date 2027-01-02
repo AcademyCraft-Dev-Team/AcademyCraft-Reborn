@@ -1,5 +1,6 @@
 package org.academy.internal.client.validation;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.BlockPos;
@@ -152,8 +153,7 @@ public final class SubLevelGroundSmoke {
                 case 6 -> {
                     if (age < 4) return;
                     var packet = KineticThrow.ReleasePacket.INSTANCE;
-                    packet.setPacketListener(player.connection);
-                    KineticThrow.Server.handleRelease(packet);
+                    KineticThrow.Server.handleRelease(packet, new ServerReceiveContext(player.connection));
                     require(VectorStructureService.diagnostic(player).isPresent(), "real charge/release did not capture");
                     advance();
                 }
@@ -187,8 +187,7 @@ public final class SubLevelGroundSmoke {
                     require(hoverLaunchDirection.dot(hoverLaunchCenter.subtract(player.getEyePosition()).normalize()) < -0.5,
                             "player must face away from own hovering structure before H");
                     var packet = KineticThrow.PressPacket.INSTANCE;
-                    packet.setPacketListener(player.connection);
-                    KineticThrow.Server.handlePress(packet);
+                    KineticThrow.Server.handlePress(packet, new ServerReceiveContext(player.connection));
                     var diagnostic = VectorStructureService.diagnostic(player).orElseThrow();
                     require(diagnostic.flying() && hovering.equals(diagnostic.reference()),
                             "back-facing H did not throw own hovering structure");
@@ -396,8 +395,7 @@ public final class SubLevelGroundSmoke {
         require(ray.filter(hit -> hit.block().structure().equals(target.reference())).isPresent(),
                 "H view missed ground structure: " + ray);
         var packet = KineticThrow.PressPacket.INSTANCE;
-        packet.setPacketListener(player.connection);
-        KineticThrow.Server.handlePress(packet);
+        KineticThrow.Server.handlePress(packet, new ServerReceiveContext(player.connection));
         var diagnostic = VectorStructureService.diagnostic(player).orElseThrow();
         require(diagnostic.flying() && target.reference().equals(diagnostic.reference()), "H did not launch target: " + diagnostic);
         var motion = StructureDynamics.motion(player.level(), target.reference()).orElseThrow();
@@ -474,8 +472,7 @@ public final class SubLevelGroundSmoke {
         require(StructureQueries.raycast(player.level(), eye, eye.add(player.getLookAngle().scale(24))).isEmpty(),
                 "charge view unexpectedly intersects an existing structure");
         var packet = KineticThrow.PressPacket.INSTANCE;
-        packet.setPacketListener(player.connection);
-        KineticThrow.Server.handlePress(packet);
+        KineticThrow.Server.handlePress(packet, new ServerReceiveContext(player.connection));
     }
 
     private static void verifyHover(ServerPlayer player) {

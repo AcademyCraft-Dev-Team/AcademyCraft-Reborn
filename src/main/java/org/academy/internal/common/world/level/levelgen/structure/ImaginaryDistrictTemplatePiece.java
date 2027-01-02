@@ -42,7 +42,7 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
     private final BlockPos origin;
     private final long seed;
     private final ImaginaryDistrictLayout.Plan plan;
-    private volatile @Nullable Optional<Map<ChunkPos, Slice>> slices;
+    private volatile @Nullable Map<ChunkPos, Slice> slices;
 
     ImaginaryDistrictTemplatePiece(BlockPos origin, long seed, ImaginaryDistrictLayout.Plan plan) {
         super(ImaginaryDistrictStructures.TEMPLATE_PIECE.get(), 0, bounds(plan));
@@ -92,7 +92,7 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
         var chunk = level.getChunk(chunkPos.x(), chunkPos.z());
         if (chunk.getPersistedStatus().isOrAfter(ChunkStatus.FULL)
                 || chunk.hasData(AttachmentTypes.IMAGINARY_DISTRICT_FRAGMENT)) return;
-        var slice = slices(level).map(all -> all.get(chunkPos)).orElse(null);
+        var slice = slices(level).get(chunkPos);
         if (slice == null) return;
         for (var pos : slice.excavation) {
             var state = level.getBlockState(pos);
@@ -133,15 +133,16 @@ final class ImaginaryDistrictTemplatePiece extends StructurePiece {
         }
     }
 
-    private Optional<Map<ChunkPos, Slice>> slices(WorldGenLevel level) {
+    private Map<ChunkPos, Slice> slices(WorldGenLevel level) {
         var result = slices;
         if (result != null) return result;
         synchronized (this) {
             result = slices;
             if (result == null) {
-                result = prepare(level);
+                var prepared = prepare(level);
+                result = prepared.orElseGet(Map::of);
                 slices = result;
-                if (result.isEmpty()) AcademyCraft.LOGGER.warn("Unable to load Imaginary District templates at {}", origin);
+                if (prepared.isEmpty()) AcademyCraft.LOGGER.warn("Unable to load Imaginary District templates at {}", origin);
             }
             return result;
         }

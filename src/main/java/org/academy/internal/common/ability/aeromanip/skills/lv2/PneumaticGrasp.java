@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.aeromanip.skills.lv2;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
@@ -8,7 +10,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
@@ -55,17 +56,12 @@ import org.academy.internal.common.ability.aeromanip.config.AeromanipConfig;
 import org.academy.internal.common.ability.aeromanip.targeting.AeromanipTargeting;
 import org.academy.internal.common.ability.aeromanip.vfx.AeromanipVfx;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.server.ability.AeromanipResourceManager;
 import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 import java.util.Map;
@@ -166,8 +162,8 @@ public final class PneumaticGrasp extends Skill {
         private static final Map<ServerPlayer, Context> ACTIVE = new WeakHashMap<>();
 
         @SubscribePacket
-        public static void handle(StartPacket packet) {
-            start(packet.getPacketListener().getPlayer());
+        public static void handle(StartPacket packet, ServerReceiveContext received) {
+            start(received.player());
         }
 
         /** Same server-owned entry point used by the skill packet; it grants no extra capability. */
@@ -182,8 +178,8 @@ public final class PneumaticGrasp extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(StopPacket packet) {
-            stop(packet.getPacketListener().getPlayer());
+        public static void handle(StopPacket packet, ServerReceiveContext received) {
+            stop(received.player());
         }
 
         public static void stop(ServerPlayer player) {
@@ -193,8 +189,8 @@ public final class PneumaticGrasp extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(AdjustDistancePacket packet) {
-            adjustDistance(packet.getPacketListener().getPlayer(), packet.steps());
+        public static void handle(AdjustDistancePacket packet, ServerReceiveContext received) {
+            adjustDistance(received.player(), packet.steps());
         }
 
         public static void adjustDistance(ServerPlayer player, int steps) {
@@ -582,36 +578,23 @@ public final class PneumaticGrasp extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.PNEUMATIC_GRASP_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StopPacket extends Packet<ServerGamePacketListenerImpl, StopPacket> {
+    public static final class StopPacket implements Serverbound {
         public static final StopPacket INSTANCE = new StopPacket();
         public static final StreamCodec<ByteBuf, StopPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StopPacket() {
         }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
-            return PacketTypes.PNEUMATIC_GRASP_STOP.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class AdjustDistancePacket extends Packet<ServerGamePacketListenerImpl, AdjustDistancePacket> {
+    public static final class AdjustDistancePacket implements Serverbound {
         public static final StreamCodec<ByteBuf, AdjustDistancePacket> CODEC = ByteBufCodecs.VAR_INT.map(
                 AdjustDistancePacket::new, AdjustDistancePacket::steps);
         private final int steps;
@@ -622,11 +605,6 @@ public final class PneumaticGrasp extends Skill {
 
         public int steps() {
             return steps;
-        }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, AdjustDistancePacket> getPacketType() {
-            return PacketTypes.PNEUMATIC_GRASP_ADJUST_DISTANCE.get();
         }
     }
 }

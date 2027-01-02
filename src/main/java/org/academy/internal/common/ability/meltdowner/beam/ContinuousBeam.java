@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.vfx.SkillVfxState;
 import org.academy.internal.common.world.entity.EntityTypes;
 import org.academy.internal.common.world.entity.skill.HighSpeedElectronBeam;
 import org.jspecify.annotations.Nullable;
@@ -41,21 +42,27 @@ public final class ContinuousBeam {
     }
 
     public static boolean follow(ServerPlayer player, HighSpeedElectronBeam beam, float length) {
-        return follow(player, beam, length, 0.0f);
+        return follow(player, beam, length, new SkillVfxState.BeamAnchor(player.getUUID(), 0, 0.3f, 0, 0));
+    }
+
+    public static boolean followFromEye(ServerPlayer player, HighSpeedElectronBeam beam, float length) {
+        return follow(player, beam, length, new SkillVfxState.BeamAnchor(player.getUUID(), 0, 0, 0, 0));
     }
 
     public static boolean followFromMainHand(ServerPlayer player, HighSpeedElectronBeam beam,
                                              float length, float forwardOffset) {
-        if (!follow(player, beam, length, Math.max(0.0f, forwardOffset))) return false;
+        var anchor = new SkillVfxState.BeamAnchor(player.getUUID(), Math.max(0, forwardOffset),
+                0.3f, mainHandVisualSideOffset(player), length);
+        if (!follow(player, beam, length, anchor)) return false;
         var origin = beam.position();
         var right = Vec3.directionFromRotation(0, player.getYRot()).cross(new Vec3(0, 1, 0));
-        var muzzle = origin.add(right.scale(mainHandVisualSideOffset(player)));
+        var muzzle = origin.add(right.scale(anchor.side()));
         var axis = origin.add(player.getLookAngle().scale(length)).subtract(muzzle);
         beam.setVisualSideOffset(0);
         beam.setPos(muzzle);
-        beam.setYRot((float)Math.toDegrees(Math.atan2(-axis.x, axis.z)));
-        beam.setXRot((float)Math.toDegrees(-Math.atan2(axis.y, axis.horizontalDistance())));
-        beam.setBeamLength((float)axis.length());
+        beam.setYRot((float) Math.toDegrees(Math.atan2(-axis.x, axis.z)));
+        beam.setXRot((float) Math.toDegrees(-Math.atan2(axis.y, axis.horizontalDistance())));
+        beam.setBeamLength((float) axis.length());
         return true;
     }
 
@@ -71,9 +78,10 @@ public final class ContinuousBeam {
     }
 
     private static boolean follow(ServerPlayer player, @Nullable HighSpeedElectronBeam beam,
-                                  float length, float forwardOffset) {
+                                  float length, SkillVfxState.BeamAnchor anchor) {
         if (beam == null || beam.isRemoved() || beam.level() != player.level()) return false;
-        beam.setPos(mainHandOrigin(player, forwardOffset));
+        if (beam.isContinuous()) beam.setVisualAnchor(anchor);
+        beam.setPos(anchor.drop() == 0 ? player.getEyePosition() : mainHandOrigin(player, anchor.forward()));
         beam.setYRot(player.getYRot());
         beam.setXRot(player.getXRot());
         beam.setBeamLength(length);

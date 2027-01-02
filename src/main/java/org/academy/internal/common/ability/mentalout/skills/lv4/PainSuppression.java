@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.mentalout.skills.lv4;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
@@ -15,7 +17,6 @@ import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.sounds.SoundEvents;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -42,15 +43,10 @@ import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.mentalout.skills.lv2.SensoryDistortion;
-import org.academy.internal.common.network.PacketTypes;
 import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.Collections;
 import java.util.List;
@@ -141,9 +137,9 @@ public final class PainSuppression extends Skill {
         private Server() {}
 
         @SubscribePacket
-        public static void handle(TogglePacket packet) {
-            setActive(packet.getPacketListener().getPlayer(), !Skills.PAIN_SUPPRESSION.get()
-                    .isEnabled(packet.getPacketListener().getPlayer()));
+        public static void handle(TogglePacket packet, ServerReceiveContext received) {
+            setActive(received.player(), !Skills.PAIN_SUPPRESSION.get()
+                    .isEnabled(received.player()));
         }
 
         /** Server-authoritative entry shared by the key binding and future precision operations. */
@@ -236,16 +232,10 @@ public final class PainSuppression extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private TogglePacket() {}
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.PAIN_SUPPRESSION_TOGGLE.get();
-        }
     }
 }

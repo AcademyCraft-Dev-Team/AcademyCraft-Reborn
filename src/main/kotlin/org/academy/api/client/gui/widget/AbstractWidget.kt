@@ -1,16 +1,28 @@
 package org.academy.api.client.gui.widget
 
+import org.academy.api.client.gui.event.ScrollEvent
 import com.mojang.math.Axis
+import org.academy.AcademyCraft
+import org.academy.internal.client.gui.UiFailures
 import org.academy.api.client.gui.animation.Animator
 import org.academy.api.client.gui.animation.AnimatorListener
 import org.academy.api.client.gui.animation.StateListAnimator
 import org.academy.api.client.gui.animation.ValueAnimator
+import org.academy.api.client.gui.drawable.ColorDrawable
 import org.academy.api.client.gui.drawable.Drawable
+import org.academy.api.client.gui.drawable.StateListDrawable
 import org.academy.api.client.gui.event.*
 import org.academy.api.client.gui.frame.UiFrame
+import org.academy.api.client.gui.frame.UiSampleWindow
 import org.academy.api.client.gui.layout.MeasureSpec
 import org.academy.api.client.gui.layout.SizeMode
 import org.academy.api.client.gui.render.Canvas
+import org.academy.api.client.gui.render.LocalDrawing
+import org.academy.api.client.gui.render.RenderMode
+import org.academy.api.client.gui.text.shape.ShapingCache
+import org.joml.Matrix3x2d
+import org.joml.Vector2d
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.min
 
 abstract class AbstractWidget : Widget {
@@ -64,12 +76,67 @@ abstract class AbstractWidget : Widget {
         }
 
     override var translationX: Float = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyPlacementChanged()
+        }
     override var translationY: Float = 0f
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyPlacementChanged()
+        }
     override var scaleX: Float = 1.0f
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyPlacementChanged()
+        }
     override var scaleY: Float = 1.0f
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyPlacementChanged()
+        }
+    override var revealX: Float = 1f
+        set(value) {
+            require(value.isFinite())
+            val next = value.coerceIn(0f, 1f)
+            if (field == next) return
+            field = next
+            notifyPlacementChanged()
+        }
+    override var revealY: Float = 1f
+        set(value) {
+            require(value.isFinite())
+            val next = value.coerceIn(0f, 1f)
+            if (field == next) return
+            field = next
+            notifyPlacementChanged()
+        }
+    protected val hasRevealClip get() = revealX < 1f || revealY < 1f
+    private val revealLeft get() = (width - width * revealX) * originX.coerceIn(0f, 1f)
+    private val revealTop get() = (height - height * revealY) * originY.coerceIn(0f, 1f)
+
     override var rotation: Float = 0.0f
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyPlacementChanged()
+        }
     override var originX: Float = 0.5f
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyPlacementChanged()
+        }
     override var originY: Float = 0.5f
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyPlacementChanged()
+        }
     override var origin: Float
         get() = originX
         set(value) {
@@ -77,10 +144,19 @@ abstract class AbstractWidget : Widget {
             originY = value
         }
 
+    protected fun notifyPlacementChanged() {
+        renderGeneration++
+        (parent as? AbstractWidgetContainer)?.let {
+            it.markPlacementChanged()
+            it.onChildPlacementChanged()
+        }
+    }
+
     override var visibility: Widget.Visibility = Widget.Visibility.VISIBLE
         set(value) {
             if (field != value) {
                 field = value
+                if (value != Widget.Visibility.VISIBLE) cancelInput()
                 parent?.requestLayout()
                 invalidate()
             }
@@ -89,6 +165,7 @@ abstract class AbstractWidget : Widget {
     override var isEnabled: Boolean = true
         set(enabled) {
             field = enabled
+            if (!enabled) cancelInput()
             updateStateAnimator()
             invalidate()
         }
@@ -110,12 +187,19 @@ abstract class AbstractWidget : Widget {
         }
     override var isHovered: Boolean = false
         set(hovered) {
+            if (field == hovered) return
             field = hovered
             updateStateAnimator()
-            invalidate()
+            if (hoverAffectsDrawing) invalidate()
         }
+    protected open val hoverAffectsDrawing get() = true
     override var isClickable: Boolean = false
     override var alpha: Float = 1.0f
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyPlacementChanged()
+        }
     override var name: String = ""
 
     override var stateListAnimator: StateListAnimator? = null
@@ -151,13 +235,48 @@ abstract class AbstractWidget : Widget {
     protected var protectedIsPressed = false
     override val isPressed: Boolean get() = protectedIsPressed
     override var parent: WidgetContainer? = null
+        set(value) {
+            if (field !== value) {
+                rowCacheOwner?.remove(this)
+                mountGeneration++
+            }
+            field = value
+        }
 
     private var isAttached = false
+    internal val nodeId = nodeIds.incrementAndGet()
+    internal var mountGeneration = 0L
+        private set
+    internal var renderGeneration = 0L
+    private var attachListeners: MutableList<() -> Unit>? = null
     private val attachedAnimators: MutableList<Animator> = ArrayList()
     private val detachListeners: MutableList<() -> Unit> = ArrayList()
     private val postLayoutActions: MutableList<() -> Unit> = ArrayList()
+    private var ownRenderCache: LocalDrawing? = null
+    private var recordedBackground = 0L
+    private var recordedForeground = 0L
+    internal var rowCacheOwner: RowCacheBudget? = null
+
+    protected open val canRecordLocally get() = true
+    protected open val canReplayDrawing get() = true
+
+    private fun decorationKey(drawable: Drawable?): Long {
+        val active = if (drawable is StateListDrawable) drawable.resolve(this) else drawable
+        return when (active) {
+            null -> 0L
+            is ColorDrawable -> 1L + active.color.toUInt().toLong()
+            else -> -1L
+        }
+    }
+
+    internal open fun discardDrawing() {
+        ownRenderCache = null
+    }
+
+    internal val drawingBytes get() = ownRenderCache?.estimatedBytes ?: 0L
 
     private var frameUpdateCallback: (() -> Boolean)? = null
+    private var frameRegistration = 0L
     private var frameCancel: (() -> Unit)? = null
 
     fun setFrameUpdate(callback: () -> Boolean) {
@@ -168,6 +287,7 @@ abstract class AbstractWidget : Widget {
     }
 
     fun removeFrameUpdate() {
+        frameRegistration++
         frameCancel?.invoke()
         frameCancel = null
         frameUpdateCallback = null
@@ -175,19 +295,18 @@ abstract class AbstractWidget : Widget {
 
     private fun registerFrameCallback() {
         val callback = frameUpdateCallback ?: return
-        if (!isAttached) return
+        if (!isAttached || frameCancel != null) return
+        val generation = mountGeneration
+        val registration = frameRegistration
         frameCancel = UiFrame.post {
-            if (!isAttached) {
-                frameCancel = null
-                return@post
-            }
-            if (!callback()) removeFrameUpdate()
+            if (generation == mountGeneration && registration == frameRegistration) runFrameUpdate()
         }
     }
 
     fun runFrameUpdate() {
         val callback = frameUpdateCallback ?: return
-        if (!callback()) removeFrameUpdate()
+        val registration = frameRegistration
+        if (!callback() && registration == frameRegistration) removeFrameUpdate()
     }
 
     override var onLayoutComplete: ((Widget.WidgetLayoutInfo) -> Unit)? = null
@@ -197,18 +316,38 @@ abstract class AbstractWidget : Widget {
     }
 
     override var isRenderDirty: Boolean = true
+        set(value) {
+            field = value
+            if (value) {
+                renderGeneration++
+                parent?.onChildInvalidated(this)
+            }
+        }
 
     override var bypassRenderCache: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
 
-    private var isMeasureForced = true
+    protected var isMeasureForced = true
+        private set
+    private var measureGeneration = ShapingCache.generation
+    protected val fontMetricsChanged get() = measureGeneration != ShapingCache.generation
     private var isLayoutRequired = true
+    internal var layoutOrder = 0
     private var lastWidthMeasureSpec: MeasureSpec? = null
     private var lastHeightMeasureSpec: MeasureSpec? = null
 
-    private val measureCache: MutableMap<MeasureSpecPair, MeasuredSize> = HashMap()
+    private var unconstrainedSize: UnconstrainedSize? = null
 
-    private data class MeasureSpecPair(val width: MeasureSpec, val height: MeasureSpec)
-    private data class MeasuredSize(val width: Float, val height: Float)
+    private data class UnconstrainedSize(
+        val specWidth: Float,
+        val specHeight: Float,
+        val width: Float,
+        val height: Float
+    )
 
     protected var layoutFrameChanged = true
 
@@ -216,21 +355,74 @@ abstract class AbstractWidget : Widget {
 
     override fun invalidate() {
         isRenderDirty = true
-        parent?.onChildInvalidated(this)
     }
 
     override fun render(context: Canvas) {
-        if (!isVisible()) return
+        if (!isVisible() || revealX == 0f || revealY == 0f) return
 
         context.pose().pushPose()
-        applyTransform(context)
-
-        renderInternal(context)
-
-        context.pose().popPose()
+        context.alpha().push(alpha)
+        try {
+            applyTransform(context)
+            if (hasRevealClip) {
+                val left = revealLeft
+                val top = revealTop
+                context.clipRect(left, top, left + width * revealX, top + height * revealY)
+                try {
+                    if (!context.isClippedOut()) renderPlaced(context)
+                } finally {
+                    context.disableScissor()
+                }
+            } else {
+                renderPlaced(context)
+            }
+        } finally {
+            context.alpha().pop()
+            context.pose().popPose()
+        }
     }
 
+    protected open fun renderPlaced(context: Canvas) = renderInternal(context)
+
+    internal open fun canReuseDrawing(
+        drawing: LocalDrawing,
+        backgroundKey: Long = decorationKey(background),
+        foregroundKey: Long = decorationKey(foreground)
+    ): Boolean = ownRenderCache === drawing && !isRenderDirty && canReplayDrawing && drawing.isValid &&
+            recordedBackground == backgroundKey && recordedForeground == foregroundKey
+
     protected open fun renderInternal(context: Canvas) {
+        val backgroundKey = decorationKey(background)
+        val foregroundKey = decorationKey(foreground)
+        if (AcademyCraft.DEBUG_UI || bypassRenderCache || context.mode == RenderMode.REFERENCE ||
+            !canRecordLocally || backgroundKey < 0 || foregroundKey < 0
+        ) {
+            context.requireRedraw()
+            ownRenderCache = null
+            context.pose().pushPose()
+            try {
+                drawLocal(context)
+            } finally {
+                context.pose().popPose()
+            }
+            return
+        }
+        val cache = ownRenderCache
+        if (cache != null && canReuseDrawing(cache, backgroundKey, foregroundKey)) {
+            context.replay(this, cache)
+            return
+        }
+        UiSampleWindow.count("ownRecordings", 1)
+        ownRenderCache = null
+        recordedBackground = backgroundKey
+        recordedForeground = foregroundKey
+        isRenderDirty = false
+        val drawing = context.recordLocal(::drawLocal)
+        if (drawing.ops.isNotEmpty() || this is WidgetContainer) ownRenderCache = drawing
+        context.replay(this, drawing)
+    }
+
+    protected open fun drawLocal(context: Canvas) {
         background?.draw(context, this)
         foreground?.draw(context, this)
     }
@@ -307,41 +499,73 @@ abstract class AbstractWidget : Widget {
     override fun measure(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
         if (visibility == Widget.Visibility.GONE) {
             setMeasuredDimension(0f, 0f)
+            lastWidthMeasureSpec = null
+            lastHeightMeasureSpec = null
             isMeasureForced = false
             return
+        }
+        val metricsChanged = fontMetricsChanged
+        if (metricsChanged) {
+            measureGeneration = ShapingCache.generation
+            unconstrainedSize = null
+            isMeasureForced = true
+            isRenderDirty = true
         }
         val force = isMeasureForced
         val specChanged = widthMeasureSpec != lastWidthMeasureSpec || heightMeasureSpec != lastHeightMeasureSpec
         isMeasureForced = false
 
         val widthMatches = widthMeasureSpec.mode == MeasureSpec.Mode.EXACTLY && widthMeasureSpec.size == measuredWidth
-        val heightMatches = heightMeasureSpec.mode == MeasureSpec.Mode.EXACTLY && heightMeasureSpec.size == measuredHeight
-        if (!force && widthMatches && heightMatches) {
-            lastWidthMeasureSpec = widthMeasureSpec
-            lastHeightMeasureSpec = heightMeasureSpec
-            return
-        }
-        if (!force && !specChanged) return
+        val heightMatches =
+            heightMeasureSpec.mode == MeasureSpec.Mode.EXACTLY && heightMeasureSpec.size == measuredHeight
+        if (!force && (!specChanged || widthMatches && heightMatches)) return
 
-        val cached = if (!force) measureCache[MeasureSpecPair(widthMeasureSpec, heightMeasureSpec)] else null
-        if (cached != null) {
+        val unconstrained = widthMeasureSpec.mode == MeasureSpec.Mode.UNSPECIFIED &&
+                heightMeasureSpec.mode == MeasureSpec.Mode.UNSPECIFIED && this !is WidgetContainer
+        val cached = unconstrainedSize
+        if (unconstrained && !force && cached != null &&
+            cached.specWidth == widthMeasureSpec.size && cached.specHeight == heightMeasureSpec.size
+        ) {
             setMeasuredDimension(cached.width, cached.height)
             lastWidthMeasureSpec = widthMeasureSpec
             lastHeightMeasureSpec = heightMeasureSpec
             return
         }
 
+        val reuseLayout = !specChanged && !metricsChanged && !isLayoutRequired
         isLayoutRequired = true
         lastWidthMeasureSpec = widthMeasureSpec
         lastHeightMeasureSpec = heightMeasureSpec
-        onMeasure(widthMeasureSpec, heightMeasureSpec)
-        if (widthMeasureSpec.mode == MeasureSpec.Mode.UNSPECIFIED &&
-            heightMeasureSpec.mode == MeasureSpec.Mode.UNSPECIFIED
-        ) {
-            measureCache[MeasureSpecPair(widthMeasureSpec, heightMeasureSpec)] =
-                MeasuredSize(measuredWidth, measuredHeight)
+        UiSampleWindow.count("widgetMeasures", 1)
+        performMeasure(widthMeasureSpec, heightMeasureSpec, reuseLayout)
+        if (unconstrained && !isMeasureForced) {
+            unconstrainedSize =
+                UnconstrainedSize(widthMeasureSpec.size, heightMeasureSpec.size, measuredWidth, measuredHeight)
         }
     }
+
+    internal open fun performMeasure(width: MeasureSpec, height: MeasureSpec, reuseLayout: Boolean) {
+        onMeasure(width, height)
+    }
+
+    internal fun measureFixed(width: Float, height: Float) {
+        measure(fixedSpec(lastWidthMeasureSpec, width), fixedSpec(lastHeightMeasureSpec, height))
+    }
+
+    private fun fixedSpec(previous: MeasureSpec?, size: Float): MeasureSpec =
+        if (previous?.mode == MeasureSpec.Mode.EXACTLY && previous.size.toRawBits() == size.toRawBits()) previous
+        else MeasureSpec(MeasureSpec.Mode.EXACTLY, size)
+
+    internal fun remeasureAtFixedSize(): Boolean {
+        val width = measuredWidth
+        val height = measuredHeight
+        measure(checkNotNull(lastWidthMeasureSpec), checkNotNull(lastHeightMeasureSpec))
+        return width == measuredWidth && height == measuredHeight
+    }
+
+    internal val measuredExactly: Boolean
+        get() = lastWidthMeasureSpec?.mode == MeasureSpec.Mode.EXACTLY &&
+                lastHeightMeasureSpec?.mode == MeasureSpec.Mode.EXACTLY
 
     protected open fun onMeasure(widthMeasureSpec: MeasureSpec, heightMeasureSpec: MeasureSpec) {
         val desiredWidth = layoutParams.paddingLeft + layoutParams.paddingRight
@@ -368,12 +592,13 @@ abstract class AbstractWidget : Widget {
         protectedWidth = newWidth
         protectedHeight = newHeight
         layoutFrameChanged = changed
-        needsOnLayout = changed || isLayoutRequired
+        needsOnLayout = sizeChanged || isLayoutRequired
         isLayoutRequired = false
         if (sizeChanged) {
             invalidate()
         }
         if (layoutFrameChanged) {
+            notifyPlacementChanged()
             onLayoutComplete?.invoke(Widget.WidgetLayoutInfo(x, y, protectedWidth, protectedHeight))
             if (postLayoutActions.isNotEmpty()) {
                 val actions = ArrayList(postLayoutActions)
@@ -385,9 +610,11 @@ abstract class AbstractWidget : Widget {
 
     override fun requestLayout() {
         isMeasureForced = true
-        measureCache.clear()
+        unconstrainedSize = null
         invalidate()
-        parent?.requestLayout()
+        val container = parent
+        if (container is AbstractWidgetContainer) container.requestChildLayout(this)
+        else container?.requestLayout()
     }
 
     override fun isVisible(): Boolean {
@@ -412,12 +639,12 @@ abstract class AbstractWidget : Widget {
         if (scrollX != x || scrollY != y) {
             scrollX = x
             scrollY = y
+            notifyPlacementChanged()
         }
     }
 
     override fun scrollBy(dx: Float, dy: Float) {
-        scrollX += dx
-        scrollY += dy
+        scrollTo(scrollX + dx, scrollY + dy)
     }
 
     override fun getAbsoluteX(): Float {
@@ -481,11 +708,50 @@ abstract class AbstractWidget : Widget {
         return true
     }
 
-    override fun isMouseOver(mouseX: Double, mouseY: Double): Boolean {
-        val visualX = getAbsoluteX() + getAbsoluteTranslationX()
-        val visualY = getAbsoluteY() + getAbsoluteTranslationY()
-        return mouseX >= visualX && mouseY >= visualY && mouseX < visualX + width && mouseY < visualY + height
+    internal fun cancelInput() {
+        (parent as? AbstractWidgetContainer)?.releaseChildInput(this)
+        cancelPointer()
+        isFocused = false
     }
+
+    internal open fun cancelPointer() {
+        if (isHovered) isHovered = false
+        if (protectedIsPressed) {
+            protectedIsPressed = false
+            updateStateAnimator()
+            invalidate()
+        }
+    }
+
+    private fun toLocal(mouseX: Double, mouseY: Double, checkClip: Boolean): Vector2d? {
+        val ancestor = parent
+        val point = if (ancestor is AbstractWidget) {
+            val local = ancestor.toLocal(mouseX, mouseY, checkClip) ?: return null
+            if (checkClip && (ancestor.clipChildren || ancestor.hasRevealClip) && !ancestor.containsLocal(local)) return null
+            local.add(ancestor.scrollX.toDouble(), ancestor.scrollY.toDouble())
+        } else Vector2d(mouseX, mouseY)
+        point.sub((x + translationX).toDouble(), (y + translationY).toDouble())
+        if (scaleX == 1f && scaleY == 1f && rotation == 0f) return point
+        if (scaleX == 0f || scaleY == 0f) return null
+        val px = (width * originX).toDouble()
+        val py = (height * originY).toDouble()
+        val transform = Matrix3x2d().translate(px, py).rotate(Math.toRadians(rotation.toDouble()))
+            .scale(scaleX.toDouble(), scaleY.toDouble()).translate(-px, -py)
+        transform.invert().transformPosition(point)
+        return point.takeIf { it.isFinite }
+    }
+
+    protected fun localPointer(mouseX: Double, mouseY: Double): Vector2d? = toLocal(mouseX, mouseY, false)
+
+    private fun containsLocal(point: Vector2d): Boolean {
+        if (!hasRevealClip) return point.x >= 0 && point.y >= 0 && point.x < width && point.y < height
+        val left = revealLeft
+        val top = revealTop
+        return point.x >= left && point.y >= top && point.x < left + width * revealX && point.y < top + height * revealY
+    }
+
+    override fun isMouseOver(mouseX: Double, mouseY: Double): Boolean =
+        toLocal(mouseX, mouseY, true)?.let(::containsLocal) == true
 
     override fun canFocus(): Boolean {
         return false
@@ -504,7 +770,13 @@ abstract class AbstractWidget : Widget {
     override fun dispatchAttached() {
         if (isAttached) return
         isAttached = true
+        val generation = ++mountGeneration
         onAttached()
+        for (listener in attachListeners?.toList().orEmpty()) {
+            if (generation != mountGeneration) return
+            listener()
+        }
+        if (generation != mountGeneration) return
         registerFrameCallback()
         if (stateListAnimator != null) {
             stateListAnimator!!.jumpToCurrentState()
@@ -514,11 +786,22 @@ abstract class AbstractWidget : Widget {
 
     override fun dispatchDetached() {
         if (!isAttached) return
-        removeFrameUpdate()
-        onDetached()
         isAttached = false
-        for (listener in detachListeners.toList()) listener()
+        rowCacheOwner?.remove(this)
+        mountGeneration++
+        removeFrameUpdate()
+        val listeners = detachListeners.toList()
         detachListeners.clear()
+        val failures = UiFailures()
+        for (listener in listeners) failures.attempt(listener)
+        failures.attempt(::onDetached)
+        failures.throwIfAny()
+    }
+
+    override fun addOnAttach(action: () -> Unit): () -> Unit {
+        val listeners = attachListeners ?: ArrayList<() -> Unit>().also { attachListeners = it }
+        listeners.add(action)
+        return { listeners.remove(action) }
     }
 
     override fun addOnDetach(action: () -> Unit) {
@@ -536,7 +819,11 @@ abstract class AbstractWidget : Widget {
         cancelAnimations()
     }
 
-    override fun startAnimation(animator: Animator) {
+    override fun startAnimation(animator: Animator) = startAnimation(animator, true)
+
+    override fun startPlacementAnimation(animator: Animator) = startAnimation(animator, false)
+
+    private fun startAnimation(animator: Animator, redrawContent: Boolean) {
         attachedAnimators.add(animator)
         animator.addListener(object : AnimatorListener {
             override fun onAnimationEnd(animation: Animator) {
@@ -547,7 +834,7 @@ abstract class AbstractWidget : Widget {
                 attachedAnimators.remove(animation)
             }
         })
-        if (animator is ValueAnimator) {
+        if (redrawContent && animator is ValueAnimator) {
             animator.addUpdateListener { invalidate() }
         }
         animator.start()
@@ -559,6 +846,8 @@ abstract class AbstractWidget : Widget {
     }
 
     companion object {
+        private val nodeIds = AtomicLong()
+
         fun resolveSize(desiredSize: Float, spec: MeasureSpec): Float {
             val specMode = spec.mode
             val specSize = spec.size

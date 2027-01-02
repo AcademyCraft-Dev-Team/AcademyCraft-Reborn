@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.spatial;
 
+import java.util.Objects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -112,7 +113,7 @@ public final class SpatialTransferRuntime {
         private Status status = Status.LOADING;
         private String detail = "loading";
         private CompletableFuture<Void> loaded;
-        private List<BlockPos> destinationRegion;
+        private List<BlockPos> destinationRegion = List.of();
         private Preview preview;
         private LivingEntity entity;
         private Vec3 pinned;
@@ -204,7 +205,7 @@ public final class SpatialTransferRuntime {
                 } else initialize();
             }
             if (status == Status.CHARGING || status == Status.READY) {
-                if (entity != null && targetInvalid()) { finish(Status.CANCELLED, "target_left", false); return; }
+                if (entity != null && targetInvalid(entity)) { finish(Status.CANCELLED, "target_left", false); return; }
                 if (request.followCasterDestination() && !arrival().position().equals(preview.destination().position())
                         && server.getTickCount() % 2 == 0) {
                     refreshArrival();
@@ -332,29 +333,39 @@ public final class SpatialTransferRuntime {
             notifyChange();
         }
 
-        private boolean targetInvalid() {
-            if (!entity.isAlive() || entity.isRemoved() || entity.level() != source || !authority.targets().test(entity)) return true;
+        private boolean targetInvalid(LivingEntity entity) {
+            if (!entity.isAlive() || entity.isRemoved() || entity.level() != source || !authority.targets().test(entity))
+                return true;
             if (authority.cooperative().test(entity) != cooperativeTarget) return true;
             if (request.trackLocalTarget()) {
-                if (source != casterLevel || caster.getEyePosition().distanceToSqr(entity.getBoundingBox().getCenter()) > 32 * 32) return true;
+                if (source != casterLevel || caster.getEyePosition().distanceToSqr(entity.getBoundingBox().getCenter()) > 32 * 32)
+                    return true;
                 var end = WorldBlockTargets.clip(source, caster, caster.getEyePosition(), entity.getBoundingBox().getCenter(), ClipContext.Block.COLLIDER);
                 return end.hit() && !(end.position().distanceToSqr(entity.getBoundingBox().getCenter()) < .01);
             }
-            return !(entity.position().distanceToSqr(pinned) <= 1);
+            return !(entity.position().distanceToSqr(Objects.requireNonNull(pinned)) <= 1);
         }
 
-        @Override public boolean commit() {
+        @Override
+        public boolean commit() {
             requireThread();
             if (terminal || committing) return false;
-            if (status != Status.READY) { cancel(); return false; }
-            if (unauthorized() || entity != null && targetInvalid()) { finish(Status.CANCELLED, "cast_interrupted", false); return false; }
+            if (status != Status.READY) {
+                cancel();
+                return false;
+            }
+            if (unauthorized() || entity != null && targetInvalid(entity)) {
+                finish(Status.CANCELLED, "cast_interrupted", false);
+                return false;
+            }
             if (differentChunks(destinationRegion, region(arrival().position()))
                     || hasUnloadedEntities(destination, region(arrival().position()))) {
                 finish(Status.CANCELLED, "cast_interrupted", false);
                 return false;
             }
             if (blockPlan != null && request.followCasterDestination()
-                    && (!BlockPos.containing(arrival().position()).equals(BlockPos.containing(preview.destination().position()))
+                    && (!BlockPos.containing(arrival().position()).equals(
+                    BlockPos.containing(Objects.requireNonNull(preview).destination().position()))
                     || !blockPlan.destinations().equals(preview.destinationBlocks()))) {
                 var refreshed = BlockSpatialTransfers.relocate(caster, blockPlan.id(), BlockPos.containing(arrival().position()), authority.blocks());
                 if (refreshed.status() != BlockSpatialTransfers.Status.READY) {
@@ -363,18 +374,27 @@ public final class SpatialTransferRuntime {
                 }
                 blockPlan = BlockTransferRuntime.requireSelectionPreview(refreshed);
             }
-            preview = new Preview(preview.source(), arrival(), preview.target(), preview.candidates(),
-                    blockPlan == null ? List.of() : blockPlan.sources(), blockPlan == null ? List.of() : blockPlan.destinations(), preview.quote());
+            var plan = request.kind() == Kind.BLOCKS ? blockPlan : null;
+            if (request.kind() == Kind.BLOCKS && plan == null) {
+                finish(Status.FAILED, "missing_block_plan", false);
+                return false;
+            }
+            var current = Objects.requireNonNull(preview);
+            preview = new Preview(current.source(), arrival(), current.target(), current.candidates(),
+                    plan == null ? List.of() : plan.sources(), plan == null ? List.of() : plan.destinations(), current.quote());
             var payment = authority.charge().debit(preview.quote().cp() - 20, preview.quote().iterationPoints());
-            if (payment == null) { finish(Status.CANCELLED, "insufficient_cp", false); return false; }
+            if (payment == null) {
+                finish(Status.CANCELLED, "insufficient_cp", false);
+                return false;
+            }
             committing = true;
             try {
                 boolean success;
                 boolean refund;
                 String resultDetail;
                 boolean recovery;
-                if (request.kind() == Kind.ENTITY) {
-                    var sourceAddress = new EntitySpatialTransfers.Address(source.dimension(), entity.position());
+                if (plan == null) {
+                    var sourceAddress = new EntitySpatialTransfers.Address(source.dimension(), Objects.requireNonNull(entity).position());
                     var result = SingleEntityTransfer.transfer(caster, new EntitySpatialTransfers.Target(entity.getUUID(), sourceAddress), arrival(),
                             new EntitySpatialTransfers.Admission(authority.targets(), true, true, true, true, cooperativeTarget), residentOnly);
                     success = result.transferred();
@@ -382,13 +402,14 @@ public final class SpatialTransferRuntime {
                     recovery = result.status() == EntitySpatialTransfers.Status.RECOVERY_REQUIRED;
                     resultDetail = success ? "transferred" : result.status().name().toLowerCase(Locale.ROOT);
                 } else {
-                    var result = BlockSpatialTransfers.commit(caster, blockPlan.id(), authority.blocks());
+                    var result = BlockSpatialTransfers.commit(caster, plan.id(), authority.blocks());
                     success = result.transferred();
                     refund = result.status() == BlockSpatialTransfers.Status.UNAVAILABLE || result.status() == BlockSpatialTransfers.Status.RECOVERY_REQUIRED;
                     recovery = result.status() == BlockSpatialTransfers.Status.RECOVERY_REQUIRED;
                     resultDetail = result.detail();
                 }
-                if (success) payment.commit(); else payment.rollback();
+                if (success) payment.commit();
+                else payment.rollback();
                 finish(success ? Status.TRANSFERRED : recovery ? Status.RECOVERY_REQUIRED : Status.FAILED, resultDetail, !success && refund);
                 return success;
             } catch (RuntimeException failure) {
@@ -396,7 +417,9 @@ public final class SpatialTransferRuntime {
                 finish(Status.FAILED, "server_error", true);
                 AcademyCraft.LOGGER.error("Spatial commit {} failed", id, failure);
                 return false;
-            } finally { committing = false; }
+            } finally {
+                committing = false;
+            }
         }
 
         @Override public void cancel() {

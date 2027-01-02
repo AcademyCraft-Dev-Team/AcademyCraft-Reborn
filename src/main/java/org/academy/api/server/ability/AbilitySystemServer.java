@@ -1,5 +1,6 @@
 package org.academy.api.server.ability;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -44,7 +45,6 @@ import org.academy.api.common.ability.program.ProgramActionRejection;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.future.annotation.HandleFuture;
 import org.slf4j.Logger;
 
 import java.net.URL;
@@ -74,33 +74,28 @@ public final class AbilitySystemServer {
     private final InitialAbilityRecommendationCache initialAbilityRecommendations =
             new InitialAbilityRecommendationCache();
 
+    private final Deque<Runnable> bindings = new ArrayDeque<>();
+    private boolean initialized;
+    private boolean stopped;
+
     public AbilitySystemServer(MinecraftServerContext context, WorldData worldData, AbilityConfig abilityConfig) {
         minecraftServer = context.getMinecraftServer();
         syncManager = new SyncManager(context);
 
         playerDataManager = new PlayerDataManager(worldData, syncManager);
-        SubsystemRegistry.registerSubsystem(playerDataManager, SyncTypes.ABILITY_CATEGORY);
 
         playerCPManager = new PlayerCPManager(playerDataManager, abilityConfig, syncManager);
-        NeoForge.EVENT_BUS.register(playerCPManager);
-        SubsystemRegistry.registerSubsystem(playerCPManager, SyncTypes.CP_DATA);
 
         darkmatterResourceManager = new DarkmatterResourceManager(
                 playerDataManager, playerCPManager, syncManager);
-        SubsystemRegistry.registerSubsystem(darkmatterResourceManager, SyncTypes.DARKMATTER_STATE);
 
         aeromanipResourceManager = new AeromanipResourceManager(
                 playerDataManager, playerCPManager, syncManager);
-        SubsystemRegistry.registerSubsystem(aeromanipResourceManager, SyncTypes.AEROMANIP_RESOURCE);
 
         propsManager = new PropsManager(playerDataManager, syncManager);
-        NeoForge.EVENT_BUS.register(propsManager);
-        SubsystemRegistry.registerSubsystem(propsManager, SyncTypes.PROPS_DATA);
 
         skillDataManager = new SkillDataManager(playerDataManager, syncManager);
-        SubsystemRegistry.registerSubsystem(skillDataManager, SyncTypes.SKILL_DATA);
         ironSandResourceManager = new IronSandResourceManager(playerDataManager, playerCPManager, syncManager);
-        SubsystemRegistry.registerSubsystem(ironSandResourceManager, SyncTypes.IRON_SAND_RESOURCE);
         skillDataManager.setOnSkillLevelUp((uuid, levelsGained) ->
                 playerCPManager.refreshCommonSkillBonuses(uuid));
         skillDataManager.setOnSkillSetChanged(playerCPManager::refreshCommonSkillBonuses);
@@ -109,19 +104,34 @@ public final class AbilitySystemServer {
             playerCPManager.refreshCommonSkillBonuses(uuid);
         });
 
-        for (var category : Registries.ABILITY_CATEGORIES) {
-            category.initServer(context);
-        }
-
-        for (var skill : Registries.SKILLS) {
-            skill.initServer(context);
-        }
-
         activeContexts = new ConcurrentHashMap<>();
-        NeoForge.EVENT_BUS.register(this);
+    }
 
-        MisakaNetworkServer.FUTURE_MANAGER.register(AbilitySystemServer.class);
-        MisakaNetworkServer.NETWORK_MANAGER.register(AbilitySystemServer.class);
+    public void init() {
+        if (initialized || stopped) throw new IllegalStateException("Ability system already initialized or closed");
+        initialized = true;
+        try {
+            bindSubsystem(playerDataManager, SyncTypes.ABILITY_CATEGORY);
+            bindSubsystem(playerCPManager, SyncTypes.CP_DATA);
+            bindSubsystem(darkmatterResourceManager, SyncTypes.DARKMATTER_STATE);
+            bindSubsystem(aeromanipResourceManager, SyncTypes.AEROMANIP_RESOURCE);
+            bindSubsystem(propsManager, SyncTypes.PROPS_DATA);
+            bindSubsystem(skillDataManager, SyncTypes.SKILL_DATA);
+            bindSubsystem(ironSandResourceManager, SyncTypes.IRON_SAND_RESOURCE);
+            subscribe(playerCPManager);
+            subscribe(propsManager);
+            subscribe(this);
+            MisakaNetworkServer.NETWORK_MANAGER.register(AbilitySystemServer.class);
+            for (var category : Registries.ABILITY_CATEGORIES) {
+                category.initServer(minecraftServer);
+            }
+            for (var skill : Registries.SKILLS) {
+                skill.initServer(minecraftServer);
+            }
+        } catch (RuntimeException | Error failure) {
+            onServerStopping();
+            throw failure;
+        }
     }
 
     public static boolean isDevMode() {
@@ -136,8 +146,8 @@ public final class AbilitySystemServer {
     }
 
     @SubscribePacket
-    public static void handleStopDev(StopDevPacket packet) {
-        var player = packet.getPacketListener().getPlayer();
+    public static void handleStopDev(StopDevPacket packet, ServerReceiveContext received) {
+        var player = received.player();
         var source = packet.getSource();
         if (source instanceof DevelopmentSource.BlockDevelopmentSource(var pos)
                 && player.position().distanceToSqr(Vec3.atCenterOf(pos)) > 64.0) {
@@ -150,15 +160,13 @@ public final class AbilitySystemServer {
         }
     }
 
-    @HandleFuture
-    public static LearnSkillPacket.Response handleLearnSkill(LearnSkillPacket payload) {
+    public static LearnSkillPacket.Response handleLearnSkill(LearnSkillPacket payload, ServerReceiveContext received) {
         // Legacy instant-learning requests are deliberately rejected. Learning must use StartSkillDevPacket.
         return new LearnSkillPacket.Response(false);
     }
 
-    @HandleFuture
-    public static StartSkillDevPacket.Response handleStartSkillDev(StartSkillDevPacket payload) {
-        var player = payload.getPacketListener().getPlayer();
+    public static StartSkillDevPacket.Response handleStartSkillDev(StartSkillDevPacket payload, ServerReceiveContext received) {
+        var player = received.player();
         var source = payload.getSource();
         var developer = AbilityDeveloperSources.resolve(player, source);
         if (developer == null) {
@@ -261,9 +269,8 @@ public final class AbilitySystemServer {
         return new StartSkillDevPacket.Response(started, started ? "Started" : "Already developing");
     }
 
-    @HandleFuture
-    public static StartLevelDevPacket.Response handleStartLevelDev(StartLevelDevPacket payload) {
-        var player = payload.getPacketListener().getPlayer();
+    public static StartLevelDevPacket.Response handleStartLevelDev(StartLevelDevPacket payload, ServerReceiveContext received) {
+        var player = received.player();
         var source = payload.getSource();
         var developer = AbilityDeveloperSources.resolve(player, source);
         if (developer == null) {
@@ -494,15 +501,36 @@ public final class AbilitySystemServer {
         return selected != null ? selected : candidates.get(MathUtil.RANDOM.nextInt(candidates.size()));
     }
 
+    private static void cleanup(Runnable action) {
+        try {
+            action.run();
+        } catch (Throwable failure) {
+            LOGGER.error("Failed to release ability binding", failure);
+        }
+    }
+
+    private void subscribe(Object listener) {
+        bindings.push(() -> NeoForge.EVENT_BUS.unregister(listener));
+        NeoForge.EVENT_BUS.register(listener);
+    }
+
+    private void bindSubsystem(AbilitySubsystem subsystem, Identifier type) {
+        bindings.push(SubsystemRegistry.bind(subsystem, type));
+    }
+
     public static void registerContext(ServerContext serverContext) {
         var player = serverContext.player;
 
         var instance = getSystem(player);
-        instance.activeContexts.computeIfAbsent(player.getUUID(), _ -> ConcurrentHashMap.newKeySet())
-                .add(serverContext);
-
-        NeoForge.EVENT_BUS.register(serverContext.eventListener());
-        MisakaNetworkServer.NETWORK_MANAGER.register(serverContext);
+        if (instance.stopped || !instance.activeContexts
+                .computeIfAbsent(player.getUUID(), _ -> ConcurrentHashMap.newKeySet()).add(serverContext)) return;
+        try {
+            NeoForge.EVENT_BUS.register(serverContext.eventListener());
+            MisakaNetworkServer.NETWORK_MANAGER.register(serverContext);
+        } catch (RuntimeException | Error failure) {
+            instance.removeContext(serverContext);
+            throw failure;
+        }
     }
 
     public static void unregisterContext(ServerContext serverContext) {
@@ -557,9 +585,9 @@ public final class AbilitySystemServer {
 
         if (contexts.isEmpty()) activeContexts.remove(player.getUUID(), contexts);
 
-        NeoForge.EVENT_BUS.unregister(serverContext.eventListener());
-        MisakaNetworkServer.NETWORK_MANAGER.unregister(serverContext);
-        serverContext.onUnregistered();
+        cleanup(() -> NeoForge.EVENT_BUS.unregister(serverContext.eventListener()));
+        cleanup(() -> MisakaNetworkServer.NETWORK_MANAGER.unregister(serverContext));
+        cleanup(serverContext::onUnregistered);
     }
 
     public void schedulePlayerSync(UUID uuid, Identifier syncType) {
@@ -579,20 +607,19 @@ public final class AbilitySystemServer {
     }
 
     public void onPlayerLogout(ServerPlayer player) {
-        // Invoke from Academy code: injected PlayerList methods retain Minecraft's CodeSource,
-        // so the protection API correctly does not accept them as trusted skill-state callers.
-        VectorReflection.Server.clearProtection(player);
-        var development = DEVELOP_DATA_MAP.remove(player.getUUID());
-        if (development != null) development.abort();
-        initialAbilityRecommendations.clear(player.getUUID());
         try {
-            for (var sub : SubsystemRegistry.getSubsystems()) {
-                sub.onPlayerLogout(player);
+            if (!stopped && SubsystemRegistry.getHandler(SyncTypes.CP_DATA).orElse(null) == playerCPManager) {
+                cleanup(() -> VectorReflection.Server.clearProtection(player));
+                var development = DEVELOP_DATA_MAP.remove(player.getUUID());
+                if (development != null) cleanup(development::abort);
+                for (var sub : SubsystemRegistry.getSubsystems()) {
+                    cleanup(() -> sub.onPlayerLogout(player));
+                }
             }
-
-            var contexts = activeContexts.get(player.getUUID());
-            if (contexts != null) List.copyOf(contexts).forEach(ServerContext::unregister);
         } finally {
+            initialAbilityRecommendations.clear(player.getUUID());
+            var contexts = activeContexts.get(player.getUUID());
+            if (contexts != null) List.copyOf(contexts).forEach(this::removeContext);
             syncManager.onPlayerLogout(player);
         }
     }
@@ -684,16 +711,16 @@ public final class AbilitySystemServer {
     }
 
     public void onServerStopping() {
-        DEVELOP_DATA_MAP.values().forEach(DevelopData::abort);
-        DEVELOP_DATA_MAP.clear();
-        NeoForge.EVENT_BUS.unregister(playerCPManager);
-        NeoForge.EVENT_BUS.unregister(propsManager);
-        NeoForge.EVENT_BUS.unregister(this);
-        activeContexts.values().stream()
-                .flatMap(Set::stream)
-                .toList()
-                .forEach(ServerContext::unregister);
+        if (stopped) return;
+        stopped = true;
+        if (SubsystemRegistry.getHandler(SyncTypes.CP_DATA).orElse(null) == playerCPManager) {
+            DEVELOP_DATA_MAP.values().forEach(data -> cleanup(data::abort));
+            DEVELOP_DATA_MAP.clear();
+        }
+        activeContexts.values().stream().flatMap(Set::stream).toList().forEach(this::removeContext);
         activeContexts.clear();
+        while (!bindings.isEmpty()) cleanup(bindings.pop());
+        syncManager.close();
     }
 
     public void addTask(Runnable runnable) {
@@ -1074,15 +1101,6 @@ public final class AbilitySystemServer {
         boolean paid = playerCPManager.tryOccupation(
                 uuid, actualCost, skill, iterationPoints, false, stackGroup, stackLimit
         );
-        if (!paid && Float.isFinite(actualCost) && actualCost > 0.0f
-                && getPlayerStatus(uuid) != AbilityData.Status.OVERLOAD) {
-            float available = Math.max(0.0f, playerCPManager.getAvailableCP(uuid));
-            float shortfall = actualCost - available;
-            if (shortfall > 0.0f && CpSponsorshipService.tryPayShortfall(uuid, shortfall)) {
-                paid = available <= 0.0f || playerCPManager.tryOccupation(
-                        uuid, available, skill, iterationPoints, false, stackGroup, stackLimit);
-            }
-        }
         if (paid) {
             EntityMotionGuard.runWithMotionSource(
                     player,
@@ -1676,6 +1694,11 @@ public final class AbilitySystemServer {
 
         public static void registerSubsystem(AbilitySubsystem subsystem, Identifier syncType) {
             SYNC_ROUTERS.put(syncType, subsystem);
+        }
+
+        static Runnable bind(AbilitySubsystem subsystem, Identifier type) {
+            SYNC_ROUTERS.put(type, subsystem);
+            return () -> SYNC_ROUTERS.computeIfPresent(type, (_, current) -> current == subsystem ? null : current);
         }
 
         public static Optional<AbilitySubsystem> getHandler(Identifier type) {

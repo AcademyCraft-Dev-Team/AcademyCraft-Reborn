@@ -83,6 +83,26 @@ public final class ActiveEffect {
     public void refresh(String key) {
         refreshKey = Objects.requireNonNull(key);
         gameAgeSeconds = 0;
+        hiddenElapsed = 0;
+        bindings.clear();
+        effect.resetLiveParams();
+        followEntity = null;
+        clockEntity = null;
+        anchor = null;
+        lastEntityAge = Double.NaN;
+        replaySubject = null;
+        frameBinding = null;
+        cullingRadius = -1;
+        renderDistance = -1;
+        minimumFarPlane = 0;
+        alwaysVisible = false;
+        frameVisible = true;
+        renderVisible = false;
+        ignoreSceneDepth = false;
+        scale = 1;
+        rotation.identity();
+        expiresAtNanos = Long.MAX_VALUE;
+        gameLifetimeSeconds = Float.POSITIVE_INFINITY;
     }
 
     public void bindFrame(EffectFrameBinding binding) {
@@ -134,6 +154,7 @@ public final class ActiveEffect {
     }
 
     boolean updateFrame(float dt, @Nullable GraphCamera camera, float partialTick) {
+        if (stopped) return true;
         if (clockEntity != null && camera != null) {
             double age = TemporalEntityPresentation.sampleAge(clockEntity, partialTick);
             if (!Double.isNaN(lastEntityAge) && dt > 0) {
@@ -162,7 +183,7 @@ public final class ActiveEffect {
             stop();
             return true;
         }
-        return false;
+        return stopped;
     }
 
     /** Bind a local projection surface; preserved through asset reloads, independent of player entities. */
@@ -207,7 +228,7 @@ public final class ActiveEffect {
     float simulationStep(float dt, boolean visible) {
         hiddenElapsed += dt;
         if (!visible && hiddenElapsed < 0.2f) return 0f;
-        float step = Math.min(hiddenElapsed, 0.25f);
+        float step = hiddenElapsed;
         hiddenElapsed = 0f;
         return step;
     }
@@ -239,6 +260,16 @@ public final class ActiveEffect {
         this.operatorRegistry = operatorRegistry;
         this.position.set(position);
         this.effect = GraphEffect.container(system, blockRegistry, operatorRegistry, system.parameters());
+    }
+
+    ActiveEffect(String assetKey, GraphEffect effect, VfxNodeRegistry registry,
+                 VfxBlockRegistry blockRegistry, VfxOperatorRegistry operatorRegistry, Vector3f position) {
+        this.assetKey = assetKey;
+        this.registry = registry;
+        this.blockRegistry = blockRegistry;
+        this.operatorRegistry = operatorRegistry;
+        this.position.set(position);
+        this.effect = effect;
     }
 
     public String assetKey() {
@@ -356,16 +387,26 @@ public final class ActiveEffect {
     }
 
     public void stop() {
+        if (stopped) return;
         stopped = true;
+        renderVisible = false;
+        followEntity = null;
+        clockEntity = null;
+        anchor = null;
+        replaySubject = null;
+        frameBinding = null;
+        bindings.clear();
+        surfaces.clear();
+        samplers.clear();
+        occlusionSamplers.clear();
+        arcSources.clear();
+        effect.close();
     }
 
     public boolean isStopped() {
         return stopped;
     }
 
-    /**
-     * tick 并返回是否应移除（显式 stop 或跟随实体已移除）。
-     */
     public boolean tick(float dt) {
         if (updateFrame(dt, null, 0)) return true;
         simulate(dt);
@@ -376,27 +417,23 @@ public final class ActiveEffect {
         if (dt > 0f) effect.tick(dt);
     }
 
-    /** Lifecycle and bindings must run even when simulation or drawing is budgeted out. */
     boolean updateState() {
         if (isExpired()) {
-            stopped = true;
+            stop();
             return true;
         }
         if (followEntity != null) {
             if (followEntity.isRemoved()) {
-                stopped = true;
+                stop();
                 return true;
             }
             position.set((float) followEntity.getX(), (float) followEntity.getY(), (float) followEntity.getZ());
         }
         for (var entry : bindings.entrySet()) {
             var value = entry.getValue().get();
+            if (stopped) return true;
             effect.setLiveParam(entry.getKey(), value);
         }
-        surfaces.forEach(effect::setSurfaceProjector);
-        samplers.forEach(effect::setSurfaceSampler);
-        occlusionSamplers.forEach(effect::setSurfaceOcclusionSampler);
-        arcSources.forEach(effect::setArcSource);
         return false;
     }
 
@@ -414,32 +451,29 @@ public final class ActiveEffect {
         effect.render(target, depth, camera, renderer, clear, worldTransform(), bloomPass);
     }
 
-    /**
-     * 资产重载（M15-05）：用新解码的图重建效果，保留位置/绑定。
-     */
     void reload(Graph graph) {
-        effect = new GraphEffect(graph, registry);
-        surfaces.forEach(effect::setSurfaceProjector);
-        samplers.forEach(effect::setSurfaceSampler);
-        occlusionSamplers.forEach(effect::setSurfaceOcclusionSampler);
-        arcSources.forEach(effect::setArcSource);
-        for (var entry : bindings.entrySet()) {
-            effect.setLiveParam(entry.getKey(), entry.getValue().get());
-        }
+        replace(prepare(new GraphEffect(graph, registry))).close();
     }
 
-    /**
-     * 容器资产重载（M27）：用新解码的 VfxSystem 重建效果，保留位置/绑定。
-     */
     void reload(VfxSystem system) {
-        effect = GraphEffect.container(system, Objects.requireNonNull(blockRegistry),
-                Objects.requireNonNull(operatorRegistry), system.parameters());
-        surfaces.forEach(effect::setSurfaceProjector);
-        samplers.forEach(effect::setSurfaceSampler);
-        occlusionSamplers.forEach(effect::setSurfaceOcclusionSampler);
-        arcSources.forEach(effect::setArcSource);
-        for (var entry : bindings.entrySet()) {
-            effect.setLiveParam(entry.getKey(), entry.getValue().get());
+        replace(prepare(GraphEffect.container(system, blockRegistry, operatorRegistry, system.parameters()))).close();
+    }
+
+    GraphEffect prepare(GraphEffect next) {
+        surfaces.forEach(next::setSurfaceProjector);
+        samplers.forEach(next::setSurfaceSampler);
+        occlusionSamplers.forEach(next::setSurfaceOcclusionSampler);
+        arcSources.forEach(next::setArcSource);
+        for (var key : bindings.keySet()) {
+            var value = effect.liveParam(key);
+            if (value != null) next.setLiveParam(key, value);
         }
+        return next;
+    }
+
+    GraphEffect replace(GraphEffect next) {
+        var old = effect;
+        effect = next;
+        return old;
     }
 }

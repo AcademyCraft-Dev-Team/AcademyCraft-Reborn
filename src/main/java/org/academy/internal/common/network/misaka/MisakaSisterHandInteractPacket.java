@@ -1,21 +1,16 @@
 package org.academy.internal.common.network.misaka;
 
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterEntity;
 import org.academy.internal.common.world.entity.misaka.MisakaSisterRosterSync;
 import org.academy.internal.server.misaka.MisakaPanelSupport;
-import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.UUID;
 
@@ -23,9 +18,9 @@ import java.util.UUID;
  * Client → server fallback when vanilla EntityInteract misses / client withoutItem never
  * reaches the server (tower recover / feed / pet).
  */
-@PacketTarget(ThreadType.SERVER)
+
 public final class MisakaSisterHandInteractPacket
-        extends Packet<ServerGamePacketListenerImpl, MisakaSisterHandInteractPacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, MisakaSisterHandInteractPacket> CODEC = StreamCodec.composite(
             MisakaPacketCodecs.UUID_STREAM_CODEC,
             MisakaSisterHandInteractPacket::entityUuid,
@@ -64,18 +59,13 @@ public final class MisakaSisterHandInteractPacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public @NonNull PacketType<ServerGamePacketListenerImpl, MisakaSisterHandInteractPacket> getPacketType() {
-        return PacketTypes.MISAKA_SISTER_HAND_INTERACT.get();
-    }
-
     public static final class Server {
         private Server() {
         }
 
         @SubscribePacket
-        public static void handle(MisakaSisterHandInteractPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(MisakaSisterHandInteractPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             if (player == null || !player.isAlive()) {
                 return;
             }

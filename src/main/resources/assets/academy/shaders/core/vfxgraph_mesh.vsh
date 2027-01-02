@@ -5,11 +5,11 @@ layout(std140) uniform GraphCamera {
     mat4 Projection;
 };
 
-in vec3 Position;
-in vec3 InstancePos;
-in float InstanceSize;
-in vec4 InstanceColor;
-in float InstanceRot;
+layout(location = 0) in vec3 Position;
+layout(location = 1) in vec3 InstancePos;
+layout(location = 3) in float InstanceSize;
+layout(location = 4) in vec4 InstanceColor;
+layout(location = 5) in float InstanceRot;
 
 out vec4 vertexColor;
 

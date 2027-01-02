@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.teleport.skills.lv4;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -9,7 +11,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraftClient;
@@ -34,16 +35,11 @@ import org.academy.internal.common.ability.teleport.targeting.TeleportStructures
 import org.academy.internal.common.ability.teleport.skills.lv3.LocationTeleport;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
 import org.academy.internal.common.entitycontrol.MultipartEntityTargeting;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.List;
 
@@ -122,8 +118,8 @@ public final class QuickLocationTeleport extends Skill {
 
     public static final class Server {
         @SubscribePacket
-        public static void handle(RunPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(RunPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.QUICK_LOCATION_TELEPORT.get();
             var mark = LocationTeleport.Server.getQuickMark(player);
             if (mark == null) return;
@@ -216,17 +212,11 @@ public final class QuickLocationTeleport extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class RunPacket extends Packet<ServerGamePacketListenerImpl, RunPacket> {
+    public static final class RunPacket implements Serverbound {
         public static final RunPacket INSTANCE = new RunPacket();
         public static final StreamCodec<ByteBuf, RunPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private RunPacket() {
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, RunPacket> getPacketType() {
-            return PacketTypes.QUICK_LOCATION_TELEPORT_RUN.get();
         }
     }
 }

@@ -91,6 +91,7 @@ public final class SkillNames {
     public static final String SHACKLE = "shackle";
     public static final String IRON_SAND_ARSENAL = "iron_sand_arsenal";
     public static final String MAGNETIC_WEAPON = "magnetic_weapon";
+    public static final String FORCED_EVOLUTION = "forced_evolution";
     public static final String THUNDERCLAP = "thunderclap";
     public static final String DISINTEGRATE = "disintegrate";
     public static final String ZERO_DIMENSION_POINT = "zero_dimension_point";

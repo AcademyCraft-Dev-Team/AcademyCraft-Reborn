@@ -1,15 +1,22 @@
 package org.academy.internal.common.ability.darkmatter.skills.lv3;
 
+import org.academy.internal.common.world.entity.EntityTypes;
+import org.academy.internal.common.world.damagesource.DamageTypes;
+import org.academy.internal.common.ability.level0.skills.OutputControl;
+import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.SkillNames;
+import org.academy.internal.common.ability.AbilityCategories;
+import org.academy.internal.common.sounds.SkillSounds;
+import org.academy.api.server.ability.AbilitySystemServer;
+import org.academy.AcademyCraft;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -21,61 +28,52 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import org.academy.AcademyCraft;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.common.vfx.DirectionalArea;
-import org.academy.api.server.ability.AbilityCastPresentation;
-import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
+import org.academy.api.client.resources.R;
+import org.academy.internal.common.ability.darkmatter.damage.DarkmatterLawMark;
+import org.academy.internal.common.ability.darkmatter.modifier.DarkmatterModifierRuntime;
+import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
+import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterPhaseTuning;
+import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
+import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
+import org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile;
+import org.academy.internal.common.ability.*;
+import org.academy.api.server.ability.DarkmatterGraphEffects;
 import org.academy.api.client.ability.AbilitySystemClient;
 import org.academy.api.client.config.KeyBindingConfig;
 import org.academy.api.client.input.InputSystem;
-import org.academy.api.client.resources.R;
 import org.academy.api.client.util.ClientUtil;
 import org.academy.api.common.ability.AbilityLevel;
 import org.academy.api.common.ability.DevCondition;
 import org.academy.api.common.ability.Skill;
-import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.common.damage.LawDetonationDamageSource;
+import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.common.gson.TypeHandler;
+import org.academy.api.common.vfx.DirectionalArea;
 import org.academy.api.common.util.ViewTargetScanner;
-import org.academy.api.server.ability.AbilitySystemServer;
-import org.academy.internal.common.sounds.SkillSounds;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.vanilla.MinecraftServerContext;
-import org.academy.internal.common.ability.AbilityCategories;
-import org.academy.internal.common.ability.SkillNames;
-import org.academy.internal.common.ability.Skills;
-import org.academy.internal.common.ability.darkmatter.damage.DarkmatterLawMark;
-import org.academy.internal.common.ability.darkmatter.resource.DarkmatterPhase;
-import org.academy.internal.common.ability.darkmatter.targeting.DarkmatterTargeting;
-import org.academy.internal.common.ability.darkmatter.skills.lv2.DarkmatterPhaseTuning;
-import org.academy.internal.common.ability.darkmatter.skills.lv5.DarkmatterSixWings;
-import org.academy.internal.common.ability.level0.skills.OutputControl;
-import org.academy.internal.common.network.PacketTypes;
-import org.academy.internal.common.world.damagesource.DamageTypes;
-import org.academy.internal.common.world.entity.EntityTypes;
-import org.academy.internal.common.world.entity.projectile.DarkmatterFeatherProjectile;
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
-import org.jspecify.annotations.Nullable;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
+
 public final class DarkmatterRadiation extends Skill {
     static final double RANGE = 32.0;
     static final int EXPOSURE_PULSE_TICKS = 20;
     static final int EXPOSURE_GRACE_TICKS = 10;
-    private static final int INACTIVE_EXPOSURE = -2;
     static final float MATTER_COST_PER_SECOND = 1.5f;
+    private static final int INACTIVE_EXPOSURE = -2;
 
     public DarkmatterRadiation() {
         super(Builder
@@ -133,7 +131,7 @@ public final class DarkmatterRadiation extends Skill {
     }
 
     @Override
-    public void initServer(@NonNull MinecraftServerContext context) {
+    public void initServer(MinecraftServerContext context) {
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
@@ -157,7 +155,7 @@ public final class DarkmatterRadiation extends Skill {
         private static final String LEGACY_CANONICAL_END = "darkmatter_interference_end";
         public static Config CONFIG = new Config();
         private static boolean active;
-        private static WeakReference<ClientLevel> exposureLevel = new WeakReference<>(null);
+        private static WeakReference<@Nullable ClientLevel> exposureLevel = new WeakReference<>(null);
         private static int exposurePercent = INACTIVE_EXPOSURE;
 
         private Client() {
@@ -210,12 +208,12 @@ public final class DarkmatterRadiation extends Skill {
                 }
 
                 @Override
-                public @NonNull Config getDefault() {
+                public Config getDefault() {
                     return new Config();
                 }
 
                 @Override
-                public @NonNull Class<Config> getTypeClass() {
+                public Class<Config> getTypeClass() {
                     return Config.class;
                 }
             }
@@ -232,11 +230,11 @@ public final class DarkmatterRadiation extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(StartPacket packet) {
-            beginChannel(packet.getPacketListener().getPlayer());
+        public static void handle(StartPacket packet, ServerReceiveContext received) {
+            beginChannel(received.player());
         }
 
-        public static boolean beginChannel(ServerPlayer player) {
+        public static boolean beginChannel(@Nullable ServerPlayer player) {
             if (player == null) return false;
             var skill = Skills.DARKMATTER_RADIATION.get();
             if (!skill.isEnabled(player)) return false;
@@ -256,8 +254,8 @@ public final class DarkmatterRadiation extends Skill {
         }
 
         @SubscribePacket
-        public static void toggle(TogglePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void toggle(TogglePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var existing = ACTIVE.get(player.getUUID());
             if (existing != null) {
                 if (existing.toggled) endChannel(player, existing);
@@ -270,7 +268,6 @@ public final class DarkmatterRadiation extends Skill {
             }
         }
 
-        /** Starts a bounded, fixed-direction channel using the same maintenance and damage path. */
         public static @Nullable Runnable startDirected(ServerPlayer player, Vec3 direction, int durationTicks) {
             var skill = Skills.DARKMATTER_RADIATION.get();
             if (!skill.isEnabled(player) || durationTicks < 20 || durationTicks > 60
@@ -290,8 +287,8 @@ public final class DarkmatterRadiation extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(StopPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(StopPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var state = ACTIVE.get(player.getUUID());
             if (state != null && state.direction == null && !state.toggled) endChannel(player, state);
         }
@@ -305,22 +302,21 @@ public final class DarkmatterRadiation extends Skill {
             }
         }
 
-        public static void endChannel(ServerPlayer player) {
+        public static void endChannel(@Nullable ServerPlayer player) {
             var state = player == null ? null : ACTIVE.get(player.getUUID());
             if (state != null) endChannel(player, state);
         }
 
-        public static boolean isChanneling(ServerPlayer player) {
+        public static boolean isChanneling(@Nullable ServerPlayer player) {
             return player != null && ACTIVE.containsKey(player.getUUID());
         }
 
-        public static int getExposureTicks(ServerPlayer player, LivingEntity target) {
+        public static int getExposureTicks(@Nullable ServerPlayer player, @Nullable LivingEntity target) {
             if (player == null || target == null || player.level() != target.level()) return 0;
             var exposure = EXPOSURES.getOrDefault(player, Map.of()).get(target.getUUID());
             return exposure == null || exposure.expired(target.level().getGameTime()) ? 0 : exposure.ticks();
         }
 
-        /** Disassembly feeds the same short-lived exposure used by the radiation channel. */
         public static void addDisassemblyExposure(ServerPlayer player, LivingEntity target, float beta) {
             if (!target.isAlive() || player.level() != target.level()) return;
             var now = player.level().getGameTime();
@@ -342,6 +338,7 @@ public final class DarkmatterRadiation extends Skill {
             target.addEffect(new MobEffectInstance(MobEffects.GLOWING, duration, 0));
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration, 0));
         }
+
         static boolean insideFrontHemisphere(Vec3 eye, Vec3 look, Vec3 target) {
             return ViewTargetScanner.matches(
                     eye,
@@ -401,7 +398,7 @@ public final class DarkmatterRadiation extends Skill {
             }
 
             var system = AbilitySystemServer.getSystem(player);
-            var power = system.getPlayerAbilityPowerMultiplier(player.getUUID());
+            var power = state.direction != null ? 1.0f : system.getPlayerAbilityPowerMultiplier(player.getUUID());
             var damageMultiplier = system.getPlayerDamageMultiplier(player.getUUID());
             var gammaMagnitude = DarkmatterSixWings.Server.gammaMagnitudeMultiplier(player);
             var darkmatterSource = SkillDamageSource.of(player, skill);
@@ -441,13 +438,7 @@ public final class DarkmatterRadiation extends Skill {
                 }
                 if (hit) {
                     if (inAlpha) alphaTargets.add(target);
-                    var detonation = DarkmatterLawMark.detonate(player, target);
-                    if (detonation > 0.0f) {
-                        target.invulnerableTime = 0;
-                        DarkmatterLawMark.damageDetonation(target, darkmatterSource, detonation);
-                        target.invulnerableTime = 0;
-                        target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0));
-                    }
+                    DarkmatterModifierRuntime.detonateAndWeaken(player, target, darkmatterSource);
                 }
                 var betaContact = inBeta && phase.beta() > 0.0f && target.isAlive()
                         && !target.isInvulnerableTo(level, lawSource)
@@ -464,7 +455,7 @@ public final class DarkmatterRadiation extends Skill {
                         target.invulnerableTime = 0;
                         var bonus = claimExposureBonus(target, phase.beta() / phaseTotal);
                         DarkmatterLawMark.damageDetonation(target, darkmatterSource,
-                                exposureBurstDamage(phase.beta()) + bonus, bonus);
+                                exposureBurstDamage(phase.beta()) * power * damageMultiplier + bonus, bonus);
                     }
                     exposures.put(target.getUUID(), exposure);
                     var aimHit = targetBounds.inflate(0.2).clip(eye, aimEnd).orElse(null);
@@ -672,13 +663,13 @@ public final class DarkmatterRadiation extends Skill {
         }
 
         record Exposure(int ticks, long lastContact) {
-            boolean expired(long now) {
-                return now - lastContact > EXPOSURE_GRACE_TICKS;
-            }
-
-            static Exposure contact(Exposure previous, long now, int pulseTicks) {
+            static Exposure contact(@Nullable Exposure previous, long now, int pulseTicks) {
                 var progress = previous == null || previous.expired(now) ? 0 : previous.ticks();
                 return new Exposure(progress + pulseTicks, now);
+            }
+
+            boolean expired(long now) {
+                return now - lastContact > EXPOSURE_GRACE_TICKS;
             }
         }
 
@@ -730,21 +721,15 @@ public final class DarkmatterRadiation extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class TogglePacket extends Packet<ServerGamePacketListenerImpl, TogglePacket> {
+    public static final class TogglePacket implements Serverbound {
         public static final TogglePacket INSTANCE = new TogglePacket();
         public static final StreamCodec<ByteBuf, TogglePacket> CODEC = StreamCodec.unit(INSTANCE);
 
-        private TogglePacket() {}
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, TogglePacket> getPacketType() {
-            return PacketTypes.DARKMATTER_RADIATION_TOGGLE.get();
+        private TogglePacket() {
         }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ExposurePacket extends Packet<ClientPacketListener, ExposurePacket> {
+    public static final class ExposurePacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ExposurePacket> CODEC =
                 ByteBufCodecs.VAR_INT.map(ExposurePacket::new, packet -> packet.percent);
         private final int percent;
@@ -752,38 +737,21 @@ public final class DarkmatterRadiation extends Skill {
         private ExposurePacket(int percent) {
             this.percent = percent;
         }
-
-        @Override
-        public @NonNull PacketType<ClientPacketListener, ExposurePacket> getPacketType() {
-            return PacketTypes.DARKMATTER_RADIATION_EXPOSURE.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StartPacket extends Packet<ServerGamePacketListenerImpl, StartPacket> {
+    public static final class StartPacket implements Serverbound {
         public static final StartPacket INSTANCE = new StartPacket();
         public static final StreamCodec<ByteBuf, StartPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StartPacket() {
         }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, StartPacket> getPacketType() {
-            return PacketTypes.DARKMATTER_RADIATION_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class StopPacket extends Packet<ServerGamePacketListenerImpl, StopPacket> {
+    public static final class StopPacket implements Serverbound {
         public static final StopPacket INSTANCE = new StopPacket();
         public static final StreamCodec<ByteBuf, StopPacket> CODEC = StreamCodec.unit(INSTANCE);
 
         private StopPacket() {
-        }
-
-        @Override
-        public @NonNull PacketType<ServerGamePacketListenerImpl, StopPacket> getPacketType() {
-            return PacketTypes.DARKMATTER_RADIATION_STOP.get();
         }
     }
 }

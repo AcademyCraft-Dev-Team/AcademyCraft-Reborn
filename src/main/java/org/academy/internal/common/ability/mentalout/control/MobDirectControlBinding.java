@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.mentalout.control;
 
+import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -13,21 +14,13 @@ import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.monster.Vex;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.entitycontrol.AttackDecision;
 import org.academy.api.common.entitycontrol.ControlBinding;
 import org.academy.api.common.entitycontrol.PlayerControlFrame;
-import org.academy.internal.common.ability.mentalout.control.PlayerControlSessionManager;
 import org.jspecify.annotations.Nullable;
 
-/**
- * Applies controller input to a Mob without trusting a client-provided attack target.
- */
 final class MobDirectControlBinding implements ControlBinding {
     private static final Identifier HORSE_SPRINT_SPEED_ID =
             AcademyCraft.academy("mental_control_horse_sprint");
@@ -44,6 +37,44 @@ final class MobDirectControlBinding implements ControlBinding {
     static double aquaticVerticalInput(boolean inWater, boolean jump, boolean sneak) {
         if (!inWater) return 0.0;
         return (jump ? 0.12 : 0.0) - (sneak ? 0.12 : 0.0);
+    }
+
+    static boolean shouldSprint(boolean requested, Vec3 movementInput) {
+        return requested
+                && movementInput.x * movementInput.x + movementInput.z * movementInput.z > 1.0E-6;
+    }
+
+    static Vec3 movementInput(PlayerControlFrame frame, boolean freeFlying) {
+        double vertical = (frame.jump() ? 1.0 : 0.0) - (frame.sneak() ? 1.0 : 0.0);
+        Vec3 movement;
+        if (freeFlying) {
+            var forward = Vec3.directionFromRotation(frame.pitch(), frame.yaw());
+            var left = new Vec3(forward.z, 0.0, -forward.x);
+            if (left.lengthSqr() > 1.0E-6) left = left.normalize();
+            movement = forward.scale(frame.forward()).add(left.scale(frame.strafe())).add(
+                    0.0,
+                    vertical,
+                    0.0
+            );
+        } else {
+            var yaw = frame.yaw() * Mth.DEG_TO_RAD;
+            var sin = Mth.sin(yaw);
+            var cos = Mth.cos(yaw);
+            movement = new Vec3(
+                    -sin * frame.forward() + cos * frame.strafe(),
+                    vertical,
+                    cos * frame.forward() + sin * frame.strafe()
+            );
+        }
+        return movement.lengthSqr() > 1.0 ? movement.normalize() : movement;
+    }
+
+    static boolean isFreeFlying(Mob mob) {
+        return mob instanceof Vex
+                || mob instanceof Allay
+                || mob instanceof DirectMobMovementAccess
+                || mob.getNavigation() instanceof FlyingPathNavigation
+                || mob.isNoGravity();
     }
 
     @Override
@@ -163,46 +194,8 @@ final class MobDirectControlBinding implements ControlBinding {
         }
     }
 
-    static boolean shouldSprint(boolean requested, Vec3 movementInput) {
-        return requested
-                && movementInput.x * movementInput.x + movementInput.z * movementInput.z > 1.0E-6;
-    }
-
     private Vec3 movementInput() {
         return movementInput(frame, isFreeFlying(mob));
-    }
-
-    static Vec3 movementInput(PlayerControlFrame frame, boolean freeFlying) {
-        double vertical = (frame.jump() ? 1.0 : 0.0) - (frame.sneak() ? 1.0 : 0.0);
-        Vec3 movement;
-        if (freeFlying) {
-            var forward = Vec3.directionFromRotation(frame.pitch(), frame.yaw());
-            var left = new Vec3(forward.z, 0.0, -forward.x);
-            if (left.lengthSqr() > 1.0E-6) left = left.normalize();
-            movement = forward.scale(frame.forward()).add(left.scale(frame.strafe())).add(
-                    0.0,
-                    vertical,
-                    0.0
-            );
-        } else {
-            var yaw = frame.yaw() * Mth.DEG_TO_RAD;
-            var sin = Mth.sin(yaw);
-            var cos = Mth.cos(yaw);
-            movement = new Vec3(
-                    -sin * frame.forward() + cos * frame.strafe(),
-                    vertical,
-                    cos * frame.forward() + sin * frame.strafe()
-            );
-        }
-        return movement.lengthSqr() > 1.0 ? movement.normalize() : movement;
-    }
-
-    static boolean isFreeFlying(Mob mob) {
-        return mob instanceof Vex
-                || mob instanceof Allay
-                || mob instanceof DirectMobMovementAccess
-                || mob.getNavigation() instanceof FlyingPathNavigation
-                || mob.isNoGravity();
     }
 
     private void attackFromView() {
@@ -219,24 +212,7 @@ final class MobDirectControlBinding implements ControlBinding {
     }
 
     private @Nullable LivingEntity raycast(double range) {
-        var eye = mob.getEyePosition();
-        var direction = Vec3.directionFromRotation(frame.pitch(), frame.yaw());
-        var end = eye.add(direction.scale(range));
-        var block = mob.level().clip(new ClipContext(
-                eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob));
-        var rayEnd = block.getType() == HitResult.Type.MISS ? end : block.getLocation();
-        var hit = ProjectileUtil.getEntityHitResult(
-                mob.level(),
-                mob,
-                eye,
-                rayEnd,
-                new AABB(eye, rayEnd).inflate(1.0),
-                entity -> entity instanceof LivingEntity living
-                        && living != mob && living.isAlive() && living.isPickable()
-                        && !living.isSpectator(),
-                0.3f
-        );
-        return hit != null && hit.getEntity() instanceof LivingEntity living ? living : null;
+        return PlayerControlSessionManager.raycastEntity(mob, range, frame.yaw(), frame.pitch());
     }
 
     @Override

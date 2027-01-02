@@ -16,10 +16,14 @@ import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.AcademyCraft;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import org.academy.api.client.render.AvatarBackPose;
 import org.academy.api.client.render.post.WorldSurfaceMasks;
 import org.academy.api.common.geometry.EntityMaterialProfiles;
 import org.academy.internal.client.ability.mentalout.MentalIntrusionClientState;
 import org.academy.internal.client.ability.teleport.ChunkLeapGodView;
+import org.academy.internal.client.animation.GeckoPlayerModelAdapter;
+import org.academy.internal.client.render.vfx.WorldLineOverlayPass;
 import org.academy.internal.client.render.entitycut.EntityCutClient;
 import org.academy.internal.client.render.entitycut.VanillaEntitySnapshot;
 import org.academy.internal.client.time.ProtectedView;
@@ -43,6 +47,9 @@ public abstract class MixinEntityRenderDispatcher {
             target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;createRenderState(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;"))
     private EntityRenderState academy$sampleTemporalPose(EntityRenderer<?, ?> renderer, Entity entity,
             float partialTick, Operation<EntityRenderState> original) {
+        if (!TemporalClientRuntime.extractingWorldEntities()) {
+            return academy$bindMaterial(entity, original.call(renderer, entity, partialTick), partialTick);
+        }
         if (TemporalClientRuntime.protectsLocalRender(entity)) return academy$renderLocal(renderer, entity);
         var state = original.call(renderer, entity, TemporalEntityPresentation.samplePhase(entity, partialTick));
         return academy$finishPose(entity, state, partialTick);
@@ -62,6 +69,11 @@ public abstract class MixinEntityRenderDispatcher {
     @Unique
     private static EntityRenderState academy$finishPose(Entity entity, EntityRenderState state, float partialTick) {
         TemporalEntityPresentation.applyRenderState(entity, state, partialTick);
+        return academy$bindMaterial(entity, state, partialTick);
+    }
+
+    @Unique
+    private static EntityRenderState academy$bindMaterial(Entity entity, EntityRenderState state, float partialTick) {
         if (entity instanceof LivingEntity living) {
             var grid = entity.getExistingDataOrNull(AttachmentTypes.LIVING_EROSION.get());
             state.setRenderData(academy$wounds, grid == null ? null : new VanillaEntitySnapshot.Damage(
@@ -78,7 +90,7 @@ public abstract class MixinEntityRenderDispatcher {
             CameraRenderState camera, Operation<Void> original) {
         var damage = state.getRenderData(academy$wounds);
         if (damage != null && !state.isInvisible && VanillaEntitySnapshot.submitDamaged(
-                damage, pose, output, collector -> original.call(renderer,state,new PoseStack(),collector,camera))) return;
+                damage, state, pose, output, collector -> original.call(renderer,state,new PoseStack(),collector,camera))) return;
         original.call(renderer,state,pose,output,camera);
     }
     @Inject(method = "submit", at = @At("HEAD"))
@@ -87,6 +99,9 @@ public abstract class MixinEntityRenderDispatcher {
             PoseStack pose, SubmitNodeCollector ignoredCollector,
             CallbackInfo ignoredCi) {
         WorldSurfaceMasks.capture(state, camera, x, y, z, pose);
+        if (state instanceof AvatarRenderState avatar && WorldLineOverlayPass.collectingEntities()) {
+            AvatarBackPose.capture(avatar, pose, x, y, z, GeckoPlayerModelAdapter::backPose);
+        }
     }
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private <E extends Entity> void academy$hideMentalPerceptionTarget(

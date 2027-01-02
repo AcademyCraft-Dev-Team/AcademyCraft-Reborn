@@ -10,11 +10,12 @@ import org.academy.api.client.render.vfxgraph.sim.SimNode;
 import java.util.List;
 import java.util.Optional;
 
-/** One continuous local XY sheet and three thin YZ fins, readable even when viewed along the plane. */
 public final class PlanarSheetEmitter {
     public static final int SURFACE_COUNT = 4;
     private static final int SLASH_SURFACE_COUNT = 2;
-    private PlanarSheetEmitter() { }
+
+    private PlanarSheetEmitter() {
+    }
 
     public static List<PropertySpec> properties() {
         return List.of(number("length", 24), number("width", 5), number("thickness", 0.06f),
@@ -32,15 +33,10 @@ public final class PlanarSheetEmitter {
         float defaultWidth = property(block, "width", 5);
         boolean slash = "slash".equals(block.properties().get("profile"));
         float faceOffset = slash ? Math.clamp(property(block, "face_offset", 0), -0.5f, 0.5f) : 0;
-        int[] indices = new int[slash ? SLASH_SURFACE_COUNT : SURFACE_COUNT];
-        boolean[] spawned = {false};
+        int count = slash ? SLASH_SURFACE_COUNT : SURFACE_COUNT;
+        var slots = new ShapeParticleSlots(count);
         return (buffer, context) -> {
-            if (!spawned[0]) {
-                int start = buffer.count();
-                for (int i = 0; i < indices.length; i++) indices[i] = buffer.spawn();
-                context.emitBatch(start, buffer.count());
-                spawned[0] = true;
-            }
+            slots.update(buffer, context);
             float time = context.paramFloat("time", context.time());
             if (!Float.isFinite(time)) time = 0;
             float progress = Math.clamp(time / lifetime, 0, 1);
@@ -55,13 +51,13 @@ public final class PlanarSheetEmitter {
             float width = Math.clamp(context.paramFloat("width", defaultWidth), 0.1f, 32);
             float opacity = Math.clamp(context.paramFloat("opacity", defaultOpacity), 0, 1);
             float halfLength = length / 2;
-            for (int i = 0; i < indices.length; i++) {
-                int particle = indices[i];
+            for (int i = 0; i < count; i++) {
+                int particle = slots.index(i);
+                if (particle < 0) continue;
                 boolean surface = i == 0;
                 float x = surface || slash ? 0 : (i - 2) * width * 0.42f;
                 buffer.setPosition(particle, x, halfLength, surface ? faceOffset : 0);
-                // Velocity transports the normal and half-length through the existing world transform.
-                // Size is the aspect ratio, so uniform effect scaling also scales the complete surface.
+
                 buffer.setVelocity(particle, surface ? 0 : halfLength, 0, surface ? halfLength : 0);
                 buffer.setSize(particle, surface ? width / length : thickness * 2 / length);
                 buffer.setRotation(particle, context.paramFloat(surface ? "sheet_roll" : "edge_roll", 0));

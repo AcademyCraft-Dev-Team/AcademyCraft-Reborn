@@ -16,7 +16,7 @@ iris = "1.11.2+26.2-neoforge"
 jade = "26.2.8+neoforge"
 jei = "30.11.0.66"
 curios = "16.0.0+26.2"
-misaka = "26.2.0.1"
+misaka = "26.2.0.2"
 lwjgl = "3.4.1"
 jspecify = "1.0.1"
 junit = "5.10.2"
@@ -38,7 +38,6 @@ jade = { group = "maven.modrinth", name = "jade", version.ref = "jade" }
 jei = { group = "mezz.jei", name = "jei-26.2-neoforge", version.ref = "jei" }
 jei-api = { group = "mezz.jei", name = "jei-26.2-neoforge-api", version.ref = "jei" }
 curios = { group = "top.theillusivec4.curios", name = "curios-neoforge", version.ref = "curios" }
-misaka = { group = "org.academy", name = "misaka-network", version.ref = "misaka" }
 jspecify = { group = "org.jspecify", name = "jspecify", version.ref = "jspecify" }
 lwjgl-freetype = { group = "org.lwjgl", name = "lwjgl-freetype", version.ref = "lwjgl" }
 junit-bom = { group = "org.junit", name = "junit-bom", version.ref = "junit" }

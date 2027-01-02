@@ -537,59 +537,37 @@ public final class Render {
                 )
                 .build();
 
-        public static final RenderPipeline MSDF_TEXT = builder()
-                .withLocation(academy("pipeline/msdf_text"))
+        private static final RenderPipeline.Snippet TEXT_SNIPPET = builder()
                 .withVertexShader(R.shaders.core.msdf_text_instanced)
-                .withFragmentShader(R.shaders.core.msdf_text)
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                .withCull(false)
+                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                .withVertexBinding(0, DefaultVertexFormat.POSITION)
+                .withVertexBinding(1, VertexFormat.builder(1)
+                        .addAttribute("InstPos", GpuFormat.RGB32_FLOAT)
+                        .addAttribute("InstBasis", GpuFormat.RGBA32_FLOAT)
+                        .addAttribute("InstUVStart", GpuFormat.RG32_FLOAT)
+                        .addAttribute("InstUVEnd", GpuFormat.RG32_FLOAT)
+                        .addAttribute("InstColor", GpuFormat.RGBA32_FLOAT)
+                        .addAttribute("InstFade", GpuFormat.RG32_FLOAT)
+                        .build()
+                )
+                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .buildSnippet();
+        public static final RenderPipeline MSDF_TEXT = builder(TEXT_SNIPPET)
+                .withLocation(academy("pipeline/msdf_text"))
+                .withFragmentShader(R.shaders.core.msdf_text)
                 .withBindGroupLayout(
                         BindGroupLayout.builder()
                                 .withUniform("MsdfUniforms", UniformType.UNIFORM_BUFFER)
                                 .build()
                 )
-                .withCull(true)
-                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withVertexBinding(0, VertexFormat.builder(0)
-                        .addAttribute("Position", GpuFormat.RGB32_FLOAT)
-                        .build()
-                )
-                .withVertexBinding(1, VertexFormat.builder(1)
-                        .addAttribute("InstPos", GpuFormat.RGB32_FLOAT)
-                        .addAttribute("InstSize", GpuFormat.RG32_FLOAT)
-                        .addAttribute("InstUVStart", GpuFormat.RG32_FLOAT)
-                        .addAttribute("InstUVEnd", GpuFormat.RG32_FLOAT)
-                        .addAttribute("InstColor", GpuFormat.RGBA32_FLOAT)
-                        .addAttribute("InstFade", GpuFormat.RG32_FLOAT)
-                        .build()
-                )
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .build();
-
-        public static final RenderPipeline BITMAP_TEXT = builder()
+        public static final RenderPipeline BITMAP_TEXT = builder(TEXT_SNIPPET)
                 .withLocation(academy("pipeline/bitmap_text"))
-                .withVertexShader(R.shaders.core.msdf_text_instanced)
                 .withFragmentShader(R.shaders.core.bitmap_text)
-                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
-                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
-                .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
-                .withCull(true)
-                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                .withVertexBinding(0, VertexFormat.builder(0)
-                        .addAttribute("Position", GpuFormat.RGB32_FLOAT)
-                        .build()
-                )
-                .withVertexBinding(1, VertexFormat.builder(1)
-                        .addAttribute("InstPos", GpuFormat.RGB32_FLOAT)
-                        .addAttribute("InstSize", GpuFormat.RG32_FLOAT)
-                        .addAttribute("InstUVStart", GpuFormat.RG32_FLOAT)
-                        .addAttribute("InstUVEnd", GpuFormat.RG32_FLOAT)
-                        .addAttribute("InstColor", GpuFormat.RGBA32_FLOAT)
-                        .addAttribute("InstFade", GpuFormat.RG32_FLOAT)
-                        .build()
-                )
-                .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .build();
 
         public static final RenderPipeline.Snippet BLIT_SCREEN_SNIPPET = builder()
@@ -671,18 +649,29 @@ public final class Render {
                 )
                 .build();
 
+        public static final RenderPipeline UI_GAUSSIAN_BLUR = builder(BLIT_SCREEN_SNIPPET)
+                .withLocation(academy("pipeline/ui_gaussian_blur"))
+                .withFragmentShader(R.shaders.core.ui_gaussian_blur)
+                .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+                .withBindGroupLayout(
+                        BindGroupLayout.builder()
+                                .withUniform("BlurInfo", UniformType.UNIFORM_BUFFER)
+                                .build()
+                )
+                .withColorTargetState(ColorTargetState.DEFAULT)
+                .build();
         public static final RenderPipeline BACKDROP_SAMPLE = builder(BLIT_SCREEN_SNIPPET)
                 .withLocation(academy("pipeline/backdrop_sample"))
                 .withFragmentShader(R.shaders.core.backdrop_sample)
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0_SAMPLER1)
                 .withBindGroupLayout(
                         BindGroupLayout.builder()
+                                .withSampler("Sampler2")
                                 .withUniform("BackdropInfo", UniformType.UNIFORM_BUFFER)
                                 .build()
                 )
-                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
+                .withColorTargetState(ColorTargetState.DEFAULT)
                 .build();
-
         public static final RenderPipeline GLOW_BLEND = builder(BLIT_SCREEN_SNIPPET)
                 .withLocation(academy("pipeline/glow_blend"))
                 .withFragmentShader(R.shaders.core.glow_blend)
@@ -797,6 +786,22 @@ public final class Render {
                 .withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
                 .build();
 
+        public static final RenderPipeline SKILL_NODE = skillNodePipeline(IMAGE, "skill_node");
+        public static final RenderPipeline SKILL_NODE_ICON = skillNodePipeline(IMAGE_CIRCLE, "skill_node_icon");
+        public static final RenderPipeline SKILL_NODE_PROGRESS = skillNodePipeline(SKILL_PROGRESS, "skill_node_progress");
+        public static final RenderPipeline SKILL_LINE = IMAGE.toBuilder()
+                .withLocation(academy("pipeline/skill_line"))
+                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN, false))
+                .build();
+
+        private static RenderPipeline skillNodePipeline(RenderPipeline image, String name) {
+            return image.toBuilder()
+                    .withLocation(academy("pipeline/" + name))
+                    .withShaderDefine("WRITE_COVERAGE")
+                    .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, true))
+                    .build();
+        }
+
         public static final RenderPipeline IMAGE_STENCIL_PREMULTIPLIED_ALPHA = builder()
                 .withLocation(academy("pipeline/image_stencil_premultiplied_alpha"))
                 .withVertexShader(R.shaders.position_tex_color)
@@ -827,7 +832,7 @@ public final class Render {
                 .withLocation(academy("pipeline/pos_color"))
                 .withVertexShader(R.shaders.position_color)
                 .withFragmentShader(R.shaders.core.pos_color)
-                .withCull(true)
+                .withCull(false)
                 .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)

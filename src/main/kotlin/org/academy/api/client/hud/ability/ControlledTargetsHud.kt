@@ -1,42 +1,29 @@
 package org.academy.api.client.hud.ability
 
-import com.mojang.blaze3d.pipeline.RenderTarget
 import net.minecraft.client.Minecraft
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent
 import net.neoforged.neoforge.client.event.ClientTickEvent
 import net.neoforged.neoforge.common.NeoForge
-import org.academy.api.client.ability.AbilitySystemClient
-import org.academy.api.client.gui.layout.Gravity
-import org.academy.api.client.gui.layout.Orientation
-import org.academy.api.client.gui.layout.SizeMode
-import org.academy.api.client.gui.render.UiContext
-import org.academy.api.client.gui.widget.*
-import org.academy.api.client.vanilla.ResizeDisplayEvent
-import org.academy.api.common.util.L10n
 import org.academy.internal.client.ability.mentalout.MentaloutRosterClientState
 import org.academy.internal.client.ability.mentalout.MentaloutRosterClientState.Entry
-import org.academy.internal.client.gui.DataTerminalTheme
-import org.academy.internal.client.hud.HudLayout
 import org.academy.internal.common.ability.AbilityCategories
+import org.academy.api.client.ability.AbilitySystemClient
+import org.academy.internal.client.gui.DataTerminalTheme
+import org.academy.api.client.gui.dsl.*
+import org.academy.api.client.gui.layout.Gravity
+import org.academy.api.client.gui.layout.SizeMode
+import org.academy.api.client.gui.widget.*
+import org.academy.internal.client.hud.HudLayer
+import org.academy.internal.client.hud.HudLayout
+import org.academy.api.common.util.L10n
 import java.util.*
 
-/** Compact left-side overview of the active Mentalout control roster. */
 class ControlledTargetsHud private constructor() {
     private val context = Context()
-    private val uiContext = UiContext()
 
     val root: WidgetContainer
         get() = context.get()
-
-    fun perform(mouseX: Double, mouseY: Double, deltaPartialTick: Float) {
-        uiContext.perform(context.get(), mouseX, mouseY, deltaPartialTick)
-    }
-
-    fun render(target: RenderTarget) {
-        uiContext.upload(target, false)
-        context.get().invalidate()
-    }
 
     @SubscribeEvent
     fun onTick(event: ClientTickEvent.Post) {
@@ -56,11 +43,6 @@ class ControlledTargetsHud private constructor() {
         context.rebuildLayout()
     }
 
-    @SubscribeEvent
-    fun onResizeDisplay(event: ResizeDisplayEvent) {
-        context.rebuildLayout()
-    }
-
     private class Context : WidgetContext {
         private lateinit var panel: FrameLayoutWidget
         private lateinit var content: LinearLayoutWidget
@@ -74,7 +56,6 @@ class ControlledTargetsHud private constructor() {
 
         init {
             build()
-            root.dispatchAttached()
         }
 
         override fun get(): WidgetContainer = root
@@ -89,35 +70,38 @@ class ControlledTargetsHud private constructor() {
             cachedSignature = null
             val region = HudLayout.Region.MENTAL_CONTROL
             val base = region.baseRect(Minecraft.getInstance())
-            val layout = FrameLayoutWidget()
-            layout.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            val mount = FrameLayoutWidget()
-            mount.visibility = Widget.Visibility.GONE
-            mount.origin = 0f
-            mount.layoutParams = FrameLayoutWidget.LayoutParams().apply {
-                size(region.nominalWidth, region.nominalHeight)
-                gravity(Gravity.TOP_LEFT)
-                marginLeft = base.x
-                marginTop = base.y
+            root.apply {
+                frame("layout") {
+                    lp { matchParent() }
+
+                    panel = frame("mental_control") {
+                        lp {
+                            size(region.nominalWidth, region.nominalHeight)
+                            gravity(Gravity.TOP_LEFT)
+                            marginLeft(base.x)
+                            marginTop(base.y)
+                        }
+
+                        visibility = Widget.Visibility.GONE
+                        origin = 0f
+                        translationX = region.translateX
+                        translationY = region.translateY
+                        scaleX = region.scaleXY
+                        scaleY = region.scaleXY
+
+                        fill(TRANSPARENT, "background") {
+                            lp { matchParent() }
+                        }
+
+                        content = column("content", spacing = 1f) {
+                            lp {
+                                matchParent()
+                                padding(4f, 3f)
+                            }
+                        }
+                    }
+                }
             }
-            mount.translationX = region.translateX
-            mount.translationY = region.translateY
-            mount.scaleX = region.scaleXY
-            mount.scaleY = region.scaleXY
-            mount.addChild("background", FillWidget(TRANSPARENT).also {
-                it.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            })
-            val mountContent = LinearLayoutWidget()
-            mountContent.orientation = Orientation.VERTICAL
-            mountContent.spacing = 1f
-            mountContent.layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .padding(4f, 3f, 4f, 3f)
-            mount.addChild("content", mountContent)
-            panel = mount
-            content = mountContent
-            layout.addChild("mental_control", mount)
-            root.addChild("layout", layout)
         }
 
         private fun refresh() {
@@ -148,24 +132,27 @@ class ControlledTargetsHud private constructor() {
             } else {
                 Widget.Visibility.GONE
             }
-            content.clearChildren()
-            if (!visible) return
+            content.apply {
+                clearChildren()
+                if (!visible) return
 
-            content.addChild("header", createHeader(state.entries().size))
-            nearest.forEachIndexed { index, entry ->
-                content.addChild("target_$index", createTargetRow(entry))
+                header(state.entries().size)
+
+                nearest.forEachIndexed { index, entry ->
+                    targetRow(index, entry)
+                }
+
+                repeat(MAX_VISIBLE_TARGETS - nearest.size) { index ->
+                    fill(TRANSPARENT, "spacer_$index") {
+                        lp { size(CONTENT_WIDTH, TARGET_ROW_HEIGHT) }
+                    }
+                }
+
+                val hidden = state.entries().size - MAX_VISIBLE_TARGETS
+                val prefix = if (hidden > 0) "+$hidden | " else ""
+                val value = localized("hud.academy.mental_control.cp", prefix, state.stuporCp(), state.impressionCp())
+                label("footer", value, 5.3f, CONTENT_WIDTH, FOOTER_HEIGHT, TEXT_SECONDARY)
             }
-            repeat(MAX_VISIBLE_TARGETS - nearest.size) { index ->
-                content.addChild("spacer_$index", createSpacer())
-            }
-            content.addChild(
-                "footer",
-                createFooter(
-                    (state.entries().size - MAX_VISIBLE_TARGETS).coerceAtLeast(0),
-                    state.stuporCp(),
-                    state.impressionCp()
-                )
-            )
         }
 
         private fun selectNearest(entries: List<Entry>): List<Entry> {
@@ -189,105 +176,95 @@ class ControlledTargetsHud private constructor() {
             return nearest
         }
 
-        private fun createHeader(total: Int): Widget {
-            val header = LinearLayoutWidget()
-            header.orientation = Orientation.HORIZONTAL
-            header.spacing = 3f
-            header.layoutParams = LinearLayoutWidget.LayoutParams().size(CONTENT_WIDTH, HEADER_HEIGHT)
-            header.addChild("status", FillWidget(ACCENT).also {
-                it.layoutParams = LinearLayoutWidget.LayoutParams()
-                    .size(2f, 7f)
-                    .gravity(Gravity.CENTER_VERTICAL)
-            })
-            header.addChild(
-                "title",
+        private fun LinearLayoutWidget.header(total: Int) {
+            row("header", spacing = 3f) {
+                lp { size(CONTENT_WIDTH, HEADER_HEIGHT) }
+
+                fill(ACCENT, "status") {
+                    lp {
+                        size(2f, 7f)
+                        gravity(Gravity.CENTER_VERTICAL)
+                    }
+                }
+
                 label(
-                    text("hud.academy.mental_control.title"),
+                    "title",
+                    localized("hud.academy.mental_control.title"),
                     7f,
                     CONTENT_WIDTH - 35f,
                     HEADER_HEIGHT,
                     TEXT_PRIMARY
                 )
-            )
-            header.addChild(
-                "count",
-                label(total.toString(), 7f, 27f, HEADER_HEIGHT, ACCENT).also {
-                    it.layoutParams.gravity = Gravity.RIGHT or Gravity.CENTER_VERTICAL
-                }
-            )
-            return header
-        }
 
-        private fun createTargetRow(entry: Entry): Widget {
-            val row = FrameLayoutWidget()
-            row.layoutParams = LinearLayoutWidget.LayoutParams().size(CONTENT_WIDTH, TARGET_ROW_HEIGHT)
-            row.addChild("background", FillWidget(TRANSPARENT).also {
-                it.layoutParams = FrameLayoutWidget.LayoutParams().sizeMode(SizeMode.MATCH_PARENT)
-            })
-            row.addChild("support_signal", FillWidget(supportColor(entry.support())).also {
-                it.layoutParams = FrameLayoutWidget.LayoutParams()
-                    .width(2f)
-                    .heightMode(SizeMode.MATCH_PARENT)
-            })
-
-            val body = LinearLayoutWidget()
-            body.orientation = Orientation.VERTICAL
-            body.spacing = 0f
-            body.layoutParams = FrameLayoutWidget.LayoutParams()
-                .sizeMode(SizeMode.MATCH_PARENT)
-                .padding(3f, 1f, 2f, 1f)
-            row.addChild("body", body)
-
-            val top = LinearLayoutWidget()
-            top.orientation = Orientation.HORIZONTAL
-            top.spacing = 2f
-            top.layoutParams = LinearLayoutWidget.LayoutParams().size(INNER_WIDTH, 5.5f)
-            top.addChild("name", label(entry.displayName(), 5.8f, 62f, 5.5f, TEXT_PRIMARY))
-            top.addChild("distance", label(distance(entry.distance()), 5.2f, 26f, 5.5f, TEXT_SECONDARY))
-            top.addChild(
-                "support",
-                label(support(entry.support()), 5.0f, 32f, 5.5f, supportColor(entry.support()))
-            )
-            body.addChild("top", top)
-
-            val details = LinearLayoutWidget()
-            details.orientation = Orientation.HORIZONTAL
-            details.spacing = 2f
-            details.layoutParams = LinearLayoutWidget.LayoutParams().size(INNER_WIDTH, 5f)
-            details.addChild("type", label(entityType(entry.entityTypeId()), 5f, 54f, 5f, TEXT_MUTED))
-            details.addChild("health", label(health(entry), 5f, 36f, 5f, healthColor(entry)))
-            details.addChild("effects", label(effects(entry), 5f, 34f, 5f, ACCENT))
-            body.addChild("details", details)
-
-            val healthBar = ProgressBarWidget()
-                .setMax(if (entry.maxHealth() > 0f) entry.maxHealth() else 1f)
-                .setProgress(entry.health())
-                .setBackgroundColor(HEALTH_BACKGROUND)
-                .setProgressColor(healthColor(entry))
-            healthBar.layoutParams = LinearLayoutWidget.LayoutParams().size(INNER_WIDTH, 1.5f)
-            body.addChild("health_bar", healthBar)
-            return row
-        }
-
-        private fun createSpacer(): Widget {
-            return FillWidget(TRANSPARENT).also {
-                it.layoutParams = LinearLayoutWidget.LayoutParams().size(CONTENT_WIDTH, TARGET_ROW_HEIGHT)
+                label(
+                    "count",
+                    total.toString(),
+                    7f,
+                    27f,
+                    HEADER_HEIGHT,
+                    ACCENT,
+                    Gravity.RIGHT or Gravity.CENTER_VERTICAL
+                )
             }
         }
 
-        private fun createFooter(hidden: Int, stuporCp: Int, impressionCp: Int): Widget {
-            val hiddenText = if (hidden > 0) "+$hidden | " else ""
-            val value = text(
-                "hud.academy.mental_control.cp",
-                hiddenText,
-                stuporCp,
-                impressionCp
-            )
-            return label(value, 5.3f, CONTENT_WIDTH, FOOTER_HEIGHT, TEXT_SECONDARY)
+        private fun LinearLayoutWidget.targetRow(index: Int, entry: Entry) {
+            val supportColor = supportColor(entry.support())
+            val healthColor = healthColor(entry)
+
+            frame("target_$index") {
+                lp { size(CONTENT_WIDTH, TARGET_ROW_HEIGHT) }
+
+                fill(TRANSPARENT, "background") {
+                    lp { matchParent() }
+                }
+
+                fill(supportColor, "support_signal") {
+                    lp {
+                        width(2f)
+                        heightMode(SizeMode.MATCH_PARENT)
+                    }
+                }
+
+                column("body") {
+                    lp {
+                        matchParent()
+                        padding(3f, 1f, 2f, 1f)
+                    }
+
+                    row("top", spacing = 2f) {
+                        lp { size(INNER_WIDTH, 5.5f) }
+
+                        label("name", entry.displayName(), 5.8f, 62f, 5.5f, TEXT_PRIMARY)
+
+                        label("distance", distance(entry.distance()), 5.2f, 26f, 5.5f, TEXT_SECONDARY)
+
+                        label("support", support(entry.support()), 5f, 32f, 5.5f, supportColor)
+                    }
+
+                    row("details", spacing = 2f) {
+                        lp { size(INNER_WIDTH, 5f) }
+
+                        label("type", entityType(entry.entityTypeId()), 5f, 54f, 5f, TEXT_MUTED)
+
+                        label("health", health(entry), 5f, 36f, 5f, healthColor)
+
+                        label("effects", effects(entry), 5f, 34f, 5f, ACCENT)
+                    }
+
+                    progress("health_bar") {
+                        lp { size(INNER_WIDTH, 1.5f) }
+
+                        setMax(if (entry.maxHealth() > 0f) entry.maxHealth() else 1f)
+                        setProgress(entry.health())
+                        colors(HEALTH_BACKGROUND, healthColor)
+                    }
+                }
+            }
         }
     }
 
-    companion object {
+    companion object : HudLayer {
         private const val CONTENT_WIDTH = 134f
         private const val INNER_WIDTH = 128f
         private const val HEADER_HEIGHT = 10f
@@ -313,25 +290,42 @@ class ControlledTargetsHud private constructor() {
         val instance: ControlledTargetsHud
             get() = INSTANCE
 
-        fun initMain() {
+        override fun id() = "mental_control"
+
+        override fun root() = instance.root
+
+        override fun rebuildLayout() = instance.rebuildLayout()
+
+        override fun onRemoved() {
+            NeoForge.EVENT_BUS.unregister(instance)
+        }
+
+        override fun initMain() {
             INSTANCE = ControlledTargetsHud()
             NeoForge.EVENT_BUS.register(INSTANCE)
         }
 
-        private fun label(text: String, fontSize: Float, width: Float, height: Float, color: Int): TextWidget {
-            return TextWidget(text).also {
-                it.textSize = fontSize
-                it.layoutParams = LinearLayoutWidget.LayoutParams()
-                    .size(width, height)
-                    .gravity(Gravity.CENTER_VERTICAL)
-                it.gravity = Gravity.CENTER_VERTICAL
-                it.rgb(((color shr 16) and 0xFF) / 255f, ((color shr 8) and 0xFF) / 255f, (color and 0xFF) / 255f)
+        private fun LinearLayoutWidget.label(
+            name: String,
+            value: String,
+            fontSize: Float,
+            width: Float,
+            height: Float,
+            color: Int,
+            alignment: Int = Gravity.CENTER_VERTICAL
+        ) = text(value, name) {
+            lp {
+                size(width, height)
+                gravity(alignment)
             }
+
+            textSize = fontSize
+            gravity = Gravity.CENTER_VERTICAL
+
+            rgb(((color shr 16) and 0xFF) / 255f, ((color shr 8) and 0xFF) / 255f, (color and 0xFF) / 255f)
         }
 
-        private fun text(key: String, vararg values: Any): String {
-            return L10n[key].format(*values)
-        }
+        private fun localized(key: String, vararg values: Any) = L10n[key].format(*values)
 
         private fun support(value: Byte): String {
             val suffix = when (value) {
@@ -339,7 +333,7 @@ class ControlledTargetsHud private constructor() {
                 MentaloutRosterClientState.SUPPORT_BEST_EFFORT -> "best_effort"
                 else -> "unsupported"
             }
-            return text("hud.academy.mental_control.support.$suffix")
+            return localized("hud.academy.mental_control.support.$suffix")
         }
 
         private fun supportColor(value: Byte): Int = when (value) {
@@ -351,16 +345,16 @@ class ControlledTargetsHud private constructor() {
         private fun effects(entry: Entry): String {
             val values = ArrayList<String>(4)
             if (entry.hasFlag(MentaloutRosterClientState.FLAG_STUPOR)) {
-                values.add(text("hud.academy.mental_control.effect.stupor"))
+                values.add(localized("hud.academy.mental_control.effect.stupor"))
             }
             if (entry.hasFlag(MentaloutRosterClientState.FLAG_IMPRESSION)) {
-                values.add(text("hud.academy.mental_control.effect.impression"))
+                values.add(localized("hud.academy.mental_control.effect.impression"))
             }
             if (entry.hasFlag(MentaloutRosterClientState.FLAG_MISIDENTIFICATION)) {
-                values.add(text("hud.academy.mental_control.effect.misidentification"))
+                values.add(localized("hud.academy.mental_control.effect.misidentification"))
             }
             if (entry.hasFlag(MentaloutRosterClientState.FLAG_OVERRIDDEN)) {
-                values.add(text("hud.academy.mental_control.effect.overridden"))
+                values.add(localized("hud.academy.mental_control.effect.overridden"))
             }
             return values.joinToString(" ").ifEmpty { "-" }
         }

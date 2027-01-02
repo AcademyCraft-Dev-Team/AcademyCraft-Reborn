@@ -307,6 +307,7 @@ public final class MisakaEquipmentClientSmoke {
                 }
                 case 14, 15, 16 -> {
                     if (waitingForResult() || waited < 20 || phase > 14 && !captured) return;
+                    if (phase == 14) click(TerminalHud.INSTANCE.getRoot(), "tab_misaka");
                     var page = new String[]{"electrode", "goggles", "bandage"}[phase - 14];
                     var button = (RadioButtonWidget) find(TerminalHud.INSTANCE.getRoot(), "misaka_" + page);
                     require(button != null, "Tutorial navigation for " + page);

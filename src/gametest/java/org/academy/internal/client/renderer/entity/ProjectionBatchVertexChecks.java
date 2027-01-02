@@ -18,7 +18,7 @@ public final class ProjectionBatchVertexChecks {
         batches.addAll(state.cutoutBatches);
         batches.addAll(state.translucentBatches);
         var buffer = new RecordingConsumer();
-        NativeStructureProjectionRenderer.emitBatchGeometry(batches, state, new PoseStack().last(), buffer);
+        NativeStructureProjectionRenderer.emitBatchGeometry(batches, new PoseStack().last(), buffer);
         int offset = 0;
         boolean asymmetricUv = false;
         for (var batch : batches) for (int index = 0; index < batch.quads.size(); index++) {

@@ -1,5 +1,6 @@
 package org.academy.internal.client.structure;
 
+import org.misaka.api.client.network.ClientReceiveContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -160,10 +161,10 @@ public final class NativeStructureMiningClient {
         if (picked == null || !input.current() || !matches(input, picked)) abort(mc);
     }
 
-    public static void accept(NativeStructureMiningProgressPacket packet) {
+    public static void accept(NativeStructureMiningProgressPacket packet, ClientReceiveContext received) {
         var mc = Minecraft.getInstance();
         // Old queued callbacks must not seed the replacement connection's ordering watermarks.
-        if (mc.getConnection() == null || packet.getPacketListener() != mc.getConnection()) return;
+        if (mc.getConnection() == null || received.listener() != mc.getConnection()) return;
         synchronizeLevel(mc);
         if (mc.level == null || mc.player == null
                 || !packet.reference().dimension().equals(mc.level.dimension().identifier())

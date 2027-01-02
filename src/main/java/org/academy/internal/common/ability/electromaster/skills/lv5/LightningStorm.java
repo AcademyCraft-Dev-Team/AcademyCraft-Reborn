@@ -1,5 +1,7 @@
 package org.academy.internal.common.ability.electromaster.skills.lv5;
 
+import org.misaka.api.server.network.ServerReceiveContext;
+import org.misaka.api.common.network.packet.Serverbound;
 import org.academy.api.common.ability.SkillCastPoseId;
 import org.academy.api.server.ability.AbilityCastPresentation;
 
@@ -10,7 +12,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -41,17 +42,12 @@ import org.academy.internal.common.ability.Skills;
 import org.academy.internal.common.ability.electromaster.arc.ElectromasterArcEffects;
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeProfile;
 import org.academy.internal.common.ability.electromaster.arc.VanillaLightningEffects;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.DamageTypes;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.*;
 
@@ -203,8 +199,8 @@ public class LightningStorm extends Skill {
         }
 
         @SubscribePacket
-        public static void handle(ActivatePacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(ActivatePacket packet, ServerReceiveContext received) {
+            var player = received.player();
             var skill = Skills.LIGHTNING_STORM.get();
             var milestone = skill.getEffectiveProficiencyMilestone(player);
             var center = WorldBlockTargets.aimedPoint(player, milestone >= 2 ? 60.0 : 50.0);
@@ -249,7 +245,8 @@ public class LightningStorm extends Skill {
             cooldown = 3;
 
             strikesLeft--;
-            var radius = skill.scaledRange(player, milestone >= 2 ? 10.0f : RADIUS);
+            var phase = ForcedEvolution.phase(player);
+            var radius = phase.range * skill.scaledRange(player, milestone >= 2 ? 10.0f : RADIUS);
             var r = (float) Math.sqrt(Math.random()) * radius;
             var theta = Math.random() * 2 * Math.PI;
             var strikeX = center.x + r * Math.cos(theta);
@@ -274,20 +271,18 @@ public class LightningStorm extends Skill {
             var strikePos = new BlockPos((int) strikeX, (int) center.y, (int) strikeZ);
             var topPos = serverLevel.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, strikePos);
             var impact = Vec3.atBottomCenterOf(topPos);
-            ElectromasterArcEffects.spawnSkyStrike(serverLevel, impact, SkyStrikeProfile.LIGHTNING_STORM);
+            var profile = SkyStrikeProfile.LIGHTNING_STORM;
+            float impactRadius = phase.range * skill.scaledRange(player, profile.ringEndRadius());
+            ElectromasterArcEffects.spawnSkyStrike(serverLevel, impact, profile, impactRadius);
             if (strikesLeft == 0) SkillSounds.LIGHTNING_STORM_TAIL.play(serverLevel, impact);
             VanillaLightningEffects.trigger(serverLevel, impact, player, ignite);
 
             var targets = AreaEffectTargets.inSphere(serverLevel, impact,
-                    skill.scaledRange(player, SkyStrikeProfile.LIGHTNING_STORM.ringEndRadius()),
+                    impactRadius,
                     entity -> entity != player);
             var system = AbilitySystemServer.getSystem(player);
-            var damageMultiplier = system.getPlayerDamageMultiplier(player.getUUID());
-            var source = SkillDamageSource.of(
-                    player,
-                    skill,
-                    DamageTypes.ELECTRO_DAMAGE
-            );
+            var damageMultiplier = phase.damage * system.getPlayerDamageMultiplier(player.getUUID());
+            var source = phase.source(SkillDamageSource.of(player, skill, DamageTypes.ELECTRO_DAMAGE));
             for (var target : targets) {
                 if (PvpSetting.shouldPrevent(player, target)) continue;
                 var damage = Server.calculateDamage(target.getMaxHealth(), 1.0f, damageMultiplier);
@@ -305,19 +300,13 @@ public class LightningStorm extends Skill {
         }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ActivatePacket extends Packet<ServerGamePacketListenerImpl, ActivatePacket> {
+    public static final class ActivatePacket implements Serverbound {
         public static final ActivatePacket INSTANCE = new ActivatePacket(true);
         public static final StreamCodec<ByteBuf, ActivatePacket> CODEC = ByteBufCodecs.BOOL.map(ActivatePacket::new, p -> p.ignite);
         private final boolean ignite;
 
         private ActivatePacket(boolean ignite) {
             this.ignite = ignite;
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ActivatePacket> getPacketType() {
-            return PacketTypes.LIGHTNING_STORM_ACTIVATE.get();
         }
     }
 }

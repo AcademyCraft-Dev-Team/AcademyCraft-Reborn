@@ -1,5 +1,6 @@
 package org.academy.internal.client.validation;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import com.google.gson.GsonBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -236,8 +237,7 @@ public final class FrozenCutBurstClientSmoke {
             data.getCpData().setAvailableCP(20000);
             if (!CrossingTheAbyss.Server.isActive(player)) {
                 var packet = CrossingTheAbyss.TogglePacket.INSTANCE;
-                packet.setPacketListener(player.connection);
-                CrossingTheAbyss.Server.handleToggle(packet);
+                CrossingTheAbyss.Server.handleToggle(packet, new ServerReceiveContext(player.connection));
             }
         }
         SERVER_TARGETS.clear();

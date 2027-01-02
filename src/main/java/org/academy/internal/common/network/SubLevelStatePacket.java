@@ -1,8 +1,6 @@
 package org.academy.internal.common.network;
 
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
@@ -13,30 +11,27 @@ import net.minecraft.world.phys.Vec3;
 import org.academy.AcademyCraft;
 import org.academy.api.common.structure.StructurePose;
 import org.academy.internal.client.sublevel.SubLevelClientState;
+import org.academy.internal.common.structure.space.NativeStructureView;
 import org.academy.internal.common.sublevel.PlotPos;
 import org.academy.internal.common.sublevel.SubLevelId;
-import org.academy.internal.common.structure.space.NativeStructureView;
+import org.academy.internal.common.sublevel.SubLevelServer;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Phase 4 prototype snapshot: one SubLevel plot pose and its exact collision boxes. */
-@PacketTarget(ThreadType.CLIENT)
-public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubLevelStatePacket> {
-    private static final int MAX_BOXES = 16_384;
+public final class SubLevelStatePacket implements Clientbound {
     public static final StreamCodec<ByteBuf, SubLevelStatePacket> CODEC = new StreamCodec<>() {
-        @Override public SubLevelStatePacket decode(ByteBuf input) {
+        @Override
+        public SubLevelStatePacket decode(ByteBuf input) {
             var dimension = Identifier.STREAM_CODEC.decode(input);
             var id = new SubLevelId(new UUID(input.readLong(), input.readLong()));
+            var version = SubLevelViewVersion.read(input);
             var plot = new PlotPos(input.readInt(), input.readInt());
             boolean removed = input.readBoolean();
             boolean fullView = input.readBoolean();
@@ -49,10 +44,9 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
                 boxes.add(new AABB(input.readDouble(), input.readDouble(), input.readDouble(),
                         input.readDouble(), input.readDouble(), input.readDouble()));
             }
-            int cellCount = input.readUnsignedShort();
-            if (cellCount > NativeStructureView.MAX_CELLS) {
-                throw new IllegalArgumentException("Too many SubLevel view cells");
-            }
+            int encoded = input.readUnsignedShort();
+            int cellCount = NativeStructureView.cellCount(encoded);
+            if (!fullView && cellCount != 0) throw new IllegalArgumentException("Unexpected SubLevel view");
             boolean solid = false;
             var cells = new ArrayList<NativeStructureView.Cell>(cellCount);
             if (cellCount > 0) {
@@ -64,15 +58,17 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
                     cells.add(new NativeStructureView.Cell(position, state));
                 }
             }
+            var view = NativeStructureView.readView(input, encoded, cells, solid);
             if (input.isReadable()) throw new IllegalArgumentException("Unexpected SubLevel state payload");
-            var view = cells.isEmpty() ? NativeStructureView.EMPTY : new NativeStructureView(cells, solid);
-            return new SubLevelStatePacket(dimension, id, plot, pose, boxes, view, removed, fullView);
+            return new SubLevelStatePacket(dimension, id, plot, pose, boxes, view, removed, fullView, version);
         }
 
-        @Override public void encode(ByteBuf output, SubLevelStatePacket packet) {
+        @Override
+        public void encode(ByteBuf output, SubLevelStatePacket packet) {
             Identifier.STREAM_CODEC.encode(output, packet.dimension);
             output.writeLong(packet.id.value().getMostSignificantBits());
             output.writeLong(packet.id.value().getLeastSignificantBits());
+            packet.version.write(output);
             output.writeInt(packet.plot.x());
             output.writeInt(packet.plot.z());
             output.writeBoolean(packet.removed);
@@ -86,10 +82,14 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
             output.writeDouble(packet.pose.rotationW());
             output.writeShort(packet.boxes.size());
             for (var box : packet.boxes) {
-                output.writeDouble(box.minX); output.writeDouble(box.minY); output.writeDouble(box.minZ);
-                output.writeDouble(box.maxX); output.writeDouble(box.maxY); output.writeDouble(box.maxZ);
+                output.writeDouble(box.minX);
+                output.writeDouble(box.minY);
+                output.writeDouble(box.minZ);
+                output.writeDouble(box.maxX);
+                output.writeDouble(box.maxY);
+                output.writeDouble(box.maxZ);
             }
-            output.writeShort(packet.fullView ? packet.view.cells().size() : 0);
+            output.writeShort(packet.fullView ? packet.view.encodedSize() : 0);
             if (packet.fullView && !packet.view.cells().isEmpty()) {
                 output.writeBoolean(packet.view.solid());
                 for (var cell : packet.view.cells()) {
@@ -98,14 +98,16 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
                     output.writeShort(cell.position().getZ());
                     output.writeInt(Block.getId(cell.state()));
                 }
+                packet.view.writeErosion(output);
             }
         }
     };
-
+    private static final int MAX_BOXES = 16_384;
     private static boolean initialized;
     private final Identifier dimension;
     private final SubLevelId id;
     private final PlotPos plot;
+    private final SubLevelViewVersion version;
     private final StructurePose pose;
     private final List<AABB> boxes;
     private final NativeStructureView view;
@@ -124,6 +126,12 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
 
     public SubLevelStatePacket(Identifier dimension, SubLevelId id, PlotPos plot, StructurePose pose, List<AABB> boxes,
                                NativeStructureView view, boolean removed, boolean fullView) {
+        this(dimension, id, plot, pose, boxes, view, removed, fullView, SubLevelViewVersion.EMPTY);
+    }
+
+    public SubLevelStatePacket(Identifier dimension, SubLevelId id, PlotPos plot, StructurePose pose, List<AABB> boxes,
+                               NativeStructureView view, boolean removed, boolean fullView, SubLevelViewVersion version) {
+        this.version = version;
         this.dimension = Objects.requireNonNull(dimension, "dimension");
         this.id = Objects.requireNonNull(id, "id");
         this.plot = Objects.requireNonNull(plot, "plot");
@@ -142,18 +150,11 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
 
     public static void send(ServerPlayer recipient, SubLevelId id, PlotPos plot, StructurePose pose,
                             List<AABB> boxes, NativeStructureView view, boolean removed, boolean fullView) {
+        var version = removed ? SubLevelViewVersion.EMPTY : SubLevelViewVersion.of(
+                SubLevelServer.runtime(recipient.level()).orElseThrow().get(id).orElseThrow());
         MisakaNetworkServer.send(recipient,
-                new SubLevelStatePacket(recipient.level().dimension().identifier(), id, plot, pose, boxes, view, removed, fullView));
+                new SubLevelStatePacket(recipient.level().dimension().identifier(), id, plot, pose, boxes, view, removed, fullView, version));
     }
-
-    public Identifier dimension() { return dimension; }
-    public SubLevelId id() { return id; }
-    public PlotPos plot() { return plot; }
-    public StructurePose pose() { return pose; }
-    public List<AABB> boxes() { return boxes; }
-    public NativeStructureView view() { return view; }
-    public boolean removed() { return removed; }
-    public boolean fullView() { return fullView; }
 
     public static synchronized void initClient() {
         if (initialized) return;
@@ -161,15 +162,48 @@ public final class SubLevelStatePacket extends Packet<ClientPacketListener, SubL
         MisakaNetworkClient.NETWORK_MANAGER.register(Client.class);
     }
 
-    @Override public PacketType<ClientPacketListener, SubLevelStatePacket> getPacketType() {
-        return PacketTypes.SUBLEVEL_STATE.get();
+    public SubLevelViewVersion version() {
+        return version;
+    }
+
+    public Identifier dimension() {
+        return dimension;
+    }
+
+    public SubLevelId id() {
+        return id;
+    }
+
+    public PlotPos plot() {
+        return plot;
+    }
+
+    public StructurePose pose() {
+        return pose;
+    }
+
+    public List<AABB> boxes() {
+        return boxes;
+    }
+
+    public NativeStructureView view() {
+        return view;
+    }
+
+    public boolean removed() {
+        return removed;
+    }
+
+    public boolean fullView() {
+        return fullView;
     }
 
     public static final class Client {
-        @SubscribePacket public static void handle(SubLevelStatePacket packet) {
+        @SubscribePacket
+        public static void handle(SubLevelStatePacket packet) {
             AcademyCraft.LOGGER.debug("SubLevelStatePacket received id={} cells={}",
                     packet.id().value(), packet.view().cells().size());
-            Minecraft.getInstance().execute(() -> SubLevelClientState.accept(packet));
+            SubLevelClientState.accept(packet);
         }
     }
 }

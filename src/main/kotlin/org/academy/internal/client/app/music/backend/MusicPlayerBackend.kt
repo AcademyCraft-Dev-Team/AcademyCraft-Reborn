@@ -100,7 +100,13 @@ class MusicPlayerBackend private constructor() {
     }
 
     fun update() {
-        audioPlayer.update()
+        try {
+            audioPlayer.update()
+        } catch (failure: Exception) {
+            performStop()
+            logger.error("Music playback update failed", failure)
+            return
+        }
         publishProgress()
         if (bufferingTrackIndex.get() != -1) return
         if (playbackController != PlaybackController.LOCAL) return
@@ -361,10 +367,13 @@ class MusicPlayerBackend private constructor() {
         isSessionActive.set(false)
         resumeAfterGamePause.set(false)
         playlistManager.setCurrentTrackIndex(-1)
-        audioPlayer.stop()
         currentTrackData = null
         progress = null
-        bumpUiState()
+        try {
+            audioPlayer.stop()
+        } finally {
+            bumpUiState()
+        }
     }
 
     fun togglePlayPause() {
@@ -432,8 +441,7 @@ class MusicPlayerBackend private constructor() {
             val data = currentTrackData ?: return@runOnSoundEngine
             val duration = audioPlayer.totalDuration
             val ratio = if (duration > 0f) (seconds / duration).coerceIn(0f, 0.998f) else 0f
-            audioPlayer.seek(data, ratio)
-            bumpUiState()
+            seekLoadedTrack(data, ratio)
         }
     }
 
@@ -448,8 +456,17 @@ class MusicPlayerBackend private constructor() {
                 if (currentIndex != -1) performPlay(currentIndex)
             } else if (nextIndex != -1) performPlay(nextIndex)
         } else {
-            audioPlayer.seek(data, timeRatio)
+            seekLoadedTrack(data, timeRatio)
+        }
+    }
+
+    private fun seekLoadedTrack(data: ByteBuffer, ratio: Float) {
+        try {
+            audioPlayer.seek(data, ratio)
             bumpUiState()
+        } catch (failure: Exception) {
+            performStop()
+            logger.error("Music seek failed", failure)
         }
     }
 

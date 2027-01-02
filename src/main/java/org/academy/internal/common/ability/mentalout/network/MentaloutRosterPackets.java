@@ -1,26 +1,22 @@
 package org.academy.internal.common.ability.mentalout.network;
 
-import org.academy.internal.common.ability.mentalout.control.MentaloutControlContext;
-import org.academy.internal.common.ability.mentalout.control.MentaloutRequestGuard;
-
 
 import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.client.ability.mentalout.MentaloutRosterClientState;
-import org.academy.internal.common.network.PacketTypes;
-import org.jetbrains.annotations.Nullable;
+import org.academy.internal.common.ability.mentalout.control.MentaloutControlContext;
+import org.academy.internal.common.ability.mentalout.control.MentaloutRequestGuard;
+import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
+import org.misaka.api.common.network.packet.Clientbound;
+import org.misaka.api.common.network.packet.S2CPacket;
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,22 +53,24 @@ public final class MentaloutRosterPackets {
         var totalChunks = safeEntries.isEmpty()
                 ? 0
                 : 1 + (safeEntries.size() - 1) / MAX_FULL_CHUNK_ENTRIES;
-        MisakaNetworkServer.send(player, new FullStartPacket(
+        var packets = new ArrayList<S2CPacket>(totalChunks + 1);
+        packets.add(new S2CPacket(new FullStartPacket(
                 revision,
                 totalChunks,
                 safeEntries.size(),
                 stuporCp,
                 impressionCp
-        ));
+        )));
         for (var chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
             var from = chunkIndex * MAX_FULL_CHUNK_ENTRIES;
             var to = Math.min(safeEntries.size(), from + MAX_FULL_CHUNK_ENTRIES);
-            MisakaNetworkServer.send(player, new FullChunkPacket(
+            packets.add(new S2CPacket(new FullChunkPacket(
                     revision,
                     chunkIndex,
                     safeEntries.subList(from, to)
-            ));
+            )));
         }
+        MisakaNetworkServer.sendBatch(player, packets);
     }
 
     public static void sendUpsert(
@@ -256,8 +254,8 @@ public final class MentaloutRosterPackets {
         }
 
         @SubscribePacket
-        public static void handle(ResyncPacket packet) {
-            var listener = packet.getPacketListener();
+        public static void handle(ResyncPacket packet, ServerReceiveContext received) {
+            var listener = received.listener();
             var player = listener.getPlayer();
             if (!MentaloutRequestGuard.acceptRosterResync(
                     listener,
@@ -267,8 +265,7 @@ public final class MentaloutRosterPackets {
         }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class FullStartPacket extends Packet<ClientPacketListener, FullStartPacket> {
+    public static final class FullStartPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, FullStartPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeLong(packet.revision);
@@ -298,15 +295,9 @@ public final class MentaloutRosterPackets {
             this.stuporCp = Math.max(0, stuporCp);
             this.impressionCp = Math.max(0, impressionCp);
         }
-
-        @Override
-        public PacketType<ClientPacketListener, FullStartPacket> getPacketType() {
-            return PacketTypes.MENTALOUT_ROSTER_FULL_START.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class FullChunkPacket extends Packet<ClientPacketListener, FullChunkPacket> {
+    public static final class FullChunkPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, FullChunkPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeLong(packet.revision);
@@ -338,15 +329,9 @@ public final class MentaloutRosterPackets {
             this.chunkIndex = Math.max(0, chunkIndex);
             this.entries = List.copyOf(entries);
         }
-
-        @Override
-        public PacketType<ClientPacketListener, FullChunkPacket> getPacketType() {
-            return PacketTypes.MENTALOUT_ROSTER_FULL_CHUNK.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class DeltaPacket extends Packet<ClientPacketListener, DeltaPacket> {
+    public static final class DeltaPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, DeltaPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> {
                     buf.writeLong(packet.revision);
@@ -398,15 +383,9 @@ public final class MentaloutRosterPackets {
             this.stuporCp = Math.max(0, stuporCp);
             this.impressionCp = Math.max(0, impressionCp);
         }
-
-        @Override
-        public PacketType<ClientPacketListener, DeltaPacket> getPacketType() {
-            return PacketTypes.MENTALOUT_ROSTER_DELTA.get();
-        }
     }
 
-    @PacketTarget(ThreadType.CLIENT)
-    public static final class ClearPacket extends Packet<ClientPacketListener, ClearPacket> {
+    public static final class ClearPacket implements Clientbound {
         public static final StreamCodec<ByteBuf, ClearPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> buf.writeLong(packet.revision),
                 buf -> new ClearPacket(buf.readLong())
@@ -416,15 +395,9 @@ public final class MentaloutRosterPackets {
         public ClearPacket(long revision) {
             this.revision = Math.max(0, revision);
         }
-
-        @Override
-        public PacketType<ClientPacketListener, ClearPacket> getPacketType() {
-            return PacketTypes.MENTALOUT_ROSTER_CLEAR.get();
-        }
     }
 
-    @PacketTarget(ThreadType.SERVER)
-    public static final class ResyncPacket extends Packet<ServerGamePacketListenerImpl, ResyncPacket> {
+    public static final class ResyncPacket implements Serverbound {
         public static final StreamCodec<ByteBuf, ResyncPacket> CODEC = StreamCodec.of(
                 (buf, packet) -> buf.writeLong(packet.clientRevision),
                 buf -> new ResyncPacket(buf.readLong())
@@ -433,11 +406,6 @@ public final class MentaloutRosterPackets {
 
         public ResyncPacket(long clientRevision) {
             this.clientRevision = Math.max(0, clientRevision);
-        }
-
-        @Override
-        public PacketType<ServerGamePacketListenerImpl, ResyncPacket> getPacketType() {
-            return PacketTypes.MENTALOUT_ROSTER_RESYNC.get();
         }
     }
 }

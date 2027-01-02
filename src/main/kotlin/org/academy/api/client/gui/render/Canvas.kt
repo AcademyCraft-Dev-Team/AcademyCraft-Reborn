@@ -4,27 +4,35 @@ import com.mojang.blaze3d.vertex.PoseStack
 import org.academy.api.client.gui.command.DrawCommand
 import org.academy.api.client.gui.command.SubmittedCommand
 import org.academy.api.client.gui.environment.UiEnvironment
+import org.academy.api.client.gui.frame.UiSampleWindow
+import org.academy.api.client.gui.widget.AbstractWidget
+import org.academy.api.client.gui.widget.Widget
 import org.joml.Matrix4f
 import org.joml.Quaternionfc
 import java.util.*
 import kotlin.math.max
 import kotlin.math.sqrt
 
-class Canvas {
+enum class RenderMode { NORMAL, REFERENCE }
+
+class Canvas @JvmOverloads constructor(
+    val mode: RenderMode = RenderMode.NORMAL,
+    internal val viewport: RenderViewport = RenderViewport.UNBOUNDED
+) {
     val commands = mutableListOf<SubmittedCommand>()
 
-    /**
-     * 单位换算来源。与 CTM（[pose]）一起构成文本的设备变换：文本在展开期用
-     * `maxScale(CTM) × density` 决定位图/MSDF 与亚像素相位，而不是回读命令快照。
-     */
     val density get() = UiEnvironment.get().density
 
+    private var localRecorder: Canvas? = null
+    private var localOps: MutableList<LocalDrawing.Op>? = null
     private val pose = PoseStack()
     private val pose2D = PoseStack2D()
     private val scissorStack: ScissorStack
     private val alphaStack: AlphaStack
-    var commandCounter = 0
-        private set
+    private val trace = if (UiSampleWindow.active.isBound) UiSampleWindow.active.get().trace else null
+    private var occurrence = trace?.host
+    private var placements: DrawingPlacements? = null
+    val commandCounter get() = localOps?.size ?: commands.size
 
     val blurRegions = mutableListOf<BlurRegion>()
 
@@ -33,85 +41,101 @@ class Canvas {
         alphaStack = AlphaStack()
     }
 
-    fun submit(command: DrawCommand) {
+    fun drawWidget(widget: Widget) {
+        check(localOps == null) { "Draw children outside drawLocal" }
+        placements?.let { return it.draw(this, widget) }
+        if (trace == null || widget !is AbstractWidget) return widget.render(this)
+        val previous = occurrence
+        occurrence = trace.enter(widget, previous ?: trace.host)
+        try {
+            widget.render(this)
+        } finally {
+            occurrence = previous
+        }
+    }
+
+    fun submit(command: DrawCommand) = submit(command, 1f)
+
+    internal fun submit(command: DrawCommand, alphaMul: Float) {
         val currentPose = pose.last().copy()
-        val currentScissor = scissorStack.peek()
-        commands.add(SubmittedCommand(command, currentPose, currentScissor, commandCounter))
-        commandCounter++
-    }
-
-    fun addCached(cache: SubtreeCache, currentOrigin: Matrix4f): Boolean {
-        // 空裁剪下缓存内容整体不可见, 直接视为已处理 (也避免登记被裁掉的模糊区域).
-        if (isClippedOut()) return true
-
-        val cachedCommands = cache.commands
-        if (cachedCommands.isEmpty() && cache.regions.isEmpty()) return true
-
-        val anchor =
-            if (cachedCommands.isNotEmpty()) cachedCommands.first().commandIndex else cache.regions.first().commandIndex
-        val offset = commandCounter - anchor
-
-        val alphaMul = alphaMulCorrection(cache)
-        val poseChanged = !SubtreeCache.sameMatrix(cache.recordOrigin, currentOrigin)
-
-        if (poseChanged) {
-            if (cache.regions.isNotEmpty()) return false
-            addRecomposed(cachedCommands, offset, currentOrigin, cache.recordOrigin, alphaMul)
-            return true
-        }
-
-        if (cachedCommands.isNotEmpty()) {
-            for (c in cachedCommands) {
-                commands.add(
-                    SubmittedCommand(
-                        c.command,
-                        c.pose,
-                        replayScissor(c),
-                        c.commandIndex + offset,
-                        alphaMul
-                    )
-                )
-            }
-            commandCounter = commands.size
-        }
-        for ((x, y, width, height, radius, commandIndex) in cache.regions) {
-            blurRegions.add(BlurRegion(x, y, width, height, radius, commandIndex + offset))
-        }
-        return true
-    }
-
-    private fun addRecomposed(
-        cachedCommands: List<SubmittedCommand>,
-        offset: Int,
-        currentOrigin: Matrix4f,
-        recordOrigin: Matrix4f,
-        alphaMul: Float
-    ) {
-        if (cachedCommands.isEmpty()) return
-        val invRecordOrigin = Matrix4f(recordOrigin).invert() ?: return
-        for (c in cachedCommands) {
-            val replayPose = SubtreeCache.recomposePose(c.pose, currentOrigin, invRecordOrigin)
+        val ops = localOps
+        if (ops != null) {
+            ops.add(LocalDrawing.Op(command, currentPose, alphaMul))
+        } else {
+            requireRedraw()
             commands.add(
                 SubmittedCommand(
-                    c.command,
-                    replayPose,
-                    replayScissor(c),
-                    c.commandIndex + offset,
-                    alphaMul
+                    command,
+                    currentPose,
+                    currentScissor(),
+                    commandCounter,
+                    alphaMul,
+                    occurrence = occurrence
                 )
             )
         }
-        commandCounter = commands.size
     }
 
-    private fun replayScissor(c: SubmittedCommand): ScissorRect? = c.scissorRect ?: scissorStack.peek()
+    internal fun recordLocal(draw: (Canvas) -> Unit): LocalDrawing {
+        val local = localRecorder ?: Canvas().also { localRecorder = it }
+        val ops = ArrayList<LocalDrawing.Op>()
+        local.localOps = ops
+        local.pose.pushPose()
+        try {
+            draw(local)
+            local.pose.popPose()
+            return LocalDrawing(ops)
+        } catch (failure: Throwable) {
+            localRecorder = null
+            throw failure
+        } finally {
+            local.localOps = null
+            local.alphaStack.clear()
+        }
+    }
 
-    private fun alphaMulCorrection(cache: SubtreeCache): Float {
-        val record = cache.recordAlphaMul
-        val current = alphaStack.peek()
-        if (record == current) return 1.0f
-        if (record == 0f) return 1.0f
-        return current / record
+    internal fun recordWith(placements: DrawingPlacements?, draw: () -> Unit) {
+        if (placements == null) return draw()
+        if (mode != RenderMode.NORMAL || trace != null) {
+            placements.clear()
+            return draw()
+        }
+        this.placements = placements
+        placements.begin()
+        try {
+            draw()
+            placements.finish()
+        } catch (failure: Throwable) {
+            placements.clear()
+            throw failure
+        } finally {
+            this.placements = null
+        }
+    }
+
+    internal fun requireRedraw() {
+        placements?.requireRedraw()
+    }
+
+    internal fun replay(widget: AbstractWidget, drawing: LocalDrawing) {
+        check(localOps == null) { "Draw children outside drawLocal" }
+        if (isClippedOut()) return
+        placements?.watch(widget, drawing)
+        val origin = pose.last()
+        val clip = currentScissor()
+        val opacity = accumulatedAlpha
+        for (op in drawing.ops) {
+            val alpha = opacity * op.alpha
+            val cached = placements?.place(op, origin, clip, commandCounter, alpha)
+            if (cached != null) {
+                commands.add(cached)
+            } else {
+                val placed = origin.copy()
+                placed.pose().mul(op.pose.pose())
+                placed.normal().mul(op.pose.normal())
+                commands.add(SubmittedCommand(op.command, placed, clip, commandCounter, alpha, occurrence = occurrence))
+            }
+        }
     }
 
     fun pose(): PoseStack2D {
@@ -123,18 +147,22 @@ class Canvas {
     }
 
     fun registerBlurRegion(region: BlurRegion) {
-        // 空裁剪 (控件完全移出可视区) 下不登记模糊区域, 对标 Skia 的 quickReject.
-        if (isClippedOut()) return
-        blurRegions.add(region)
+        check(localOps == null) { "Register backdrops in renderInternal, not drawLocal" }
+        if (region.radius <= 0f || !region.radius.isFinite() || region.bounds.isEmpty) return
+        val clip = currentScissor()
+        val area = ScissorRect(region.x, region.y, region.width, region.height)
+        val visible = if (clip == null) area else area.intersection(clip) ?: return
+        if (viewport.pixels(visible).isEmpty) return
+        blurRegions.add(
+            region.copy(
+                x = visible.left, y = visible.top, width = visible.width, height = visible.height,
+                occurrence = occurrence ?: region.occurrence
+            )
+        )
     }
 
-    fun blurRegionCount(): Int = blurRegions.size
-
-    fun blurRegionsSince(fromIndex: Int): List<BlurRegion> =
-        if (fromIndex < blurRegions.size) blurRegions.subList(fromIndex, blurRegions.size).toList()
-        else emptyList()
-
     fun enableScissor(scissorRect: ScissorRect) {
+        check(localOps == null) { "Apply clips in renderInternal, not drawLocal" }
         scissorStack.push(scissorRect)
     }
 
@@ -142,18 +170,12 @@ class Canvas {
         scissorStack.pop()
     }
 
-    /**
-     * 在当前 CTM 下裁剪本地坐标矩形, 对标 Android `Canvas.clipRect`:
-     * 传入的是控件本地坐标, 会随 [pose] (含 scale/rotation/pivot) 变换到 gui 空间后再与祖先裁剪求交.
-     * 与之相对, [enableScissor(ScissorRect)] 接收的是已解析的 gui 空间绝对矩形.
-     */
     fun clipRect(left: Float, top: Float, right: Float, bottom: Float) {
-        scissorStack.push(ScissorRect.fromLocal(left, top, right, bottom, pose.last().pose()))
+        enableScissor(ScissorRect.fromLocal(left, top, right, bottom, pose.last().pose()))
     }
 
     fun currentScissor(): ScissorRect? = scissorStack.peek()
 
-    /** 当前 clip 是否为空 (存在裁剪且无可见区域). */
     fun isClippedOut(): Boolean = scissorStack.peek()?.isEmpty == true
 
     val accumulatedAlpha: Float
@@ -163,16 +185,9 @@ class Canvas {
         commands.clear()
         alphaStack.clear()
         blurRegions.clear()
-        commandCounter = 0
     }
 
     companion object {
-        /**
-         * 从 CTM 读取缩放幅度的辅助（对标 Skia 的 `SkStrikeSpec` device matrix）。
-         *
-         * 只关心 2D 仿射的轴缩放：取两列长度最大值，旋转/镜像（负缩放）不影响结果。
-         * 非均匀缩放时取较大轴，避免该轴欠采样。
-         */
         fun maxScale(matrix: Matrix4f): Float {
             val axisX = sqrt(matrix.m00() * matrix.m00() + matrix.m10() * matrix.m10())
             val axisY = sqrt(matrix.m01() * matrix.m01() + matrix.m11() * matrix.m11())
@@ -239,7 +254,6 @@ class Canvas {
             val currentScissor = stack.peekLast()
             val result = when {
                 currentScissor == null -> scissor
-                // 对标 Skia 的冗余裁剪消除: 新裁剪完全包含当前裁剪时, 求交结果不变.
                 scissor.encompasses(currentScissor) -> currentScissor
                 else -> scissor.intersection(currentScissor) ?: ScissorRect.empty()
             }

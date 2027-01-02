@@ -19,7 +19,7 @@ public final class TemporalControlProvenance {
 
     public static boolean isExternalControl() {
         return WALKER.walk(frames -> frames.filter(frame -> !infrastructure(frame))
-                .findFirst().map(frame -> !trusted(frame)).orElse(true));
+                .limit(1).allMatch(frame -> !trusted(frame)));
     }
 
     private static boolean infrastructure(StackWalker.StackFrame frame) {

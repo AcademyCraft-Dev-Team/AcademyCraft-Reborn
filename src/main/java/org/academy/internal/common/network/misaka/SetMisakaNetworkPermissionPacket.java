@@ -1,28 +1,23 @@
 package org.academy.internal.common.network.misaka;
 
+import org.misaka.api.common.network.packet.Serverbound;
+import org.misaka.api.server.network.ServerReceiveContext;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.academy.internal.common.misaka.MisakaNetworkPermission;
-import org.academy.internal.common.network.PacketTypes;
 import org.academy.internal.server.misaka.MisakaNetManageSupport;
-import org.jspecify.annotations.NonNull;
 import org.misaka.MisakaNetworkServer;
-import org.misaka.api.common.network.ThreadType;
-import org.misaka.api.common.network.annotation.PacketTarget;
 import org.misaka.api.common.network.annotation.SubscribePacket;
-import org.misaka.api.common.network.packet.Packet;
-import org.misaka.api.common.network.packet.PacketType;
 
 import java.util.UUID;
 
 /**
  * Grant or revoke a network permission for a named player via the Misaka manage console.
  */
-@PacketTarget(ThreadType.SERVER)
+
 public final class SetMisakaNetworkPermissionPacket
-        extends Packet<ServerGamePacketListenerImpl, SetMisakaNetworkPermissionPacket> {
+        implements Serverbound {
     public static final StreamCodec<ByteBuf, SetMisakaNetworkPermissionPacket> CODEC = StreamCodec.of(
             SetMisakaNetworkPermissionPacket::encode,
             SetMisakaNetworkPermissionPacket::decode
@@ -95,18 +90,13 @@ public final class SetMisakaNetworkPermissionPacket
         MisakaNetworkServer.NETWORK_MANAGER.register(Server.class);
     }
 
-    @Override
-    public @NonNull PacketType<ServerGamePacketListenerImpl, SetMisakaNetworkPermissionPacket> getPacketType() {
-        return PacketTypes.SET_MISAKA_NETWORK_PERMISSION.get();
-    }
-
     public static final class Server {
         private Server() {
         }
 
         @SubscribePacket
-        public static void handle(SetMisakaNetworkPermissionPacket packet) {
-            var player = packet.getPacketListener().getPlayer();
+        public static void handle(SetMisakaNetworkPermissionPacket packet, ServerReceiveContext received) {
+            var player = received.player();
             MisakaNetworkPermission permission;
             try {
                 permission = MisakaNetworkPermission.valueOf(packet.permissionName());

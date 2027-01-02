@@ -1,5 +1,6 @@
 package org.academy.internal.client.validation;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import com.google.gson.GsonBuilder;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.client.CameraType;
@@ -675,9 +676,8 @@ public final class EntityCutClientSmoke {
                 player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
                 player.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z))));
                 var packet = new SelfTeleport.SelfTeleportPacket(delta.length() * 2);
-                packet.setPacketListener(player.connection);
                 var before = player.position();
-                SelfTeleport.Server.handleTeleport(packet);
+                SelfTeleport.Server.handleTeleport(packet, new ServerReceiveContext(player.connection));
                 require(player.position().distanceToSqr(before) > 1, "Teleport execution failed");
                 pointCamera(player, FRONT_CAMERA);
             }

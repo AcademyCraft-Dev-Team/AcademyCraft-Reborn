@@ -83,9 +83,9 @@ open class RoundedRectWidget(
             }
         }
 
-    override fun render(context: Canvas) {
+    override fun renderInternal(context: Canvas) {
         if (!isVisible() || width <= 0f || height <= 0f) return
-        val finalAlpha = alpha * context.accumulatedAlpha
+        val finalAlpha = context.accumulatedAlpha
         if (finalAlpha == 0f) return
 
         context.submit(

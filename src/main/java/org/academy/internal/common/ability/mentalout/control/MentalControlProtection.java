@@ -19,7 +19,6 @@ import org.academy.internal.common.world.entity.ability.DarkmatterBeetle;
 import org.jspecify.annotations.Nullable;
 
 final class MentalControlProtection {
-    static final TagKey<EntityType<?>> IMMUNE_ENTITY_TYPES = MentalControlTags.IMMUNE;
     static final TagKey<EntityType<?>> BOSS_COST_ENTITY_TYPES = MentalControlTags.BOSS_COST;
 
     private MentalControlProtection() {

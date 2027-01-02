@@ -1,5 +1,6 @@
 package org.academy.internal.common.ability.program;
 
+import org.misaka.api.server.network.ServerReceiveContext;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.MapCodec;
@@ -266,8 +267,7 @@ public final class ProgramAdvancedTaskGameTests {
                 var fixedCenter = initial.pose().localToWorldPoint(initial.localCenterOfMass());
                 float cpBefore = cp();
                 var request = new AbilityProgramManager.ExecutePacket(program.category(), slot, 1);
-                request.setPacketListener(player.connection);
-                AbilityProgramManager.Server.execute(request);
+                AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
                 var initialFeedback = drainArithmeticResults();
                 if (caseIndex == 1 || caseIndex == 3) {
                     var reason = caseIndex == 1 ? "no_magnetic_participation" : "support_unresolved";
@@ -632,8 +632,7 @@ public final class ProgramAdvancedTaskGameTests {
             AbilitySystemServer.getSystem(player).getPlayerData(player.getUUID()).setAbilityProgramBook(
                     program.category().toString(), AbilityProgramManager.encodeStoredBook(book));
             var request = new AbilityProgramManager.ExecutePacket(program.category(), slot, 1);
-            request.setPacketListener(player.connection);
-            AbilityProgramManager.Server.execute(request);
+            AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
             var results = drainArithmeticResults();
             check(results.size() == 1, "expected one teleport cast result: " + describeMovementFeedback(results));
             var feedback = results.getFirst();
@@ -698,8 +697,7 @@ public final class ProgramAdvancedTaskGameTests {
                     .setAbilityProgramBook(program.category().toString(), AbilityProgramManager.encodeStoredBook(book));
             float cpBefore = cp();
             var request = new AbilityProgramManager.ExecutePacket(program.category(), slot, 1);
-            request.setPacketListener(player.connection);
-            AbilityProgramManager.Server.execute(request);
+            AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
             var feedback = drainArithmeticResults();
             check(feedback.size() == 1 && feedback.getFirst().type() == AbilityProgramManager.FeedbackType.COMPLETED
                             && feedback.getFirst().code() == AbilityProgramManager.ResultCode.OK
@@ -818,8 +816,7 @@ public final class ProgramAdvancedTaskGameTests {
                     program.category().toString(), AbilityProgramManager.encodeStoredBook(book));
 
             var request = new AbilityProgramManager.ExecutePacket(program.category(), slot, 1);
-            request.setPacketListener(player.connection);
-            AbilityProgramManager.Server.execute(request);
+            AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
             player.connection.getConnection().flushChannel();
             var results = peer.drain().stream().map(CapturedProgramPlayer.Captured::packet)
                     .filter(AbilityProgramManager.ResultPacket.class::isInstance)
@@ -930,8 +927,7 @@ public final class ProgramAdvancedTaskGameTests {
             int sequence = 1;
             if (kind == ProgramTaskTemplates.Kind.AEROMANIP_GUIDE_WITH_NOZZLES) {
                 var without = new AbilityProgramManager.ExecutePacket(program.category(), slot, sequence++);
-                without.setPacketListener(player.connection);
-                AbilityProgramManager.Server.execute(without);
+                AbilityProgramManager.Server.execute(without, new ServerReceiveContext(player.connection));
                 var skipped = drainArithmeticResults();
                 check(skipped.size() == 1 && skipped.getFirst().type() == AbilityProgramManager.FeedbackType.COMPLETED
                                 && skipped.getFirst().trace().stream().anyMatch(step -> step.flowOutput().equals("false"))
@@ -945,8 +941,7 @@ public final class ProgramAdvancedTaskGameTests {
                 checks.add("Aeromanip owned structure without a nozzle took the false branch without spending CP");
             }
             var request = new AbilityProgramManager.ExecutePacket(program.category(), slot, sequence);
-            request.setPacketListener(player.connection);
-            AbilityProgramManager.Server.execute(request);
+            AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
             var pending = drainArithmeticResults();
             check(pending.size() == 1 && pending.getFirst().type() == AbilityProgramManager.FeedbackType.DEFERRED,
                     "owned group cast did not start: " + describeMovementFeedback(pending));
@@ -1067,8 +1062,7 @@ public final class ProgramAdvancedTaskGameTests {
             long castTick = level.getGameTime();
             for (int slot : slots) {
                 var request = new AbilityProgramManager.ExecutePacket(category, slot, slot);
-                request.setPacketListener(player.connection);
-                AbilityProgramManager.Server.execute(request);
+                AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
             }
             var pending = drainArithmeticResults();
             check(pending.size() == slots.size() && pending.stream().allMatch(packet ->
@@ -1182,8 +1176,7 @@ public final class ProgramAdvancedTaskGameTests {
             float cpBefore = cp();
             for (int slot : List.of(1, 2, 3, 4)) {
                 var request = new AbilityProgramManager.ExecutePacket(category, slot, slot);
-                request.setPacketListener(player.connection);
-                AbilityProgramManager.Server.execute(request);
+                AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
             }
             var initial = drainArithmeticResults();
             check(initial.size() == 4 && initial.stream().allMatch(packet ->
@@ -1301,8 +1294,7 @@ public final class ProgramAdvancedTaskGameTests {
                         ProgramVmDiagnostic.CONTROL_DESTINATION_INPUT_INVALID);
                 for (int slot = 1; slot <= failures.size(); slot++) {
                     var request = new AbilityProgramManager.ExecutePacket(category, slot, slot);
-                    request.setPacketListener(player.connection);
-                    AbilityProgramManager.Server.execute(request);
+                    AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
                     var feedback = drainArithmeticResults();
                     check(feedback.size() == 1 && feedback.getFirst().slot() == slot
                                     && feedback.getFirst().revision() == book.revision(),
@@ -1317,8 +1309,7 @@ public final class ProgramAdvancedTaskGameTests {
                                 && cp() == before && system.getPlayerOccupiedCP(player.getUUID()) == occupied,
                         "rejected destinations created a lease or consumed CP");
                 var request = new AbilityProgramManager.ExecutePacket(category, 0, 5);
-                request.setPacketListener(player.connection);
-                AbilityProgramManager.Server.execute(request);
+                AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
                 var success = drainArithmeticResults();
                 check(success.size() == 1 && success.getFirst().code() == AbilityProgramManager.ResultCode.OK
                                 && MentalControlRuntime.inspect(mentalSubject, ControlCapability.GUARD_CONTROL)
@@ -1448,8 +1439,7 @@ public final class ProgramAdvancedTaskGameTests {
             float initialOccupied = system.getPlayerOccupiedCP(player.getUUID());
             for (int slot = 0; slot < 3; slot++) {
                 var request = new AbilityProgramManager.ExecutePacket(category, slot, slot + 1);
-                request.setPacketListener(player.connection);
-                AbilityProgramManager.Server.execute(request);
+                AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
                 var feedback = drainArithmeticResults();
                 check(feedback.size() == 1 && feedback.getFirst().slot() == slot
                                 && feedback.getFirst().revision() == book.revision(),
@@ -1989,8 +1979,7 @@ public final class ProgramAdvancedTaskGameTests {
                 ServerPlayer player, Identifier category, int slot, int sequence, long revision
         ) {
             var request = new AbilityProgramManager.ExecutePacket(category, slot, sequence);
-            request.setPacketListener(player.connection);
-            AbilityProgramManager.Server.execute(request);
+            AbilityProgramManager.Server.execute(request, new ServerReceiveContext(player.connection));
             var feedback = drainArithmeticResults();
             check(feedback.size() == 1 && feedback.getFirst().slot() == slot && feedback.getFirst().revision() == revision,
                     "unexpected recharge feedback for slot " + slot + ": " + describeMovementFeedback(feedback));

@@ -1,5 +1,6 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
+import com.sun.nio.file.ExtendedWatchEventModifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
@@ -7,134 +8,170 @@ import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.nio.file.*;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 
-/**
- * dev 模式图资产文件监听（M15-05 第二通道）：WatchService 监听目录下 {@code vfxgraph/*.json}
- * 变更，映射为资产 id 后调用 {@link VfxGraphManager#reloadFromFile}。
- *
- * <p>仅在有显示环境的 dev 运行（{@code IS_DEV=true}）下由管理器启动，release 不启用。</p>
- */
 public final class GraphFileWatcher implements AutoCloseable {
     private static final Logger LOGGER = AcademyCraft.getLogger();
 
     private final Path root;
     private final WatchService watchService;
+    private final Executor apply;
+    private final BiConsumer<Identifier, Optional<String>> changes;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         var t = new Thread(r, "AcademyVfxGraphWatcher");
         t.setDaemon(true);
         return t;
     });
+    private final Map<Path, Identifier> knownFiles = new LinkedHashMap<>();
     private final Map<WatchKey, Path> watchKeys = new ConcurrentHashMap<>();
+    private boolean recursive;
+    private volatile boolean closed;
 
     public GraphFileWatcher(Path root) throws IOException {
-        this.root = root;
-        this.watchService = FileSystems.getDefault().newWatchService();
+        this(root, action -> Minecraft.getInstance().execute(action), (id, text) -> {
+            var manager = VfxGraphManager.INSTANCE;
+            text.ifPresentOrElse(content -> manager.reloadFromContent(id, content), () -> manager.removeAsset(id));
+        });
     }
 
-    /**
-     * 注册根目录及全部子目录（递归）。
-     */
+    GraphFileWatcher(Path root, Executor apply, BiConsumer<Identifier, Optional<String>> changes) throws IOException {
+        this.root = root.toAbsolutePath().normalize();
+        this.apply = apply;
+        this.changes = changes;
+        this.watchService = root.getFileSystem().newWatchService();
+    }
+
     public void registerTree() throws IOException {
-        registerTree(root);
+        registerTree(root, false);
     }
 
-    private void registerTree(Path dir) throws IOException {
-        if (!Files.isDirectory(dir)) {
-            return;
+    private void registerTree(Path dir, boolean load) throws IOException {
+        if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) return;
+        if (dir.equals(root) || !recursive) {
+            var kinds = new WatchEvent.Kind<?>[]{
+                    StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY,
+                    StandardWatchEventKinds.ENTRY_DELETE
+            };
+            if (dir.equals(root)) {
+                try {
+                    watchKeys.put(dir.register(watchService, kinds, ExtendedWatchEventModifier.FILE_TREE), dir);
+                    recursive = true;
+                } catch (UnsupportedOperationException ignored) {
+                    recursive = false;
+                }
+            }
+            if (!recursive) watchKeys.put(dir.register(watchService, kinds), dir);
         }
-        var key = dir.register(watchService,
-                StandardWatchEventKinds.ENTRY_CREATE,
-                StandardWatchEventKinds.ENTRY_MODIFY,
-                StandardWatchEventKinds.ENTRY_DELETE);
-        watchKeys.put(key, dir);
         try (var stream = Files.list(dir)) {
             for (var child : stream.toList()) {
-                if (Files.isDirectory(child)) {
-                    registerTree(child);
-                }
+                if (load) refresh(child);
+                else if (Files.isDirectory(child, LinkOption.NOFOLLOW_LINKS)) registerTree(child, false);
+                else trackFile(child, false);
             }
         }
     }
 
-    /**
-     * 轮询一次事件并处理（供后台线程与测试调用）。
-     */
     public void pollOnce() {
         var key = watchService.poll();
-        if (key == null) {
-            return;
-        }
-        var dir = watchKeys.get(key);
-        for (var event : key.pollEvents()) {
-            var kind = event.kind();
-            if (kind == StandardWatchEventKinds.OVERFLOW) {
-                continue;
-            }
-            if (kind == StandardWatchEventKinds.ENTRY_CREATE && dir != null) {
-                try {
-                    registerTree(dir);
-                } catch (IOException ignored) {
-                    // 新目录未注册成功则跳过
-                }
-            }
-            if (dir == null) {
-                continue;
-            }
-            var name = (Path) event.context();
-            if (name.toString().endsWith(".json")) {
-                handleChange(dir.resolve(name));
-            }
-        }
-        key.reset();
+        if (key != null) consume(key);
     }
 
-    private void handleChange(Path file) {
-        // 文件名 → 资产 id（vfxgraph/demo_burst.json → academy:vfxgraph/demo_burst）
-        var fileName = file.getFileName().toString();
-        if (!fileName.endsWith(".json")) {
-            return;
-        }
-        var assetName = fileName.substring(0, fileName.length() - ".json".length());
-        var assetId = Identifier.fromNamespaceAndPath("academy", "vfxgraph/" + assetName);
-        // 后台线程读文件，排队到主线程执行 reload（管理器集合非线程安全，Bug 修复）
+    private void consume(WatchKey key) {
         try {
-            var content = Files.readString(file);
-            Minecraft.getInstance().execute(() -> {
-                try {
-                    VfxGraphManager.INSTANCE.reloadFromContent(assetId, content);
-                    LOGGER.info("Vfx graph asset reloaded: {}", assetId);
-                } catch (Exception exception) {
-                    LOGGER.error("Unable to reload vfx graph asset: {}", assetId, exception);
+            var dir = watchKeys.get(key);
+            if (dir == null) return;
+            var files = new LinkedHashSet<Path>();
+            for (var event : key.pollEvents()) {
+                if (event.kind() == StandardWatchEventKinds.OVERFLOW) {
+                    files.clear();
+                    files.add(dir);
+                    break;
                 }
-            });
-        } catch (IOException exception) {
-            LOGGER.error("Unable to read vfx graph asset: {}", file, exception);
+                files.add(dir.resolve((Path) event.context()));
+            }
+            for (var file : files) refresh(file);
+        } finally {
+            if (!key.reset()) {
+                var invalid = watchKeys.remove(key);
+                if (invalid != null && Files.notExists(invalid)) withdrawMissing(invalid);
+            }
         }
     }
 
-    /**
-     * 后台常驻线程。
-     */
+    private void refresh(Path path) {
+        try {
+            if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+                withdrawMissing(path);
+                registerTree(path, true);
+            } else if (Files.notExists(path)) {
+                withdrawMissing(path);
+            } else {
+                trackFile(path, true);
+            }
+        } catch (IOException | RuntimeException failure) {
+            if (!closed) LOGGER.error("Unable to process VFX file change {}", path, failure);
+        }
+    }
+
+    private void withdrawMissing(Path path) {
+        watchKeys.forEach((key, directory) -> {
+            if (directory.startsWith(path) && Files.notExists(directory) && watchKeys.remove(key, directory)) {
+                key.cancel();
+            }
+        });
+        var files = knownFiles.entrySet().iterator();
+        while (files.hasNext()) {
+            var entry = files.next();
+            if (!entry.getKey().startsWith(path) || !Files.notExists(entry.getKey())) continue;
+            var id = entry.getValue();
+            files.remove();
+            publish(id, Optional.empty());
+        }
+    }
+
+    private void trackFile(Path file, boolean load) throws IOException {
+        var name = root.relativize(file).toString().replace('\\', '/');
+        if (!name.endsWith(".json") || name.endsWith(".editor.json")) return;
+        var id = Identifier.tryParse("academy:vfxgraph/" + name.substring(0, name.length() - 5));
+        if (id == null) return;
+        knownFiles.put(file, id);
+        if (load) publish(id, Optional.of(Files.readString(file)));
+    }
+
+    private void publish(Identifier id, Optional<String> content) {
+        apply.execute(() -> {
+            if (closed) return;
+            try {
+                changes.accept(id, content);
+            } catch (RuntimeException failure) {
+                LOGGER.error("Unable to update VFX graph {}", id, failure);
+            }
+        });
+    }
+
     public void startLoop() {
         executor.execute(() -> {
-            while (!Thread.currentThread().isInterrupted()) {
-                try {
-                    if (watchService.take() != null) {
-                        pollOnce();
-                    }
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                }
+            try {
+                while (!closed) consume(watchService.take());
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            } catch (ClosedWatchServiceException exception) {
+                if (!closed) LOGGER.warn("VFX file watcher stopped unexpectedly", exception);
             }
         });
     }
 
     @Override
     public void close() {
+        closed = true;
         executor.shutdownNow();
         try {
             watchService.close();

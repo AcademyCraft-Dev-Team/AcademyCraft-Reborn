@@ -1,27 +1,5 @@
 package org.academy.internal.common.ability.teleport.chunk;
 
-import net.minecraft.util.Util;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import org.academy.api.common.ability.SkillCastPoseId;
-import org.academy.api.server.ability.AbilityCastPresentation;
-
-import org.academy.internal.common.ability.teleport.TeleportDevices;
-import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
-import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
-import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
-import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
-import org.academy.api.common.ability.program.ProgramStructureReference;
-import org.academy.api.common.structure.StructureTeleports;
-import org.academy.api.common.structure.StructurePose;
-import org.academy.internal.common.sounds.SkillSounds;
-import org.academy.internal.common.structure.StructureBackendRouter;
-import org.academy.internal.common.structure.teleport.StructureTeleportMath;
-import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
-
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
@@ -31,65 +9,67 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.academy.AcademyCraft;
+import org.academy.api.common.ability.SkillCastPoseId;
+import org.academy.api.common.ability.program.ProgramStructureReference;
+import org.academy.api.common.structure.StructurePose;
+import org.academy.api.common.structure.StructureTeleports;
+import org.academy.api.server.ability.AbilityCastPresentation;
 import org.academy.api.server.ability.spatial.SpatialTransferProtection;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.teleport.TeleportDevices;
+import org.academy.internal.common.ability.teleport.map.ChunkMapViewService;
+import org.academy.internal.common.ability.teleport.map.MapTileBuilder;
 import org.academy.internal.common.ability.teleport.skills.lv5.ChunkLeap;
+import org.academy.internal.common.ability.teleport.targeting.TeleportSafety;
+import org.academy.internal.common.ability.teleport.targeting.TeleportStructures;
 import org.academy.internal.common.entitycontrol.EntityMotionGuard;
+import org.academy.internal.common.sounds.SkillSounds;
+import org.academy.internal.common.structure.StructureBackendRouter;
+import org.academy.internal.common.structure.teleport.StructureTeleportMath;
+import org.academy.internal.common.structure.upgrade.control.TranslationSweep;
 import org.academy.internal.common.util.ServerHost;
 import org.jspecify.annotations.Nullable;
 import org.misaka.MisakaNetworkServer;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Validates and commits 区块跃迁 operations: chunk-region swaps, entity teleports, player point-and-go,
- * chunk inspection, and the god view.
- *
- * <p>The server never trusts client geometry: selections are clamped and validated, destinations are resolved
- * against real blocks, and every operation is charged through the skill so CP handling stays consistent with
- * the rest of the mod. Long operations are spread across ticks rather than run to completion in one.
- */
 @EventBusSubscriber(modid = AcademyCraft.MOD_ID)
 public final class ChunkSwapService {
-    /**
-     * Hard ceiling on chunks per swap, independent of the client-side preference.
-     *
-     * <p>Strictly below {@link ChunkLeapSelection#MAX_CHUNKS}, which is only the wire/container limit.
-     * Keeping the gameplay cap lower is what makes it enforceable: a selection is truncated to the container
-     * limit on construction, so a cap equal to it could never reject anything.
-     */
+
     public static final int MAX_SWAP_CHUNKS = 9;
-    /** Wall-clock budget per server tick for applying swap pairs. */
+
     private static final long SWAP_TIME_BUDGET_MS = 4L;
-    /** Ticks between bounded carrier repair passes after the light-completion barrier. */
+
     private static final int CARRIER_RESYNC_STEP_TICKS = 5;
-    /** How many staggered resync passes a carried player receives. */
+
     private static final int CARRIER_RESYNC_PASSES = 2;
-    /** Only the collision-relevant 3x3 neighborhood is repaired; never the player's whole view distance. */
+
     private static final int CARRIER_RESYNC_RADIUS = 1;
+    private static final List<ActiveSwap> ACTIVE_SWAPS = new ArrayList<>();
+    private static final ArrayDeque<CarrierResync> CARRIER_RESYNCS = new ArrayDeque<>();
+    private static final Map<UUID, String> ENTITY_PRELOADS = new ConcurrentHashMap<>();
+    private static final Map<UUID, StreamedView> STREAMED = new ConcurrentHashMap<>();
+    private static final Map<UUID, UUID> GOD_VIEW_GENERATIONS = new ConcurrentHashMap<>();
 
     private ChunkSwapService() {
     }
-
-    // ---------------------------------------------------------------- swap
 
     public static void onSwapRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable SwapRequestPacket packet) {
         if (player == null || packet == null) return;
@@ -114,9 +94,6 @@ public final class ChunkSwapService {
             return;
         }
 
-        // Distinct owners per side: acquireAndLoad releases the owner before re-acquiring, so sharing one id
-        // made the second call release the first side's freshly acquired chunks. The source then unloaded
-        // before the swap ran, getChunkNow returned null, and the pair was skipped silently.
         var ownerA = ChunkTicketLeaseManager.preloadOwner(player.getUUID()) + ":a";
         var ownerB = ChunkTicketLeaseManager.preloadOwner(player.getUUID()) + ":b";
         if (ChunkTicketLeaseManager.hasLease(ownerA) || ChunkTicketLeaseManager.hasLease(ownerB)) {
@@ -128,8 +105,7 @@ public final class ChunkSwapService {
         var loadA = ChunkTicketLeaseManager.loadSelection(levelA, ownerA, source);
         var loadB = ChunkTicketLeaseManager.loadSelection(levelB, ownerB, target);
         var total = source.count();
-        // Report progress while the regions load, then once more when they are ready, so the map can show
-        // "preloading" instead of appearing stuck before the swap begins.
+
         sendPreload(player, packet.opId(), boundsA, 0, total, false);
         runAfterPreload(player, CompletableFuture.allOf(loadA, loadB), () -> {
             sendPreload(player, packet.opId(), boundsA, total, total, true);
@@ -160,7 +136,7 @@ public final class ChunkSwapService {
                 if (pair.hasDevices(band)) linked.add(index);
                 else batches.add(List.of(index));
             }
-            // A machine or wireless link can span selected chunks. Never expose half of it between ticks.
+
             if (!linked.isEmpty()) batches.addFirst(linked);
             for (var batch : batches) {
                 var pairs = batch.stream().map(i -> loadPair(levelA, levelB, source, target, i)).toList();
@@ -174,8 +150,7 @@ public final class ChunkSwapService {
         }
         var entityCount = countEntities(levelA, source) + countEntities(levelB, target) + structureCount;
         var movePlayers = packet.movePlayers();
-        // The charge happens up front, but the pairs are applied by the tick scheduler with a time budget: a
-        // large swap must never run to completion inside one server tick.
+
         var charged = skill.executeSwap(player, source.count(), entityCount, () -> {
         });
         if (charged) {
@@ -199,48 +174,6 @@ public final class ChunkSwapService {
         return new ChunkRegionSwap.Pair(chunkA, chunkB);
     }
 
-    /** One in-flight swap: atomic batches are consumed under a per-tick time budget. */
-    private static final class ActiveSwap {
-        private final ServerPlayer player;
-        private final UUID opId;
-        private final ServerLevel levelA;
-        private final ServerLevel levelB;
-        private final ChunkLeapSelection source;
-        private final ChunkLeapSelection target;
-        private final boolean movePlayers;
-        private final List<List<Integer>> batches;
-        private int cursor;
-        /** Players carried by this swap, to be resynced once their new terrain has settled. */
-        private final List<ServerPlayer> carriedPlayers = new ArrayList<>();
-        /** Vanilla relight operations started for every exchanged chunk pair. */
-        private final List<CompletableFuture<Void>> lightingTasks = new ArrayList<>();
-        /** One completion barrier, created after every pair has been exchanged. */
-        private @Nullable CompletableFuture<Void> lightingCompletion;
-        private boolean structureFailure;
-        private String structureFailureReason = "chunk_leap.reason.structure_unsafe";
-
-        private ActiveSwap(ServerPlayer player, UUID opId, ServerLevel levelA, ServerLevel levelB,
-                           ChunkLeapSelection source, ChunkLeapSelection target, List<List<Integer>> batches,
-                           boolean movePlayers) {
-            this.player = player;
-            this.opId = opId;
-            this.levelA = levelA;
-            this.levelB = levelB;
-            this.source = source;
-            this.target = target;
-            this.batches = batches;
-            this.movePlayers = movePlayers;
-        }
-    }
-
-    private static final List<ActiveSwap> ACTIVE_SWAPS = new ArrayList<>();
-
-    /**
-     * Applies in-flight swaps under a time budget and reports completion.
-     *
-     * <p>Each pair is atomic, so a mid-swap stop leaves only whole pairs exchanged; the result packet and the
-     * preload lease release happen once every pair has been applied.
-     */
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         var tick = event.getServer().getTickCount();
@@ -252,8 +185,7 @@ public final class ChunkSwapService {
             var swap = iterator.next();
             if (!swap.structureFailure) performSwap(swap, deadline);
             if (swap.structureFailure) {
-                // Earlier atomic pairs may already be committed. Finish their normal lighting,
-                // chunk resend and carrier repair before reporting the refused remaining work.
+
                 swap.cursor = swap.batches.size();
             }
             if (swap.cursor < swap.batches.size()) break;
@@ -279,13 +211,10 @@ public final class ChunkSwapService {
             iterator.remove();
             var player = swap.player;
             var crossDimension = swap.levelA != swap.levelB;
-            // Repair a carrier's destination first. The old full-view pass emitted up to 625 whole chunks
-            // before reaching the center, which saturated an integrated or dedicated server connection and
-            // left the client colliding with stale terrain until its center packet finally arrived.
+
             for (var carried : swap.carriedPlayers) {
                 if (crossDimension) {
-                    // A respawn creates a new client chunk cache; an earlier god-view cache lease belongs
-                    // to the old level and must never restore over the new one.
+
                     STREAMED.remove(carried.getUUID());
                     invalidateGodView(carried);
                 }
@@ -294,8 +223,7 @@ public final class ChunkSwapService {
                 scheduleCarrierResync(carried, tick, crossDimension);
             }
             resendSwappedChunks(swap);
-            // Repaint the map for anyone watching these regions; without this the terrain the player just
-            // rearranged would not appear until they reopened the screen.
+
             ChunkMapViewService.invalidateChunks(swap.levelA, swap.source.bounds());
             ChunkMapViewService.invalidateChunks(swap.levelB, swap.target.bounds());
             if (!player.isRemoved() && !player.hasDisconnected()) {
@@ -308,13 +236,6 @@ public final class ChunkSwapService {
         }
     }
 
-    /**
-     * Applies the next slice of a swap.
-     *
-     * <p>Pairing is by offset index: chunk {@code i} of the source exchanges with chunk {@code i} of the
-     * target. That is what makes an arbitrary (even disconnected) selection meaningful — every selected chunk
-     * has exactly one counterpart, with no shape matching required.
-     */
     private static void performSwap(ActiveSwap swap, long deadline) {
         while (swap.cursor < swap.batches.size()) {
             final ChunkRegionSwap.Result result;
@@ -335,7 +256,6 @@ public final class ChunkSwapService {
         }
     }
 
-    /** Sends exchanged chunks only after their vanilla light tasks have completed. */
     private static void resendSwappedChunks(ActiveSwap swap) {
         for (var i = 0; i < swap.source.count(); i++) {
             resendIfLoaded(swap.levelA, swap.source.chunkAt(i));
@@ -349,21 +269,6 @@ public final class ChunkSwapService {
             ChunkRegionSwap.resend(level, chunk);
         }
     }
-
-    // ---------------------------------------------------------------- carrier resync
-
-    /**
-     * A player carried by a swap, waiting for the terrain around their new position to be re-sent.
-     *
-     * <p>The light-completion barrier has already settled the server chunk. These short delayed passes cover
-     * only the client respawn/tracking handshake; recording the expected dimension prevents a later unrelated
-     * teleport from receiving stale repair packets.
-     */
-    private record CarrierResync(ServerPlayer player, ResourceKey<Level> dimension,
-                                 boolean resetCacheCenter, long dueTick) {
-    }
-
-    private static final ArrayDeque<CarrierResync> CARRIER_RESYNCS = new ArrayDeque<>();
 
     private static void scheduleCarrierResync(@Nullable ServerPlayer player, long tick, boolean resetCacheCenter) {
         if (player == null) return;
@@ -386,21 +291,12 @@ public final class ChunkSwapService {
         }
     }
 
-    /**
-     * Re-sends the collision-relevant chunks around a player, center first.
-     *
-     * <p>Whole-chunk packets carry the current light and make the client re-mark every section for redraw, so
-     * this repairs stale blocks and collision in one pass. Limiting the pass to 3x3 avoids the previous
-     * view-distance-dependent burst of up to 625 packets; the normal chunk tracker remains responsible for
-     * the rest of the view.
-     */
     private static void resyncSurroundings(ServerPlayer player, boolean resetCacheCenter) {
         if (player.isRemoved() || player.hasDisconnected()) return;
         var level = player.level();
         var center = player.chunkPosition();
         if (resetCacheCenter) {
-            // Required after a dimension respawn (and after any old god-view stream): otherwise the client
-            // can reject the center chunk as outside its current cache window.
+
             player.connection.send(new ClientboundSetChunkCacheCenterPacket(center.x(), center.z()));
         }
         for (var pos : carrierResyncOrder(center, CARRIER_RESYNC_RADIUS)) {
@@ -411,7 +307,6 @@ public final class ChunkSwapService {
         }
     }
 
-    /** Pure, bounded center-first packet order for carrier recovery. */
     static List<ChunkPos> carrierResyncOrder(ChunkPos center, int requestedRadius) {
         var radius = Math.clamp(requestedRadius, 0, CARRIER_RESYNC_RADIUS);
         var side = radius * 2 + 1;
@@ -427,8 +322,6 @@ public final class ChunkSwapService {
         }
         return List.copyOf(result);
     }
-
-    // ---------------------------------------------------------------- entity teleport
 
     public static void onEntityTeleport(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable EntityTeleportPacket packet) {
         if (player == null || packet == null) return;
@@ -477,7 +370,8 @@ public final class ChunkSwapService {
                     releaseEntityPreload(requester, owner);
                 }
             }, () -> {
-                if (releaseEntityPreload(requester, owner)) sendEntityResult(player, op, "chunk_leap.reason.load_failed");
+                if (releaseEntityPreload(requester, owner))
+                    sendEntityResult(player, op, "chunk_leap.reason.load_failed");
             });
         } catch (RuntimeException failure) {
             releaseEntityPreload(requester, owner);
@@ -485,8 +379,6 @@ public final class ChunkSwapService {
             sendEntityResult(player, op, "chunk_leap.reason.load_failed");
         }
     }
-
-    private static final Map<UUID, String> ENTITY_PRELOADS = new ConcurrentHashMap<>();
 
     private static void onOrdinaryEntityTeleport(ServerPlayer player, ChunkLeap skill, MinecraftServer server,
                                                  ChunkLeapPackets.EntityTeleportPacket packet) {
@@ -552,7 +444,8 @@ public final class ChunkSwapService {
                     releaseEntityPreload(requester, owner);
                 }
             }, () -> {
-                if (releaseEntityPreload(requester, owner)) sendEntityResult(player, op, "chunk_leap.reason.load_failed");
+                if (releaseEntityPreload(requester, owner))
+                    sendEntityResult(player, op, "chunk_leap.reason.load_failed");
             });
         } catch (RuntimeException failure) {
             releaseEntityPreload(requester, owner);
@@ -562,7 +455,7 @@ public final class ChunkSwapService {
     }
 
     private static @Nullable String entityAdmission(ServerPlayer player, ChunkLeap skill, ServerLevel source,
-            ServerLevel target, String sourceName, UUID uuid, @Nullable Entity subject, BlockPos column) {
+                                                    ServerLevel target, String sourceName, UUID uuid, @Nullable Entity subject, BlockPos column) {
         if (!skill.isEnabled(player)) return "chunk_leap.reason.cost";
         if (subject == null || !subject.isAlive() || subject.isRemoved() || subject.level() != source
                 || source.getEntity(uuid) != subject || !ChunkMapViewService.wasEntityAdvertised(player, sourceName, uuid)) {
@@ -621,7 +514,6 @@ public final class ChunkSwapService {
         }
     }
 
-    /** Same skill CP/resource gate as map entity teleport, for server-owned structure selections. */
     public static boolean teleportStructure(ServerPlayer player, ProgramStructureReference target,
                                             Vec3 destinationCenter, boolean alignDirection) {
         return teleportStructure(player, target, destinationCenter,
@@ -642,16 +534,6 @@ public final class ChunkSwapService {
         return moved[0];
     }
 
-    // ---------------------------------------------------------------- player teleport
-
-    /**
-     * Sends the requesting player to a position they picked on the map.
-     *
-     * <p>FTB-style point-and-go: the coordinates come from the map, but the landing place does not. The column
-     * is resolved against the real blocks and a collision-free spot is chosen, so a click on a cliff face or
-     * inside a wall cannot put the player inside geometry. The destination is loaded first, because the safety
-     * search needs the surrounding blocks to be present.
-     */
     public static void onPlayerTeleport(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable PlayerTeleportPacket packet) {
         if (player == null || packet == null) return;
         var skill = Skills.CHUNK_LEAP.get();
@@ -667,7 +549,7 @@ public final class ChunkSwapService {
         var chunkX = packet.blockX() >> 4;
         var chunkZ = packet.blockZ() >> 4;
         var owner = ChunkTicketLeaseManager.preloadOwner(player.getUUID()) + ":tp:" + UUID.randomUUID();
-        // A 3x3 neighborhood, so the safety search has the blocks around the landing spot to work with.
+
         var region = ChunkLeapRegion.ofChunks(level.dimension(), chunkX - 1, chunkZ - 1, 3, 3);
         runAfterPreload(player, ChunkTicketLeaseManager.acquireAndLoad(level, owner, region), () -> {
             try {
@@ -706,14 +588,6 @@ public final class ChunkSwapService {
         }
     }
 
-    // ---------------------------------------------------------------- inspect
-
-    /**
-     * Answers a chunk inspection: surface block, biome, entity count and a coarse palette.
-     *
-     * <p>Reading the chunk may require loading it first, so the load is awaited asynchronously — bounded to a
-     * single chunk on purpose, so an inspection cannot pull in an arbitrary amount of terrain.
-     */
     public static void onInspectRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable InspectRequestPacket packet) {
         if (player == null || packet == null) return;
         var server = ServerHost.server(player.level());
@@ -724,9 +598,9 @@ public final class ChunkSwapService {
 
         var chunkX = packet.chunkX();
         var chunkZ = packet.chunkZ();
-        // Already resident: answer immediately without touching tickets.
+
         if (level.getChunkSource().getChunkNow(chunkX, chunkZ) != null) {
-            MisakaNetworkServer.send(player, ChunkLeapPackets.InspectResultPacket.from(
+            MisakaNetworkServer.send(player, ChunkLeapPackets.InspectResultPacket.from(packet.epoch(),
                     ChunkLeapInspector.inspect(level, chunkX, chunkZ)));
             return;
         }
@@ -735,7 +609,7 @@ public final class ChunkSwapService {
         runAfterPreload(player, ChunkTicketLeaseManager.acquireAndLoad(level, owner, region), () -> {
             try {
                 if (player.isRemoved() || player.hasDisconnected()) return;
-                MisakaNetworkServer.send(player, ChunkLeapPackets.InspectResultPacket.from(
+                MisakaNetworkServer.send(player, ChunkLeapPackets.InspectResultPacket.from(packet.epoch(),
                         ChunkLeapInspector.inspect(level, chunkX, chunkZ)));
             } finally {
                 ChunkTicketLeaseManager.release(owner);
@@ -743,79 +617,16 @@ public final class ChunkSwapService {
         }, () -> reportPreloadFailure(player));
     }
 
-    /** The exact standing position for a clicked block column. */
     private static Vec3 landingPosition(ServerLevel level, BlockPos target) {
         var surface = MapTileBuilder.visibleSurfaceY(level, target.getX(), target.getZ());
         var y = surface >= level.getMinY() ? surface + 1 : target.getY();
         return new Vec3(target.getX() + 0.5, y, target.getZ() + 0.5);
     }
 
-    // ---------------------------------------------------------------- god view
-
-    /**
-     * What a god view has streamed into one client, so leaving can repair precisely the damage it did.
-     *
-     * <p>The client cache is a fixed grid of slots addressed by chunk coordinates modulo its diameter, so a
-     * streamed chunk far away can land in the same slot as one of the player's own chunks. That is not
-     * cosmetic: {@code ClientChunkCache.isValidChunk} requires the stored chunk's position to equal the
-     * requested one, so a displaced slot serves <em>no</em> chunk and the terrain there vanishes — and because
-     * the server still considers that chunk tracked, it is never re-sent. Recording the slots actually written
-     * is what makes the repair exact instead of a blanket resend.
-     */
-    private static final class StreamedView {
-        private final ResourceKey<Level> dimension;
-        private int minChunkX;
-        private int minChunkZ;
-        private int side;
-        /** Client cache radius used while streaming, so slot indices can be recomputed exactly. */
-        private final int cacheRadius;
-        /**
-         * Slots this session has ever written into, accumulated across every pan.
-         *
-         * <p>Accumulated rather than derived from the latest rectangle because moving the camera streams
-         * repeatedly; an earlier rectangle could hold a slot that now matters, and only the union describes
-         * everything that needs checking on exit.
-         */
-        private final Set<Integer> writtenSlots = new HashSet<>();
-
-        private StreamedView(ResourceKey<Level> dimension, int cacheRadius) {
-            this.dimension = dimension;
-            this.cacheRadius = cacheRadius;
-        }
-
-        private void record(int chunkX, int chunkZ, int radius) {
-            this.minChunkX = chunkX - radius;
-            this.minChunkZ = chunkZ - radius;
-            this.side = radius * 2 + 1;
-            var v = cacheRadius * 2 + 1;
-            for (var dx = 0; dx < side; dx++) {
-                for (var dz = 0; dz < side; dz++) {
-                    writtenSlots.add(slotIndex(minChunkX + dx, minChunkZ + dz, v));
-                }
-            }
-        }
-
-        private boolean covers(int chunkX, int chunkZ) {
-            return side > 0 && chunkX >= minChunkX && chunkZ >= minChunkZ
-                    && chunkX < minChunkX + side && chunkZ < minChunkZ + side;
-        }
-    }
-
-    private static final Map<UUID, StreamedView> STREAMED = new ConcurrentHashMap<>();
-    private static final Map<UUID, UUID> GOD_VIEW_GENERATIONS = new ConcurrentHashMap<>();
-
-    /** Slot a chunk occupies in a client cache of {@code v} chunks per axis. */
     private static int slotIndex(int chunkX, int chunkZ, int v) {
         return Math.floorMod(chunkZ, v) * v + Math.floorMod(chunkX, v);
     }
 
-    /**
-     * Client cache radius, mirroring {@code ClientChunkCache.calculateStorageRange}.
-     *
-     * <p>The client derives this from the view distance in its login packet, which is the server view
-     * distance, so the value is knowable here without asking or sending anything — deliberately not pinned
-     * with a radius packet, which would shrink the player's cache and silently drop their chunks.
-     */
     private static int clientSlotCount(ServerPlayer player) {
         var server = ServerHost.server(player.level());
         var serverViewDistance = server == null ? 10 : server.getPlayerList().getViewDistance();
@@ -823,24 +634,10 @@ public final class ChunkSwapService {
         return Math.max(2, clientViewRange) + 3;
     }
 
-    /** How many chunks around the target the god view covers: the view distance of the player, capped. */
     private static int godViewChunkRadius(ServerPlayer player) {
         return Math.clamp(player.requestedViewDistance(), 2, 8);
     }
 
-    /**
-     * Streams real terrain around a location so the client can render it from a detached camera.
-     *
-     * <p>Two things are needed and neither is a picture. First the client chunk-cache window has to be centred
-     * on the target, because {@code ClientChunkCache} discards any chunk packet outside it; the window is moved
-     * with {@link ClientboundSetChunkCacheCenterPacket}, which only reassigns the center and evicts nothing —
-     * chunk slots are addressed by absolute modular coordinates, so the chunks belonging to the player survive
-     * the move and become readable again when the center returns. Second the chunks themselves must be sent,
-     * which the server can do directly for any loaded chunk.
-     *
-     * <p>Only the shared dimension can be shown: a client holds one level, so terrain belonging to another
-     * dimension has nowhere to live.
-     */
     public static void onGodViewRequest(@Nullable ServerPlayer player, ChunkLeapPackets.@Nullable GodViewRequestPacket packet) {
         if (player == null || packet == null) return;
         if (!packet.enter()) {
@@ -856,7 +653,7 @@ public final class ChunkSwapService {
         var sameDimension = level == player.level();
         var chunkX = packet.blockX() >> 4;
         var chunkZ = packet.blockZ() >> 4;
-        // The camera should sit on the surface, so resolve it here rather than trusting a client guess.
+
         var surfaceY = MapTileBuilder.visibleSurfaceY(level, packet.blockX(), packet.blockZ());
 
         if (!sameDimension) {
@@ -869,15 +666,13 @@ public final class ChunkSwapService {
         GOD_VIEW_GENERATIONS.put(player.getUUID(), generation);
         var existing = STREAMED.get(player.getUUID());
         var radius = godViewChunkRadius(player);
-        // Moving the camera within the area already streamed needs no new packets: re-sending hundreds of
-        // chunks per keypress would be wasteful, and the client already holds them.
+
         if (existing != null && existing.dimension.equals(level.dimension()) && existing.covers(chunkX, chunkZ)) {
             MisakaNetworkServer.send(player, new ChunkLeapPackets.GodViewStatusPacket(
                     packet.dimensionId(), true, true, packet.blockX(), surfaceY, packet.blockZ()));
             return;
         }
 
-        // Load what is not resident, then stream it. Bounded, and paid for by an explicit player action.
         var owner = godViewOwner(player);
         var region = ChunkLeapRegion.ofChunks(level.dimension(),
                 chunkX - radius, chunkZ - radius, radius * 2 + 1, radius * 2 + 1);
@@ -885,8 +680,7 @@ public final class ChunkSwapService {
             var playerId = player.getUUID();
             var stillCurrent = generation.equals(GOD_VIEW_GENERATIONS.get(playerId));
             if (!stillCurrent || player.isRemoved() || player.hasDisconnected() || player.level() != level) {
-                // A newer request owns the shared lease and must not be released by this stale callback.
-                // If this request is still current, invalidate it and release its old-dimension tickets.
+
                 if (GOD_VIEW_GENERATIONS.remove(playerId, generation)) {
                     ChunkTicketLeaseManager.release(owner);
                 }
@@ -900,7 +694,6 @@ public final class ChunkSwapService {
         });
     }
 
-    /** Sends the target area as real chunk packets, after moving the client cache window onto it. */
     private static void streamGodView(ServerPlayer player, ServerLevel level,
                                       int chunkX, int chunkZ, int radius) {
         var streamed = STREAMED.computeIfAbsent(player.getUUID(),
@@ -915,13 +708,12 @@ public final class ChunkSwapService {
         }
     }
 
-    /** Ends a god view: put the cache window back and repair any chunk the stream displaced. */
     private static void endGodView(ServerPlayer player, String dimensionId) {
         var streamed = STREAMED.remove(player.getUUID());
         invalidateGodView(player);
         var centerX = player.chunkPosition().x();
         var centerZ = player.chunkPosition().z();
-        // Hand the cache window back first, so the chunks restored below are in range again.
+
         player.connection.send(new ClientboundSetChunkCacheCenterPacket(centerX, centerZ));
         if (streamed != null) {
             restoreDisplacedChunks(player, streamed);
@@ -930,13 +722,6 @@ public final class ChunkSwapService {
                 dimensionId, false, true, 0, 0, 0));
     }
 
-    /**
-     * Re-sends the player's own chunks whose cache slot the god view overwrote.
-     *
-     * <p>Only slots that were actually written are considered, so a pan-heavy session does not turn into a
-     * full-view resend. Nothing is forgotten: forgetting would delete legitimate chunks, and a far chunk left
-     * in a slot simply fails the position check and is never drawn.
-     */
     private static void restoreDisplacedChunks(ServerPlayer player, StreamedView streamed) {
         var level = player.level();
         if (!level.dimension().equals(streamed.dimension)) return;
@@ -954,13 +739,11 @@ public final class ChunkSwapService {
         }
     }
 
-    /** One whole chunk, blocks plus light, to one player. */
     private static void sendWholeChunk(ServerPlayer player, ServerLevel level, LevelChunk chunk) {
         player.connection.send(new ClientboundLevelChunkWithLightPacket(
                 chunk, level.getLightEngine(), null, null));
     }
 
-    /** Drops the streamed-view record for a player, e.g. on logout. */
     public static void forgetStreamedView(@Nullable ServerPlayer player) {
         if (player == null) return;
         STREAMED.remove(player.getUUID());
@@ -971,21 +754,17 @@ public final class ChunkSwapService {
         return ChunkTicketLeaseManager.preloadOwner(player.getUUID()) + ":god";
     }
 
-    /** Cancels callbacks and releases the non-persistent chunks held for an active god view. */
     private static void invalidateGodView(@Nullable ServerPlayer player) {
         if (player == null) return;
         GOD_VIEW_GENERATIONS.remove(player.getUUID());
         ChunkTicketLeaseManager.release(godViewOwner(player));
     }
 
-    // ---------------------------------------------------------------- shared
-
     private static String structureRefusalReason(RuntimeException failure) {
         if (failure instanceof TeleportDevices.Refusal) return failure.getMessage();
         return failure instanceof ChunkStructureSwap.Refusal refusal ? refusal.translationKey() : "chunk_leap.reason.structure_unsafe";
     }
 
-    /** Loading failures must never reach CP charging or world mutation. */
     private static void runAfterPreload(ServerPlayer player, CompletableFuture<?> loading,
                                         Runnable onLoaded, Runnable onFailure) {
         loading.whenCompleteAsync((ignored, failure) -> {
@@ -1015,12 +794,6 @@ public final class ChunkSwapService {
                 opId, region.dimension().identifier().toString(), ready, loaded, total));
     }
 
-    /**
-     * Releases both sides' preload leases.
-     *
-     * <p>Centralised because the two sides use distinct owners; releasing only the shared id would leak the
-     * per-side tickets and keep chunks resident indefinitely.
-     */
     private static void releasePreloadLeases(ServerPlayer player) {
         var base = ChunkTicketLeaseManager.preloadOwner(player.getUUID());
         ChunkTicketLeaseManager.release(base + ":a");
@@ -1028,7 +801,6 @@ public final class ChunkSwapService {
         ChunkTicketLeaseManager.release(base);
     }
 
-    /** Counts non-player entities across every chunk of a selection. */
     private static int countEntities(ServerLevel level, ChunkLeapSelection selection) {
         var count = 0;
         for (var chunk : selection.chunks()) {
@@ -1040,22 +812,11 @@ public final class ChunkSwapService {
         return count;
     }
 
-    // ---------------------------------------------------------------- validation
-
-    /**
-     * Pure validation, independent of any running server.
-     *
-     * <p>Equal size and identical shape cannot fail: the target is the source shape re-anchored, so those are
-     * guaranteed by construction rather than checked. What remains is emptiness, the size cap, and a target
-     * placed on its own source.
-     *
-     * @return a translation key describing the problem, or {@code null} when the pair is acceptable
-     */
     static @Nullable String validateSelections(@Nullable ChunkLeapSelection source, @Nullable ChunkLeapSelection target) {
         if (source == null || target == null) return "chunk_leap.reason.invalid_region";
         if (source.isEmpty() || target.isEmpty()) return "chunk_leap.reason.invalid_region";
         if (source.count() > MAX_SWAP_CHUNKS) return "chunk_leap.reason.too_large";
-        // Each chunk may participate in exactly one pair, or a passenger can be moved twice.
+
         var occupied = new HashSet<>(source.chunks());
         if (occupied.size() != source.count()) return "chunk_leap.reason.invalid_region";
         if (source.dimension().equals(target.dimension()) && target.chunks().stream().anyMatch(occupied::contains)) {
@@ -1065,18 +826,82 @@ public final class ChunkSwapService {
     }
 
     static @Nullable String validate(ChunkLeapSelection source, ChunkLeapSelection target,
-                           MinecraftServer server) {
+                                     MinecraftServer server) {
         var reason = validateSelections(source, target);
         if (reason != null) return reason;
         var levelA = server.getLevel(source.dimension());
         var levelB = server.getLevel(target.dimension());
         if (levelA == null || levelB == null) return "chunk_leap.reason.dimension_missing";
         if (levelA == levelB) return null;
-        // Cross-dimension: only the shared absolute-Y band can move, so an empty overlap is a refusal rather
-        // than a silent no-op the player would not understand.
+
         if (ChunkVerticalBand.overlap(levelA, levelB).isEmpty()) {
             return "chunk_leap.reason.no_vertical_overlap";
         }
         return null;
+    }
+
+    private static final class ActiveSwap {
+        private final ServerPlayer player;
+        private final UUID opId;
+        private final ServerLevel levelA;
+        private final ServerLevel levelB;
+        private final ChunkLeapSelection source;
+        private final ChunkLeapSelection target;
+        private final boolean movePlayers;
+        private final List<List<Integer>> batches;
+        private final List<ServerPlayer> carriedPlayers = new ArrayList<>();
+        private final List<CompletableFuture<Void>> lightingTasks = new ArrayList<>();
+        private int cursor;
+        private @Nullable CompletableFuture<Void> lightingCompletion;
+        private boolean structureFailure;
+        private String structureFailureReason = "chunk_leap.reason.structure_unsafe";
+
+        private ActiveSwap(ServerPlayer player, UUID opId, ServerLevel levelA, ServerLevel levelB,
+                           ChunkLeapSelection source, ChunkLeapSelection target, List<List<Integer>> batches,
+                           boolean movePlayers) {
+            this.player = player;
+            this.opId = opId;
+            this.levelA = levelA;
+            this.levelB = levelB;
+            this.source = source;
+            this.target = target;
+            this.batches = batches;
+            this.movePlayers = movePlayers;
+        }
+    }
+
+    private record CarrierResync(ServerPlayer player, ResourceKey<Level> dimension,
+                                 boolean resetCacheCenter, long dueTick) {
+    }
+
+    private static final class StreamedView {
+        private final ResourceKey<Level> dimension;
+        private final int cacheRadius;
+        private final Set<Integer> writtenSlots = new HashSet<>();
+        private int minChunkX;
+        private int minChunkZ;
+        private int side;
+
+        private StreamedView(ResourceKey<Level> dimension, int cacheRadius) {
+            this.dimension = dimension;
+            this.cacheRadius = cacheRadius;
+        }
+
+        private void record(int chunkX, int chunkZ, int radius) {
+            this.minChunkX = chunkX - radius;
+            this.minChunkZ = chunkZ - radius;
+            this.side = radius * 2 + 1;
+            var v = cacheRadius * 2 + 1;
+            for (var dx = 0; dx < side; dx++) {
+                for (var dz = 0; dz < side; dz++) {
+                    writtenSlots.add(slotIndex(minChunkX + dx, minChunkZ + dz, v));
+                }
+            }
+        }
+
+        private boolean covers(int chunkX, int chunkZ) {
+            return side > 0 && chunkX >= minChunkX && chunkZ >= minChunkZ
+                    && chunkX < minChunkX + side && chunkZ < minChunkZ + side;
+        }
     }
 }

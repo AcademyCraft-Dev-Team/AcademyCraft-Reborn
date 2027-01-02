@@ -1,28 +1,18 @@
 package org.academy.internal.common.sublevel;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.phys.AABB;
 
-/** Bounded edit geometry; the current content bounds are not a permanent building boundary. */
 public final class SubLevelGrowth {
     public static final int MAX_SPAN = 256;
     public static final int MAX_SCAN_CELLS = 262_144;
-    private SubLevelGrowth() {}
+
+    private SubLevelGrowth() {
+    }
 
     static boolean blockBudgetAllows(int current, int additions, boolean occupied, int limit) {
         int extra = Math.max(0, additions - (occupied ? 1 : 0));
         return extra == 0 || current <= limit - extra;
-    }
-
-    static int placementCells(BlockItem item) {
-        var block = item.getBlock();
-        return block instanceof DoorBlock
-                || block instanceof BedBlock
-                || block instanceof DoublePlantBlock ? 2 : 1;
     }
 
     public static boolean valid(AABB bounds, int minY, int maxY) {
@@ -45,7 +35,8 @@ public final class SubLevelGrowth {
         AABB result = null;
         for (var pos : BlockPos.betweenClosed((int) Math.floor(scan.minX), (int) Math.floor(scan.minY), (int) Math.floor(scan.minZ),
                 (int) Math.ceil(scan.maxX) - 1, (int) Math.ceil(scan.maxY) - 1, (int) Math.ceil(scan.maxZ) - 1)) {
-            if (!storage.blockState(plot, pos).isAir()) result = result == null ? new AABB(pos) : result.minmax(new AABB(pos));
+            if (!storage.blockState(plot, pos).isAir())
+                result = result == null ? new AABB(pos) : result.minmax(new AABB(pos));
         }
         return result == null ? new AABB(0, 0, 0, 1, 1, 1) : result;
     }
