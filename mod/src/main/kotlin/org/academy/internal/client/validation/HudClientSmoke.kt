@@ -35,7 +35,6 @@ import org.academy.api.client.hud.terminal.TerminalConfig
 import org.academy.api.client.hud.terminal.TerminalHud
 import org.academy.api.client.input.MouseMoveEvent
 import org.academy.api.client.render.Render.RenderPipelines
-import org.academy.api.client.vanilla.WorldCompositeEvent
 import org.academy.internal.client.hud.HudManager
 import org.joml.Vector4f
 import java.nio.file.Files
@@ -147,8 +146,11 @@ class HudClientSmoke {
     }
 
     @SubscribeEvent
-    fun composite(@Suppress("unused") event: WorldCompositeEvent) {
-        if (HudManager.probe == null) return
+    fun isolateHud(event: RenderGuiEvent.Pre) {
+        if (HudManager.probe != null) event.isCanceled = true
+    }
+
+    private fun composite() {
         val sample = probe.finish()
         samples.add(sample)
         if (sample.round < CAPTURE_ROUNDS && sample.step.capture) {
@@ -173,7 +175,8 @@ class HudClientSmoke {
 
     @SubscribeEvent
     fun afterRender(@Suppress("unused") event: RenderFrameEvent.Post) {
-        if (!loading || mc.level == null || mc.player == null || mc.gui.screen() != null || mc.gui.overlay() != null) return
+        if (!loading || mc.level == null || mc.player == null || mc.gui.overlay() != null) return
+        if (mc.gui.screen() != null && !TerminalHud.isActive) return
         if (++warmup < 60) return
         if (!::queries.isInitialized) {
             check(!mc.gui.hud.isHidden && !TerminalHud.isActive && mc.window.guiScale == 2)
@@ -192,6 +195,7 @@ class HudClientSmoke {
             HudLayers.register(widget)
             first = UiFrame.currentFrameId + 1
         } else if (HudManager.probe != null) {
+            composite()
             check(samples.lastOrNull()?.frame == UiFrame.currentFrameId)
         }
         val index = samples.size
@@ -270,12 +274,14 @@ class HudClientSmoke {
             val name = layer.removePrefix("academy.hud.")
             val now = System.nanoTime()
             layers.lastOrNull()?.let { times[it] = now - start }
-            if (name == "terminal" || name == "profiler" && step.open) {
-                RenderSystem.getDevice().createCommandEncoder()
-                    .writeTimestamp(queries, 2 * index + if (name == "terminal") 0 else 1)
-            }
+            if (name == "terminal") RenderSystem.getDevice().createCommandEncoder().writeTimestamp(queries, 2 * index)
             layers.add(name)
             start = System.nanoTime()
+        }
+
+        override fun terminalComplete() {
+            times["terminal"] = System.nanoTime() - start
+            RenderSystem.getDevice().createCommandEncoder().writeTimestamp(queries, 2 * index + 1)
         }
 
         override fun acquired(target: RenderTarget, descriptor: RenderTargetDescriptor) {
@@ -319,9 +325,9 @@ class HudClientSmoke {
             check(UiFrame.currentFrameId == frame && marker.submitted == frame == !step.hidden)
             val expectedLayers = buildList {
                 if (!step.hidden) addAll(listOf("ability", "toggle", "equipment", "music", "addons"))
-                if (step.open) add("terminal")
                 add("profiler")
                 add("inspector")
+                if (step.open) add("terminal")
             }
             check(layers == expectedLayers) { "$step $layers" }
             val accounting = TerminalHud.INSTANCE.accounting()

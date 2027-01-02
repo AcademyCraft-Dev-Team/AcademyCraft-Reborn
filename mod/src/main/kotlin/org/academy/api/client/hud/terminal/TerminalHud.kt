@@ -9,6 +9,9 @@ import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.screens.Screen
+import net.minecraft.network.chat.Component
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.PreeditEvent
 import net.minecraft.resources.Identifier
@@ -87,12 +90,38 @@ class TerminalHud private constructor() {
 
     @MainThread
     fun toggleActive() {
-        if (ClientUtil.hasScreen()) return
+        val mc = Minecraft.getInstance()
+        when (mc.gui.screen()) {
+            null -> mc.gui.setScreen(TerminalScreen())
+            is TerminalScreen -> mc.gui.setScreen(null)
+        }
+    }
 
+    private inner class TerminalScreen : Screen(Component.translatable("app.academy.settings.keybind.group.terminal")) {
+        override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {}
+
+        override fun extractBackground(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, a: Float) {}
+
+        override fun isInGameUi(): Boolean = true
+
+        override fun isPauseScreen(): Boolean = false
+
+        override fun added() {
+            super.added()
+            setActive(true)
+        }
+
+        override fun removed() {
+            setActive(false)
+            super.removed()
+        }
+    }
+
+    private fun setActive(active: Boolean) {
+        if (isActive == active) return
         InputSystem.cancelPendingTaps()
-        val last: Boolean = isActive
-        isActive = !last
-        if (!isActive) InputSystem.cancelRebind()
+        isActive = active
+        if (!active) InputSystem.cancelRebind()
 
         val mc = Minecraft.getInstance()
         val w = mc.window
@@ -113,12 +142,10 @@ class TerminalHud private constructor() {
             val width = w.guiScaledWidth
             val height = w.guiScaledHeight
             cursor = TerminalCursor(width / 2.0, height / 2.0)
-            mc.mouseHandler.releaseMouse()
             SDLMouse.SDL_HideCursor()
             context.get().requestLayout()
         } else {
             SDLMouse.SDL_ShowCursor()
-            mc.mouseHandler.grabMouse()
         }
     }
 
@@ -225,15 +252,16 @@ class TerminalHud private constructor() {
     @JvmOverloads
     fun openApp(id: Identifier, target: Identifier? = null): Boolean {
         val app = LINKS[id] ?: return false
-        if (ClientUtil.hasScreen() || (app is App.Conditional && !app.isAvailable())) return false
-        if (!isActive) toggleActive()
+        if (app is App.Conditional && !app.isAvailable()) return false
+        if (!isActive && ClientUtil.hasNoScreen()) toggleActive()
+        if (!isActive) return false
         context.openApp(app, target)
         return true
     }
 
     @SubscribeEvent
     fun onMouseMove(event: MouseMoveEvent) {
-        if (isActive && ClientUtil.hasNoScreen()) {
+        if (isActive) {
             val window = Minecraft.getInstance().window
             if (window.screenWidth > 0 && window.screenHeight > 0) {
                 val previous = cursor
@@ -253,8 +281,8 @@ class TerminalHud private constructor() {
     @SubscribeEvent
     fun onMouseButton(event: MouseButtonEvent) {
         if (!isActive && event.action == InputConstants.PRESS) InputSystem.cancelPendingTaps()
-        if (isActive && Minecraft.getInstance().gui.screen() == null) {
-            if (InputSystem.matchesKeyBinding(
+        if (isActive) {
+            if (InputSystem.matchesUiKeyBinding(
                     KEY_NAME_TOGGLE,
                     InputSystem.InputType.MOUSE,
                     event.button,
@@ -283,7 +311,7 @@ class TerminalHud private constructor() {
     @SubscribeEvent
     fun onMouseScroll(event: MouseScrollEvent) {
         if (!isActive) InputSystem.cancelPendingTaps()
-        if (isActive && ClientUtil.hasNoScreen()) {
+        if (isActive) {
             val options = Minecraft.getInstance().options
             val d0 = ((if (options.discreteMouseScroll().get()) sign(event.yOffset) else
                 event.yOffset
@@ -293,89 +321,43 @@ class TerminalHud private constructor() {
         }
     }
 
-    @SubscribeEvent
     fun onKey(event: KeyInputEvent) {
-        if (!isActive || !ClientUtil.hasNoScreen()) return
-        if (TextInputFocus.isActive() && event.key != InputConstants.KEY_ESCAPE) {
-            if (!ClientUtil.isControlKey(event.key, event.scanCode, event.modifiers)) {
-                context.get().dispatchEvent(
-                    KeyEvent(
-                        if (event.action == InputConstants.RELEASE) EventType.KEY_RELEASED
-                        else EventType.KEY_PRESSED,
-                        event.key,
-                        event.scanCode,
-                        event.modifiers
-                    )
-                )
-            }
-            event.setCanceled(true)
-            return
-        }
-        if (InputSystem.matchesKeyBinding(
-                KEY_NAME_TOGGLE,
-                InputSystem.InputType.KEYBOARD,
-                event.key,
-                event.action,
-                event.modifiers
+        if (!isActive) return
+        val pressed = event.action == InputConstants.PRESS
+        val escape = event.key == InputConstants.KEY_ESCAPE
+        if (!escape && !TextInputFocus.isActiveWithin(context.get())) {
+            val inventory = pressed && Minecraft.getInstance().options.keyInventory.matches(
+                VanillaKeyEvent(event.key, event.scanCode, event.modifiers)
             )
-        ) {
-            toggleActive()
-            event.setCanceled(true)
-            return
-        }
-        if (event.action == InputConstants.PRESS) {
-            val vanillaEvent = VanillaKeyEvent(
-                event.key,
-                event.scanCode,
-                event.modifiers
-            )
-            if (event.key == InputConstants.KEY_ESCAPE) {
-                val routed = KeyEvent(
-                    EventType.KEY_PRESSED,
-                    event.key,
-                    event.scanCode,
-                    event.modifiers
+            if (inventory || InputSystem.matchesUiKeyBinding(
+                    KEY_NAME_TOGGLE, InputSystem.InputType.KEYBOARD, event.key, event.action, event.modifiers
                 )
-                context.get().dispatchEvent(routed)
-                if (routed.isConsumed) {
-                    event.setCanceled(true)
-                    return
-                }
+            ) {
                 toggleActive()
-                event.setCanceled(true)
-                return
-            }
-            if (Minecraft.getInstance().options.keyInventory.matches(vanillaEvent)) {
-                toggleActive()
-                event.setCanceled(true)
                 return
             }
         }
-        if (!ClientUtil.isControlKey(event.key, event.scanCode, event.modifiers)) {
-            val keyEvent = KeyEvent(
-                if (event.action == InputConstants.RELEASE) EventType.KEY_RELEASED else EventType.KEY_PRESSED,
-                event.key, event.scanCode, event.modifiers
-            )
-            context.get().dispatchEvent(keyEvent)
-            event.setCanceled(true)
-        }
+        val routed = KeyEvent(
+            if (event.action == InputConstants.RELEASE) EventType.KEY_RELEASED else EventType.KEY_PRESSED,
+            event.key, event.scanCode, event.modifiers
+        )
+        context.get().dispatchEvent(routed)
+        if (escape && pressed && !routed.isConsumed && isActive) toggleActive()
     }
 
     private fun onCharacterInput(event: CharacterEvent): Boolean {
-        if (!isActive || !ClientUtil.hasNoScreen()) return false
-        val inputEvent = CharTypedEvent(event.codepoint())
-        context.get().dispatchEvent(inputEvent)
-        return inputEvent.isConsumed
+        if (!isActive) return false
+        context.get().dispatchEvent(CharTypedEvent(event.codepoint()))
+        return true
     }
 
     private fun onPreeditInput(event: PreeditEvent?): Boolean {
-        return !(!isActive || !ClientUtil.hasNoScreen()) && TextInputFocus.handlePreedit(event)
+        return isActive && TextInputFocus.handlePreedit(event)
     }
 
     @SubscribeEvent
     fun onScreenChange(event: ScreenEvent.Opening) {
         InputSystem.cancelPendingTaps()
-        if (isActive) toggleActive()
     }
 
     class Context(private val config: TerminalConfig = TerminalConfig()) : WidgetContext {
@@ -509,6 +491,7 @@ class TerminalHud private constructor() {
 
             if (appContainer.visibility == Widget.Visibility.INVISIBLE) return
 
+            appContainer.focusedChild = null
             appContainer.isEnabled = false
             val fadeOut = animateAlpha(appContainer, 0f, baseDuration = 75)
             fadeOut.addListener(object : AnimatorListener {

@@ -349,8 +349,9 @@ public final class DarkmatterSixWings extends Skill {
             DarkmatterGraphEffects.wingStrike(player);
             var plane = CutPlane.fromForwardRotation(target.getBoundingBox().getCenter(), player.getLookAngle());
             var source = new DarkmatterSlashDamageSource(SkillDamageSource.of(player, AddonSkills.DARKMATTER_SIX_WINGS.get()));
+            var damage = (1.0f + alpha) * ABILITIES.system(player).getPlayerDamageMultiplier(player.getUUID());
             if (EntityCutEffects.apply(target, plane,
-                    () -> DarkmatterTargeting.hurt(player.level(), target, source, 1.0f + alpha))) {
+                    () -> DarkmatterTargeting.hurt(player.level(), target, source, damage))) {
                 DarkmatterGraphEffects.lightContact(target);
                 AbilityCastPresentation.triggerPose(player, SkillCastPoseId.WINGS_SPREAD, 6, 0.0f, false);
                 AddonSkillSounds.DARKMATTER_INTERFERENCE_EDGE.pulse(player, target.position(), 8);

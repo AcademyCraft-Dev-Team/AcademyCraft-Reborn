@@ -42,7 +42,7 @@ public class AbilityConfig implements AbilitySettings {
             entry("bloodflow_reverse", "accelerator"), entry("black_wing", "accelerator"),
             entry("white_wing", "accelerator"), entry("platinum_wing", "accelerator"),
             entry("railgun", "electromaster"), entry("ball_lightning", "electromaster"),
-            entry("thunderclap", "electromaster"), entry("lightning_storm", "electromaster"),
+            entry("forced_evolution", "electromaster"), entry("thunderclap", "electromaster"), entry("lightning_storm", "electromaster"),
             entry("mining_beam", "meltdowner"), entry("scatter_bomb", "meltdowner"),
             entry("particle_wave_cannon", "meltdowner"),
             entry("single_high_speed_electron_beam", "meltdowner"),

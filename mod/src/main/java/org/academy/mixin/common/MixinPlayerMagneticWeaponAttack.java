@@ -21,7 +21,8 @@ public abstract class MixinPlayerMagneticWeaponAttack {
     )
     private void academy$prepareMagneticWeaponDamage(Args args) {
         var player = Player.class.cast(this);
-        var source = args.<DamageSource>get(0);
+        var source = MagneticWeaponAttackContext.prepareSource(player, args.get(0));
+        args.set(0, source);
         var damage = args.<Float>get(1);
         args.set(1, MagneticWeaponAttackContext.prepareDamage(player, source, damage));
     }

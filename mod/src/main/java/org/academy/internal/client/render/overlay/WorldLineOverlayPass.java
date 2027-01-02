@@ -19,6 +19,7 @@ import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.MatrixStack;
 import org.academy.api.client.render.Render;
 import org.joml.Matrix4fc;
+import org.academy.api.client.render.AvatarBackPose;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -70,7 +71,12 @@ public final class WorldLineOverlayPass {
     }
 
     public static void beginEntities() {
+        AvatarBackPose.clear();
         collectingEntities = !IrisIntegration.isRenderingShadowPass();
+    }
+
+    public static boolean collectingEntities() {
+        return collectingEntities;
     }
 
     public static boolean endEntities() {

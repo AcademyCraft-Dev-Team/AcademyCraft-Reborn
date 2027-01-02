@@ -79,6 +79,7 @@ public final class AcademyAddonClient {
             }
             return MentaloutRosterClientState.isControlledTarget(entity.getUUID()) ? 0xFFFF7A18 : null;
         });
+        ClientAddonHooks.registerDisconnectCleanup(DarkmatterClientState::clearLocal);
         ClientAddonHooks.registerDisconnectCleanup(MentaloutRosterClientState::clearLocal);
         ClientAddonHooks.registerDisconnectCleanup(MentalIntrusionClientState::clearLocal);
         ClientAddonHooks.registerDisconnectCleanup(MentalResistanceClientState::clearLocal);
@@ -108,6 +109,7 @@ public final class AcademyAddonClient {
     }
 
     private static void init() {
+        DarkmatterClientState.init();
         DarkmatterVisualPacket.initClient();
         Mentalout.Client.init();
         PRESENTATION.registerSlash(DarkmatterSlashVfx::spawn);

@@ -686,7 +686,8 @@ public final class PrecisionOperationRuntime {
     }
 
     private static double controlledCost(ServerPlayer player, LivingEntity entity, float base) {
-        return base * MentaloutControlCost.multiplier(player, entity);
+        return MentaloutControlCost.capSingleEntityCost(player,
+                base * MentaloutControlCost.multiplier(player, entity));
     }
 
     private static void addSubjects(Set<UUID> subjectIds, List<LivingEntity> entities) {

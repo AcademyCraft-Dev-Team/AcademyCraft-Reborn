@@ -54,6 +54,7 @@ import org.academy.internal.common.ability.electromaster.skills.lv4.Electromagne
 import org.academy.internal.common.ability.electromaster.skills.lv4.IronSandArsenal;
 import org.academy.internal.common.ability.electromaster.skills.lv4.Railgun;
 import org.academy.internal.common.ability.electromaster.skills.lv5.BallLightning;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.ability.electromaster.skills.lv5.LightningStorm;
 import org.academy.internal.common.ability.electromaster.skills.lv5.Thunderclap;
 import org.academy.internal.common.ability.electromaster.skystrike.SkyStrikeVisualPacket;
@@ -73,6 +74,7 @@ import org.academy.internal.common.ability.proficiency.ProficiencyPolicy;
 import org.academy.internal.common.ability.proficiency.ProficiencySkillSettings;
 import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.ability.program.ProgramKeyState;
+import org.academy.internal.common.ability.program.ProgramSight;
 import org.academy.internal.common.ability.teleport.chunk.ChunkLeapPackets;
 import org.academy.internal.common.ability.teleport.network.InstantTeleportSyncPacket;
 import org.academy.internal.common.ability.teleport.skills.lv1.ThreateningTeleport;
@@ -494,6 +496,10 @@ public final class PacketTypes {
             PACKET_TYPES.serverbound("ability_program_observe_run", AbilityProgramManager.ObserveRunPacket.class, () -> AbilityProgramManager.ObserveRunPacket.CODEC);
     public static final PacketType<AbilityProgramManager.RunStatusPacket> ABILITY_PROGRAM_RUN_STATUS =
             PACKET_TYPES.clientbound("ability_program_run_status", AbilityProgramManager.RunStatusPacket.class, () -> AbilityProgramManager.RunStatusPacket.CODEC);
+    public static final PacketType<ForcedEvolution.HoldPacket> FORCED_EVOLUTION_HOLD =
+            PACKET_TYPES.serverbound("forced_evolution_hold", ForcedEvolution.HoldPacket.class, () -> ForcedEvolution.HoldPacket.CODEC);
+    public static final PacketType<ProgramSight.OffsetPacket> ABILITY_PROGRAM_SIGHT =
+            PACKET_TYPES.serverbound("ability_program_sight", ProgramSight.OffsetPacket.class, () -> ProgramSight.OffsetPacket.CODEC);
     public static final PacketType<ProgramKeyState.InputPacket> ABILITY_PROGRAM_KEYS =
             PACKET_TYPES.serverbound("ability_program_keys", ProgramKeyState.InputPacket.class, () -> ProgramKeyState.InputPacket.CODEC);
     public static final PacketType<AbilityProgramManager.RequestPacket> ABILITY_PROGRAM_REQUEST =

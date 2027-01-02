@@ -13,6 +13,7 @@ import org.academy.internal.client.animation.SkillCastAnimationClient;
 import org.academy.internal.client.animation.WingFlightAnimationClient;
 import org.academy.internal.client.misaka.MisakaCarryClient;
 import org.academy.internal.client.render.erosion.ErodedZombieModel;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -74,6 +75,14 @@ public abstract class MixinHumanoidModel {
             }
         }
         HumanoidSurfacePose.capture(avatarState.id, model);
+    }
+
+    @Inject(method = "setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",
+            at = @At("RETURN"), order = 2200)
+    private void academy$poseEvolution(HumanoidRenderState state, CallbackInfo ignoredCi) {
+        if (state instanceof AvatarRenderState avatar) {
+            ForcedEvolution.Client.pose(HumanoidModel.class.cast(this), avatar);
+        }
     }
 
     @Unique

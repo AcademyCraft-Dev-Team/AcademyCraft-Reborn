@@ -1,8 +1,10 @@
 package org.academy;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import org.academy.api.common.entitycontrol.MentalControlFeedbackApi;
 import org.academy.api.common.structure.StructureServices;
 import org.academy.api.server.ability.AcceleratorVisualEffects;
 import org.academy.api.server.ability.PortableAbilityResources;
@@ -53,6 +55,8 @@ public final class AcademyCraft {
         AcceleratorVisualEffects.install(new AcceleratorVisualEffectsBinding());
         HealthDamageObservations.install(new DamageObservationBinding());
         AcademyCraftRegister.register(modEventBus);
+        MentalControlFeedbackApi.registerImmuneFeedback(academy("misaka_sister"), (controller, subject) ->
+                Component.translatable("message.academy.entity_control.protected.electromagnetic_field"));
     }
 
     public static Identifier custom(String namespace, String path) {

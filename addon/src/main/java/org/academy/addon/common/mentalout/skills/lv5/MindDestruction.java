@@ -55,6 +55,7 @@ import org.misaka.api.server.network.ServerReceiveContext;
 import java.util.*;
 import java.util.function.Supplier;
 
+import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.COMBAT;
 
 public final class MindDestruction extends Skill {
@@ -89,7 +90,12 @@ public final class MindDestruction extends Skill {
     }
 
     public static float damagePerPulse(float maximumHealth) {
-        return Math.max(0.0f, maximumHealth) * MAX_HEALTH_DAMAGE_RATIO + BASE_DAMAGE;
+        return damagePerPulse(maximumHealth, 1.0f);
+    }
+
+    public static float damagePerPulse(float maximumHealth, float damageMultiplier) {
+        float safeMultiplier = Float.isFinite(damageMultiplier) && damageMultiplier > 0.0f ? damageMultiplier : 1.0f;
+        return Math.max(0.0f, maximumHealth) * MAX_HEALTH_DAMAGE_RATIO + BASE_DAMAGE * safeMultiplier;
     }
 
     static boolean shouldApplyStupor(boolean targetInRoster) {
@@ -124,12 +130,13 @@ public final class MindDestruction extends Skill {
             effect.nextDamageTick += DAMAGE_INTERVAL_TICKS;
             effect.pulsesRemaining--;
             var healthBeforePulse = target.getHealth();
-            float pulseDamage = damagePerPulse(target.getMaxHealth()) * effect.stacks;
+            var damageMultiplier = ABILITIES.system(controller).getPlayerDamageMultiplier(controller.getUUID());
+            float pulseDamage = damagePerPulse(target.getMaxHealth(), damageMultiplier) * effect.stacks;
             if (CoordinatedEmpowermentQuery.isCoordinated(controller)) {
                 pulseDamage *= 1.35f;
             }
             float finalPulseDamage = pulseDamage;
-            float maxHealthPart = target.getMaxHealth() * MAX_HEALTH_DAMAGE_RATIO * effect.stacks;
+            float maxHealthPart = Math.max(0.0f, target.getMaxHealth()) * MAX_HEALTH_DAMAGE_RATIO * effect.stacks;
             Supplier<Boolean> pulse = () -> COMBAT.apply(
                     controller,
                     target,

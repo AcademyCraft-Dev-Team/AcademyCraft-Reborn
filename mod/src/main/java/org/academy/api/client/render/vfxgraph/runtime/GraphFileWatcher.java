@@ -1,5 +1,6 @@
 package org.academy.api.client.render.vfxgraph.runtime;
 
+import com.sun.nio.file.ExtendedWatchEventModifier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import org.academy.AcademyCraft;
@@ -31,6 +32,7 @@ public final class GraphFileWatcher implements AutoCloseable {
     });
     private final Map<Path, Identifier> knownFiles = new LinkedHashMap<>();
     private final Map<WatchKey, Path> watchKeys = new ConcurrentHashMap<>();
+    private boolean recursive;
     private volatile boolean closed;
 
     public GraphFileWatcher(Path root) throws IOException {
@@ -53,9 +55,21 @@ public final class GraphFileWatcher implements AutoCloseable {
 
     private void registerTree(Path dir, boolean load) throws IOException {
         if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) return;
-        var key = dir.register(watchService, StandardWatchEventKinds.ENTRY_CREATE,
-                StandardWatchEventKinds.ENTRY_MODIFY, StandardWatchEventKinds.ENTRY_DELETE);
-        watchKeys.put(key, dir);
+        if (dir.equals(root) || !recursive) {
+            var kinds = new WatchEvent.Kind<?>[]{
+                    StandardWatchEventKinds.ENTRY_CREATE, StandardWatchEventKinds.ENTRY_MODIFY,
+                    StandardWatchEventKinds.ENTRY_DELETE
+            };
+            if (dir.equals(root)) {
+                try {
+                    watchKeys.put(dir.register(watchService, kinds, ExtendedWatchEventModifier.FILE_TREE), dir);
+                    recursive = true;
+                } catch (UnsupportedOperationException ignored) {
+                    recursive = false;
+                }
+            }
+            if (!recursive) watchKeys.put(dir.register(watchService, kinds), dir);
+        }
         try (var stream = Files.list(dir)) {
             for (var child : stream.toList()) {
                 if (load) refresh(child);

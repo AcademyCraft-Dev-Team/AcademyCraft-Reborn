@@ -46,6 +46,7 @@ import org.academy.internal.client.render.vfxgraph.arc.ArcCurveBuilder;
 import org.academy.internal.common.ability.AbilityCategories;
 import org.academy.internal.common.ability.SkillNames;
 import org.academy.internal.common.ability.Skills;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.attachment.AttachmentTypes;
 import org.academy.internal.common.sounds.SkillSounds;
 import org.academy.internal.common.world.damagesource.PvpSetting;
@@ -783,7 +784,7 @@ public class MagneticWeapon extends Skill {
                         syncData();
                         return;
                     }
-                    var radius = skill.scaledRange(player, milestone >= 2 ? 20.0f : RADIUS);
+                    var radius = ForcedEvolution.phase(player).range * skill.scaledRange(player, milestone >= 2 ? 20.0f : RADIUS);
                     level.getEntitiesOfClass(
                                     LivingEntity.class,
                                     player.getBoundingBox().inflate(radius),

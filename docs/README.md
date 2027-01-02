@@ -46,5 +46,5 @@ AI 启动游戏、编辑器或客户端验证时，除非用户明确要求试�
 `./dev smoke` 或 `.\dev.cmd smoke`，两端都自动设置 `ALSOFT_DRIVERS=null` 和 `SDL_AUDIO_DRIVER=dummy`
 。手动启动也必须提前设置这两个环境变量，确保 Minecraft 的 OpenAL 使用 `null` 后端。不要改系统音量或用户的游戏设置。
 
-启动和资源重载后检查当次 `logs/latest.log` 中每条 `OpenAL initialized on device`，只应出现 `No Output`
+启动和资源重载后检查当次 `logs/latest.log` 中每条 `OpenAL initialized on device`，只应出现 `No Output`（Windows 也会显示为 `OpenAL Soft on No Output`）
 。若连接到真实设备，立即停止本次测试；不能确认音频隔离时不要启动客户端，先跑无设备测试。

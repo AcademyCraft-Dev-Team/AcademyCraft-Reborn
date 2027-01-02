@@ -55,6 +55,7 @@ public final class DamageTypes {
 
     public static boolean usesResistanceBackdoor(@Nullable DamageSource source) {
         return TrueHealthDamageSource.matches(source)
+                || source instanceof ReflectedSkillDamageSource reflected && reflected.verifiedElectro()
                 || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
                 || source != null && (source.is(VEC) || source.is(CTA) || source.is(ZERO_DIMENSION_POINT))
@@ -73,6 +74,7 @@ public final class DamageTypes {
 
     public static boolean usesDirectActuallyHurt(@Nullable DamageSource source) {
         return TrueHealthDamageSource.matches(source)
+                || source instanceof ReflectedSkillDamageSource reflected && reflected.verifiedElectro()
                 || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
                 || source instanceof FullLaminarCut
@@ -87,6 +89,7 @@ public final class DamageTypes {
 
     public static boolean usesVerifiedTrueHealth(@Nullable DamageSource source) {
         return TrueHealthDamageSource.matches(source)
+                || source instanceof ReflectedSkillDamageSource reflected && reflected.verifiedElectro()
                 || source instanceof LawDetonationDamageSource
                 || source instanceof AsphyxiationDamageSource
                 || source != null && VERIFIED_TRUE_HEALTH_TYPES.stream().anyMatch(source::is)

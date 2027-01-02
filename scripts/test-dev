@@ -116,7 +116,10 @@ class Planning(unittest.TestCase):
         with patch.dict(os.environ, {"ALSOFT_DRIVERS": "system", "SDL_AUDIO_DRIVER": "real"}):
             env = dev.environment()
             self.assertEqual((env["ALSOFT_DRIVERS"], env["SDL_AUDIO_DRIVER"]), ("null", "dummy"))
-        for log in ("", QUIET + "OpenAL initialized on device Speakers\n", QUIET + "OpenAL initialized on device No Output X"):
+        windows = "OpenAL initialized on device OpenAL Soft on No Output\n"
+        self.assertEqual(dev.verify_log("screen", QUIET + windows + "UI_SCREEN_SMOKE_PASSED"), 2)
+        for log in ("", QUIET + "OpenAL initialized on device Speakers\n", QUIET + "OpenAL initialized on device No Output X",
+                    windows + "OpenAL initialized on device OpenAL Soft on Speakers\n"):
             with self.assertRaises(ValueError):
                 dev.verify_log("screen", "UI_SCREEN_SMOKE_PASSED\n" + log)
 

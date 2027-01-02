@@ -19,6 +19,7 @@ import org.academy.api.common.ability.sovereignty.ControlSovereignty;
 import org.academy.api.server.time.TemporalAccumulator;
 import org.academy.api.server.time.TemporalPauseSource;
 import org.academy.internal.client.ability.AbilityAttackInput;
+import org.academy.internal.client.ability.VectorReflectionClientRuntime;
 import org.academy.internal.common.time.TemporalPlayerImmunity;
 import org.academy.internal.server.time.TemporalBoundaryProtection;
 import org.academy.internal.server.time.TemporalControlProvenance;
@@ -250,8 +251,26 @@ public final class TemporalClientRuntime {
         return entity instanceof LocalPlayer player ? sampleLocalPlayerPhase(player, phase) : phase;
     }
 
+    private static final ThreadLocal<Boolean> WORLD_EXTRACTION = new ThreadLocal<>();
+
+    public static void extractWorldEntities(Runnable extraction) {
+        var previous = WORLD_EXTRACTION.get();
+        WORLD_EXTRACTION.set(true);
+        try {
+            extraction.run();
+        } finally {
+            if (previous == null) WORLD_EXTRACTION.remove();
+            else WORLD_EXTRACTION.set(previous);
+        }
+    }
+
+    public static boolean extractingWorldEntities() {
+        return WORLD_EXTRACTION.get() == Boolean.TRUE;
+    }
+
     public static boolean protectsLocalRender(Entity entity) {
-        return entity instanceof LocalPlayer player && Minecraft.getInstance().player == player && protectsView(player);
+        return entity instanceof LocalPlayer player && extractingWorldEntities()
+                && Minecraft.getInstance().player == player && protectsView(player);
     }
 
     public static boolean protectsView(LocalPlayer player) {
@@ -261,7 +280,9 @@ public final class TemporalClientRuntime {
     public static boolean protectsCamera(Camera camera) {
         var minecraft = Minecraft.getInstance();
         return minecraft != null && minecraft.gameRenderer != null && minecraft.player != null
-                && minecraft.gameRenderer.mainCamera() == camera && protectsView(minecraft.player);
+                && minecraft.gameRenderer.mainCamera() == camera
+                && camera.entity == minecraft.player && protectsView(minecraft.player)
+                && !VectorReflectionClientRuntime.isReflectionProtected(minecraft.player);
     }
 
     public static boolean shouldBlockCameraMutation(Camera camera) {

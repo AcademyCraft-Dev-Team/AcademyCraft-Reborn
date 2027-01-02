@@ -230,6 +230,12 @@ public abstract class MixinGameRenderer {
         ScreenDispatcher.beforeGuiRender();
     }
 
+    @Inject(method = "render", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+            target = "Lnet/minecraft/client/gui/render/GuiRenderer;render()V"))
+    private void academy$renderTerminal(CallbackInfo ignoredCi) {
+        if (minecraft.gameRenderer.gameRenderState().shouldRenderLevel) HudManager.INSTANCE.renderTerminal();
+    }
+
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/resource/CrossFrameResourcePool;endFrame()V"))
     private void onRender(CallbackInfo ignoredCi) {
         Render.Buffers.getResourcePool().endFrame();

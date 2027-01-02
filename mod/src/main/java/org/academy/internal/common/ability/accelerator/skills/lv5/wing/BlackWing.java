@@ -231,6 +231,7 @@ public final class BlackWing extends Skill {
         @SubscribePacket
         public static void handleToggle(TogglePacket packet, ServerReceiveContext received) {
             var player = received.player();
+            if (WingSurvivalRuntime.isBerserk(player)) return;
             var skill = Skills.BLACK_WING.get();
             if (!skill.isEnabled(player)) {
                 if (!skill.enableReplacingMaintenance(player, List.of(
@@ -249,7 +250,7 @@ public final class BlackWing extends Skill {
         @SubscribePacket
         public static void handleControl(ControlPacket packet, ServerReceiveContext received) {
             var player = received.player();
-            if (!isActive(player)) return;
+            if (!isActive(player) || WingSurvivalRuntime.isBerserk(player)) return;
             var session = refreshSession(player);
             if (session == null || session.epoch != packet.epoch) return;
             if (session.controls.accept(packet.sequence, packet.input, System.nanoTime())) {
@@ -258,8 +259,60 @@ public final class BlackWing extends Skill {
         }
 
         public static boolean isActive(ServerPlayer player) {
-            return Skills.BLACK_WING.get().isEnabled(player)
-                    && player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get());
+            return WingSurvivalRuntime.isBerserk(player)
+                    || (Skills.BLACK_WING.get().isEnabled(player)
+                    && player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get()));
+        }
+
+        public static void forceActivateBerserk(ServerPlayer player) {
+            StormWing.Server.forceDeactivate(player);
+            WhiteWing.Server.forceDeactivate(player);
+            PlatinumWing.Server.forceDeactivate(player);
+            var skill = Skills.BLACK_WING.get();
+            if (!skill.isEnabled(player)) {
+                skill.enableReplacingMaintenance(player, List.of(
+                        Skills.STORM_WING.get(), Skills.WHITE_WING.get(), Skills.PLATINUM_WING.get()));
+            }
+            WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_BLACK_WING.get(), true);
+            SkillSounds.BLACK_WING_OPEN.play(player);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 13);
+            refreshSession(player);
+        }
+
+        public static void ensureBerserkActive(ServerPlayer player) {
+            if (!player.getData(AttachmentTypes.ACTIVATED_BLACK_WING.get())) {
+                WingFlightSupport.sync(player, AttachmentTypes.ACTIVATED_BLACK_WING.get(), true);
+            }
+            refreshSession(player);
+        }
+
+        public static void performBerserkOmnidirectionalAttack(ServerPlayer player) {
+            var session = refreshSession(player);
+            if (session == null) return;
+            var range = Skills.BLACK_WING.get().scaledRange(player, WingFlightSupport.ATTACK_RANGE);
+            var box = player.getBoundingBox().inflate(range);
+            var origin = player.getEyePosition();
+            var rangeSq = range * range;
+            var targets = player.level().getEntitiesOfClass(
+                    LivingEntity.class,
+                    box,
+                    entity -> entity != player
+                            && entity.isAlive()
+                            && !WingSurvivalRuntime.isFriendlyTarget(player, entity)
+                            && entity.getBoundingBox().getCenter().distanceToSqr(origin) <= rangeSq
+            );
+            if (targets.isEmpty()) return;
+            var points = targets.stream()
+                    .limit(4)
+                    .map(entity -> entity.getBoundingBox().getCenter())
+                    .toList();
+            var pattern = points.size() >= 4 ? VortexAttackPattern.FOURFOLD_SLAM : VortexAttackPattern.LEFT_WHIP;
+            var packet = new BlackWingAttackPacket(player.getId(), pattern,
+                    player.level().getGameTime(), points, session.epoch, ++session.sequence, 0f);
+            session.lastAttack = packet;
+            sendObservers(player, observer -> MisakaNetworkServer.send(observer, packet));
+            WingFlightSupport.omnidirectionalBlackAttack(player, targets);
+            AbilityCastPresentation.triggerPose(player, SkillCastPoseId.VECTOR_WING_SURGE, 8);
         }
 
         public static void forceDeactivate(ServerPlayer player) {

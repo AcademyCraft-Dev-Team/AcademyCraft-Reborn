@@ -34,6 +34,7 @@ import org.academy.internal.common.world.damagesource.FriendlyFireSetting;
 import org.academy.internal.common.world.damagesource.PvpSetting;
 import org.academy.internal.server.ability.AbilitySystemServer;
 import org.academy.internal.server.team.TeamRelations;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.misaka.MisakaNetworkClient;
 import org.misaka.MisakaNetworkServer;
 import org.misaka.api.common.network.annotation.SubscribePacket;
@@ -146,15 +147,13 @@ public class ElectricalContact extends Skill {
             if (player.level().getGameTime() % interval != 0) return;
 
             var level = player.level();
-            var radius = skill.scaledRange(player, milestone >= 2 ? 3.0f : RADIUS);
+            var radius = ForcedEvolution.phase(player).range * skill.scaledRange(player, milestone >= 2 ? 3.0f : RADIUS);
             var box = player.getBoundingBox().inflate(radius);
             var targets = level.getEntitiesOfClass(LivingEntity.class, box,
                     e -> e != player && e.isAlive() && !e.isSpectator()
                             && !TeamRelations.areAllied(player, e)
                             && !PvpSetting.shouldPrevent(player, e));
 
-            SkillDamageSource.of(player, skill,
-                    DamageTypes.ELECTRO_DAMAGE);
             var system = AbilitySystemServer.getSystem(player);
             var damage = calculateDamage(
                     system.getPlayerAbilityPowerMultiplier(player.getUUID()),
@@ -188,10 +187,9 @@ public class ElectricalContact extends Skill {
                             system.getPlayerDamageMultiplier(player.getUUID())
                     );
                     SkillSounds.ELECTRICAL_CONTACT_COUNTER.pulse(player, livingAttacker.position(), 3);
-                    livingAttacker.hurtServer(serverLevel,
-                            SkillDamageSource.of(player, skill,
-                                    DamageTypes.ELECTRO_DAMAGE),
-                            damage);
+                    var phase = ForcedEvolution.phase(player);
+                    var source = SkillDamageSource.of(player, skill, DamageTypes.ELECTRO_DAMAGE);
+                    livingAttacker.hurtServer(serverLevel, phase.source(source), damage * phase.damage);
                     if (skill.hasProficiencyMilestone(player, 3)) {
                         TimedSkillEffectRuntime.put(player, livingAttacker.getUUID(), skill,
                                 "conductive", 80, 1.0f);
@@ -211,7 +209,7 @@ public class ElectricalContact extends Skill {
                     "conductive", attacker.level().getGameTime()).isEmpty()) return;
             var level = attacker.level();
             var chained = level.getEntitiesOfClass(LivingEntity.class,
-                            target.getBoundingBox().inflate(markSkill.scaledRange(attacker, 4.0f)),
+                            target.getBoundingBox().inflate(ForcedEvolution.phase(attacker).range * markSkill.scaledRange(attacker, 4.0f)),
                             candidate -> candidate != target && candidate != attacker && candidate.isAlive()
                                     && !TeamRelations.areAllied(attacker, candidate)
                                     && !PvpSetting.shouldPrevent(attacker, candidate))
@@ -219,8 +217,8 @@ public class ElectricalContact extends Skill {
             if (chained != null) {
                 var percentage = DamageComposition.maximumHealthPart(target, event.getSource());
                 DamageComposition.hurt(
-                        chained, level, SkillDamageSource.from(skillSource, skillSource.getSkill())
-                                .withElectricalChargePoints(1),
+                        chained, level, ForcedEvolution.phase(attacker).source(
+                                SkillDamageSource.from(skillSource, skillSource.getSkill()).withElectricalChargePoints(1)),
                         event.getAmount() * 0.5f, percentage * 0.5f);
             }
         }

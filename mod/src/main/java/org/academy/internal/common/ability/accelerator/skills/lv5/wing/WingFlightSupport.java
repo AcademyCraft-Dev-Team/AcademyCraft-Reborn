@@ -50,8 +50,9 @@ public final class WingFlightSupport {
             sync(player, attachment, false);
             return;
         }
-        var active = skill.isEnabled(player) && player.isAlive() && !player.hasDisconnected();
-        if (active) {
+        var berserk = skill == Skills.BLACK_WING.get() && WingSurvivalRuntime.isBerserk(player);
+        var active = (berserk || skill.isEnabled(player)) && player.isAlive() && !player.hasDisconnected();
+        if (active && !berserk) {
             var system = AbilitySystemServer.getSystem(player);
             active = system.ensurePermanentOccupation(
                     player.getUUID(),
@@ -120,6 +121,56 @@ public final class WingFlightSupport {
         var multiplier = AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
         fanAttack(player, skill, skill.getEffectiveProficiencyMilestone(player), multiplier, skill.scaledRange(player, 1),
                 e -> !CtaFriendlyFireWhitelist.shouldProtect(player, e));
+    }
+
+    static int omnidirectionalBlackAttack(ServerPlayer player, java.util.List<LivingEntity> targets) {
+        var skill = Skills.BLACK_WING.get();
+        var level = player.level();
+        var origin = player.getEyePosition();
+        var milestone = skill.getEffectiveProficiencyMilestone(player);
+        var multiplier = AbilitySystemServer.getSystem(player).getPlayerDamageMultiplier(player.getUUID());
+        var attackDamage = (float) player.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        var source = SkillDamageSource.of(player, skill, DamageTypes.CTA);
+        var hitCount = new int[1];
+        SkillSounds.BLACK_WING_SLASH.play(player);
+        CTADamageUtil.runGuarded(player, () -> {
+            for (var target : targets) {
+                if (target == player || !target.isAlive() || target.isRemoved()) continue;
+                var targetCenter = target.position().add(0, target.getBbHeight() * 0.5, 0);
+                var trueMaxHealth = EntityControlApi.getTrueMaxHealth(target);
+                if (!Float.isFinite(trueMaxHealth) || trueMaxHealth <= 0.0f) {
+                    trueMaxHealth = target.getMaxHealth();
+                }
+                var damage = calculateBlackSweepDamage(attackDamage, trueMaxHealth, multiplier);
+                if (!Float.isFinite(damage) || damage <= 0.0f) continue;
+                var maxHealthPart = trueMaxHealth * BLACK_SWEEP_MAX_HEALTH_DAMAGE_RATIO;
+                DamageComposition.withMaximumHealthPart(
+                        target, source, maxHealthPart,
+                        () -> new CTAEntityActuallyHurt(target).actuallyHurt(source, damage, true));
+                if (milestone >= 3) {
+                    var now = level.getGameTime();
+                    var marked = TimedSkillEffectRuntime.consume(
+                            player.getUUID(), target.getUUID(), skill, "vector_mark", now);
+                    if (marked.isPresent()) {
+                        var secondarySource = SkillDamageSource.of(player, skill, DamageTypes.VEC);
+                        DamageComposition.withMaximumHealthPart(
+                                target, secondarySource, maxHealthPart * 0.3f,
+                                () -> SkillDamageUtil.applyVerifiedTrueHealth(
+                                        target, secondarySource, damage * 0.3f));
+                        var pull = origin.subtract(targetCenter);
+                        if (pull.lengthSqr() > 1.0E-6) {
+                            target.setDeltaMovement(target.getDeltaMovement().add(pull.normalize().scale(0.75)));
+                            target.needsSync = true;
+                        }
+                    } else {
+                        TimedSkillEffectRuntime.put(
+                                player, target.getUUID(), skill, "vector_mark", 100, damage);
+                    }
+                }
+                hitCount[0]++;
+            }
+        });
+        return hitCount[0];
     }
 
     public static int fanAttack(LivingEntity player, Skill skill, int milestone, float multiplier, double rangeScale,

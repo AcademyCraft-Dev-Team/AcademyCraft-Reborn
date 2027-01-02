@@ -7,7 +7,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.world.item.ItemStack
 import org.academy.AcademyServices.ABILITIES
 import org.academy.addon.client.AddonResources
-import org.academy.addon.client.darkmatter.DarkmatterClientState
 import org.academy.addon.common.darkmatter.*
 import org.academy.addon.common.darkmatter.skills.lv1.DarkmatterShaping
 import org.academy.addon.registry.AddonSkills
@@ -55,6 +54,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
 
     private var layout = computeLayout(444, 232)
     private val modifiers = LinkedHashMap<String, Int>()
+    private var displayedLevel = 0
     private val shapeButtons = LinkedHashMap<DarkmatterShape, ButtonWidget>()
     private val phaseWidgets = ArrayList<Widget>()
     private val blockWidgets = ArrayList<Widget>()
@@ -180,26 +180,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
                 lp(width = btnW.toFloat())
 
                 DarkmatterShape.entries.forEachIndexed { index, shape ->
-                    val unlocked = shape.isUnlockedAt(currentAbilityLevel())
-                    val name = Component.translatable(shape.translationKey()).string
-                    val title = if (unlocked) name else Component.translatable(
-                        "screen.academy.darkmatter_shaping.locked.entry", name, shape.requiredAbilityLevel()
-                    ).string
-
-                    shapeButtons[shape] = add("shape_$index", textButton(title, btnW, 18)) {
-                        isEnabled = unlocked
-                        alpha = if (unlocked) 1f else 0.34f
-                        tooltipText = if (unlocked) {
-                            Component.translatable(
-                                "screen.academy.darkmatter_shaping.shape.tooltip", shape.baseMatterCost()
-                            ).string
-                        } else {
-                            Component.translatable(
-                                "screen.academy.darkmatter_shaping.shape.tooltip.locked",
-                                shape.baseMatterCost(), shape.requiredAbilityLevel()
-                            ).string
-                        }
-
+                    shapeButtons[shape] = add("shape_$index", textButton("", btnW, 18)) {
                         onClick { selectShape(shape) }
                     }
                 }
@@ -506,8 +487,21 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
     }
 
     private fun refreshAll() {
+        displayedLevel = currentAbilityLevel()
         shapeButtons.forEach { (shape, button) ->
-            val unlocked = shape.isUnlockedAt(currentAbilityLevel())
+            val unlocked = shape.isUnlockedAt(displayedLevel)
+            val name = Component.translatable(shape.translationKey()).string
+            (button.children["label"] as TextWidget).text = if (unlocked) name else Component.translatable(
+                "screen.academy.darkmatter_shaping.locked.entry", name, shape.requiredAbilityLevel()
+            ).string
+            button.tooltipText = if (unlocked) {
+                Component.translatable("screen.academy.darkmatter_shaping.shape.tooltip", shape.baseMatterCost()).string
+            } else {
+                Component.translatable(
+                    "screen.academy.darkmatter_shaping.shape.tooltip.locked",
+                    shape.baseMatterCost(), shape.requiredAbilityLevel()
+                ).string
+            }
             button.isSelected = unlocked && shape == selectedShape
             button.isEnabled = unlocked
             button.alpha = if (unlocked) 1.0f else 0.34f
@@ -712,6 +706,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
 
     override fun tick() {
         super.tick()
+        if (displayedLevel != currentAbilityLevel()) refreshAll()
         if (lastModifierMouseX.isFinite() &&
             lastModifierMouseY.isFinite()
         ) {
@@ -875,7 +870,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
     }
 
     private fun previewProfile(): DarkmatterShapingProfile {
-        val level = DarkmatterClientState.level().coerceIn(1, 5)
+        val level = currentAbilityLevel()
         val total = level * 50
         val alpha = (total * alphaPercent / 100.0f).roundToInt()
         return DarkmatterShapingProfile(level, alpha, total - alpha, modifiers)
@@ -1171,7 +1166,7 @@ class DarkmatterShapingScreen : UiScreen(Component.translatable("screen.academy.
 
         private fun decimal(value: Float): String = String.format(Locale.ROOT, "%.1f", value)
 
-        private fun currentAbilityLevel(): Int = DarkmatterClientState.level().coerceIn(1, 5)
+        private fun currentAbilityLevel(): Int = AbilitySystemClient.getLevel().levelCode.coerceIn(1, 5)
 
         @JvmStatic
         @JvmOverloads

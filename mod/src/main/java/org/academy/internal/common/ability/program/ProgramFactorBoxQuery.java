@@ -155,7 +155,7 @@ final class ProgramFactorBoxQuery {
         int remaining = NearbyBlockQuery.SCAN_LIMIT;
         var air = new ArrayList<ProgramFactor>();
         var minimumY = Math.max(minimum.getY(), level.getMinY());
-        var maximumY = Math.min(maximum.getY(), level.getMaxY() - 1);
+        var maximumY = Math.min(maximum.getY(), level.getMaxY());
         int firstChunkX = (start == null ? minimum : start).getX() >> 4;
         for (int chunkX = firstChunkX; chunkX <= maximum.getX() >> 4; chunkX++) {
             int firstChunkZ = (start != null && chunkX == firstChunkX ? start : minimum).getZ() >> 4;

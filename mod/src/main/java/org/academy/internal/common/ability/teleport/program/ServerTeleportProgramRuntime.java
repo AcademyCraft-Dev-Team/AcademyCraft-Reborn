@@ -425,9 +425,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
         var entity = requireEntityTarget(entityReference);
         var destination = targets.requireLocalPosition(position);
         var block = BlockPos.containing(destination);
-        if (!hasChunkAt(player.level(), block)
-                || block.getY() < player.level().getMinY()
-                || block.getY() >= player.level().getMaxY()) return false;
+        if (!player.level().isLoaded(block)) return false;
         var moved = entity.getBoundingBox().move(destination.subtract(entity.position()));
         return player.level().getWorldBorder().isWithinBounds(moved)
                 && player.level().noCollision(entity, moved);
@@ -1132,9 +1130,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
                     target, level, requested, maximumDisplacement, limitDistance);
         }
         var block = BlockPos.containing(requested);
-        if (!hasChunkAt(level, block)
-                || block.getY() < level.getMinY()
-                || block.getY() >= level.getMaxY()) {
+        if (!level.isLoaded(block)) {
             throw new IllegalArgumentException("Teleport destination is not loaded");
         }
         if (limitDistance && (!actionReach.permitsStep(target.position(), requested)
@@ -1239,9 +1235,7 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             throw new IllegalArgumentException("Teleport block is in another dimension");
         }
         var position = new BlockPos(x, y, z);
-        if (!hasChunkAt(player.level(), position)
-                || position.getY() < player.level().getMinY()
-                || position.getY() >= player.level().getMaxY()
+        if (!player.level().isLoaded(position)
                 || !actionReach.contains(Vec3.atCenterOf(position))) {
             throw new IllegalArgumentException("Teleport block is outside program range");
         }
@@ -1413,7 +1407,10 @@ public final class ServerTeleportProgramRuntime implements TeleportProgramRuntim
             List<Entity> damageTargets
     ) {
         var result = new ArrayList<BlockItemDamage>();
-        var hardnessOrItemDamage = blockItemBaseDamage(rawDamage * damageScale);
+        var playerDamageMultiplier = AbilitySystemServer.getSystem(player)
+                .getPlayerDamageMultiplier(player.getUUID());
+        var hardnessOrItemDamage = blockItemBaseDamage(rawDamage * damageScale)
+                * playerDamageMultiplier;
         for (var entity : damageTargets) {
             if (!entity.isAlive() || PvpSetting.shouldPrevent(player, entity)) continue;
             if (entity instanceof LivingEntity living) {

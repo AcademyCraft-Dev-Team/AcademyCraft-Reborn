@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.neoforged.neoforge.common.NeoForge;
 import org.academy.api.client.ability.ClientAddonHooks;
+import org.academy.api.client.render.AvatarBackPose;
 import org.academy.api.client.render.LevelRenderEvent;
 import org.academy.api.client.render.MatrixStack;
 import org.academy.api.client.render.vfxgraph.runtime.VfxGraphManager;
@@ -97,5 +98,6 @@ public abstract class MixinLevelRenderer {
                 levelRenderState.cameraRenderState.pos
         );
         NeoForge.EVENT_BUS.post(event);
+        AvatarBackPose.clear();
     }
 }

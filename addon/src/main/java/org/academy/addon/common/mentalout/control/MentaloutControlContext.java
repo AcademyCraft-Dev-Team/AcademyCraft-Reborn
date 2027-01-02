@@ -801,15 +801,17 @@ public final class MentaloutControlContext extends ServerContext {
     }
 
     private float stuporCost(Entry entry) {
-        return entry.costWeight * AddonSkills.MENTAL_STUPOR.get().adjustProficiencyCost(
-                player, SkillProficiencyProfile.CostKind.DYNAMIC,
-                MentaloutConfig.mentalStuporCost(player));
+        return MentaloutControlCost.capSingleEntityCost(player,
+                entry.costWeight * AddonSkills.MENTAL_STUPOR.get().adjustProficiencyCost(
+                        player, SkillProficiencyProfile.CostKind.DYNAMIC,
+                        MentaloutConfig.mentalStuporCost(player)));
     }
 
     private float impressionCost(Entry entry) {
-        return entry.costWeight * AddonSkills.IMPRESSION_MANIPULATION.get().adjustProficiencyCost(
-                player, SkillProficiencyProfile.CostKind.DYNAMIC,
-                MentaloutConfig.impressionManipulationCost(player));
+        return MentaloutControlCost.capSingleEntityCost(player,
+                entry.costWeight * AddonSkills.IMPRESSION_MANIPULATION.get().adjustProficiencyCost(
+                        player, SkillProficiencyProfile.CostKind.DYNAMIC,
+                        MentaloutConfig.impressionManipulationCost(player)));
     }
 
     private float costWeight(LivingEntity subject) {

@@ -234,7 +234,7 @@ public class Thunderclap extends Skill {
 
         private static @Nullable Vec3 resolveTarget(ServerPlayer player, int milestone) {
             var start = player.getEyePosition();
-            var range = Skills.THUNDERCLAP.get().scaledRange(player, milestone >= 2 ? 80.0 : RANGE);
+            var range = ForcedEvolution.phase(player).range * Skills.THUNDERCLAP.get().scaledRange(player, milestone >= 2 ? 80.0 : RANGE);
             var end = start.add(player.getLookAngle().scale(range));
             var blockHit = WorldBlockTargets.clip(player, start, end, ClipContext.Block.COLLIDER);
             var blockPos = blockHit.hit() ? blockHit.position() : null;
@@ -254,15 +254,17 @@ public class Thunderclap extends Skill {
         }
 
         private static void strike(ServerPlayer player, ServerLevel level, Vec3 targetPos, int milestone, boolean ignite) {
-            ElectromasterArcEffects.spawnSkyStrike(level, targetPos, SkyStrikeProfile.THUNDERCLAP);
+            var phase = ForcedEvolution.phase(player);
+            var profile = SkyStrikeProfile.THUNDERCLAP;
+            float impactRadius = phase.range * Skills.THUNDERCLAP.get().scaledRange(player, profile.ringEndRadius());
+            ElectromasterArcEffects.spawnSkyStrike(level, targetPos, profile, impactRadius);
             VanillaLightningEffects.trigger(level, targetPos, player, ignite);
 
             var system = AbilitySystemServer.getSystem(player);
-            var damageMultiplier = system.getPlayerDamageMultiplier(player.getUUID());
-            var source = SkillDamageSource.of(player, Skills.THUNDERCLAP.get());
+            var damageMultiplier = phase.damage * system.getPlayerDamageMultiplier(player.getUUID());
+            var source = phase.source(SkillDamageSource.of(player, Skills.THUNDERCLAP.get()));
             var targets = AreaEffectTargets.inSphere(level, targetPos,
-                    Skills.THUNDERCLAP.get()
-                            .scaledRange(player, SkyStrikeProfile.THUNDERCLAP.ringEndRadius()),
+                    impactRadius,
                     entity -> entity != player);
             for (var target : targets) {
                 if (PvpSetting.shouldPrevent(player, target)) continue;

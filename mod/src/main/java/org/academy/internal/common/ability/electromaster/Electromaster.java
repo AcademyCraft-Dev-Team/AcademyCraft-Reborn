@@ -602,6 +602,10 @@ public final class Electromaster extends AbilityCategory {
 
         public static final class SkyStrike {
             public static void spawn(Vec3 impact, long seed, SkyStrikeProfile profile) {
+                spawn(impact, seed, profile, profile.ringEndRadius());
+            }
+
+            public static void spawn(Vec3 impact, long seed, SkyStrikeProfile profile, float radius) {
                 var minecraft = Minecraft.getInstance();
                 if (minecraft.level == null) return;
                 var cameraPos = minecraft.gameRenderer.mainCamera().position();
@@ -625,6 +629,7 @@ public final class Electromaster extends AbilityCategory {
                         impact,
                         seed,
                         profile,
+                        radius,
                         detail,
                         flashSetting,
                         feedbackAttenuation
@@ -676,7 +681,7 @@ public final class Electromaster extends AbilityCategory {
             private boolean alive = true;
             private boolean released;
 
-            public SkyStrikeEffect(Vec3 impact, long seed, SkyStrikeProfile profile,
+            public SkyStrikeEffect(Vec3 impact, long seed, SkyStrikeProfile profile, float radius,
                                    SkyStrikeDetail requestedDetail, float flashIntensity, float feedbackAttenuation) {
                 this.profile = profile;
                 this.flashIntensity = clamp01(flashIntensity);
@@ -702,7 +707,7 @@ public final class Electromaster extends AbilityCategory {
                 }
                 ACTIVE.add(this);
                 graph.bind("time", () -> Value.of(ageTicks / 20f));
-                graph.bind("ground_radius", () -> Value.of(profile.ringEndRadius()));
+                graph.bind("ground_radius", () -> Value.of(radius));
                 graph.bind("seed", () -> Value.of((float) ((seed ^ (seed >>> 32)) & 0xFFFFFFL)));
                 graph.bind("detail", () -> Value.of(switch (detail) {
                     case FULL -> 1f;

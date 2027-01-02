@@ -223,7 +223,8 @@ public final class MentalIntrusionManager {
                 SkillProficiencyProfile.CostKind.MAINTENANCE,
                 MentaloutConfig.sensoryDistortionCost(player, level)
         );
-        cost *= MentaloutControlCost.multiplier(player, target);
+        cost = MentaloutControlCost.capSingleEntityCost(player,
+                cost * MentaloutControlCost.multiplier(player, target));
         if (!ABILITIES.system(player).replacePermanentOccupation(
                 player.getUUID(),
                 cost,

@@ -5,12 +5,15 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import org.academy.AcademyCraft;
 import org.academy.AcademyCraftClient;
 import org.academy.AcademyCraftConfig;
@@ -29,6 +32,7 @@ import org.academy.internal.common.ability.accelerator.skills.lv4.ReflectionFilt
 import org.academy.internal.common.ability.program.AbilityProgramManager;
 import org.academy.internal.common.ability.program.ProgramKeyState;
 import org.academy.internal.common.ability.program.ProgramNetworkMetrics;
+import org.academy.internal.common.ability.program.ProgramSight;
 import org.academy.internal.common.ability.program.editor.ProgramEditorDocument;
 import org.academy.internal.common.ability.program.migrate.ProgramGraphMigrations;
 import org.academy.internal.common.ability.program.migrate.ProgramStoredGraphRecovery;
@@ -62,6 +66,8 @@ public final class AbilityProgramEditorClient {
     private static @Nullable ProgramBook keySamplingBook;
     private static boolean keySamplingRequired;
     private static int keyRefreshTicks;
+    private static Vec3 sentSightOffset = Vec3.ZERO;
+    private static int sightTick = -1;
 
     private AbilityProgramEditorClient() {
     }
@@ -147,6 +153,31 @@ public final class AbilityProgramEditorClient {
         return Minecraft.getInstance().player != null
                 && AbilitySystemClient.getLevel().getLevelCode() >= 5
                 && isSupportedCategory(AbilitySystemClient.category);
+    }
+
+    @SubscribeEvent
+    public static void sampleSight(RenderFrameEvent.Post ignored) {
+        var client = Minecraft.getInstance();
+        var player = client.player;
+        if (player == null || player.getPose() != Pose.SWIMMING) {
+            sentSightOffset = Vec3.ZERO;
+            sightTick = -1;
+            return;
+        }
+        if (player.tickCount == sightTick || !canUsePrecisionOperation()) return;
+        var camera = client.gameRenderer.mainCamera();
+        var offset = Vec3.ZERO;
+        if (camera.isInitialized() && !camera.isDetached() && camera.entity() == player
+                && client.options.getCameraType().isFirstPerson()) {
+            var partial = camera.getCameraEntityPartialTicks(client.getDeltaTracker());
+            var shift = camera.position().subtract(player.getEyePosition(partial));
+            if (ProgramSight.validOffset(shift) && shift.lengthSqr() >= 1.0e-6) offset = shift;
+        }
+        if (offset.distanceToSqr(sentSightOffset) < 1.0e-6
+                && (offset == Vec3.ZERO || player.tickCount - sightTick < 3)) return;
+        MisakaNetworkClient.send(new ProgramSight.OffsetPacket(offset));
+        sentSightOffset = offset;
+        sightTick = player.tickCount;
     }
 
     @SubscribeEvent

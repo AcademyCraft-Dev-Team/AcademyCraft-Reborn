@@ -150,9 +150,12 @@ def environment():
     if not any(env.get(k) for k in ("JAVA_OPTS", "GRADLE_OPTS", "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS")):
         env["JAVA_OPTS"] = "-Xms16m -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"
     env.setdefault("ACADEMY_DEV_REPORTS", "xml")
-    jbr = Path.home() / ".jdks/jbr-25.0.5.1"
-    if (jbr / "bin" / ("java.exe" if WINDOWS else "java")).is_file():
-        env.setdefault("JAVA_HOME", str(jbr))
+    if "JAVA_HOME" not in env:
+        home = os.path.expanduser("~")
+        if home != "~":
+            jbr = Path(home) / ".jdks/jbr-25.0.5.1"
+            if (jbr / "bin" / ("java.exe" if WINDOWS else "java")).is_file():
+                env["JAVA_HOME"] = str(jbr)
     if WINDOWS:
         for key in ("SDL_VIDEODRIVER", "SDL_VIDEO_DRIVER"):
             if env.get(key) == "x11":
@@ -169,7 +172,7 @@ def environment():
 def check_audio(log):
     devices = [line.split(DEVICE, 1)[1].strip() for line in log.splitlines() if DEVICE in line]
     for device in devices:
-        if device != "No Output":
+        if device not in ("No Output", "OpenAL Soft on No Output"):
             raise ValueError(f"OpenAL 设备异常，已停止验证 {device!r}")
     return len(devices)
 

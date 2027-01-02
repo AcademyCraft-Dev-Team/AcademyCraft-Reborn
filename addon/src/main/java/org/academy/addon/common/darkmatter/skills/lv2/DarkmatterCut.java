@@ -225,7 +225,7 @@ public final class DarkmatterCut extends Skill {
         }
 
         public static boolean tryCast(ServerPlayer player, Vec3 direction) {
-            return tryCastInternal(player, direction, -1.0, 1.0f, -1.0f);
+            return tryCastInternal(player, direction, -1.0, 1.0f, -1.0f, false);
         }
 
         public static boolean tryProgramCast(
@@ -235,7 +235,7 @@ public final class DarkmatterCut extends Skill {
                 float damageScale,
                 float baseCost
         ) {
-            return tryCastInternal(player, direction, maximumRadius, damageScale, baseCost);
+            return tryCastInternal(player, direction, maximumRadius, damageScale, baseCost, true);
         }
 
         private static boolean tryCastInternal(
@@ -243,7 +243,8 @@ public final class DarkmatterCut extends Skill {
                 @Nullable Vec3 direction,
                 double maximumRadius,
                 float damageScale,
-                float baseCost
+                float baseCost,
+                boolean program
         ) {
             if (player == null
                     || direction == null
@@ -308,8 +309,9 @@ public final class DarkmatterCut extends Skill {
                         var slashSound = phase.beta() > phase.alpha() ? AddonSkillSounds.DARKMATTER_CUT_BETA : AddonSkillSounds.DARKMATTER_CUT_ALPHA;
                         slashSound.play(player);
                         var system = ABILITIES.system(player);
+                        var abilityPower = program ? 1.0f : system.getPlayerAbilityPowerMultiplier(player.getUUID());
                         var damage = directDamage(phase.alpha(), phase.beta())
-                                * system.getPlayerAbilityPowerMultiplier(player.getUUID())
+                                * abilityPower
                                 * system.getPlayerDamageMultiplier(player.getUUID())
                                 * damageScale;
                         var slash = new Slash(level, player, new DarkmatterSlashDamageSource(

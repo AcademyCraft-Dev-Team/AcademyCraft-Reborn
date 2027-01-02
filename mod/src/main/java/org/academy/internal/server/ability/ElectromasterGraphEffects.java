@@ -48,13 +48,17 @@ public final class ElectromasterGraphEffects {
     }
 
     public static void spawnBolt(ServerLevel level, Vec3 start, Vec3 end, BoltStyle style) {
+        spawnBolt(level, start, end, style, 1);
+    }
+
+    public static void spawnBolt(ServerLevel level, Vec3 start, Vec3 end, BoltStyle style, float scale) {
         var direction = end.subtract(start);
         var length = direction.length();
         if (!Double.isFinite(length) || length < 1.0e-5) return;
         SpawnVfxGraphPacket.broadcast(level, AcademyCraft.academy("vfxgraph/" + style.asset),
                 start, direction, -1, 1, style.duration,
-                Map.of("length", (float) length, "duration", style.duration, "width", style.width,
-                        "strands", style.strands, "spread", style.spread,
+                Map.of("length", (float) length, "duration", style.duration, "width", style.width * scale,
+                        "strands", style.strands, "spread", style.spread * scale,
                         "seed", (float) level.getRandom().nextInt(0x1000000)));
     }
 

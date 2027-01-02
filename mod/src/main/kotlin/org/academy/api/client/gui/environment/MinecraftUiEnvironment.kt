@@ -62,5 +62,37 @@ class MinecraftUiEnvironment : UiEnvironment {
 
     override fun textInputFocusChanged(focused: Boolean) {
         mc.textInputManager().onTextInputFocusChange(this, focused)
+        imBlocker?.focusChanged(focused)
+    }
+
+    private val imBlocker by lazy {
+        try {
+            ImBlockerFocus(Class.forName("io.github.reserveword.imblocker.common.gui.FocusContainer"))
+        } catch (_: ReflectiveOperationException) {
+            null
+        } catch (_: LinkageError) {
+            null
+        }
+    }
+
+    private class ImBlockerFocus(type: Class<*>) {
+        private val container = type.getField("MINECRAFT").get(null)
+        private val preferred = type.getMethod("getPreferredState")
+        private val setPreferred = type.getMethod("setPreferredState", Boolean::class.javaPrimitiveType)
+        private var changed = false
+
+        fun focusChanged(focused: Boolean) {
+            try {
+                if (focused) {
+                    changed = preferred.invoke(container) == false
+                    if (changed) setPreferred.invoke(container, true)
+                } else if (changed) {
+                    changed = false
+                    setPreferred.invoke(container, false)
+                }
+            } catch (_: ReflectiveOperationException) {
+                changed = false
+            }
+        }
     }
 }

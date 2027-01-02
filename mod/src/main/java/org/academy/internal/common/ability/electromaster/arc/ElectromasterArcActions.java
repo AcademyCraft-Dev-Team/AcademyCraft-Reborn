@@ -4,10 +4,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import org.academy.api.common.damage.SkillDamageSource;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.ability.shared.linear.LinearAttackExecutor;
 import org.academy.internal.common.ability.shared.linear.LinearAttackPayload;
 import org.academy.internal.common.ability.shared.linear.LinearReflectionResolver;
 import org.academy.internal.common.ability.shared.linear.LinearSegment;
+import org.academy.internal.server.ability.ElectromasterGraphEffects;
 import org.academy.internal.server.team.TeamRelations;
 
 /**
@@ -19,16 +21,20 @@ public final class ElectromasterArcActions {
 
     public static boolean strikeChain(ServerLevel level, ServerPlayer attacker, SkillDamageSource source,
                                       LivingEntity origin, LivingEntity target, float damage) {
-        var payload = LinearAttackPayload.builder(attacker, source.getSkill(), source.withElectricalChargePoints(1), 0.125f)
-                .damage(_ -> damage)
+        var phase = ForcedEvolution.phase(attacker);
+        var payload = LinearAttackPayload.builder(attacker, source.getSkill(),
+                        phase.source(source.withElectricalChargePoints(1)), 0.125f * phase.range)
+                .damage(_ -> damage * phase.damage)
                 .targetFilter(entity -> entity instanceof LivingEntity && entity != origin)
                 .outboundTargetFilter(entity -> !TeamRelations.areAllied(attacker, entity))
                 .build();
         var attack = LinearReflectionResolver.resolve(level, new LinearSegment(
                 origin.getBoundingBox().getCenter(), target.getBoundingBox().getCenter()), payload);
-        ElectromasterArcEffects.spawnChainArc(level, attack.outbound().start(), attack.outbound().end());
+        ElectromasterGraphEffects.spawnBolt(level, attack.outbound().start(), attack.outbound().end(),
+                ElectromasterGraphEffects.BoltStyle.CHAIN, phase.range);
         attack.returnSegment().ifPresent(segment ->
-                ElectromasterArcEffects.spawnChainArc(level, segment.start(), segment.end()));
+                ElectromasterGraphEffects.spawnBolt(level, segment.start(), segment.end(),
+                        ElectromasterGraphEffects.BoltStyle.CHAIN, phase.range));
         return LinearAttackExecutor.execute(level, attack, payload).outboundHits().contains(target);
     }
 }

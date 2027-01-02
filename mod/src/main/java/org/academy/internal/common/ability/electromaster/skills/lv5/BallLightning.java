@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -184,11 +185,13 @@ public class BallLightning extends Skill {
 
             private BehaviorState currentState;
             private int stateTimer;
+            private final ForcedEvolution.Phase phase;
             private boolean ended;
 
             public Context(ServerPlayer player, int proficiencyMilestone) {
                 super(player);
                 this.proficiencyMilestone = proficiencyMilestone;
+                phase = ForcedEvolution.phase(player);
                 position = player.getEyePosition().add(0, 1, 0);
                 timeSeed = (float) (MathUtil.RANDOM.nextDouble() * 10000);
 
@@ -253,7 +256,7 @@ public class BallLightning extends Skill {
                 }
 
                 if (!hasTarget && currentState != BehaviorState.START) {
-                    var searchRadius = Skills.BALL_LIGHTNING.get().scaledRange(player,
+                    var searchRadius = phase.range * Skills.BALL_LIGHTNING.get().scaledRange(player,
                             proficiencyMilestone >= 2 ? MAX_RADIUS * 1.2f : MAX_RADIUS);
                     var entities = MathUtil.getEntitiesInSphereByHP(level(), position, searchRadius,
                             e -> isValidTarget(player, e));
@@ -384,21 +387,27 @@ public class BallLightning extends Skill {
                 coreOrb.setDeltaMovement(velocity);
             }
 
+            private static void burst(ServerLevel level, Vec3 position, float radius) {
+                ElectromasterGraphEffects.spawnNovaRing(level, position, -1, 0, .1f, (radius - .1f) * 5,
+                        .2f, 0, level.getRandom().nextLong(), ElectromasterGraphEffects.nextNovaId(), 0);
+            }
+
             private void checkImpact() {
                 if (targetEntity != null && position.distanceTo(targetEntity.position()) <= 4.0) {
                     var level = level();
                     SkillSounds.BALL_LIGHTNING_BLAST.play(level, position);
-                    var impactRadius = Skills.BALL_LIGHTNING.get().scaledRange(player, 5.0f);
+                    var impactRadius = phase.range * Skills.BALL_LIGHTNING.get().scaledRange(player, 5.0f);
+                    if (phase != ForcedEvolution.Phase.OFF) burst(level, position, impactRadius);
                     var entities = MathUtil.getEntitiesInSphereByHP(level, position, impactRadius,
                             e -> isValidTarget(player, e));
-                    var damageSource = SkillDamageSource.of(player, Skills.BALL_LIGHTNING.get());
+                    var damageSource = phase.source(SkillDamageSource.of(player, Skills.BALL_LIGHTNING.get()));
                     var system = AbilitySystemServer.getSystem(player);
                     for (var entity : entities) {
                         var hurt = DamageComposition.hurt(entity, level, damageSource,
                                 calculateImpactDamage(
                                         entity.getMaxHealth(),
                                         1.0f,
-                                        system.getPlayerDamageMultiplier(player.getUUID())
+                                        system.getPlayerDamageMultiplier(player.getUUID()) * phase.damage
                                 ), entity.getMaxHealth() * IMPACT_DAMAGE.maxHealthRatio());
                         if (hurt) {
                             QuantumUtil.enableQuantum(entity, 0.5f, 0x3366FF);
@@ -406,9 +415,9 @@ public class BallLightning extends Skill {
                     }
                     if (proficiencyMilestone >= 3) {
                         SkillSounds.BALL_LIGHTNING_SPLIT.play(level, position);
-                        AbilitySystemServer.registerContext(new MiniContext(player, position,
+                        AbilitySystemServer.registerContext(new MiniContext(player, phase, position,
                                 new Vec3(1, 0.15, 0).normalize()));
-                        AbilitySystemServer.registerContext(new MiniContext(player, position,
+                        AbilitySystemServer.registerContext(new MiniContext(player, phase, position,
                                 new Vec3(-1, 0.15, 0).normalize()));
                     }
                     end();
@@ -440,8 +449,11 @@ public class BallLightning extends Skill {
                 private int ticks;
                 private boolean ended;
 
-                private MiniContext(ServerPlayer player, Vec3 position, Vec3 direction) {
+                private final ForcedEvolution.Phase phase;
+
+                private MiniContext(ServerPlayer player, ForcedEvolution.Phase phase, Vec3 position, Vec3 direction) {
                     super(player);
+                    this.phase = phase;
                     this.position = position;
                     velocity = direction.scale(0.8);
                     orb = new LightOrb(player.level(), 100, 0.08f, () -> {
@@ -457,7 +469,7 @@ public class BallLightning extends Skill {
                         endMini();
                         return;
                     }
-                    var seekRadius = Skills.BALL_LIGHTNING.get().scaledRange(player, 24.0f);
+                    var seekRadius = phase.range * Skills.BALL_LIGHTNING.get().scaledRange(player, 24.0f);
                     var targets = MathUtil.getEntitiesInSphereByHP(level(), position, seekRadius,
                             entity -> isValidTarget(player, entity));
                     if (!targets.isEmpty()) {
@@ -471,15 +483,16 @@ public class BallLightning extends Skill {
                     SkillSounds.BALL_LIGHTNING_SEEK.loop(orb);
                     if (!targets.isEmpty() && position.distanceToSqr(targets.getFirst().position()) <= 4.0) {
                         var system = AbilitySystemServer.getSystem(player);
-                        var source = SkillDamageSource.of(player, Skills.BALL_LIGHTNING.get()).withElectricalChargePoints(1);
+                        var source = phase.source(SkillDamageSource.of(player, Skills.BALL_LIGHTNING.get()).withElectricalChargePoints(1));
                         SkillSounds.BALL_LIGHTNING_SMALL.play(orb);
-                        var miniImpactRadius = Skills.BALL_LIGHTNING.get().scaledRange(player, 3.0f);
+                        var miniImpactRadius = phase.range * Skills.BALL_LIGHTNING.get().scaledRange(player, 3.0f);
+                        if (phase != ForcedEvolution.Phase.OFF) burst(level(), position, miniImpactRadius);
                         for (var target : MathUtil.getEntitiesInSphereByHP(
                                 level(), position, miniImpactRadius, entity -> isValidTarget(player, entity))) {
                             DamageComposition.hurt(
                                     target, level(), source, calculateImpactDamage(target.getMaxHealth(),
                                             1.0f,
-                                            system.getPlayerDamageMultiplier(player.getUUID())) * 0.3f,
+                                            system.getPlayerDamageMultiplier(player.getUUID()) * phase.damage) * 0.3f,
                                     target.getMaxHealth() * IMPACT_DAMAGE.maxHealthRatio() * 0.3f);
                         }
                         endMini();

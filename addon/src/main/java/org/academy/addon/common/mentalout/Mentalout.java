@@ -15,6 +15,7 @@ import org.academy.addon.client.AddonResources;
 import org.academy.addon.client.mentalout.MentaloutRosterClientState;
 import org.academy.addon.common.network.MentaloutVisualPacket;
 import org.academy.addon.registry.AddonAbilityProfiles;
+import org.academy.addon.registry.AddonAttachmentTypes;
 import org.academy.api.client.ability.ClientAddonHooks;
 import org.academy.api.client.render.vfxgraph.render.GraphCamera;
 import org.academy.api.client.render.vfxgraph.runtime.ActiveEffect;
@@ -180,8 +181,23 @@ public final class Mentalout extends AbilityCategory {
                 active = null;
             }
 
+            private static int coordinatedTarget() {
+                var player = Minecraft.getInstance().player;
+                return player == null ? -1 : player.getExistingData(AddonAttachmentTypes.COORDINATED_TARGET.get()).orElse(-1);
+            }
+
+            private static void placeStar(ParticleBuffer buffer, int base, float x, float y, float z, float size) {
+                while (buffer.count() < base + 2) buffer.spawn();
+                for (int index = base; index < base + 2; index++) {
+                    buffer.setPosition(index, x, y, z);
+                    buffer.setSize(index, size);
+                    buffer.setLayer(index, ParticleBuffer.layerByte(index == base ? "twin_star" : "stars"));
+                }
+            }
+
             private static void ensureActive() {
-                if (Minecraft.getInstance().level == null || !MentaloutRosterClientState.hasControlledTargets()) {
+                if (Minecraft.getInstance().level == null
+                        || !MentaloutRosterClientState.hasControlledTargets() && coordinatedTarget() < 0) {
                     clear();
                     return;
                 }
@@ -198,6 +214,25 @@ public final class Mentalout extends AbilityCategory {
                 if (level == null) return false;
                 var buffer = effect.buffer();
                 int count = 0;
+                var targetId = coordinatedTarget();
+                if (targetId >= 0 && buffer.count() + buffer.remainingSpawns() >= 4
+                        && level.getEntity(targetId) instanceof LivingEntity linked && linked.isAlive()
+                        && (linked != client.getCameraEntity() || !client.options.getCameraType().isFirstPerson())) {
+                    var center = PRESENTATION.samplePosition(linked, partialTick).toVector3f();
+                    center.y += linked.getBbHeight() * 0.72f;
+                    var radius = linked.getBbWidth() * 0.5f + 0.18f;
+                    var phase = (float) (PRESENTATION.sampleEntityTicks(linked) * 0.095);
+                    for (int side = -1; side <= 1; side += 2) {
+                        float x = center.x + side * radius * Mth.cos(phase);
+                        float z = center.z + side * radius * Mth.sin(phase);
+                        float y = center.y + side * 0.12f * Mth.sin(phase * 2);
+                        int base = count++;
+                        int glow = count++;
+                        placeStar(buffer, base, x, y, z, 0.19f);
+                        buffer.setColor(base, 1, 0.95f, 0.64f, 1);
+                        buffer.setColor(glow, 1, 0.70f, 0.13f, 0.82f);
+                    }
+                }
                 for (var entry : MentaloutRosterClientState.snapshot().entries()) {
                     if (!(level.getEntity(entry.entityId()) instanceof LivingEntity living)
                             || !living.isAlive() || !living.getUUID().equals(entry.targetUuid())) continue;
@@ -214,12 +249,7 @@ public final class Mentalout extends AbilityCategory {
                     if (count + 2 > buffer.count() + buffer.remainingSpawns()) break;
                     int base = count++;
                     int glow = count++;
-                    while (buffer.count() < count) buffer.spawn();
-                    for (int index = base; index <= glow; index++) {
-                        buffer.setPosition(index, position.x, position.y, position.z);
-                        buffer.setSize(index, size);
-                        buffer.setLayer(index, ParticleBuffer.layerByte(index == base ? "twin_star" : "stars"));
-                    }
+                    placeStar(buffer, base, position.x, position.y, position.z, size);
                     if (entry.hasFlag(MentaloutRosterClientState.FLAG_MISIDENTIFICATION)) {
                         float alert = 0.85f + 0.15f * Mth.sin(time * 7.0f + phase);
                         buffer.setColor(base, 1, 0.72f * alert, 0.24f, 0.96f);

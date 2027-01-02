@@ -56,6 +56,72 @@ class HealthGetterStorageCalibrationTest {
         HealthGetterStorage.clearCalibrated(boss);
     }
 
+    static final class HighHealthInverseAccumulationBoss {
+        private final float maxHealth = 12_978_000.0f;
+        private float totalDamageTaken = 0.0f;
+
+        public float getMaxHealth() {
+            return maxHealth;
+        }
+
+        public float getHealth() {
+            return Math.max(0.0f, getMaxHealth() - this.totalDamageTaken);
+        }
+    }
+
+    static final class BillionDirectHealthBoss {
+        private float currentHealth = 1_000_000_000.0f;
+
+        public float getHealth() {
+            return Math.max(0.0f, this.currentHealth);
+        }
+    }
+
+    static final class HighHealthRatioBoss {
+        private final float maxHealth = 12_978_000.0f;
+        private float healthRatio = 1.0f;
+
+        public float getHealth() {
+            float clamped = Math.max(0.0f, Math.min(1.0f, this.healthRatio));
+            return clamped * this.maxHealth;
+        }
+    }
+
+    @Test
+    void calibratesHighHealthInverseAccumulationBoss() {
+        var boss = new HighHealthInverseAccumulationBoss();
+        float target = 12_978_000.0f - 1_189_909.5f;
+        assertTrue(HealthGetterStorage.writeCalibratedForTest(
+                boss, HighHealthInverseAccumulationBoss.class, boss::getHealth, target));
+        assertEquals(target, boss.getHealth(), 2.0f);
+        assertEquals(1_189_909.5f, boss.totalDamageTaken, 2.0f);
+
+        assertTrue(HealthGetterStorage.writeCalibratedForTest(
+                boss, HighHealthInverseAccumulationBoss.class, boss::getHealth, 0.0f));
+        assertEquals(0.0f, boss.getHealth(), 0.05f);
+        HealthGetterStorage.clearCalibrated(boss);
+    }
+
+    @Test
+    void calibratesBillionDirectHealthBoss() {
+        var boss = new BillionDirectHealthBoss();
+        float target = 750_000_000.0f;
+        assertTrue(HealthGetterStorage.writeCalibratedForTest(
+                boss, BillionDirectHealthBoss.class, boss::getHealth, target));
+        assertEquals(target, boss.getHealth(), 128.0f);
+        HealthGetterStorage.clearCalibrated(boss);
+    }
+
+    @Test
+    void calibratesHighHealthRatioBoss() {
+        var boss = new HighHealthRatioBoss();
+        float target = 6_489_000.0f;
+        assertTrue(HealthGetterStorage.writeCalibratedForTest(
+                boss, HighHealthRatioBoss.class, boss::getHealth, target));
+        assertEquals(target, boss.getHealth(), 100.0f);
+        HealthGetterStorage.clearCalibrated(boss);
+    }
+
     @Test
     void bypassDamageCapPreservesCapOutsideAcademyScope() {
         assertFalse(HealthDamageObservations.isAcademyAttackActive());

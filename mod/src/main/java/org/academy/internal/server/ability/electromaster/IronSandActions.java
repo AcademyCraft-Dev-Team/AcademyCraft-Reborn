@@ -3,9 +3,11 @@ package org.academy.internal.server.ability.electromaster;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.AbilityActorContext;
 import org.academy.api.server.ability.AreaEffectTargets;
 import org.academy.internal.common.ability.electromaster.IronSandTuning;
+import org.academy.internal.common.ability.electromaster.skills.lv5.ForcedEvolution;
 import org.academy.internal.common.damage.AbilityHitEffects;
 import org.academy.internal.server.ability.HostileTargets;
 import org.academy.internal.server.damage.AbilityDamageService;
@@ -64,6 +66,11 @@ public final class IronSandActions {
     private static AbilityDamageService.Result hit(AbilityActorContext actor, LivingEntity target, double base) {
         var amount = (float) IronSandTuning.scaleDamage(base, actor.abilityPower(), actor.damageMultiplier());
         if (amount <= 0) return new AbilityDamageService.Result(false, 0, 0);
+        var phase = ForcedEvolution.phase(actor.subject());
+        if (phase != ForcedEvolution.Phase.OFF) {
+            var source = phase.source(SkillDamageSource.of(actor.subject(), actor.skill()));
+            return AbilityDamageService.applySource(actor.level(), target, source, amount * phase.damage, 0);
+        }
         return AbilityDamageService.apply(actor.subject(), target, actor.skill(), AbilityDamageService.Request.of(amount));
     }
 }

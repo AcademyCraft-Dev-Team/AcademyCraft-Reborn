@@ -391,7 +391,7 @@ public final class DarkmatterRadiation extends Skill {
             }
 
             var system = ABILITIES.system(player);
-            var power = system.getPlayerAbilityPowerMultiplier(player.getUUID());
+            var power = state.direction != null ? 1.0f : system.getPlayerAbilityPowerMultiplier(player.getUUID());
             var damageMultiplier = system.getPlayerDamageMultiplier(player.getUUID());
             var gammaMagnitude = DarkmatterSixWings.Server.gammaMagnitudeMultiplier(player);
             var darkmatterSource = SkillDamageSource.of(player, skill);
@@ -448,7 +448,7 @@ public final class DarkmatterRadiation extends Skill {
                         target.damageCooldownTime = 0;
                         var bonus = claimExposureBonus(target, phase.beta() / phaseTotal);
                         DarkmatterLawMark.damageDetonation(target, darkmatterSource,
-                                exposureBurstDamage(phase.beta()) + bonus, bonus);
+                                exposureBurstDamage(phase.beta()) * power * damageMultiplier + bonus, bonus);
                     }
                     exposures.put(target.getUUID(), exposure);
                     var aimHit = targetBounds.inflate(0.2).clip(eye, aimEnd).orElse(null);

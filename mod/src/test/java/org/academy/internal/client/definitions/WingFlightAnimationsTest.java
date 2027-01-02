@@ -188,7 +188,8 @@ class WingFlightAnimationsTest {
         HumanoidSurfacePose.beginFrame();
         try {
             var model = humanoid();
-            GeckoPlayerModelAdapter.apply(model, sample("flyingFast", 0.0));
+            var snapshots = sample("flyingFast", 0.0);
+            GeckoPlayerModelAdapter.apply(model, snapshots);
             HumanoidSurfacePose.captureRoot(17, new Matrix4f());
             HumanoidSurfacePose.capture(17, model);
             var legArmor = humanoid();
@@ -197,6 +198,11 @@ class WingFlightAnimationsTest {
             HumanoidSurfacePose.capture(17, legArmor);
             var shoulder = Accelerator.Client.WingAvatarRegistry.bodyEntries().get(17)
                     .transformPosition(new Vector3f(0, .30f, .12f));
+            var fallback = GeckoPlayerModelAdapter.applyTorso(new Matrix4f(), snapshots)
+                    .transformPosition(new Vector3f(0, .30f, .12f));
+            assertEquals(shoulder.x, fallback.x, EPSILON);
+            assertEquals(shoulder.y, fallback.y, EPSILON);
+            assertEquals(shoulder.z, fallback.z, EPSILON);
             var angle = Math.toRadians(72.5);
             assertEquals(1.5 - 1.2 * Math.cos(angle) - .12 * Math.sin(angle), shoulder.y, EPSILON);
             assertEquals(.8125 - 1.2 * Math.sin(angle) + .12 * Math.cos(angle), shoulder.z, EPSILON);

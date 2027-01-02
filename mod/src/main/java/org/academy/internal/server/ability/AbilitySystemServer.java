@@ -1137,15 +1137,6 @@ public final class AbilitySystemServer implements SkillSystem, ServerAbilities {
         boolean paid = playerCPManager.tryOccupation(
                 uuid, actualCost, skill, iterationPoints, false, stackGroup, stackLimit
         );
-        if (!paid && Float.isFinite(actualCost) && actualCost > 0.0f
-                && getPlayerStatus(uuid) != AbilityData.Status.OVERLOAD) {
-            float available = Math.max(0.0f, playerCPManager.getAvailableCP(uuid));
-            float shortfall = actualCost - available;
-            if (shortfall > 0.0f && CpSponsorshipService.tryPayShortfall(uuid, shortfall)) {
-                paid = available <= 0.0f || playerCPManager.tryOccupation(
-                        uuid, available, skill, iterationPoints, false, stackGroup, stackLimit);
-            }
-        }
         if (paid) {
             EntityMotionGuard.runWithMotionSource(
                     player,

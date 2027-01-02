@@ -419,7 +419,6 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
 
     override fun onFocusGained() {
         TextInputFocus.acquire(this)
-        UiEnvironment.get().textInputFocusChanged(true)
         showCaret = true
         lastBlinkTime = UiClock.millis()
         startBlink()
@@ -431,7 +430,6 @@ open class TextInputWidget(protected val maxLength: Int) : AbstractWidget(), Tex
         mouseDragging = false
         editing.clearPreedit()
         TextInputFocus.release(this)
-        UiEnvironment.get().textInputFocusChanged(false)
         showCaret = false
         onFocusLostCallback?.run()
         afterTextChanged()

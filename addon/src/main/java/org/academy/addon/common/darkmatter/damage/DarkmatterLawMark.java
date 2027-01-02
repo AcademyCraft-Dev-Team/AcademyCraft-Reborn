@@ -12,6 +12,7 @@ import org.academy.api.common.damage.SkillDamageSource;
 import org.academy.api.server.ability.CoordinatedEmpowermentQuery;
 import org.jspecify.annotations.Nullable;
 
+import static org.academy.AcademyServices.ABILITIES;
 import static org.academy.AcademyServices.COMBAT;
 
 public final class DarkmatterLawMark {
@@ -47,8 +48,12 @@ public final class DarkmatterLawMark {
                         target.level().getGameTime())
                 .map(entry -> 1.0f + 0.8f * entry.value())
                 .orElse(0.0f);
-        if (damage > 0.0f) AddonSkillSounds.DARKMATTER_CUT_BURST.pulse(owner, target.position(), 4);
-        return damage;
+                if (damage > 0.0f) {
+                    var system = ABILITIES.system(owner);
+                    if (system != null) damage *= system.getPlayerDamageMultiplier(owner.getUUID());
+                    AddonSkillSounds.DARKMATTER_CUT_BURST.pulse(owner, target.position(), 4);
+                }
+                return damage;
     }
 
     public static boolean damageDetonation(LivingEntity target,
@@ -61,8 +66,7 @@ public final class DarkmatterLawMark {
                                            SkillDamageSource source,
                                            float amount,
                                            float maximumHealthPart) {
-        if (!DarkmatterTargeting.isDarkmatterDamage(source) || DarkmatterTargeting.isNetworkMember(target))
-            return false;
+        if (!DarkmatterTargeting.isDarkmatterDamage(source) || DarkmatterTargeting.isNetworkMember(target)) return false;
         ServerPlayer owner = source.getEntity() instanceof ServerPlayer player ? player : null;
         boolean coordinated = owner != null
                 && CoordinatedEmpowermentQuery.isCoordinated(owner);

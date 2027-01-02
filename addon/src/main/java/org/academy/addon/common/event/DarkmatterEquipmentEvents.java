@@ -137,7 +137,8 @@ public final class DarkmatterEquipmentEvents {
                         .gammaShapingMultiplier(shapingMilestone);
                 var count = 1 + (int) Math.floor(phase.gamma() * shapingGamma);
                 var pursuitDamage = (1.0f + 0.5f * phase.gamma() * shapingGamma)
-                        * DarkmatterSixWings.Server.gammaMagnitudeMultiplier(sixMilestone);
+                        * DarkmatterSixWings.Server.gammaMagnitudeMultiplier(sixMilestone)
+                        * ABILITIES.system(player).getPlayerDamageMultiplier(player.getUUID());
                 var pursuitRange = 8.0
                         * DarkmatterSixWings.Server.areaMultiplier(sixMilestone);
                 var processed = 0;

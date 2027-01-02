@@ -1291,6 +1291,14 @@ public final class AbilityProgramManager {
         }
 
         @SubscribePacket
+        public static void updateSight(ProgramSight.OffsetPacket packet, ServerReceiveContext received) {
+            var player = received.player();
+            if (player.isAlive() && !player.isSpectator() && unlocked(player)) {
+                ProgramSight.accept(player, packet.offset);
+            }
+        }
+
+        @SubscribePacket
         public static void updateKeys(ProgramKeyState.InputPacket packet, ServerReceiveContext received) {
             var player = received.player();
             if (player.isAlive() && !player.isSpectator() && unlocked(player)) {

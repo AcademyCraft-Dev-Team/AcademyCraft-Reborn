@@ -40,6 +40,7 @@ object HudManager {
         val depthForContent: Boolean
         fun begin(main: RenderTarget)
         fun mark(layer: String)
+        fun terminalComplete()
         fun acquired(target: RenderTarget, descriptor: RenderTargetDescriptor)
         fun released(target: RenderTarget)
     }
@@ -149,7 +150,6 @@ object HudManager {
             profile("academy.hud.music") { MusicPlaybackHud.render(main) }
             profile("academy.hud.addons") { addons.submit(main) }
         }
-        if (TerminalHud.isActive) profile("academy.hud.terminal") { measureTerminal { renderTerminal(main) } }
 
         probe?.mark("profiler")
         ProfilerClientHooks.renderOverlay()
@@ -165,6 +165,14 @@ object HudManager {
                     )
                 }
             }
+        }
+    }
+
+    fun renderTerminal() {
+        if (!AcademyCraftClient.isRenderInitialized() || !TerminalHud.isActive) return
+        profile("academy.hud.terminal") {
+            measureTerminal { renderTerminal(Minecraft.getInstance().gameRenderer.mainRenderTarget()) }
+            probe?.terminalComplete()
         }
     }
 
